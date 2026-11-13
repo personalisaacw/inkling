@@ -49,6 +49,8 @@
   --color-good: var(--good);
   --color-warn: var(--warn);
   --color-bad: var(--bad);
+  --color-series-follower: var(--series-follower);
+  --color-series-nonfollower: var(--series-nonfollower);
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --radius-control: 8px;
   --radius-panel: 12px;

@@ -18,7 +18,7 @@ export function Thumb({ url, type, size = 48 }: Props) {
     <div
       aria-hidden
       style={style}
-      className="rounded-control bg-line text-ink-3 grid place-items-center text-[0.6875rem] font-medium uppercase tracking-wide shrink-0"
+      className="rounded-control bg-line text-ink-3 grid place-items-center text-label font-medium uppercase tracking-wide shrink-0"
     >
       {TYPE_LABEL[type ?? ''] ?? 'Post'}
     </div>

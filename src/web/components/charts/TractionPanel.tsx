@@ -82,3 +82,48 @@ export function TractionPanel({ traction: t }: { traction: Traction }) {
     </section>
   );
 }
+
+function StripItem({ label, value, unit, whyMissing }: { label: string; value: string | null; unit?: string; whyMissing: string }) {
+  return (
+    <div className="min-w-0">
+      <dt className="label">{label}</dt>
+      <dd className="m-0 mt-1">
+        {value === null ? (
+          <span className="num text-lg font-semibold text-ink-3" title={whyMissing}>
+            —<span className="sr-only"> {whyMissing}</span>
+          </span>
+        ) : (
+          <span className="num text-lg font-semibold">{value}</span>
+        )}
+        {value !== null && unit ? <span className="block text-sm text-ink-2">{unit}</span> : null}
+      </dd>
+    </div>
+  );
+}
+
+/** Compact 3-metric verdict shown above the hour-1 chart below 1024px; the full panel follows the chart. */
+export function TractionStrip({ traction: t }: { traction: Traction }) {
+  return (
+    <section aria-label="Traction summary" className="lg:hidden mt-4 py-4 border-b border-line">
+      <dl className="m-0 grid grid-cols-3 gap-x-4">
+        <StripItem
+          label="Velocity"
+          value={t.velocityPerMin === null ? null : dec(t.velocityPerMin, t.velocityPerMin >= 10 ? 0 : 1)}
+          unit="views / min"
+          whyMissing="Needs at least one captured minute."
+        />
+        <StripItem
+          label="Breakout"
+          value={t.breakoutMinute === null ? null : `Min ${t.breakoutMinute}`}
+          whyMissing="No breakout yet."
+        />
+        <StripItem
+          label="Non-follower"
+          value={t.nonFollowerShare === null ? null : formatPercent(t.nonFollowerShare)}
+          unit="estimated share"
+          whyMissing="Needs minutes with an estimated follower split."
+        />
+      </dl>
+    </section>
+  );
+}

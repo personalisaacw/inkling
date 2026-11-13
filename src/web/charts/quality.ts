@@ -78,3 +78,11 @@ export function gapReasonText(reason: string): string {
   }
   return `Capture failed (${reason})`;
 }
+
+export type PostStatus = 'live' | 'tracking' | 'complete';
+
+/** Live for the first hour (the minute-by-minute window), neutral "tracking" afterwards, "complete" when done. */
+export function postStatus(post: { status: string; postedAt: number }, now: number): PostStatus {
+  if (post.status === 'complete') return 'complete';
+  return now - post.postedAt < 60 * 60_000 ? 'live' : 'tracking';
+}

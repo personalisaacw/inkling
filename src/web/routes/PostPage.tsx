@@ -2,10 +2,10 @@ import { Link, getRouteApi } from '@tanstack/react-router';
 import { useMemo } from 'react';
 import type { PostDetail } from '../../shared/api-types';
 import { ApiError, useNow, usePost } from '../api';
-import { visibleMinutes, gapReasonText, isWaiting } from '../charts/quality';
+import { visibleMinutes, gapReasonText, isWaiting, postStatus } from '../charts/quality';
 import { BucketChart } from '../components/charts/BucketChart';
 import { MinuteSplitChart } from '../components/charts/MinuteSplitChart';
-import { TractionPanel } from '../components/charts/TractionPanel';
+import { TractionPanel, TractionStrip } from '../components/charts/TractionPanel';
 import { EmptyState } from '../components/EmptyState';
 import { MetricCard } from '../components/MetricCard';
 import { QueryError } from '../components/QueryError';
@@ -34,9 +34,9 @@ function Header({ post, now }: { post: PostDetail['post']; now: number }) {
         </h1>
         <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-2">
           <span title={formatAbsolute(post.postedAt)}>Posted {formatRelative(post.postedAt, now)}</span>
-          <StatusBadge kind="health" value={post.status === 'complete' ? 'complete' : 'tracking'} />
+          <StatusBadge kind="health" value={postStatus(post, now)} />
           {post.permalink ? (
-            <a href={post.permalink} target="_blank" rel="noreferrer" className="text-ink-2 underline underline-offset-2 hover:text-ink">
+            <a href={post.permalink} target="_blank" rel="noreferrer" className="inline-flex items-center min-h-11 text-ink-2 underline underline-offset-2 hover:text-ink">
               Open on Instagram
             </a>
           ) : null}
@@ -110,6 +110,7 @@ function Detail({ data, now }: { data: PostDetail; now: number }) {
     <>
       <Header post={post} now={now} />
       {post.latest ? <Totals latest={post.latest} /> : null}
+      <TractionStrip traction={data.traction} />
       <div className="mt-6 grid gap-4 lg:gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <section className="bg-surface border border-line rounded-panel p-4 sm:p-5 min-w-0">
           <h2 className="text-base font-semibold">Estimated follower split</h2>

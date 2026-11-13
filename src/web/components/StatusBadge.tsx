@@ -1,8 +1,8 @@
 import type { Quality } from '../../shared/types';
 
-type Tone = 'good' | 'warn' | 'bad' | 'neutral';
+type Tone = 'good' | 'warn' | 'bad' | 'neutral' | 'accent';
 
-export type HealthKind = 'ok' | 'error' | 'demo' | 'tracking' | 'complete';
+export type HealthKind = 'ok' | 'error' | 'demo' | 'live' | 'tracking' | 'complete';
 
 const QUALITY: Record<Quality, [string, Tone]> = {
   ok: ['OK', 'good'],
@@ -16,7 +16,8 @@ const HEALTH: Record<HealthKind, [string, Tone]> = {
   ok: ['Capture healthy', 'good'],
   error: ['Capture error', 'bad'],
   demo: ['Demo data', 'neutral'],
-  tracking: ['Tracking', 'warn'],
+  live: ['Live', 'accent'],
+  tracking: ['Tracking', 'neutral'],
   complete: ['Complete', 'good'],
 };
 
@@ -25,6 +26,7 @@ const TONE: Record<Tone, string> = {
   warn: 'text-warn',
   bad: 'text-bad',
   neutral: 'text-ink-2',
+  accent: 'text-accent',
 };
 
 type Props =

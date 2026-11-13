@@ -6,6 +6,7 @@ import {
   flagsPresent,
   gapReasonText,
   isWaiting,
+  postStatus,
   visibleMinutes,
 } from '../../src/web/charts/quality';
 
@@ -95,5 +96,19 @@ describe('gapReasonText', () => {
   });
   it('falls back to a readable string for unknown reasons', () => {
     expect(gapReasonText('weird thing')).toBe('Capture failed (weird thing)');
+  });
+});
+
+describe('postStatus', () => {
+  const T = 1_000_000_000_000;
+  it('is live for posts under 60 minutes old', () => {
+    expect(postStatus({ status: 'tracking', postedAt: T }, T + 59 * 60_000)).toBe('live');
+  });
+  it('is tracking from 60 minutes on, until complete', () => {
+    expect(postStatus({ status: 'tracking', postedAt: T }, T + 60 * 60_000)).toBe('tracking');
+    expect(postStatus({ status: 'complete', postedAt: T }, T + 5 * 3_600_000)).toBe('complete');
+  });
+  it('complete wins even for a young post', () => {
+    expect(postStatus({ status: 'complete', postedAt: T }, T + 60_000)).toBe('complete');
   });
 });

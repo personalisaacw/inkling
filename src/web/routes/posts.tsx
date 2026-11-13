@@ -3,6 +3,7 @@ import type { PostSummary } from '../../shared/api-types';
 import { useNow, usePosts } from '../api';
 import { EmptyState } from '../components/EmptyState';
 import { QueryError } from '../components/QueryError';
+import { postStatus } from '../charts/quality';
 import { StatusBadge } from '../components/StatusBadge';
 import { Thumb } from '../components/Thumb';
 import { formatAbsolute, formatCompact, formatExact, formatRelative } from '../format';
@@ -17,7 +18,7 @@ function Num({ value }: { value: number | null | undefined }) {
 }
 
 function Row({ p, now }: { p: PostSummary; now: number }) {
-  const status = p.status === 'complete' ? 'complete' : 'tracking';
+  const status = postStatus(p, now);
   return (
     <li className="border-b border-line">
       <Link

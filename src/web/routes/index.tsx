@@ -6,6 +6,7 @@ import { EmptyState } from '../components/EmptyState';
 import { MetricCard } from '../components/MetricCard';
 import { QueryError } from '../components/QueryError';
 import { Sparkline } from '../components/Sparkline';
+import { postStatus } from '../charts/quality';
 import { StatusBadge } from '../components/StatusBadge';
 import { formatAbsolute, formatCompact, formatExact, formatPercent, formatRelative } from '../format';
 import { rootRoute } from './root';
@@ -41,8 +42,9 @@ function LivePost({ post, now, live }: { post: PostSummary; now: number; live: b
       <p className="mt-3 text-lg font-medium leading-snug line-clamp-2" title={post.caption ?? undefined}>
         {post.caption || 'No caption'}
       </p>
-      <p className="text-sm text-ink-2 mt-1" title={formatAbsolute(post.postedAt)}>
-        Posted {formatRelative(post.postedAt, now)}
+      <p className="text-sm text-ink-2 mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
+        <span title={formatAbsolute(post.postedAt)}>Posted {formatRelative(post.postedAt, now)}</span>
+        <StatusBadge kind="health" value={postStatus(post, now)} />
       </p>
 
       {post.latest === null ? (
@@ -123,12 +125,16 @@ function AccountPanel({ data, now }: { data: AccountOverview; now: number }) {
               role="img"
               aria-label={`${formatExact(f)} from followers, ${formatExact(nf)} from non-followers`}
             >
-              <span className="bg-ink-3" style={{ width: `${((f ?? 0) / total) * 100}%` }} />
-              <span className="bg-accent" style={{ width: `${((nf ?? 0) / total) * 100}%` }} />
+              <span className="bg-series-follower" style={{ width: `${((f ?? 0) / total) * 100}%` }} />
+              <span className="bg-series-nonfollower" style={{ width: `${((nf ?? 0) / total) * 100}%` }} />
             </div>
             <div className="mt-4 grid grid-cols-2 gap-6">
-              <MetricCard label="Followers" value={f} />
-              <MetricCard label="Non-followers" value={nf} />
+              <div className="border-l-[3px] border-series-follower pl-3">
+                <MetricCard label="Followers" value={f} />
+              </div>
+              <div className="border-l-[3px] border-series-nonfollower pl-3">
+                <MetricCard label="Non-followers" value={nf} />
+              </div>
             </div>
             <p className="text-sm text-ink-2 mt-3" title={formatAbsolute(rv.windowSince)}>
               All content, as reported by Instagram · since {formatRelative(rv.windowSince, now)}
