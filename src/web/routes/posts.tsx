@@ -1,6 +1,6 @@
 import { Link, createRoute } from '@tanstack/react-router';
 import type { PostSummary } from '../../shared/api-types';
-import { useNow, usePost, usePosts } from '../api';
+import { useNow, usePosts } from '../api';
 import { EmptyState } from '../components/EmptyState';
 import { QueryError } from '../components/QueryError';
 import { StatusBadge } from '../components/StatusBadge';
@@ -92,20 +92,3 @@ function PostsPage() {
 }
 
 export const postsRoute = createRoute({ getParentRoute: () => rootRoute, path: '/posts', component: PostsPage });
-
-function PostPlaceholder() {
-  const { id } = postRoute.useParams();
-  const detail = usePost(id);
-  return (
-    <section className="max-w-2xl">
-      <Link to="/posts" className="text-sm text-ink-2">← Posts</Link>
-      {detail.isError ? (
-        <div className="mt-4"><QueryError error={detail.error} onRetry={() => detail.refetch()} retrying={detail.isFetching} /></div>
-      ) : (
-        <h1 className="text-xl font-semibold mt-3">{detail.data?.post.caption ?? 'Loading…'}</h1>
-      )}
-    </section>
-  );
-}
-
-export const postRoute = createRoute({ getParentRoute: () => rootRoute, path: '/posts/$id', component: PostPlaceholder });

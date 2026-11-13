@@ -39,3 +39,11 @@ One pulse on the live dot (off under prefers-reduced-motion). Nothing else.
 
 ## Never do
 No gradient text. No emoji as icons. No row of identical stat cards. No centred hero. No second accent colour. No shadows for elevation. No colour-only status. No cards inside cards. No lorem ipsum.
+
+## Charts (ECharts, canvas)
+Colours come from CSS variables so dark mode follows `prefers-color-scheme`. Two series tokens, validated with the dataviz validator (CVD and normal-vision pass, 3:1 on the panel surface):
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `--series-follower` | #2a78d6 | #3987e5 | estimated follower views |
+| `--series-nonfollower` | #c2410c (= accent) | #d95926 | estimated non-follower views (the "look here" series) |
+Total views line uses `--ink`; single-series bars use `--ink-3`. Areas are 28% fills with a 2px line; bars max 24px with a 4px rounded top; hairline gridlines. Minutes flagged as lower quality are shaded: 45-degree hatch = missed capture, 135-degree hatch = another post went live, solid grey = no account data / no baseline. A legend names every series and flag; every chart has a "Show as table" alternative where space allows.

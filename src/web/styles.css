@@ -13,6 +13,9 @@
   --good: #15803d;
   --warn: #a16207;
   --bad: #b91c1c;
+  /* Chart series (validated with the dataviz validator, see DESIGN.md) */
+  --series-follower: #2a78d6;
+  --series-nonfollower: #c2410c;
   color-scheme: light dark;
 }
 
@@ -29,6 +32,8 @@
     --good: #4ade80;
     --warn: #facc15;
     --bad: #f87171;
+    --series-follower: #3987e5;
+    --series-nonfollower: #d95926;
   }
 }
 

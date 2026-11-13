@@ -4,7 +4,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createRouter } from '@tanstack/react-router';
 import { registerSW } from 'virtual:pwa-register';
 import { indexRoute } from './routes/index';
-import { postRoute, postsRoute } from './routes/posts';
+import { postRoute } from './routes/post';
+import { postsRoute } from './routes/posts';
 import { rootRoute } from './routes/root';
 import './styles.css';
 

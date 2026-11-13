@@ -46,6 +46,8 @@ export function usePost(id: string | undefined) {
     queryFn: () => request<PostDetail>(`/api/posts/${encodeURIComponent(id!)}`),
     enabled: id !== undefined,
     refetchInterval: REFRESH,
+    // A missing post will not appear by asking again.
+    retry: (count, err) => !(err instanceof ApiError && err.status === 404) && count < 1,
   });
 }
 
