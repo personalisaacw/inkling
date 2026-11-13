@@ -4,6 +4,7 @@ import { useAccountOverview, useHealth, useNow, usePost, usePosts, useSimulatePo
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { MetricCard } from '../components/MetricCard';
+import { RefreshButton } from '../components/RefreshButton';
 import { QueryError } from '../components/QueryError';
 import { Sparkline } from '../components/Sparkline';
 import { postStatus } from '../charts/quality';
@@ -16,7 +17,7 @@ const LIVE_WINDOW_MS = 60 * 60_000;
 function HealthStrip({ health, now }: { health: HealthResponse | undefined; now: number }) {
   if (!health) return null;
   return (
-    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 mb-6 text-sm text-ink-2">
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-ink-2">
       {health.demo ? <StatusBadge kind="health" value="demo" /> : null}
       <StatusBadge kind="health" value={health.lastError ? 'error' : 'ok'} />
       <span title={health.lastTickAt ? formatAbsolute(health.lastTickAt) : undefined}>
@@ -181,7 +182,10 @@ function HomePage() {
   return (
     <>
       <h1 className="sr-only">Home</h1>
-      <HealthStrip health={health.data} now={now} />
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 mb-6">
+        <HealthStrip health={health.data} now={now} />
+        <RefreshButton />
+      </div>
       {newest ? (
         <div className="grid gap-10 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-14 items-start">
           <div>

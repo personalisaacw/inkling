@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { SessionExpiredError, classifyFailure, classifyResponse } from './apiResponse';
-import type { AccountOverview, HealthResponse, PostDetail, PostSummary } from '../shared/api-types';
+import type { AccountOverview, HealthResponse, PostDetail, PostSummary, RefreshResponse } from '../shared/api-types';
+import { BACKSTOP_MS, detailRefetchInterval } from './refresh';
 
 export class ApiError extends Error {
   constructor(
@@ -35,14 +36,15 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
-const REFRESH = 30_000;
+/** List-level queries: refetch on open/focus, on Refresh, and on a slow backstop. */
+const LIST = { refetchInterval: BACKSTOP_MS, staleTime: 60_000, refetchOnWindowFocus: true } as const;
 
 export function useHealth() {
-  return useQuery({ queryKey: ['health'], queryFn: () => request<HealthResponse>('/api/health'), refetchInterval: REFRESH });
+  return useQuery({ queryKey: ['health'], queryFn: () => request<HealthResponse>('/api/health'), ...LIST });
 }
 
 export function usePosts() {
-  return useQuery({ queryKey: ['posts'], queryFn: () => request<PostSummary[]>('/api/posts'), refetchInterval: REFRESH });
+  return useQuery({ queryKey: ['posts'], queryFn: () => request<PostSummary[]>('/api/posts'), ...LIST });
 }
 
 export function usePost(id: string | undefined) {
@@ -50,7 +52,7 @@ export function usePost(id: string | undefined) {
     queryKey: ['post', id],
     queryFn: () => request<PostDetail>(`/api/posts/${encodeURIComponent(id!)}`),
     enabled: id !== undefined,
-    refetchInterval: REFRESH,
+    refetchInterval: (q) => detailRefetchInterval(q.state.data?.post.postedAt ?? null, Date.now()),
     // A missing post will not appear by asking again.
     retry: (count, err) =>
       !(err instanceof SessionExpiredError) && !(err instanceof ApiError && err.status === 404) && count < 1,
@@ -61,7 +63,7 @@ export function useAccountOverview() {
   return useQuery({
     queryKey: ['account-overview'],
     queryFn: () => request<AccountOverview>('/api/account/overview'),
-    refetchInterval: REFRESH,
+    ...LIST,
   });
 }
 
@@ -81,6 +83,15 @@ export function useSimulatePost() {
       await simulatePost();
       await demoTick();
     },
+    onSettled: () => qc.invalidateQueries(),
+  });
+}
+
+/** Ask the Worker to check Instagram now, then reload everything. */
+export function useRefresh() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => request<RefreshResponse>('/api/refresh', { method: 'POST' }),
     onSettled: () => qc.invalidateQueries(),
   });
 }

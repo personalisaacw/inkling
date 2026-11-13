@@ -2,6 +2,7 @@ import { Link, createRoute } from '@tanstack/react-router';
 import type { PostSummary } from '../../shared/api-types';
 import { useNow, usePosts } from '../api';
 import { EmptyState } from '../components/EmptyState';
+import { RefreshButton } from '../components/RefreshButton';
 import { QueryError } from '../components/QueryError';
 import { postStatus } from '../charts/quality';
 import { StatusBadge } from '../components/StatusBadge';
@@ -71,7 +72,10 @@ function PostsPage() {
   }
   return (
     <section>
-      <h1 className="text-xl font-semibold mb-4">Posts</h1>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 mb-4">
+        <h1 className="text-xl font-semibold">Posts</h1>
+        <RefreshButton />
+      </div>
       <div
         aria-hidden
         className="hidden sm:grid grid-cols-[48px_minmax(0,1fr)_5.5rem_5.5rem_8rem_5rem] gap-x-5 pb-2 border-b border-line label"

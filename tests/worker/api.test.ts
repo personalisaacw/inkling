@@ -239,6 +239,13 @@ describe("refresh", () => {
     expect(await count()).toBe(before);
   });
 
+  it("refresh runs again after throttle expires", async () => {
+    await post();
+    await db.prepare("UPDATE account SET last_tick_at = ?").bind(Date.now() - 16_000).run();
+    const body = (await (await post()).json()) as RefreshResponse;
+    expect(body.skipped).toBe(false);
+  });
+
   it("refresh requires auth", async () => {
     const locked: Env = { ...(baseEnv as Env), DEMO_MODE: undefined, ALLOW_UNAUTHENTICATED: undefined, CF_ACCESS_AUD: undefined };
     expect((await post(locked)).status).toBe(503);
