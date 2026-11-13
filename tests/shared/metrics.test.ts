@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bucketSeries, computeBaseline, minuteSeries, traction } from '../../src/shared/metrics';
+import { BREAKOUT_MULTIPLIER, bucketSeries, computeBaseline, minuteSeries, traction } from '../../src/shared/metrics';
 import type { AccountPoint, MediaPoint, MinuteRow } from '../../src/shared/types';
 
 const MIN = 60_000;
@@ -144,6 +144,13 @@ describe('traction', () => {
     expect(traction(startup, null).breakoutMinute).toBeNull();
     const steady = Array.from({ length: 30 }, (_, i) => row(i, i === 12 ? 90 : 20));
     expect(traction(steady, null).breakoutMinute).toBe(12);
+  });
+  it('detects a gradual ramp but not a 1.4x bump', () => {
+    expect(BREAKOUT_MULTIPLIER).toBe(1.5);
+    const ramp = [...Array(8).fill(68), 82, 115, 147, 173, 200].map((v, i) => row(i, v));
+    expect(traction(ramp, null).breakoutMinute).toBe(9);
+    const bump = [...Array(10).fill(20), 28, 28].map((v, i) => row(i, v));
+    expect(traction(bump, null).breakoutMinute).toBeNull();
   });
   it('nulls on missing input', () => {
     const t = traction([], null);

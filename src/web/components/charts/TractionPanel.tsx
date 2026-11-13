@@ -1,3 +1,4 @@
+import { BREAKOUT_MULTIPLIER } from '../../../shared/metrics';
 import type { Traction } from '../../../shared/types';
 import { formatPercent } from '../../format';
 
@@ -50,8 +51,8 @@ export function TractionPanel({ traction: t }: { traction: Traction }) {
         <Row
           label="Breakout minute"
           value={t.breakoutMinute === null ? null : `Minute ${t.breakoutMinute}`}
-          whyMissing="No breakout yet: needs a minute with 10+ views and at least double the recent average."
-          help="First minute views jumped to at least double the recent average."
+          whyMissing={`No breakout yet: needs a minute with 10+ views and at least ${BREAKOUT_MULTIPLIER}× the recent average.`}
+          help={`First minute views jumped to at least ${BREAKOUT_MULTIPLIER}× the recent average.`}
         />
         <Row
           label="Non-follower share"

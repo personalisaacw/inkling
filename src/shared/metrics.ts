@@ -204,6 +204,12 @@ function per100(rows: MinuteRow[], from: number, to: number): number | null {
   return v > 0 ? (ss / v) * 100 : null;
 }
 
+/**
+ * A minute is a breakout when its views are at least this multiple of the trailing mean.
+ * Provisional: tune against real data from the Phase 0 spike.
+ */
+export const BREAKOUT_MULTIPLIER = 1.5;
+
 export function traction(rows: MinuteRow[], latest: MediaPoint | null): Traction {
   const live = rows.filter((r) => r.quality !== 'gap');
   const velocityPerMin = live.length ? live.reduce((s, r) => s + r.dViews, 0) / live.length : null;
@@ -216,7 +222,7 @@ export function traction(rows: MinuteRow[], latest: MediaPoint | null): Traction
     // a jump needs history: at least 3 captured minutes before it, and a non-zero baseline
     if (prev.length < 3) continue;
     const mean = prev.reduce((s, r) => s + r.dViews, 0) / prev.length;
-    if (mean > 0 && rows[i].dViews >= 10 && rows[i].dViews >= 2 * mean) {
+    if (mean > 0 && rows[i].dViews >= 10 && rows[i].dViews >= BREAKOUT_MULTIPLIER * mean) {
       breakoutMinute = rows[i].minute;
       break;
     }

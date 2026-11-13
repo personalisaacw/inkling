@@ -21,7 +21,7 @@ describe("demoCurves", () => {
         prev = cur;
       }
     }
-  });
+  }, 30_000); // ~3.5s alone; exceeds the 5s default when run beside the worker project
 
   it("is deterministic", () => {
     expect(demoMediaTotals(7, 33)).toEqual(demoMediaTotals(7, 33));
