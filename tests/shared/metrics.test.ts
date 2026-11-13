@@ -1,0 +1,121 @@
+import { describe, expect, it } from 'vitest';
+import { bucketSeries, computeBaseline, minuteSeries, traction } from '../../src/shared/metrics';
+import type { AccountPoint, MediaPoint, MinuteRow } from '../../src/shared/types';
+
+const MIN = 60_000;
+const P = 1_000_000 * MIN;
+
+function mp(t: number, views: number | null, extra: Partial<MediaPoint> = {}): MediaPoint {
+  return {
+    t, views, reach: views, likes: 0, comments: 0, shares: 0, saved: 0,
+    totalInteractions: 0, follows: 0, profileVisits: 0, ...extra,
+  };
+}
+function ap(t: number, f: number, nf: number, windowSince = P): AccountPoint {
+  return { t, windowSince, follower: f, nonFollower: nf };
+}
+function row(minute: number, dViews: number, extra: Partial<MinuteRow> = {}): MinuteRow {
+  return {
+    minute, dViews, dReach: 0, dInteractions: 0, dSharesSaves: 0,
+    estFollower: null, estNonFollower: null, quality: 'ok', ...extra,
+  };
+}
+
+describe('computeBaseline', () => {
+  it('averages per-minute rates over same-window pairs before the post', () => {
+    const w = P - 100 * MIN;
+    const pts = [ap(P - 30 * MIN, 100, 200, w), ap(P - 25 * MIN, 150, 300, w), ap(P - 20 * MIN, 200, 400, w)];
+    expect(computeBaseline(pts, P)).toEqual({ followerPerMin: 10, nonFollowerPerMin: 20 });
+  });
+  it('ignores pairs across windowSince changes and returns null without pairs', () => {
+    const pts = [ap(P - 30 * MIN, 100, 200, 1), ap(P - 25 * MIN, 150, 300, 2)];
+    expect(computeBaseline(pts, P)).toBeNull();
+    expect(computeBaseline([], P)).toBeNull();
+  });
+});
+
+describe('minuteSeries', () => {
+  const base = { followerPerMin: 5, nonFollowerPerMin: 5 };
+  it('follower split math', () => {
+    const media = [mp(P + 30_000, 45)];
+    const acct = [ap(P - MIN + 10_000, 100, 100), ap(P + 20_000, 130, 170)];
+    const r = minuteSeries(P, media, acct, base, null)[0];
+    expect(r.dViews).toBe(45);
+    expect(r.estFollower).toBeCloseTo(12.5);
+    expect(r.estNonFollower).toBeCloseTo(32.5);
+    expect(r.quality).toBe('ok');
+  });
+  it('baseline missing', () => {
+    const media = [mp(P + 30_000, 50)];
+    const acct = [ap(P - MIN + 10_000, 100, 100), ap(P + 20_000, 130, 170)];
+    const r = minuteSeries(P, media, acct, null, null)[0];
+    expect(r.estFollower).toBeCloseTo(15);
+    expect(r.estNonFollower).toBeCloseTo(35);
+    expect(r.quality).toBe('baseline_missing');
+  });
+  it('windowSince change breaks delta', () => {
+    const media = [mp(P + 30_000, 50)];
+    const acct = [ap(P - MIN, 100, 100, P - 1), ap(P + 20_000, 130, 170, P)];
+    const r = minuteSeries(P, media, acct, base, null)[0];
+    expect(r.estFollower).toBeNull();
+    expect(r.quality).toBe('no_account_data');
+  });
+  it('first point with windowSince === postedAt starts from zero', () => {
+    const r = minuteSeries(P, [mp(P + 30_000, 20)], [ap(P + 20_000, 25, 25)], base, null)[0];
+    expect(r.estFollower).toBeCloseTo(10);
+    expect(r.estNonFollower).toBeCloseTo(10);
+  });
+  it('est sum zero with views gives no_account_data', () => {
+    const acct = [ap(P - MIN, 100, 100), ap(P + 20_000, 102, 102)];
+    const r = minuteSeries(P, [mp(P + 30_000, 20)], acct, base, null)[0];
+    expect(r.estFollower).toBeNull();
+    expect(r.quality).toBe('no_account_data');
+  });
+  it('gap minute flagged and deltas use last cumulative before', () => {
+    const media = [mp(P + 30_000, 10), mp(P + 2 * MIN + 5_000, 40)];
+    const rows = minuteSeries(P, media, [], base, null);
+    expect(rows).toHaveLength(60);
+    expect(rows[1]).toMatchObject({ dViews: 0, quality: 'gap' });
+    expect(rows[2].dViews).toBe(30);
+  });
+  it('overlap flag', () => {
+    const media = Array.from({ length: 60 }, (_, i) => mp(P + i * MIN + 1000, (i + 1) * 10));
+    const rows = minuteSeries(P, media, [], base, P + 20 * MIN);
+    expect(rows[19].quality).not.toBe('overlap');
+    for (let i = 20; i < 60; i++) expect(rows[i].quality).toBe('overlap');
+  });
+});
+
+describe('bucketSeries', () => {
+  it('sums minute deltas into buckets', () => {
+    const media = [0, 5, 10, 15].map((m, i) => mp(P + m * MIN, [0, 10, 25, 45][i]));
+    const b = bucketSeries(P, media, 0, 20, 5);
+    expect(b.map((x) => x.dViews)).toEqual([0, 10, 15, 20]);
+    expect(b[1]).toMatchObject({ start: 5, size: 5 });
+  });
+});
+
+describe('traction', () => {
+  it('breakout, ratios and velocity', () => {
+    const rows = Array.from({ length: 60 }, (_, i) => row(i, i === 8 ? 25 : 4));
+    const t = traction(rows, mp(P, 200, { reach: 150, follows: 2 }));
+    expect(t.breakoutMinute).toBe(8);
+    expect(t.reachViewRatio).toBeCloseTo(0.75);
+    expect(t.velocityPerMin).toBeCloseTo((25 + 4 * 59) / 60);
+  });
+  it('share and per-100 metrics', () => {
+    const rows = [
+      row(0, 100, { dSharesSaves: 5, estFollower: 20, estNonFollower: 80 }),
+      row(20, 100, { dSharesSaves: 1, estFollower: 50, estNonFollower: 50 }),
+    ];
+    const t = traction(rows, mp(P, 200, { reach: 100, follows: 4 }));
+    expect(t.nonFollowerShare).toBeCloseTo(130 / 200);
+    expect(t.sharesSavesPer100Early).toBeCloseTo(5);
+    expect(t.sharesSavesPer100Late).toBeCloseTo(1);
+    expect(t.followsPer1kNonFollower).toBeCloseTo((4 / 130) * 1000);
+  });
+  it('nulls on missing input', () => {
+    const t = traction([], null);
+    expect(Object.values(t).every((v) => v === null)).toBe(true);
+  });
+});
