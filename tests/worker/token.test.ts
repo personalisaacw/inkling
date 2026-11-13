@@ -9,6 +9,10 @@ const NOW = 1_800_000_000_000;
 const b64Key = (fill: number) => btoa(String.fromCharCode(...new Uint8Array(32).fill(fill)));
 const KEY = b64Key(1);
 const db = baseEnv.DB;
+const sha = async (t: string) =>
+  [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))]
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
 
 const mkEnv = (over: Partial<Env> = {}): Env => ({ ...(baseEnv as Env), TOKEN_ENC_KEY: KEY, ...over });
 
@@ -49,9 +53,36 @@ describe("encrypt/decrypt", () => {
 });
 
 describe("getAccessToken", () => {
-  it("prefers stored token", async () => {
+  it("same secret keeps stored token", async () => {
     await seed(null, null, await encryptToken("stored", KEY));
+    await db.prepare("UPDATE account SET token_env_hash = ? WHERE id=1").bind(await sha("envtok")).run();
     expect(await getAccessToken(mkEnv({ IG_ACCESS_TOKEN: "envtok" }), db)).toBe("stored");
+  });
+  it("new secret supersedes stored token", async () => {
+    await seed(NOW, null, await encryptToken("stored", KEY));
+    await db.prepare("UPDATE account SET token_env_hash = ? WHERE id=1").bind(await sha("oldenv")).run();
+    expect(await getAccessToken(mkEnv({ IG_ACCESS_TOKEN: "newenv" }), db)).toBe("newenv");
+    const r = await row();
+    expect(r.token_enc).toBeNull();
+    expect(r.token_expires_at).toBeNull();
+    expect(r.token_env_hash).toBe(await sha("newenv"));
+    expect(JSON.stringify(r)).not.toContain("newenv");
+  });
+  it("undecryptable stored token falls back to secret", async () => {
+    await seed(NOW, null, await encryptToken("stored", b64Key(2)));
+    await db.prepare("UPDATE account SET token_env_hash = ? WHERE id=1").bind(await sha("envtok")).run();
+    expect(await getAccessToken(mkEnv({ IG_ACCESS_TOKEN: "envtok" }), db)).toBe("envtok");
+    expect((await row()).token_enc).toBeNull();
+  });
+  it("undecryptable with no secret throws IgError token", async () => {
+    await seed(NOW, null, await encryptToken("stored", b64Key(2)));
+    await expect(getAccessToken(mkEnv(), db)).rejects.toMatchObject({ kind: "token" });
+  });
+  it("refresh does not overwrite token_env_hash", async () => {
+    await seed(NOW + DAY, null, await encryptToken("stored", KEY));
+    await db.prepare("UPDATE account SET token_env_hash = 'h' WHERE id=1").run();
+    await maybeRefreshToken(mkEnv(), db, stubClient({ n: 0 }), NOW);
+    expect((await row()).token_env_hash).toBe("h");
   });
   it("falls back to env token (no row, or row without token)", async () => {
     expect(await getAccessToken(mkEnv({ IG_ACCESS_TOKEN: "envtok" }), db)).toBe("envtok");

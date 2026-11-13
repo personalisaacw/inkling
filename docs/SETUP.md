@@ -16,9 +16,10 @@ Meta and Cloudflare rename dashboard menus often. Steps marked *(label may diffe
 | `TOKEN_ENC_KEY` | You generate it: `openssl rand -base64 32` | `npx wrangler secret put TOKEN_ENC_KEY` | **Yes** |
 | `CF_ACCESS_TEAM_DOMAIN` | Zero Trust dashboard, your team domain, like `yourteam.cloudflareaccess.com` | `npx wrangler secret put CF_ACCESS_TEAM_DOMAIN` (a plain `vars` entry in `wrangler.jsonc` also works; it is not sensitive) | No |
 | `CF_ACCESS_AUD` | Application Audience (AUD) tag of your Access application (section 6) | `npx wrangler secret put CF_ACCESS_AUD` (or `vars`) | No, but keep it out of public repos |
-| `ALLOW_UNAUTHENTICATED` (optional) | You choose `true` | `.dev.vars` only, for local development. Never set it on the deployed Worker | No |
 
-`TOKEN_ENC_KEY` encrypts the refreshed Instagram token before it is stored in D1. Keep a copy somewhere safe; if you lose it, just set a new one and re-enter `IG_ACCESS_TOKEN`.
+`TOKEN_ENC_KEY` encrypts the refreshed Instagram token before it is stored in D1. Keep a copy somewhere safe. If you lose it or change it, the stored token becomes unreadable; recover with `npx wrangler secret put TOKEN_ENC_KEY` (new key), then `npx wrangler secret put IG_ACCESS_TOKEN` again with a valid token. The Worker then falls back to that secret and re-encrypts on the next refresh.
+
+The demo (`npm run demo`) needs no `.dev.vars` at all; the demo environment allows API access by itself. `.dev.vars` is only used here for the spike's `IG_ACCESS_TOKEN`.
 
 ## 2. Try it without keys
 
@@ -81,7 +82,7 @@ What to look for in the summary:
 2. **Which breakdown name works**, `follow_type` or `follower_type`. The app tries both; this tells you which one your account returns.
 3. **Whether the account split changes with sub-day windows.** The spike asks for the split from the post time to now, once a minute. If the numbers move during the first hour, the minute-level estimate is viable. If they stay frozen (daily refresh only), treat the split as coarse and rely on the exact per-minute totals.
 
-Go / no-go: **go** if counters move within minutes and the split changes during the hour; otherwise keep using the exact numbers and treat the split as indicative only. You can tune what counts as a "breakout" minute with `BREAKOUT_MULTIPLIER` in `src/shared/metrics.ts` (default 1.5).
+Go / no-go: **go** if counters move within minutes and the split changes during the hour; otherwise keep using the exact numbers and treat the split as indicative only. You can tune what counts as a "breakout" minute with `BREAKOUT_MULTIPLIER` in `src/shared/metrics.ts` (default 1.5). It is compiled into the Worker, so after changing it run `npm run deploy`.
 
 CPU time per cron run is the other Phase 0 question; check it after deploying (section 5, free-plan note).
 
@@ -104,7 +105,7 @@ npm run deploy
 
 `wrangler secret put` may ask to create the Worker the first time; say yes. After `npm run deploy`, note the URL it prints: `https://ig-dashboard.<your-subdomain>.workers.dev`.
 
-The cron trigger (every minute) is created by the deploy from `wrangler.jsonc`; there is nothing to schedule by hand. Within a minute or two, `https://<your-url>/api/health` shows the last capture (it returns 503 until section 6 is done; see below).
+The cron trigger (every minute) is created by the deploy from `wrangler.jsonc`; there is nothing to schedule by hand. Within a minute or two, the home page shows the last capture. `https://<your-url>/api/health` returns 503 until section 6 is done; after that it needs a browser session that has logged in through Access (curl gets 401).
 
 **Free plan limits.** One run per minute is 1,440 cron runs a day, well within the free plan. Each run is kept small to stay under the free CPU limit. If you see "Exceeded CPU Time Limits" errors in the Worker's Metrics or in `npx wrangler tail`, upgrade to Workers Paid ($5/month); no code changes are needed.
 
@@ -123,7 +124,7 @@ Until this is done the app **refuses API requests with a 503 `access_not_configu
    ```
 5. Disable preview URLs for the Worker (Settings, Domains & Routes, Preview URLs, turn off) *(label may differ)* so there is no second, unprotected address.
 
-Open your workers.dev URL in a private window: you should be asked for an email code first, then see the dashboard. The Worker also checks the Access token itself on every `/api/*` request, so the lock holds even if the Access policy is misconfigured.
+Open your workers.dev URL in a private window: you should be asked for an email code first, then see the dashboard. The Worker also checks the Access token itself on every `/api/*` request, so requests that bypass Access (for example by hitting the Worker another way) are rejected.
 
 ## 7. Install on your iPhone
 
@@ -131,8 +132,9 @@ Open your workers.dev URL in **Safari**, log in through Access, tap **Share**, t
 
 ## 8. Troubleshooting
 
-- **Health shows an error about the token, or the status says "Capture error".** The token expired or was revoked. Generate a new token (section 3, step 6), then `npx wrangler secret put IG_ACCESS_TOKEN`. The status clears at the next capture.
+- **Health shows an error about the token, or the status says "Capture error".** The token expired or was revoked. Generate a new token (section 3, step 6), then run `npx wrangler secret put IG_ACCESS_TOKEN` with it. That is enough: the Worker notices the new secret on its next tick, discards the old stored token and uses the new one. The status clears at that capture.
+- **Health shows "stored token cannot be decrypted".** `TOKEN_ENC_KEY` was changed or lost. Put the key you want (`npx wrangler secret put TOKEN_ENC_KEY`), then put a valid token again (`npx wrangler secret put IG_ACCESS_TOKEN`).
 - **503 `access_not_configured`.** Section 6 is not complete: `CF_ACCESS_AUD` (and `CF_ACCESS_TEAM_DOMAIN`) are not set on the deployed Worker. Set them and redeploy.
 - **401 `unauthorized`.** The Access token did not verify: check that the AUD tag and team domain are exact, and that you are visiting through the Access-protected URL.
-- **No posts appearing.** Posts are detected within a minute of publishing, but only if the account is Professional and the token has both permissions. Check `https://<your-url>/api/health` for a last error and make sure the cron ran (`last capture` on the home page).
+- **No posts appearing.** Posts are detected within a minute of publishing, but only if the account is Professional and the token has both permissions. Check the home page status strip for a last error and make sure the cron ran (`last capture` on the home page).
 - **See what the Worker is doing:** `npx wrangler tail` streams live logs, including cron runs and errors.

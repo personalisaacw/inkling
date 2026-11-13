@@ -55,21 +55,51 @@ interface AccountTokenRow {
   token_enc: string | null;
   token_expires_at: number | null;
   token_checked_at: number | null;
+  token_env_hash: string | null;
 }
 
 async function loadAccount(db: D1Database): Promise<AccountTokenRow | null> {
   return db
-    .prepare('SELECT id, token_enc, token_expires_at, token_checked_at FROM account ORDER BY id LIMIT 1')
+    .prepare('SELECT id, token_enc, token_expires_at, token_checked_at, token_env_hash FROM account ORDER BY id LIMIT 1')
     .first<AccountTokenRow>();
+}
+
+async function sha256Hex(text: string): Promise<string> {
+  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+  return [...d].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** The owner supplied a (new) IG_ACCESS_TOKEN secret: drop the stored token and remember which secret we adopted. */
+async function adoptEnvToken(db: D1Database, accountId: number, hash: string): Promise<void> {
+  await db
+    .prepare('UPDATE account SET token_enc = NULL, token_expires_at = NULL, token_env_hash = ? WHERE id = ?')
+    .bind(hash, accountId)
+    .run();
 }
 
 export async function getAccessToken(env: Env, db: D1Database): Promise<string> {
   const account = await loadAccount(db);
+  const envHash = env.IG_ACCESS_TOKEN ? await sha256Hex(env.IG_ACCESS_TOKEN) : null;
+  if (account && env.IG_ACCESS_TOKEN && envHash !== null && account.token_env_hash !== envHash) {
+    await adoptEnvToken(db, account.id, envHash);
+    return env.IG_ACCESS_TOKEN;
+  }
   if (account?.token_enc) {
     if (!env.TOKEN_ENC_KEY) {
       throw new IgError('token', 'A stored token exists but TOKEN_ENC_KEY is not configured');
     }
-    return decryptToken(account.token_enc, env.TOKEN_ENC_KEY);
+    try {
+      return await decryptToken(account.token_enc, env.TOKEN_ENC_KEY);
+    } catch {
+      if (env.IG_ACCESS_TOKEN && envHash !== null) {
+        await adoptEnvToken(db, account.id, envHash);
+        return env.IG_ACCESS_TOKEN;
+      }
+      throw new IgError(
+        'token',
+        'The stored token cannot be decrypted (TOKEN_ENC_KEY changed?). Run `wrangler secret put IG_ACCESS_TOKEN` with a fresh token.',
+      );
+    }
   }
   if (env.IG_ACCESS_TOKEN) return env.IG_ACCESS_TOKEN;
   throw new IgError('token', 'No Instagram access token configured');

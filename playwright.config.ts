@@ -10,7 +10,7 @@ export default defineConfig({
   webServer: {
     command: 'npm run demo:ci',
     url: 'http://localhost:8787/api/health',
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
     timeout: 180_000,
   },
 });
