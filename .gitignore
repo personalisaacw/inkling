@@ -4,3 +4,7 @@ dist/
 .dev.vars
 .env
 *.local
+.playwright-mcp/
+spike-output/
+test-results/
+playwright-report/
