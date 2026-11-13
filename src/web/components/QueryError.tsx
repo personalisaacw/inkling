@@ -34,7 +34,7 @@ export function QueryError({ error, onRetry, retrying }: Props) {
         </Button>
       }
     >
-      {error?.message ?? 'Something went wrong.'} The dashboard retries on its own every 30 seconds.
+      {error?.message ?? 'Something went wrong.'}
     </EmptyState>
   );
 }

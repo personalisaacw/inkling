@@ -4,6 +4,7 @@ import type {
   HealthResponse,
   PostDetail,
   PostSummary,
+  RefreshResponse,
 } from '../shared/api-types';
 import { bucketSeries, computeBaseline, minuteSeries, traction } from '../shared/metrics';
 import type { AccountPoint, MediaPoint } from '../shared/types';
@@ -24,6 +25,7 @@ import type { Env } from './env';
 
 const MIN_MS = 60_000;
 const DAY_MS = 86_400_000;
+const REFRESH_THROTTLE_MS = 15_000;
 
 const CAPTIONS = [
   'Behind the scenes of this week’s shoot',
@@ -212,6 +214,27 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
       recentViews: recent
         ? { follower: recent.follower, nonFollower: recent.non_follower, windowSince: recent.window_since }
         : null,
+    };
+    return c.json(body);
+  });
+
+  app.post('/api/refresh', async (c) => {
+    const now = Date.now();
+    const row = await c.env.DB.prepare(
+      'SELECT last_tick_at FROM account ORDER BY id LIMIT 1',
+    ).first<{ last_tick_at: number | null }>();
+    const last = row?.last_tick_at ?? null;
+    if (last !== null && now - last < REFRESH_THROTTLE_MS) {
+      const skipped: RefreshResponse = { ok: true, skipped: true, newMedia: [], checkedAt: last, error: null };
+      return c.json(skipped);
+    }
+    const report = await runTick(c.env, now);
+    const body: RefreshResponse = {
+      ok: true,
+      skipped: false,
+      newMedia: report.newMedia,
+      checkedAt: now,
+      error: report.error,
     };
     return c.json(body);
   });

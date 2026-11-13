@@ -2,7 +2,7 @@ import { env as baseEnv } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../../src/worker/api";
 import type { Env } from "../../src/worker/env";
-import type { AccountOverview, HealthResponse, PostDetail, PostSummary } from "../../src/shared/api-types";
+import type { AccountOverview, HealthResponse, PostDetail, PostSummary, RefreshResponse } from "../../src/shared/api-types";
 
 const MIN = 60_000;
 const db = baseEnv.DB;
@@ -202,5 +202,52 @@ describe("demo routes", () => {
     const res = await app.request("/api/demo/tick", { method: "POST" }, demoEnv);
     expect(res.status).toBe(200);
     expect(((await res.json()) as any).newMedia).toContain(id);
+  });
+});
+
+describe("refresh", () => {
+  const post = (e: Env = demoEnv) => app.request("/api/refresh", { method: "POST" }, e);
+  const addDemo = (id: string, postedAt: number) =>
+    db
+      .prepare("INSERT INTO demo_media (id, posted_at, seed, media_product_type, caption) VALUES (?, ?, 1, 'REELS', 'c')")
+      .bind(id, postedAt)
+      .run();
+
+  it("refresh detects a new post", async () => {
+    await addDemo("demo-r1", Date.now() - MIN);
+    const res = await post();
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as RefreshResponse;
+    expect(body.ok).toBe(true);
+    expect(body.skipped).toBe(false);
+    expect(body.newMedia).toContain("demo-r1");
+    expect(body.error).toBeNull();
+    expect(typeof body.checkedAt).toBe("number");
+    const row = await db.prepare("SELECT id FROM media WHERE id = ?").bind("demo-r1").first();
+    expect(row).not.toBeNull();
+  });
+
+  it("refresh is throttled within 15s", async () => {
+    await addDemo("demo-r2", Date.now() - MIN);
+    await post();
+    const count = async () =>
+      (await db.prepare("SELECT COUNT(*) AS n FROM media_snapshot").first<{ n: number }>())!.n;
+    const before = await count();
+    const lastTick = (await db.prepare("SELECT last_tick_at AS t FROM account").first<{ t: number }>())!.t;
+    const body = (await (await post()).json()) as RefreshResponse;
+    expect(body).toMatchObject({ ok: true, skipped: true, newMedia: [], checkedAt: lastTick });
+    expect(await count()).toBe(before);
+  });
+
+  it("refresh runs again after throttle expires", async () => {
+    await post();
+    await db.prepare("UPDATE account SET last_tick_at = ?").bind(Date.now() - 16_000).run();
+    const body = (await (await post()).json()) as RefreshResponse;
+    expect(body.skipped).toBe(false);
+  });
+
+  it("refresh requires auth", async () => {
+    const locked: Env = { ...(baseEnv as Env), DEMO_MODE: undefined, ALLOW_UNAUTHENTICATED: undefined, CF_ACCESS_AUD: undefined };
+    expect((await post(locked)).status).toBe(503);
   });
 });
