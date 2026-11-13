@@ -1,11 +1,14 @@
+import { createApp } from "./api";
 import { runTick } from "./collector";
 import type { Env } from "./env";
 
+const api = createApp();
+
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/api/")) {
-      return Response.json({ error: "not_found" }, { status: 404 });
+      return api.fetch(request, env, ctx);
     }
     return env.ASSETS.fetch(request);
   },
