@@ -9,7 +9,17 @@ import { bucketSeries, computeBaseline, minuteSeries, traction } from '../shared
 import type { AccountPoint, MediaPoint } from '../shared/types';
 import { accessAuth, type AccessAuthOptions } from './auth';
 import { runTick } from './collector';
-import type { MediaRow } from './db';
+import {
+  MEDIA_BY_ID_SQL,
+  OVERVIEW_FOLLOWERS_SQL,
+  OVERVIEW_NEWEST_PROFILE_SQL,
+  OVERVIEW_RECENT_VIEWS_SQL,
+  POSTS_SQL,
+  POST_ACCOUNT_SQL,
+  POST_GAPS_SQL,
+  POST_NEXT_SQL,
+  POST_SNAPSHOTS_SQL,
+} from './db';
 import type { Env } from './env';
 
 const MIN_MS = 60_000;
@@ -52,7 +62,19 @@ function toPoint(r: SnapRow): MediaPoint {
   };
 }
 
-function summary(m: MediaRow, latest: SnapRow | null, captureCount: number, gapCount: number): PostSummary {
+interface MediaSummaryRow {
+  id: string;
+  caption: string | null;
+  permalink: string | null;
+  thumbnail_url: string | null;
+  media_product_type: string | null;
+  posted_at: number;
+  status: string;
+}
+
+type PostListRow = MediaSummaryRow & Partial<SnapRow> & { capture_count: number; gap_count: number };
+
+function summary(m: MediaSummaryRow, latest: SnapRow | null, captureCount: number, gapCount: number): PostSummary {
   return {
     id: m.id,
     caption: m.caption,
@@ -89,51 +111,35 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
   });
 
   app.get('/api/posts', async (c) => {
-    const db = c.env.DB;
-    const { results } = await db
-      .prepare('SELECT * FROM media ORDER BY posted_at DESC LIMIT 50')
-      .all<MediaRow>();
-    const out: PostSummary[] = [];
-    for (const m of results) {
-      const latest = await db
-        .prepare('SELECT * FROM media_snapshot WHERE media_id = ? ORDER BY captured_at DESC LIMIT 1')
-        .bind(m.id)
-        .first<SnapRow>();
-      const n = await db
-        .prepare('SELECT COUNT(*) AS n FROM media_snapshot WHERE media_id = ?')
-        .bind(m.id)
-        .first<{ n: number }>();
-      const g = await db
-        .prepare('SELECT COUNT(*) AS n FROM capture_gap WHERE media_id = ?')
-        .bind(m.id)
-        .first<{ n: number }>();
-      out.push(summary(m, latest, n?.n ?? 0, g?.n ?? 0));
-    }
+    const { results } = await c.env.DB.prepare(POSTS_SQL).all<PostListRow>();
+    const out: PostSummary[] = results.map((r) =>
+      summary(r, r.captured_at == null ? null : (r as SnapRow), r.capture_count, r.gap_count),
+    );
     return c.json(out);
   });
 
   app.get('/api/posts/:id', async (c) => {
     const db = c.env.DB;
-    const m = await db.prepare('SELECT * FROM media WHERE id = ?').bind(c.req.param('id')).first<MediaRow>();
+    const m = await db
+      .prepare(MEDIA_BY_ID_SQL)
+      .bind(c.req.param('id'))
+      .first<MediaSummaryRow & { account_id: number }>();
     if (!m) return c.json({ error: 'not_found' }, 404);
 
     const { results: snaps } = await db
-      .prepare('SELECT * FROM media_snapshot WHERE media_id = ? ORDER BY captured_at')
+      .prepare(POST_SNAPSHOTS_SQL)
       .bind(m.id)
       .all<SnapRow>();
     const media = snaps.map(toPoint);
     const latest = snaps.length ? snaps[snaps.length - 1] : null;
 
     const { results: acct } = await db
-      .prepare(
-        `SELECT capture_minute, MIN(captured_at) AS captured_at, MIN(window_since) AS window_since,
-                MAX(CASE WHEN breakdown_value = 'FOLLOWER' THEN value END) AS follower,
-                MAX(CASE WHEN breakdown_value = 'NON_FOLLOWER' THEN value END) AS non_follower
-         FROM account_snapshot
-         WHERE account_id = ? AND metric = 'views' AND captured_at BETWEEN ? AND ?
-         GROUP BY capture_minute ORDER BY capture_minute`,
+      .prepare(POST_ACCOUNT_SQL)
+      .bind(
+        m.account_id,
+        Math.floor((m.posted_at - 60 * MIN_MS) / MIN_MS),
+        Math.floor((m.posted_at + 60 * MIN_MS) / MIN_MS),
       )
-      .bind(m.account_id, m.posted_at - 60 * MIN_MS, m.posted_at + 60 * MIN_MS)
       .all<{ captured_at: number; window_since: number; follower: number | null; non_follower: number | null }>();
     const account: AccountPoint[] = acct.map((r) => ({
       t: r.captured_at,
@@ -143,13 +149,13 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
     }));
 
     const next = await db
-      .prepare('SELECT posted_at FROM media WHERE account_id = ? AND posted_at > ? ORDER BY posted_at LIMIT 1')
+      .prepare(POST_NEXT_SQL)
       .bind(m.account_id, m.posted_at)
       .first<{ posted_at: number }>();
     const nextPostAt = next?.posted_at ?? null;
 
     const { results: gaps } = await db
-      .prepare('SELECT expected_at, reason FROM capture_gap WHERE media_id = ? ORDER BY expected_at')
+      .prepare(POST_GAPS_SQL)
       .bind(m.id)
       .all<{ expected_at: number; reason: string }>();
 
@@ -187,29 +193,15 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
       return c.json(empty);
     }
     const { results: prof } = await db
-      .prepare(
-        `SELECT captured_at, followers_count FROM account_profile_snapshot
-         WHERE account_id = ? AND captured_at >= ? AND followers_count IS NOT NULL ORDER BY captured_at`,
-      )
-      .bind(acct.id, Date.now() - 30 * DAY_MS)
+      .prepare(OVERVIEW_FOLLOWERS_SQL)
+      .bind(acct.id, Math.floor((Date.now() - 30 * DAY_MS) / MIN_MS))
       .all<{ captured_at: number; followers_count: number }>();
     const newest = await db
-      .prepare(
-        'SELECT followers_count, media_count FROM account_profile_snapshot WHERE account_id = ? ORDER BY captured_at DESC LIMIT 1',
-      )
+      .prepare(OVERVIEW_NEWEST_PROFILE_SQL)
       .bind(acct.id)
       .first<{ followers_count: number | null; media_count: number | null }>();
     const recent = await db
-      .prepare(
-        `SELECT MIN(window_since) AS window_since,
-                MAX(CASE WHEN breakdown_value = 'FOLLOWER' THEN value END) AS follower,
-                MAX(CASE WHEN breakdown_value = 'NON_FOLLOWER' THEN value END) AS non_follower
-         FROM account_snapshot
-         WHERE account_id = ? AND metric = 'views' AND breakdown_value IN ('FOLLOWER', 'NON_FOLLOWER')
-           AND capture_minute = (SELECT MAX(capture_minute) FROM account_snapshot
-                                 WHERE account_id = ? AND metric = 'views' AND breakdown_value IN ('FOLLOWER', 'NON_FOLLOWER'))
-         GROUP BY capture_minute`,
-      )
+      .prepare(OVERVIEW_RECENT_VIEWS_SQL)
       .bind(acct.id, acct.id)
       .first<{ window_since: number; follower: number | null; non_follower: number | null }>();
     const body: AccountOverview = {

@@ -109,6 +109,8 @@ The cron trigger (every minute) is created by the deploy from `wrangler.jsonc`; 
 
 **Free plan limits.** One run per minute is 1,440 cron runs a day, well within the free plan. Each run is kept small to stay under the free CPU limit. If you see "Exceeded CPU Time Limits" errors in the Worker's Metrics or in `npx wrangler tail`, upgrade to Workers Paid ($5/month); no code changes are needed.
 
+**D1 free-plan rows-read limit (5 million rows read per day).** Every capture and every page load reads rows from D1, and the free plan stops queries once the daily count is used up. Gram Dash's queries all go through the primary key or an index (the `0003_indexes.sql` migration adds the extra indexes, and a test fails if a hot query would scan a whole table), so normal use stays far below the cap. To check usage: Cloudflare dashboard, **Storage & Databases, then D1, then your database, then Metrics** *(label may differ)*, and look at "Rows read" per day. If it ever approaches 5M, move to Workers Paid.
+
 ## 6. Lock it down with Cloudflare Access
 
 Until this is done the app **refuses API requests with a 503 `access_not_configured`**. That is intentional: it will never serve your data on a public URL by accident.
@@ -129,6 +131,8 @@ Open your workers.dev URL in a private window: you should be asked for an email 
 ## 7. Install on your iPhone
 
 Open your workers.dev URL in **Safari**, log in through Access, tap **Share**, then **Add to Home Screen**. It opens full-screen like an app.
+
+After the first day or two, check that signing in renews on the phone: when your Access session expires the app shows "Your sign-in expired" with a **Sign in again** button. Tap it and confirm you get the email-code page and then the dashboard again. If you get stuck on a blank or old screen instead, remove the app from the Home Screen and add it again.
 
 ## 8. Troubleshooting
 

@@ -146,26 +146,48 @@ export async function insertProfileSnapshot(
     .run();
 }
 
+// Hot queries. All go through a primary-key prefix or an index (see tests/worker/query-plans.test.ts)
+// so D1 rows-read stays far below the free-plan 5M/day cap.
+const LAST_MEDIA_SQL =
+  'SELECT captured_at AS t FROM media_snapshot WHERE media_id = ? ORDER BY capture_minute DESC LIMIT 1';
+const LAST_ACCOUNT_SQL =
+  'SELECT captured_at AS t FROM account_snapshot WHERE account_id = ? ORDER BY capture_minute DESC LIMIT 1';
+const LAST_PROFILE_SQL =
+  'SELECT captured_at AS t FROM account_profile_snapshot WHERE account_id = ? ORDER BY capture_minute DESC LIMIT 1';
+const GAP_INSERT_SQL = `INSERT INTO capture_gap (media_id, expected_at, reason)
+       SELECT ?1, ?2, ?3
+       WHERE NOT EXISTS (SELECT 1 FROM capture_gap WHERE media_id IS ?1 AND expected_at = ?2 AND reason = ?3)`;
+const LATEST_ERROR_GAP_SQL =
+  "SELECT expected_at AS t FROM capture_gap WHERE media_id = ? AND reason LIKE 'error:%' ORDER BY expected_at DESC LIMIT 1";
+
 export async function lastMediaCapture(db: D1Database, mediaId: string): Promise<number | null> {
-  const r = await db
-    .prepare('SELECT MAX(captured_at) AS t FROM media_snapshot WHERE media_id = ?')
-    .bind(mediaId)
-    .first<{ t: number | null }>();
+  const r = await db.prepare(LAST_MEDIA_SQL).bind(mediaId).first<{ t: number }>();
   return r?.t ?? null;
 }
 
-export async function lastAccountCapture(db: D1Database): Promise<number | null> {
-  const r = await db
-    .prepare('SELECT MAX(captured_at) AS t FROM account_snapshot')
-    .first<{ t: number | null }>();
+export async function lastAccountCapture(db: D1Database, accountId: number): Promise<number | null> {
+  const r = await db.prepare(LAST_ACCOUNT_SQL).bind(accountId).first<{ t: number }>();
   return r?.t ?? null;
 }
 
-export async function lastProfileCapture(db: D1Database): Promise<number | null> {
-  const r = await db
-    .prepare('SELECT MAX(captured_at) AS t FROM account_profile_snapshot')
-    .first<{ t: number | null }>();
+export async function lastProfileCapture(db: D1Database, accountId: number): Promise<number | null> {
+  const r = await db.prepare(LAST_PROFILE_SQL).bind(accountId).first<{ t: number }>();
   return r?.t ?? null;
+}
+
+/** Time of the newest recorded failed attempt (an `error:*` gap) for a media, or null. */
+export async function lastErrorGap(db: D1Database, mediaId: string): Promise<number | null> {
+  const r = await db.prepare(LATEST_ERROR_GAP_SQL).bind(mediaId).first<{ t: number }>();
+  return r?.t ?? null;
+}
+
+const ERROR_GAP_COUNT_SQL =
+  "SELECT COUNT(*) AS n FROM capture_gap WHERE media_id = ? AND expected_at >= ? AND reason LIKE 'error:%'";
+
+/** Number of recorded failed attempts (`error:*` gaps) for a media at or after `since` (epoch ms). */
+export async function errorGapCount(db: D1Database, mediaId: string, since: number): Promise<number> {
+  const r = await db.prepare(ERROR_GAP_COUNT_SQL).bind(mediaId, since).first<{ n: number }>();
+  return r?.n ?? 0;
 }
 
 export async function trackingMedia(db: D1Database): Promise<MediaRow[]> {
@@ -187,11 +209,7 @@ export async function recordGap(
   reason: string,
 ): Promise<void> {
   await db
-    .prepare(
-      `INSERT INTO capture_gap (media_id, expected_at, reason)
-       SELECT ?1, ?2, ?3
-       WHERE NOT EXISTS (SELECT 1 FROM capture_gap WHERE media_id IS ?1 AND expected_at = ?2 AND reason = ?3)`,
-    )
+    .prepare(GAP_INSERT_SQL)
     .bind(mediaId, expectedAt, reason)
     .run();
 }
@@ -203,3 +221,62 @@ export async function setTickStatus(db: D1Database, at: number, error: string | 
     .bind(at, error)
     .run();
 }
+
+// ---- API read queries (explicit columns only: never pull the `raw` payloads) ----
+
+const SNAP_COLS =
+  'captured_at, views, reach, likes, comments, shares, saved, total_interactions, follows, profile_visits';
+
+/** One query for the post list: summary + latest snapshot + capture and gap counts, all via PK/index. */
+export const POSTS_SQL = `SELECT m.id, m.caption, m.permalink, m.thumbnail_url, m.media_product_type, m.posted_at, m.status,
+  s.captured_at, s.views, s.reach, s.likes, s.comments, s.shares, s.saved, s.total_interactions, s.follows, s.profile_visits,
+  (SELECT COUNT(*) FROM media_snapshot c WHERE c.media_id = m.id) AS capture_count,
+  (SELECT COUNT(*) FROM capture_gap g WHERE g.media_id = m.id) AS gap_count
+FROM (SELECT id, caption, permalink, thumbnail_url, media_product_type, posted_at, status
+      FROM media ORDER BY posted_at DESC LIMIT 50) m
+LEFT JOIN media_snapshot s ON s.media_id = m.id
+  AND s.capture_minute = (SELECT MAX(capture_minute) FROM media_snapshot WHERE media_id = m.id)
+ORDER BY m.posted_at DESC`;
+
+export const MEDIA_BY_ID_SQL =
+  'SELECT id, account_id, caption, permalink, thumbnail_url, media_product_type, posted_at, status FROM media WHERE id = ?';
+export const POST_SNAPSHOTS_SQL = `SELECT ${SNAP_COLS} FROM media_snapshot WHERE media_id = ? ORDER BY capture_minute`;
+export const POST_ACCOUNT_SQL = `SELECT capture_minute, MIN(captured_at) AS captured_at, MIN(window_since) AS window_since,
+                MAX(CASE WHEN breakdown_value = 'FOLLOWER' THEN value END) AS follower,
+                MAX(CASE WHEN breakdown_value = 'NON_FOLLOWER' THEN value END) AS non_follower
+         FROM account_snapshot
+         WHERE account_id = ? AND capture_minute BETWEEN ? AND ? AND metric = 'views'
+         GROUP BY capture_minute ORDER BY capture_minute`;
+export const POST_NEXT_SQL =
+  'SELECT posted_at FROM media WHERE account_id = ? AND posted_at > ? ORDER BY posted_at LIMIT 1';
+export const POST_GAPS_SQL = 'SELECT expected_at, reason FROM capture_gap WHERE media_id = ? ORDER BY expected_at';
+export const OVERVIEW_FOLLOWERS_SQL = `SELECT captured_at, followers_count FROM account_profile_snapshot
+         WHERE account_id = ? AND capture_minute >= ? AND followers_count IS NOT NULL ORDER BY capture_minute`;
+export const OVERVIEW_NEWEST_PROFILE_SQL =
+  'SELECT followers_count, media_count FROM account_profile_snapshot WHERE account_id = ? ORDER BY capture_minute DESC LIMIT 1';
+export const OVERVIEW_RECENT_VIEWS_SQL = `SELECT MIN(window_since) AS window_since,
+                MAX(CASE WHEN breakdown_value = 'FOLLOWER' THEN value END) AS follower,
+                MAX(CASE WHEN breakdown_value = 'NON_FOLLOWER' THEN value END) AS non_follower
+         FROM account_snapshot
+         WHERE account_id = ? AND metric = 'views' AND breakdown_value IN ('FOLLOWER', 'NON_FOLLOWER')
+           AND capture_minute = (SELECT MAX(capture_minute) FROM account_snapshot
+                                 WHERE account_id = ? AND metric = 'views' AND breakdown_value IN ('FOLLOWER', 'NON_FOLLOWER'))
+         GROUP BY capture_minute`;
+
+/** Queries whose plans are asserted index-only by tests/worker/query-plans.test.ts. */
+export const HOT_QUERIES: Record<string, { sql: string; binds: unknown[] }> = {
+  lastMediaCapture: { sql: LAST_MEDIA_SQL, binds: ['m'] },
+  lastAccountCapture: { sql: LAST_ACCOUNT_SQL, binds: [1] },
+  lastProfileCapture: { sql: LAST_PROFILE_SQL, binds: [1] },
+  recordGapDedupe: { sql: GAP_INSERT_SQL, binds: ['m', 1, 'r'] },
+  lastErrorGap: { sql: LATEST_ERROR_GAP_SQL, binds: ['m'] },
+  errorGapCount: { sql: ERROR_GAP_COUNT_SQL, binds: ['m', 0] },
+  postsList: { sql: POSTS_SQL, binds: [] },
+  postSnapshots: { sql: POST_SNAPSHOTS_SQL, binds: ['m'] },
+  postAccountPoints: { sql: POST_ACCOUNT_SQL, binds: [1, 0, 1] },
+  postGaps: { sql: POST_GAPS_SQL, binds: ['m'] },
+  postNext: { sql: POST_NEXT_SQL, binds: [1, 0] },
+  overviewFollowers: { sql: OVERVIEW_FOLLOWERS_SQL, binds: [1, 0] },
+  overviewNewestProfile: { sql: OVERVIEW_NEWEST_PROFILE_SQL, binds: [1] },
+  overviewRecentViews: { sql: OVERVIEW_RECENT_VIEWS_SQL, binds: [1, 1] },
+};

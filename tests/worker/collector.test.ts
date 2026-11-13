@@ -177,4 +177,72 @@ describe("runTick", () => {
     expect(r.skippedForRateLimit).toBeGreaterThan(0);
     expect(r.accountCaptured).toBe(false);
   });
+
+  describe("failing posts", () => {
+    function failing(kind: "other" | "not_found" = "other") {
+      const fake = new FakeInstagramClient(db, () => NOW);
+      const client = Object.create(fake) as InstagramClient;
+      const calls: string[] = [];
+      client.mediaInsights = async (id) => {
+        calls.push(id);
+        throw new IgError(kind, "boom", kind === "not_found" ? 100 : 1);
+      };
+      return { client, calls };
+    }
+    const status = async (id: string) =>
+      (await db.prepare("SELECT status FROM media WHERE id = ?").bind(id).first<any>()).status;
+
+    it("a persistently failing post at age 30h is attempted at most once per 60 min", async () => {
+      await trackedPost("m1", NOW - 30 * 60 * MIN, NOW - 61 * MIN);
+      const { client, calls } = failing();
+      for (let i = 0; i < 60; i++) await runTick(env, NOW + i * MIN, client);
+      expect(calls).toHaveLength(1);
+      await runTick(env, NOW + 60 * MIN, client);
+      expect(calls).toHaveLength(2);
+    });
+
+    it("a failing post inside the first hour still retries every minute", async () => {
+      await trackedPost("m1", NOW - 10 * MIN, null);
+      const { client, calls } = failing();
+      for (let i = 0; i < 5; i++) await runTick(env, NOW + i * MIN, client);
+      expect(calls).toHaveLength(5);
+    });
+
+    it("completes after 3 failed final attempts", async () => {
+      await trackedPost("m1", NOW - 3700 * MIN, NOW - 3000 * MIN);
+      for (const ago of [95, 65]) {
+        await db
+          .prepare("INSERT INTO capture_gap (media_id, expected_at, reason) VALUES ('m1', ?, 'error:other')")
+          .bind(NOW - ago * MIN)
+          .run();
+      }
+      const { client, calls } = failing();
+      await runTick(env, NOW, client);
+      expect(calls).toHaveLength(1);
+      expect(await status("m1")).toBe("complete");
+    });
+
+    it("keeps trying a final that has failed fewer than 3 times", async () => {
+      await trackedPost("m1", NOW - 3610 * MIN, NOW - 3000 * MIN);
+      const { client } = failing();
+      await runTick(env, NOW, client);
+      expect(await status("m1")).toBe("tracking");
+    });
+
+    it("completes a failing final once age exceeds 3600 + 120 min", async () => {
+      await trackedPost("m1", NOW - 3730 * MIN, NOW - 3000 * MIN);
+      const { client } = failing();
+      await runTick(env, NOW, client);
+      expect(await status("m1")).toBe("complete");
+    });
+
+    it("not_found completes immediately and records error:not_found", async () => {
+      await trackedPost("m1", NOW - 10 * MIN, null);
+      const { client } = failing("not_found");
+      await runTick(env, NOW, client);
+      expect(await status("m1")).toBe("complete");
+      const g = await db.prepare("SELECT reason FROM capture_gap WHERE media_id='m1'").all<any>();
+      expect(g.results).toEqual([{ reason: "error:not_found" }]);
+    });
+  });
 });

@@ -84,6 +84,36 @@ describe("posts", () => {
     expect(list[1].latest).toBeNull();
   });
 
+  it("lists 20 posts with one D1 query, with correct latest/capture/gap values", async () => {
+    const now = Date.now();
+    for (let i = 0; i < 20; i++) {
+      const postedAt = now - (i + 1) * 120 * MIN;
+      await addPost(`p${i}`, postedAt);
+      if (i % 2 === 0) {
+        await addSnap(`p${i}`, postedAt, 1, 10 + i);
+        await addSnap(`p${i}`, postedAt, 2, 20 + i);
+        await db.prepare("INSERT INTO capture_gap (media_id, expected_at, reason) VALUES (?, ?, 'missed_poll')").bind(`p${i}`, postedAt).run();
+      }
+    }
+    let prepares = 0;
+    const counting = new Proxy(baseEnv.DB, {
+      get(t, k) {
+        const v = Reflect.get(t, k, t);
+        if (k === "prepare") return (sql: string) => (prepares++, v.call(t, sql));
+        return typeof v === "function" ? v.bind(t) : v;
+      },
+    });
+    const res = await app.request("/api/posts", {}, { ...demoEnv, DB: counting });
+    expect(res.status).toBe(200);
+    const list = (await res.json()) as PostSummary[];
+    expect(prepares).toBe(1);
+    expect(list).toHaveLength(20);
+    expect(list[0]).toMatchObject({ id: "p0", captureCount: 2, gapCount: 1 });
+    expect(list[0]!.latest?.views).toBe(20);
+    expect(list[1]).toMatchObject({ id: "p1", captureCount: 0, gapCount: 0, latest: null });
+    expect(list[0]!.postedAt).toBeGreaterThan(list[19]!.postedAt);
+  });
+
   it("404 for unknown post", async () => {
     expect((await get("/api/posts/nope")).status).toBe(404);
   });

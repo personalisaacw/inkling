@@ -6,10 +6,12 @@ import {
   profileIntervalMinutes,
 } from '../shared/schedule';
 import {
+  errorGapCount,
   insertAccountSnapshots,
   insertMediaSnapshot,
   insertProfileSnapshot,
   lastAccountCapture,
+  lastErrorGap,
   lastMediaCapture,
   lastProfileCapture,
   markComplete,
@@ -26,6 +28,9 @@ import { getAccessToken, maybeRefreshToken } from './token';
 
 const MIN_MS = 60_000;
 const RATE_LIMIT_PCT = 75;
+const FINAL_AGE_MIN = 3600;
+const FINAL_GRACE_MIN = 120;
+const MAX_FINAL_FAILURES = 3;
 
 export interface TickReport {
   newMedia: string[];
@@ -130,12 +135,15 @@ async function tick(
     const interval = mediaIntervalMinutes(ageMin);
     if (interval === null) continue;
     const last = await lastMediaCapture(db, m.id);
-    if (interval !== 'final') {
-      if (last !== null && now - last > 2 * interval * MIN_MS) {
-        await recordGap(db, m.id, last + interval * MIN_MS, 'missed_poll');
-      }
-      if (!isDue(last, interval, now)) continue;
+    // Failed attempts count as attempts, so a failing post respects its interval instead of retrying every minute.
+    const lastError = await lastErrorGap(db, m.id);
+    // The final capture ignores earlier successes: it is one-shot, retried only after failures.
+    const lastAttempt =
+      interval === 'final' ? lastError : last === null ? lastError : lastError === null ? last : Math.max(last, lastError);
+    if (interval !== 'final' && last !== null && now - last > 2 * interval * MIN_MS) {
+      await recordGap(db, m.id, last + interval * MIN_MS, 'missed_poll');
     }
+    if (!isDue(lastAttempt, interval === 'final' ? 60 : interval, now)) continue;
     if (ageMin >= 60 && skip()) continue;
     try {
       const r = await client.mediaInsights(m.id, m.media_product_type ?? '');
@@ -145,15 +153,22 @@ async function tick(
       if (interval === 'final') await markComplete(db, m.id);
     } catch (e) {
       if (isTokenError(e)) throw e;
-      await recordGap(db, m.id, now, `error:${e instanceof IgError ? e.kind : 'other'}`);
+      const kind = e instanceof IgError ? e.kind : 'other';
+      await recordGap(db, m.id, now, `error:${kind}`);
       note(`media ${m.id}: ${errMsg(e)}`);
+      if (kind === 'not_found') {
+        await markComplete(db, m.id);
+      } else if (interval === 'final') {
+        const failures = await errorGapCount(db, m.id, m.posted_at + FINAL_AGE_MIN * MIN_MS);
+        if (failures >= MAX_FINAL_FAILURES || ageMin > FINAL_AGE_MIN + FINAL_GRACE_MIN) await markComplete(db, m.id);
+      }
     }
   }
 
   // Account/profile cadence follows the ages of posts still being tracked.
   const hotAges = (await trackingMedia(db)).map((m) => (now - m.posted_at) / MIN_MS);
 
-  if (isDue(await lastAccountCapture(db), accountIntervalMinutes(hotAges), now) && !skip()) {
+  if (isDue(await lastAccountCapture(db, accountId), accountIntervalMinutes(hotAges), now) && !skip()) {
     try {
       const since = accountAnchor(
         tracking.map((m) => ({ postedAt: m.posted_at })),
@@ -169,7 +184,7 @@ async function tick(
     }
   }
 
-  if (profile !== null || (isDue(await lastProfileCapture(db), profileIntervalMinutes(hotAges), now) && !skip())) {
+  if (profile !== null || (isDue(await lastProfileCapture(db, accountId), profileIntervalMinutes(hotAges), now) && !skip())) {
     try {
       if (profile === null) {
         const me = await client.me();
