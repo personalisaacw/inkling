@@ -17,7 +17,7 @@
       "binding": "DB",
       "database_name": "ig-dashboard",
       // SETUP: replace with the id from `wrangler d1 create ig-dashboard`
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "f64bccb2-c5ef-44bb-8ae6-e3a2f2300bae",
       "migrations_dir": "migrations"
     }
   ],
