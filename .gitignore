@@ -8,3 +8,4 @@ dist/
 spike-output/
 test-results/
 playwright-report/
+.claude/worktrees/
