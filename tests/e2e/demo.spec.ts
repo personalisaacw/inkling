@@ -28,5 +28,5 @@ test('simulate new post shows the live card', async ({ page }) => {
 test('refresh button checks for new posts', async ({ page }) => {
   await page.goto('/posts');
   await page.getByRole('button', { name: 'Refresh' }).click();
-  await expect(page.getByText(/^(Updated|Found 1 new post)/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/^(Updated|Found \d+ new posts?)/)).toBeVisible({ timeout: 30_000 });
 });

@@ -10,9 +10,9 @@ import { Sparkline } from '../components/Sparkline';
 import { postStatus } from '../charts/quality';
 import { StatusBadge } from '../components/StatusBadge';
 import { formatAbsolute, formatCompact, formatExact, formatPercent, formatRelative } from '../format';
+import { LIVE_WINDOW_MS } from '../refresh';
 import { rootRoute } from './root';
 
-const LIVE_WINDOW_MS = 60 * 60_000;
 
 function HealthStrip({ health, now }: { health: HealthResponse | undefined; now: number }) {
   if (!health) return null;

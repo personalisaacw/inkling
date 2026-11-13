@@ -1,6 +1,6 @@
 import { SessionExpiredError } from '../apiResponse';
 import { useNow, useRefresh } from '../api';
-import { formatRelative } from '../format';
+import { refreshStatusText } from '../refresh';
 import { Button } from './Button';
 
 /** Quiet secondary action: check Instagram now, then reload. Status text sits beside it. */
@@ -23,14 +23,10 @@ export function RefreshButton({ className = '' }: { className?: string }) {
       ) : (
         <span className="text-bad break-words">{refresh.error.message}</span>
       );
-  } else if (data) {
-    status = data.error ? (
-      <span className="text-bad break-words">{data.error}</span>
-    ) : data.newMedia.length > 0 ? (
-      'Found 1 new post'
-    ) : (
-      `Updated ${formatRelative(data.checkedAt, now)}`
-    );
+  } else if (data?.error) {
+    status = <span className="text-bad break-words">{data.error}</span>;
+  } else {
+    status = refreshStatusText(data, now);
   }
 
   return (
@@ -38,9 +34,11 @@ export function RefreshButton({ className = '' }: { className?: string }) {
       <Button onClick={() => refresh.mutate()} disabled={refresh.isPending} aria-busy={refresh.isPending}>
         {refresh.isPending ? 'Checking…' : 'Refresh'}
       </Button>
-      <span role="status" className="text-sm text-ink-2">
-        {refresh.isPending ? null : status}
-      </span>
+      {status ? (
+        <span role="status" className="text-sm text-ink-2">
+          {status}
+        </span>
+      ) : null}
     </div>
   );
 }
