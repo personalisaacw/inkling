@@ -1,0 +1,115 @@
+// Seeds the LOCAL demo D1 database (ig-dashboard-demo) with 8 posts and their history.
+// Run via `npm run seed:demo`. Imports only pure modules from src/shared.
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { demoAccountViews, demoFollowers, demoMediaTotals, isBreakout } from '../src/shared/demoCurves';
+
+const MIN = 60_000;
+const HOUR = 3_600_000;
+const DAY = 86_400_000;
+const RAW = "'{\"demo\":true}'";
+
+const q = (s: string | null) => (s === null ? 'NULL' : `'${s.replace(/'/g, "''")}'`);
+const n = (v: number | null) => (v === null ? 'NULL' : String(v));
+
+const now = Math.floor(Date.now() / MIN) * MIN;
+
+// Ages in hours; the newest (~30h) is still 'tracking', the rest are 'complete'.
+const BASE_PLAN = [
+  { ageH: 30, seed: 7, type: 'REELS', caption: 'Behind the scenes of this week’s shoot' },
+  { ageH: 60, seed: 9, type: 'REELS', caption: '3 things I wish I knew before starting out' },
+  { ageH: 4.5 * 24, seed: 14, type: 'FEED', caption: 'Sunday reset: slow morning, strong coffee' },
+  { ageH: 6 * 24, seed: 21, type: 'REELS', caption: 'POV: Monday morning with a deadline' },
+  { ageH: 8 * 24, seed: 5, type: 'FEED', caption: 'Quick tip that saved me hours this week' },
+  { ageH: 10 * 24, seed: 11, type: 'REELS', caption: 'Day in my life as a full-time creator' },
+  { ageH: 12 * 24, seed: 20, type: 'FEED', caption: 'New desk setup, same chaos' },
+  { ageH: 13.5 * 24, seed: 13, type: 'REELS', caption: 'Testing the viral trend so you do not have to' },
+] as const;
+const PLAN = BASE_PLAN.map((p, i) => ({ ...p, ageH: p.ageH + (i % 3) * 0.37 }));
+
+const posts = PLAN.map((p, i) => ({
+  id: `demo-seed-${i + 1}`,
+  postedAt: Math.floor((now - p.ageH * HOUR) / MIN) * MIN,
+  seed: p.seed,
+  type: p.type,
+  caption: p.caption,
+}));
+if (!posts.some((p) => isBreakout(p.seed))) throw new Error('seed set needs a breakout post');
+
+const sql: string[] = [];
+for (const t of [
+  'capture_gap',
+  'media_snapshot',
+  'account_snapshot',
+  'account_profile_snapshot',
+  'media',
+  'demo_media',
+  'account',
+]) {
+  sql.push(`DELETE FROM ${t};`);
+}
+sql.push(
+  `INSERT INTO account (id, ig_user_id, username, created_at) VALUES (1, 'demo-ig-user', 'demo_creator', ${now - 15 * DAY});`,
+);
+
+/** Capture ages (minutes) following the schedule, up to min(age, 3600). */
+function captureAges(ageMin: number): number[] {
+  const out: number[] = [];
+  const end = Math.min(ageMin, 3600);
+  for (let a = 0; a <= end; a += a < 60 ? 1 : a < 720 ? 5 : 60) out.push(a);
+  if (ageMin >= 3600 && out[out.length - 1] !== 3600) out.push(3600);
+  return out;
+}
+
+for (const p of posts) {
+  const status = (now - p.postedAt) / MIN >= 3600 ? 'complete' : 'tracking';
+  sql.push(
+    `INSERT INTO demo_media (id, posted_at, seed, media_product_type, caption) VALUES (${q(p.id)}, ${p.postedAt}, ${p.seed}, ${q(p.type)}, ${q(p.caption)});`,
+    `INSERT INTO media (id, account_id, media_type, media_product_type, caption, permalink, thumbnail_url, posted_at, detected_at, status) VALUES (${q(p.id)}, 1, ${q(p.type === 'REELS' ? 'VIDEO' : 'IMAGE')}, ${q(p.type)}, ${q(p.caption)}, ${q(`https://www.instagram.com/p/${p.id}/`)}, NULL, ${p.postedAt}, ${p.postedAt}, ${q(status)});`,
+  );
+  for (const age of captureAges((now - p.postedAt) / MIN)) {
+    const t = p.postedAt + age * MIN;
+    const d = demoMediaTotals(p.seed, age);
+    sql.push(
+      `INSERT INTO media_snapshot (media_id, captured_at, capture_minute, minutes_since_post, views, reach, likes, comments, shares, saved, total_interactions, follows, profile_visits, raw) VALUES (${q(p.id)}, ${t}, ${Math.floor(t / MIN)}, ${age}, ${n(d.views)}, ${n(d.reach)}, ${n(d.likes)}, ${n(d.comments)}, ${n(d.shares)}, ${n(d.saved)}, ${n(d.totalInteractions)}, ${n(d.follows)}, ${n(d.profileVisits)}, ${RAW});`,
+    );
+  }
+}
+
+// Account follow-type snapshots every minute around each post (window resets at the post).
+const curvePosts = posts.map((p) => ({ postedAt: p.postedAt, seed: p.seed }));
+for (const p of posts) {
+  for (let off = -60; off <= 60; off++) {
+    const t = p.postedAt + off * MIN;
+    if (t > now) break;
+    const windowSince = off < 0 ? Math.floor(p.postedAt / HOUR) * HOUR : p.postedAt;
+    const v = demoAccountViews(curvePosts, windowSince, t);
+    for (const [label, value] of [
+      ['FOLLOWER', v.follower],
+      ['NON_FOLLOWER', v.nonFollower],
+    ] as const) {
+      sql.push(
+        `INSERT OR IGNORE INTO account_snapshot (account_id, captured_at, capture_minute, window_since, window_until, metric, breakdown_value, value, raw) VALUES (1, ${t}, ${Math.floor(t / MIN)}, ${windowSince}, ${t}, 'views', ${q(label)}, ${value}, ${RAW});`,
+      );
+    }
+  }
+}
+
+// Daily profile snapshots for 14 days.
+for (let d = 14; d >= 0; d--) {
+  const t = now - d * DAY;
+  sql.push(
+    `INSERT OR IGNORE INTO account_profile_snapshot (account_id, captured_at, capture_minute, followers_count, follows_count, media_count) VALUES (1, ${t}, ${Math.floor(t / MIN)}, ${demoFollowers(t)}, 321, ${posts.length});`,
+  );
+}
+
+mkdirSync('.wrangler', { recursive: true });
+writeFileSync('.wrangler/seed-demo.sql', sql.join('\n') + '\n');
+console.log(`Wrote .wrangler/seed-demo.sql (${sql.length} statements)`);
+execFileSync(
+  'npx',
+  ['wrangler', 'd1', 'execute', 'ig-dashboard-demo', '--local', '--env', 'demo', '--file', '.wrangler/seed-demo.sql'],
+  { stdio: 'inherit' },
+);
+const breakout = posts.find((p) => isBreakout(p.seed))!;
+console.log(`Seeded ${posts.length} posts. Breakout post: ${breakout.id}`);

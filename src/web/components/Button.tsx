@@ -1,0 +1,18 @@
+import type { ButtonHTMLAttributes } from 'react';
+
+interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: 'primary' | 'secondary';
+}
+
+export function Button({ variant = 'secondary', className = '', ...rest }: Props) {
+  const style =
+    variant === 'primary'
+      ? 'bg-accent text-paper border-transparent'
+      : 'bg-transparent text-ink border-line hover:border-ink-3';
+  return (
+    <button
+      {...rest}
+      className={`min-h-11 px-4 rounded-control border text-sm font-semibold cursor-pointer disabled:opacity-60 disabled:cursor-default ${style} ${className}`}
+    />
+  );
+}

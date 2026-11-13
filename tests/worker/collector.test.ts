@@ -1,0 +1,283 @@
+import { env as baseEnv } from "cloudflare:workers";
+import { beforeEach, describe, expect, it } from "vitest";
+import { runTick } from "../../src/worker/collector";
+import { recordGap } from "../../src/worker/db";
+import type { Env } from "../../src/worker/env";
+import { IgError, type InstagramClient } from "../../src/worker/ig/client";
+import { FakeInstagramClient } from "../../src/worker/ig/fake";
+
+const MIN = 60_000;
+const NOW = 1_800_000_000_000;
+const db = baseEnv.DB;
+const env: Env = { ...(baseEnv as Env), DEMO_MODE: "true" };
+
+const count = async (sql: string, ...b: unknown[]) =>
+  (await db.prepare(sql).bind(...b).first<{ n: number }>())!.n;
+
+async function demoPost(id: string, postedAt: number) {
+  await db
+    .prepare("INSERT INTO demo_media (id, posted_at, seed, media_product_type, caption) VALUES (?, ?, 7, 'REELS', 'x')")
+    .bind(id, postedAt)
+    .run();
+}
+
+async function trackedPost(id: string, postedAt: number, lastCapture: number | null) {
+  await demoPost(id, postedAt);
+  await db
+    .prepare("INSERT OR IGNORE INTO account (id, ig_user_id, username, created_at) VALUES (1, 'demo-ig-user', 'demo_creator', 0)")
+    .run();
+  await db
+    .prepare(
+      "INSERT INTO media (id, account_id, posted_at, detected_at, status) VALUES (?, 1, ?, ?, 'tracking')",
+    )
+    .bind(id, postedAt, postedAt)
+    .run();
+  if (lastCapture !== null) {
+    await db
+      .prepare(
+        "INSERT INTO media_snapshot (media_id, captured_at, capture_minute, minutes_since_post, raw) VALUES (?, ?, ?, 0, '{}')",
+      )
+      .bind(id, lastCapture, Math.floor(lastCapture / MIN))
+      .run();
+  }
+}
+
+beforeEach(async () => {
+  for (const t of [
+    "media_snapshot",
+    "account_snapshot",
+    "account_profile_snapshot",
+    "capture_gap",
+    "media",
+    "demo_media",
+    "account",
+  ]) {
+    await db.prepare(`DELETE FROM ${t}`).run();
+  }
+});
+
+describe("runTick", () => {
+  it("detects new post", async () => {
+    await demoPost("m1", NOW - 2 * MIN);
+    const r = await runTick(env, NOW);
+    expect(r.newMedia).toEqual(["m1"]);
+    expect(r.error).toBeNull();
+    const m = await db.prepare("SELECT * FROM media WHERE id='m1'").first<any>();
+    expect(m.status).toBe("tracking");
+    expect(m.posted_at).toBe(NOW - 2 * MIN);
+    expect(m.detected_at).toBe(NOW);
+    expect(await count("SELECT COUNT(*) n FROM media_snapshot WHERE media_id='m1'")).toBe(1);
+    expect(await count("SELECT COUNT(*) n FROM account_snapshot")).toBe(2);
+    expect(await count("SELECT COUNT(*) n FROM account_profile_snapshot")).toBe(1);
+    expect((await db.prepare("SELECT last_tick_at FROM account").first<any>()).last_tick_at).toBe(NOW);
+  });
+
+  it("double tick is idempotent", async () => {
+    await demoPost("m1", NOW - 2 * MIN);
+    await runTick(env, NOW);
+    await runTick(env, NOW);
+    expect(await count("SELECT COUNT(*) n FROM media_snapshot")).toBe(1);
+    expect(await count("SELECT COUNT(*) n FROM account_snapshot")).toBe(2);
+    expect(await count("SELECT COUNT(*) n FROM account_profile_snapshot")).toBe(1);
+  });
+
+  it("respects schedule", async () => {
+    await trackedPost("m1", NOW - 90 * MIN, NOW - 3 * MIN);
+    let r = await runTick(env, NOW);
+    expect(r.mediaCaptured).toEqual([]);
+    await db.prepare("DELETE FROM media_snapshot").run();
+    await db
+      .prepare("INSERT INTO media_snapshot (media_id, captured_at, capture_minute, minutes_since_post, raw) VALUES ('m1', ?, ?, 0, '{}')")
+      .bind(NOW - 5 * MIN, Math.floor((NOW - 5 * MIN) / MIN))
+      .run();
+    r = await runTick(env, NOW);
+    expect(r.mediaCaptured).toEqual(["m1"]);
+  });
+
+  it("completes at 60h", async () => {
+    await trackedPost("old", NOW - 3601 * MIN, NOW - 10 * MIN);
+    const r = await runTick(env, NOW);
+    expect(r.mediaCaptured).toEqual(["old"]);
+    expect((await db.prepare("SELECT status FROM media WHERE id='old'").first<any>()).status).toBe("complete");
+    // no longer tracked: a later tick does not capture it again
+    const r2 = await runTick(env, NOW + 5 * MIN);
+    expect(r2.mediaCaptured).toEqual([]);
+  });
+
+  it("records gap", async () => {
+    await trackedPost("m1", NOW - 10 * MIN, NOW - 3 * MIN);
+    await runTick(env, NOW);
+    const g = await db.prepare("SELECT * FROM capture_gap").all<any>();
+    expect(g.results).toEqual([{ media_id: "m1", expected_at: NOW - 2 * MIN, reason: "missed_poll" }]);
+  });
+
+  it("token error surfaces in health", async () => {
+    await db
+      .prepare("INSERT INTO account (id, ig_user_id, username, created_at) VALUES (1, 'u', 'u', 0)")
+      .run();
+    const bad = {
+      me: async () => {
+        throw new IgError("token", "Error validating access token", 190);
+      },
+      recentMedia: async () => {
+        throw new IgError("token", "Error validating access token", 190);
+      },
+    } as unknown as InstagramClient;
+    const r = await runTick(env, NOW, bad);
+    expect(r.error).toContain("Error validating access token");
+    const a = await db.prepare("SELECT last_error, last_tick_at FROM account").first<any>();
+    expect(a.last_error).toContain("Error validating access token");
+    expect(a.last_tick_at).toBe(NOW);
+  });
+
+  it("aborts with stored error when getAccessToken fails", async () => {
+    await db
+      .prepare("INSERT INTO account (id, ig_user_id, username, created_at) VALUES (1, 'u', 'u', 0)")
+      .run();
+    const r = await runTick({ ...(baseEnv as Env), DEMO_MODE: "false", IG_ACCESS_TOKEN: undefined }, NOW);
+    expect(r.error).toContain("No Instagram access token");
+    expect((await db.prepare("SELECT last_error FROM account").first<any>()).last_error).toContain("No Instagram");
+  });
+
+  it("recentMedia failure is recorded but captures still run", async () => {
+    await trackedPost("m1", NOW - 10 * MIN, null);
+    const fake = new FakeInstagramClient(db, () => NOW);
+    const client = Object.create(fake) as InstagramClient;
+    client.recentMedia = async () => {
+      throw new IgError("other", "Unparseable media timestamp: nope");
+    };
+    const r = await runTick(env, NOW, client);
+    expect(r.error).toContain("Unparseable");
+    expect(r.mediaCaptured).toEqual(["m1"]);
+    expect(r.accountCaptured).toBe(true);
+  });
+
+  it("media failure records a gap and continues with others", async () => {
+    await trackedPost("bad", NOW - 10 * MIN, null);
+    await trackedPost("good", NOW - 11 * MIN, null);
+    const fake = new FakeInstagramClient(db, () => NOW);
+    const client = Object.create(fake) as InstagramClient;
+    client.mediaInsights = async (id, type) => {
+      if (id === "bad") throw new IgError("permission", "nope", 10);
+      return fake.mediaInsights(id, type);
+    };
+    const r = await runTick(env, NOW, client);
+    expect(r.mediaCaptured).toEqual(["good"]);
+    const g = await db.prepare("SELECT media_id, reason FROM capture_gap").all<any>();
+    expect(g.results).toEqual([{ media_id: "bad", reason: "error:permission" }]);
+  });
+
+  it("rate limit guard", async () => {
+    await trackedPost("hot", NOW - 10 * MIN, NOW - 2 * MIN);
+    await trackedPost("warm", NOW - 120 * MIN, NOW - 10 * MIN);
+    const fake = new FakeInstagramClient(db, () => NOW);
+    const client = Object.create(fake) as InstagramClient;
+    client.recentMedia = async (n) => ({ ...(await fake.recentMedia(n)), usagePct: 80 });
+    const r = await runTick(env, NOW, client);
+    expect(r.mediaCaptured).toEqual(["hot"]);
+    expect(r.skippedForRateLimit).toBeGreaterThan(0);
+    expect(r.accountCaptured).toBe(false);
+  });
+
+  describe("failing posts", () => {
+    function failing(kind: "other" | "not_found" = "other") {
+      const fake = new FakeInstagramClient(db, () => NOW);
+      const client = Object.create(fake) as InstagramClient;
+      const calls: string[] = [];
+      client.mediaInsights = async (id) => {
+        calls.push(id);
+        throw new IgError(kind, "boom", kind === "not_found" ? 100 : 1);
+      };
+      return { client, calls };
+    }
+    const status = async (id: string) =>
+      (await db.prepare("SELECT status FROM media WHERE id = ?").bind(id).first<any>()).status;
+
+    it("a persistently failing post at age 30h is attempted at most once per 60 min", async () => {
+      await trackedPost("m1", NOW - 30 * 60 * MIN, NOW - 61 * MIN);
+      const { client, calls } = failing();
+      for (let i = 0; i < 60; i++) await runTick(env, NOW + i * MIN, client);
+      expect(calls).toHaveLength(1);
+      await runTick(env, NOW + 60 * MIN, client);
+      expect(calls).toHaveLength(2);
+    });
+
+    it("a failing post inside the first hour still retries every minute", async () => {
+      await trackedPost("m1", NOW - 10 * MIN, null);
+      const { client, calls } = failing();
+      for (let i = 0; i < 5; i++) await runTick(env, NOW + i * MIN, client);
+      expect(calls).toHaveLength(5);
+    });
+
+    it("completes after 3 failed final attempts", async () => {
+      await trackedPost("m1", NOW - 3700 * MIN, NOW - 3000 * MIN);
+      for (const ago of [95, 65]) {
+        await db
+          .prepare("INSERT INTO capture_gap (media_id, expected_at, reason) VALUES ('m1', ?, 'error:other')")
+          .bind(NOW - ago * MIN)
+          .run();
+      }
+      const { client, calls } = failing();
+      await runTick(env, NOW, client);
+      expect(calls).toHaveLength(1);
+      expect(await status("m1")).toBe("complete");
+    });
+
+    it("keeps trying a final that has failed fewer than 3 times", async () => {
+      await trackedPost("m1", NOW - 3610 * MIN, NOW - 3000 * MIN);
+      const { client } = failing();
+      await runTick(env, NOW, client);
+      expect(await status("m1")).toBe("tracking");
+    });
+
+    it("completes a failing final once age exceeds 3600 + 120 min", async () => {
+      await trackedPost("m1", NOW - 3730 * MIN, NOW - 3000 * MIN);
+      const { client } = failing();
+      await runTick(env, NOW, client);
+      expect(await status("m1")).toBe("complete");
+    });
+
+    it("not_found completes immediately and records error:not_found", async () => {
+      await trackedPost("m1", NOW - 10 * MIN, null);
+      const { client } = failing("not_found");
+      await runTick(env, NOW, client);
+      expect(await status("m1")).toBe("complete");
+      const g = await db.prepare("SELECT reason FROM capture_gap WHERE media_id='m1'").all<any>();
+      expect(g.results).toEqual([{ reason: "error:not_found" }]);
+    });
+  });
+
+  it("a token-refresh failure never aborts the tick", async () => {
+    await trackedPost("m1", NOW - 10 * MIN, null);
+    await db.prepare("UPDATE account SET token_expires_at = ? WHERE id = 1").bind(NOW + 1000).run();
+    const fake = new FakeInstagramClient(db, () => NOW);
+    const client = Object.create(fake) as InstagramClient;
+    client.refreshToken = async () => {
+      throw new IgError("token", "refresh rejected", 190);
+    };
+    const realEnv: Env = { ...(baseEnv as Env), DEMO_MODE: "false", TOKEN_ENC_KEY: btoa("k".repeat(32)) };
+    const r = await runTick(realEnv, NOW, client);
+    expect(r.error).toContain("refresh rejected");
+    expect(r.mediaCaptured).toEqual(["m1"]);
+    expect(r.accountCaptured).toBe(true);
+  });
+
+  it("scrubs access_token from stored last_error and gap reasons", async () => {
+    await trackedPost("m1", NOW - 10 * MIN, null);
+    const fake = new FakeInstagramClient(db, () => NOW);
+    const client = Object.create(fake) as InstagramClient;
+    client.mediaInsights = async () => {
+      throw new Error("fetch failed https://graph.instagram.com/v26.0/m1/insights?metric=views&access_token=SECRETTOK");
+    };
+    client.recentMedia = async () => {
+      throw new Error("boom access_token=SECRETTOK");
+    };
+    await runTick(env, NOW, client);
+    const a = await db.prepare("SELECT last_error FROM account").first<any>();
+    expect(a.last_error).not.toContain("SECRETTOK");
+    expect(a.last_error).toContain("access_token=[redacted]");
+    await recordGap(db, "m1", NOW, "error:x access_token=SECRETTOK&y");
+    const g = await db.prepare("SELECT reason FROM capture_gap").all<any>();
+    expect(JSON.stringify(g.results)).not.toContain("SECRETTOK");
+  });
+});

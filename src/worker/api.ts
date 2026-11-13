@@ -1,0 +1,240 @@
+import { Hono } from 'hono';
+import type {
+  AccountOverview,
+  HealthResponse,
+  PostDetail,
+  PostSummary,
+} from '../shared/api-types';
+import { bucketSeries, computeBaseline, minuteSeries, traction } from '../shared/metrics';
+import type { AccountPoint, MediaPoint } from '../shared/types';
+import { accessAuth, type AccessAuthOptions } from './auth';
+import { runTick } from './collector';
+import {
+  MEDIA_BY_ID_SQL,
+  OVERVIEW_FOLLOWERS_SQL,
+  OVERVIEW_NEWEST_PROFILE_SQL,
+  OVERVIEW_RECENT_VIEWS_SQL,
+  POSTS_SQL,
+  POST_ACCOUNT_SQL,
+  POST_GAPS_SQL,
+  POST_NEXT_SQL,
+  POST_SNAPSHOTS_SQL,
+} from './db';
+import type { Env } from './env';
+
+const MIN_MS = 60_000;
+const DAY_MS = 86_400_000;
+
+const CAPTIONS = [
+  'Behind the scenes of this week’s shoot',
+  '3 things I wish I knew before starting out',
+  'POV: Monday morning with a deadline',
+  'Quick tip that saved me hours this week',
+  'Day in my life as a full-time creator',
+  'Testing the viral trend so you do not have to',
+];
+
+interface SnapRow {
+  captured_at: number;
+  views: number | null;
+  reach: number | null;
+  likes: number | null;
+  comments: number | null;
+  shares: number | null;
+  saved: number | null;
+  total_interactions: number | null;
+  follows: number | null;
+  profile_visits: number | null;
+}
+
+function toPoint(r: SnapRow): MediaPoint {
+  return {
+    t: r.captured_at,
+    views: r.views,
+    reach: r.reach,
+    likes: r.likes,
+    comments: r.comments,
+    shares: r.shares,
+    saved: r.saved,
+    totalInteractions: r.total_interactions,
+    follows: r.follows,
+    profileVisits: r.profile_visits,
+  };
+}
+
+interface MediaSummaryRow {
+  id: string;
+  caption: string | null;
+  permalink: string | null;
+  thumbnail_url: string | null;
+  media_product_type: string | null;
+  posted_at: number;
+  status: string;
+}
+
+type PostListRow = MediaSummaryRow & Partial<SnapRow> & { capture_count: number; gap_count: number };
+
+function summary(m: MediaSummaryRow, latest: SnapRow | null, captureCount: number, gapCount: number): PostSummary {
+  return {
+    id: m.id,
+    caption: m.caption,
+    permalink: m.permalink,
+    thumbnailUrl: m.thumbnail_url,
+    mediaProductType: m.media_product_type,
+    postedAt: m.posted_at,
+    status: m.status,
+    latest: latest ? toPoint(latest) : null,
+    captureCount,
+    gapCount,
+  };
+}
+
+export function createApp(authOpts: AccessAuthOptions = {}) {
+  const app = new Hono<{ Bindings: Env }>();
+  app.use('/api/*', accessAuth(authOpts));
+
+  app.get('/api/health', async (c) => {
+    const demo = c.env.DEMO_MODE === 'true';
+    const row = await c.env.DB.prepare(
+      'SELECT last_tick_at, last_error, token_expires_at FROM account ORDER BY id LIMIT 1',
+    ).first<{ last_tick_at: number | null; last_error: string | null; token_expires_at: number | null }>();
+    const lastTickAt = row?.last_tick_at ?? null;
+    const fresh = lastTickAt !== null && Date.now() - lastTickAt <= 5 * MIN_MS;
+    const body: HealthResponse = {
+      ok: (row?.last_error ?? null) === null && (demo || fresh),
+      demo,
+      lastTickAt,
+      lastError: row?.last_error ?? null,
+      tokenExpiresAt: row?.token_expires_at ?? null,
+    };
+    return c.json(body);
+  });
+
+  app.get('/api/posts', async (c) => {
+    const { results } = await c.env.DB.prepare(POSTS_SQL).all<PostListRow>();
+    const out: PostSummary[] = results.map((r) =>
+      summary(r, r.captured_at == null ? null : (r as SnapRow), r.capture_count, r.gap_count),
+    );
+    return c.json(out);
+  });
+
+  app.get('/api/posts/:id', async (c) => {
+    const db = c.env.DB;
+    const m = await db
+      .prepare(MEDIA_BY_ID_SQL)
+      .bind(c.req.param('id'))
+      .first<MediaSummaryRow & { account_id: number }>();
+    if (!m) return c.json({ error: 'not_found' }, 404);
+
+    const { results: snaps } = await db
+      .prepare(POST_SNAPSHOTS_SQL)
+      .bind(m.id)
+      .all<SnapRow>();
+    const media = snaps.map(toPoint);
+    const latest = snaps.length ? snaps[snaps.length - 1] : null;
+
+    const { results: acct } = await db
+      .prepare(POST_ACCOUNT_SQL)
+      .bind(
+        m.account_id,
+        Math.floor((m.posted_at - 60 * MIN_MS) / MIN_MS),
+        Math.floor((m.posted_at + 60 * MIN_MS) / MIN_MS),
+      )
+      .all<{ captured_at: number; window_since: number; follower: number | null; non_follower: number | null }>();
+    const account: AccountPoint[] = acct.map((r) => ({
+      t: r.captured_at,
+      windowSince: r.window_since,
+      follower: r.follower,
+      nonFollower: r.non_follower,
+    }));
+
+    const next = await db
+      .prepare(POST_NEXT_SQL)
+      .bind(m.account_id, m.posted_at)
+      .first<{ posted_at: number }>();
+    const nextPostAt = next?.posted_at ?? null;
+
+    const { results: gaps } = await db
+      .prepare(POST_GAPS_SQL)
+      .bind(m.id)
+      .all<{ expected_at: number; reason: string }>();
+
+    const baseline = computeBaseline(account, m.posted_at);
+    const minute = minuteSeries(m.posted_at, media, account, baseline, nextPostAt);
+    const ageMin = (Date.now() - m.posted_at) / MIN_MS;
+    const started = (b: { start: number }) => b.start < ageMin;
+    const fiveMin = media.length ? bucketSeries(m.posted_at, media, 60, 720, 5).filter(started) : [];
+    const hourly = media.length ? bucketSeries(m.posted_at, media, 720, 3600, 60).filter(started) : [];
+
+    const body: PostDetail = {
+      post: summary(m, latest, snaps.length, gaps.length),
+      minute,
+      fiveMin,
+      hourly,
+      traction: traction(minute, latest ? toPoint(latest) : null),
+      gaps: gaps.map((g) => ({ expectedAt: g.expected_at, reason: g.reason })),
+    };
+    return c.json(body);
+  });
+
+  app.get('/api/account/overview', async (c) => {
+    const db = c.env.DB;
+    const acct = await db
+      .prepare('SELECT id, username FROM account ORDER BY id LIMIT 1')
+      .first<{ id: number; username: string | null }>();
+    if (!acct) {
+      const empty: AccountOverview = {
+        username: null,
+        followers: [],
+        latestFollowers: null,
+        mediaCount: null,
+        recentViews: null,
+      };
+      return c.json(empty);
+    }
+    const { results: prof } = await db
+      .prepare(OVERVIEW_FOLLOWERS_SQL)
+      .bind(acct.id, Math.floor((Date.now() - 30 * DAY_MS) / MIN_MS))
+      .all<{ captured_at: number; followers_count: number }>();
+    const newest = await db
+      .prepare(OVERVIEW_NEWEST_PROFILE_SQL)
+      .bind(acct.id)
+      .first<{ followers_count: number | null; media_count: number | null }>();
+    const recent = await db
+      .prepare(OVERVIEW_RECENT_VIEWS_SQL)
+      .bind(acct.id, acct.id)
+      .first<{ window_since: number; follower: number | null; non_follower: number | null }>();
+    const body: AccountOverview = {
+      username: acct.username,
+      followers: prof.map((p) => ({ t: p.captured_at, count: p.followers_count })),
+      latestFollowers: newest?.followers_count ?? null,
+      mediaCount: newest?.media_count ?? null,
+      recentViews: recent
+        ? { follower: recent.follower, nonFollower: recent.non_follower, windowSince: recent.window_since }
+        : null,
+    };
+    return c.json(body);
+  });
+
+  app.post('/api/demo/simulate-post', async (c) => {
+    if (c.env.DEMO_MODE !== 'true') return c.json({ error: 'not_found' }, 404);
+    const now = Date.now();
+    const id = `demo-${now}`;
+    const seed = Math.floor(Math.random() * 1_000_000);
+    const type = Math.random() < 0.5 ? 'REELS' : 'FEED';
+    const caption = CAPTIONS[Math.floor(Math.random() * CAPTIONS.length)];
+    await c.env.DB.prepare(
+      'INSERT INTO demo_media (id, posted_at, seed, media_product_type, caption) VALUES (?, ?, ?, ?, ?)',
+    )
+      .bind(id, now, seed, type, caption)
+      .run();
+    return c.json({ id });
+  });
+
+  app.post('/api/demo/tick', async (c) => {
+    if (c.env.DEMO_MODE !== 'true') return c.json({ error: 'not_found' }, 404);
+    return c.json(await runTick(c.env, Date.now()));
+  });
+
+  return app;
+}
