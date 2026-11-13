@@ -28,10 +28,20 @@ export default defineConfig({
       },
       workbox: {
         // App shell only. Never serve or cache the API or the demo/scheduled hooks.
-        globPatterns: ["**/*.{js,css,html,svg,png,webmanifest}"],
-        navigateFallback: "/index.html",
-        navigateFallbackDenylist: [/^\/api\//, /^\/__scheduled/],
-        runtimeCaching: [],
+        // No navigateFallback: a precached index.html would be served even after the Access session
+        // expired, hiding the login redirect. Navigations go to the network first (3s), and the cached
+        // shell is only the offline fallback.
+        // html is not precached: workbox would answer "/" from the precache and skip the network.
+        globPatterns: ["**/*.{js,css,svg,png,webmanifest}"],
+        navigateFallback: null,
+        runtimeCaching: [
+          {
+            urlPattern: ({ request, url }) =>
+              (request as unknown as { mode: string }).mode === "navigate" && !url.pathname.startsWith("/api/") && !url.pathname.startsWith("/__scheduled"),
+            handler: "NetworkFirst",
+            options: { cacheName: "pages", networkTimeoutSeconds: 3 },
+          },
+        ],
       },
     }),
   ],

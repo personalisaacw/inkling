@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { SessionExpiredError, classifyFailure, classifyResponse } from './apiResponse';
 import type { AccountOverview, HealthResponse, PostDetail, PostSummary } from '../shared/api-types';
 
 export class ApiError extends Error {
@@ -14,11 +15,15 @@ export class ApiError extends Error {
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(path, init);
-  } catch {
-    throw new ApiError('Could not reach the server.', null);
+    // 'manual': an expired Access session redirects to a login page we can't render; surface it instead.
+    res = await fetch(path, { redirect: 'manual', ...init });
+  } catch (err) {
+    if (classifyFailure(err) === 'unreachable') throw new ApiError('Could not reach the server.', null);
+    throw err;
   }
-  if (!res.ok) {
+  const kind = classifyResponse(res);
+  if (kind === 'session_expired') throw new SessionExpiredError();
+  if (kind === 'http_error') {
     let detail = '';
     try {
       detail = ((await res.json()) as { error?: string }).error ?? '';
@@ -47,7 +52,8 @@ export function usePost(id: string | undefined) {
     enabled: id !== undefined,
     refetchInterval: REFRESH,
     // A missing post will not appear by asking again.
-    retry: (count, err) => !(err instanceof ApiError && err.status === 404) && count < 1,
+    retry: (count, err) =>
+      !(err instanceof SessionExpiredError) && !(err instanceof ApiError && err.status === 404) && count < 1,
   });
 }
 

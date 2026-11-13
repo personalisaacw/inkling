@@ -1,3 +1,4 @@
+import { SessionExpiredError } from '../apiResponse';
 import { Button } from './Button';
 import { EmptyState } from './EmptyState';
 
@@ -8,6 +9,21 @@ interface Props {
 }
 
 export function QueryError({ error, onRetry, retrying }: Props) {
+  if (error instanceof SessionExpiredError) {
+    return (
+      <EmptyState
+        tone="error"
+        title="Your sign-in expired"
+        action={
+          <Button variant="primary" onClick={() => location.reload()}>
+            Sign in again
+          </Button>
+        }
+      >
+        Sign in again to keep seeing your latest numbers.
+      </EmptyState>
+    );
+  }
   return (
     <EmptyState
       tone="error"
