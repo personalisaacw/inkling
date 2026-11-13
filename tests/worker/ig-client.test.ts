@@ -160,7 +160,7 @@ describe("RealInstagramClient", () => {
   });
 
   const REEL_METRICS = "views,reach,likes,comments,shares,saved,total_interactions";
-  const metricsOf = (u: string) => new URL(u).searchParams.get("metric");
+  const metricsOf = (u: string) => new URL(u).searchParams.get("metric") ?? "";
   const e100 = (message: string, extra: object = {}) => ({ error: { message, type: "OAuthException", code: 100, ...extra } });
 
   it("REELS requests exactly the 7 reel metrics", async () => {
