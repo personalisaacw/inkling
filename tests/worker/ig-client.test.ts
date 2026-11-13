@@ -158,4 +158,69 @@ describe("RealInstagramClient", () => {
     expect(r.accessToken).toBe("NEW");
     expect(r.expiresAt).toBeGreaterThanOrEqual(before + 5184000_000);
   });
+
+  const REEL_METRICS = "views,reach,likes,comments,shares,saved,total_interactions";
+  const metricsOf = (u: string) => new URL(u).searchParams.get("metric");
+  const e100 = (message: string, extra: object = {}) => ({ error: { message, type: "OAuthException", code: 100, ...extra } });
+
+  it("REELS requests exactly the 7 reel metrics", async () => {
+    const { fn, urls } = mockFetch([{ body: insightsFull }]);
+    await new RealInstagramClient("T", fn).mediaInsights("m1", "REELS");
+    expect(metricsOf(urls[0]!)).toBe(REEL_METRICS);
+  });
+
+  it("STORY requests the 6 story metrics; FEED and unknown request all 9", async () => {
+    const story = mockFetch([{ body: insightsFull }]);
+    await new RealInstagramClient("T", story.fn).mediaInsights("m1", "STORY");
+    expect(metricsOf(story.urls[0]!)).toBe("views,reach,shares,total_interactions,follows,profile_visits");
+    for (const t of ["FEED", ""]) {
+      const f = mockFetch([{ body: insightsFull }]);
+      await new RealInstagramClient("T", f.fn).mediaInsights("m1", t);
+      expect(metricsOf(f.urls[0]!).split(",")).toHaveLength(9);
+    }
+  });
+
+  it("recovers from a two-step #100 sequence", async () => {
+    const { fn, urls } = mockFetch([
+      { body: e100("(#100) The following metrics are not supported for this media: profile_visits"), status: 400 },
+      { body: e100("(#100) The following metrics are not supported for this media: follows"), status: 400 },
+      { body: insightsFull },
+    ]);
+    const r = await new RealInstagramClient("T", fn).mediaInsights("m1", "FEED");
+    expect(urls).toHaveLength(3);
+    expect(metricsOf(urls[2]!)).not.toMatch(/profile_visits|follows/);
+    expect(r.data.shares).toBe(7);
+  });
+
+  it("gives up after 3 removals with unsupported_metric", async () => {
+    const mk = (m: string) => ({ body: e100(`(#100) metric not supported: ${m}`), status: 400 });
+    const { fn, urls } = mockFetch([mk("follows"), mk("profile_visits"), mk("saved"), mk("shares")]);
+    await expect(new RealInstagramClient("T", fn).mediaInsights("m1", "FEED")).rejects.toMatchObject({ kind: "unsupported_metric" });
+    expect(urls).toHaveLength(4);
+  });
+
+  it("ignores metric names listed after 'must be one of'", async () => {
+    const { fn, urls } = mockFetch([
+      { body: e100("(#100) metric[0] must be one of the following values: views, reach, likes, comments, shares, saved, total_interactions"), status: 400 },
+    ]);
+    await expect(new RealInstagramClient("T", fn).mediaInsights("m1", "REELS")).rejects.toMatchObject({ kind: "unsupported_metric" });
+    expect(urls).toHaveLength(1);
+  });
+
+  it("matches the metric before a 'must be one of' list", async () => {
+    const { fn, urls } = mockFetch([
+      { body: e100("(#100) follows metric must be one of the following values: views, reach"), status: 400 },
+      { body: insightsFull },
+    ]);
+    await new RealInstagramClient("T", fn).mediaInsights("m1", "FEED");
+    expect(metricsOf(urls[1]!)).toBe("views,reach,likes,comments,shares,saved,total_interactions,profile_visits");
+  });
+
+  it("code 100 off the insights endpoints is 'other'; subcode 33 is not_found anywhere", async () => {
+    const c1 = new RealInstagramClient("T", mockFetch([{ body: e100("bad field"), status: 400 }]).fn);
+    await expect(c1.me()).rejects.toMatchObject({ kind: "other", code: 100 });
+    const nf = e100("Unsupported get request. Object does not exist", { error_subcode: 33 });
+    await expect(new RealInstagramClient("T", mockFetch([{ body: nf, status: 400 }]).fn).me()).rejects.toMatchObject({ kind: "not_found" });
+    await expect(new RealInstagramClient("T", mockFetch([{ body: nf, status: 400 }]).fn).mediaInsights("m1", "FEED")).rejects.toMatchObject({ kind: "not_found" });
+  });
 });

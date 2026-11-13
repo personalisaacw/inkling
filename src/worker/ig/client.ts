@@ -18,7 +18,7 @@ export interface IgResult<T> {
   usagePct: number;
 }
 
-export type IgErrorKind = 'token' | 'permission' | 'rate_limit' | 'unsupported_metric' | 'other';
+export type IgErrorKind = 'token' | 'permission' | 'rate_limit' | 'unsupported_metric' | 'not_found' | 'other';
 
 export class IgError extends Error {
   kind: IgErrorKind;
@@ -64,6 +64,30 @@ const MEDIA_METRICS = [
   'follows',
   'profile_visits',
 ] as const;
+
+const REEL_METRICS: readonly string[] = [
+  'views',
+  'reach',
+  'likes',
+  'comments',
+  'shares',
+  'saved',
+  'total_interactions',
+];
+const STORY_METRICS: readonly string[] = ['views', 'reach', 'shares', 'total_interactions', 'follows', 'profile_visits'];
+const MAX_METRIC_REMOVALS = 3;
+
+function metricsFor(productType: string): string[] {
+  if (productType === 'REELS') return [...REEL_METRICS];
+  if (productType === 'STORY') return [...STORY_METRICS];
+  return [...MEDIA_METRICS];
+}
+
+/** First requested metric named in the error text before any "one of" list, longest names first. */
+function findRejectedMetric(message: string, metrics: string[]): string | undefined {
+  const head = message.split(/\b(?:must be )?one of\b/i)[0] ?? message;
+  return [...metrics].sort((a, b) => b.length - a.length).find((m) => head.includes(m));
+}
 
 const METRIC_KEY: Record<string, keyof IgMediaInsights> = {
   views: 'views',
@@ -137,7 +161,7 @@ export class RealInstagramClient implements InstagramClient {
     params: Record<string, string>,
   ): Promise<{ body: any; usagePct: number }> {
     const qs = new URLSearchParams({ ...params, access_token: this.token });
-    return this.parse(await this.request(`${GRAPH_BASE}${path}?${qs.toString()}`));
+    return this.parse(await this.request(`${GRAPH_BASE}${path}?${qs.toString()}`), path.endsWith('/insights'));
   }
 
   private async request(url: string): Promise<Response> {
@@ -148,7 +172,7 @@ export class RealInstagramClient implements InstagramClient {
     }
   }
 
-  private async parse(res: Response): Promise<{ body: any; usagePct: number }> {
+  private async parse(res: Response, insights = false): Promise<{ body: any; usagePct: number }> {
     const text = await res.text();
     let body: any = null;
     try {
@@ -160,7 +184,8 @@ export class RealInstagramClient implements InstagramClient {
       const e = body?.error;
       const code: number | undefined = typeof e?.code === 'number' ? e.code : undefined;
       const message = String(e?.message ?? `HTTP ${res.status}`);
-      if (code === 100) throw new IgError('unsupported_metric', message, code);
+      if (code === 100 && e?.error_subcode === 33) throw new IgError('not_found', message, code);
+      if (code === 100) throw new IgError(insights ? 'unsupported_metric' : 'other', message, code);
       throw new IgError(kindForCode(code), message, code);
     }
     if (body === null || typeof body !== 'object' || Array.isArray(body)) {
@@ -203,18 +228,18 @@ export class RealInstagramClient implements InstagramClient {
     return { data, raw: body, usagePct };
   }
 
-  async mediaInsights(mediaId: string, _productType: string): Promise<IgResult<IgMediaInsights>> {
-    let metrics: string[] = [...MEDIA_METRICS];
-    let result: { body: any; usagePct: number };
-    try {
-      result = await this.get(`/${mediaId}/insights`, { metric: metrics.join(',') });
-    } catch (err) {
-      if (!(err instanceof IgError) || err.kind !== 'unsupported_metric') throw err;
-      // Metrics are matched longest-first so e.g. "saved" can't shadow a longer name.
-      const bad = [...metrics].sort((a, b) => b.length - a.length).find((m) => err.message.includes(m));
-      if (!bad) throw err;
-      metrics = metrics.filter((m) => m !== bad);
-      result = await this.get(`/${mediaId}/insights`, { metric: metrics.join(',') });
+  async mediaInsights(mediaId: string, productType: string): Promise<IgResult<IgMediaInsights>> {
+    let metrics = metricsFor(productType);
+    let result: { body: any; usagePct: number } | null = null;
+    for (let removed = 0; result === null; removed++) {
+      try {
+        result = await this.get(`/${mediaId}/insights`, { metric: metrics.join(',') });
+      } catch (err) {
+        if (!(err instanceof IgError) || err.kind !== 'unsupported_metric' || removed >= MAX_METRIC_REMOVALS) throw err;
+        const bad = findRejectedMetric(err.message, metrics);
+        if (!bad) throw err;
+        metrics = metrics.filter((m) => m !== bad);
+      }
     }
     const out: IgMediaInsights = {
       views: null,

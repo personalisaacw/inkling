@@ -52,20 +52,20 @@ async function rawSplit(
   }
 }
 
-async function resolvePost(): Promise<{ id: string; postedAt: number }> {
+async function resolvePost(): Promise<{ id: string; postedAt: number; productType: string }> {
   const recent = await client.recentMedia(25);
   if (args.media === null) {
     if (recent.data.length === 0) throw new Error('No media found on this account. Publish a test post first.');
     const newest = recent.data.reduce((a, b) => (b.timestamp > a.timestamp ? b : a));
-    return { id: newest.id, postedAt: newest.timestamp };
+    return { id: newest.id, postedAt: newest.timestamp, productType: newest.mediaProductType };
   }
   const found = recent.data.find((m) => m.id === args.media);
-  if (found) return { id: found.id, postedAt: found.timestamp };
-  const res = await fetch(`${GRAPH_BASE}/${args.media}?fields=timestamp&access_token=${encodeURIComponent(token)}`);
+  if (found) return { id: found.id, postedAt: found.timestamp, productType: found.mediaProductType };
+  const res = await fetch(`${GRAPH_BASE}/${args.media}?fields=timestamp,media_product_type&access_token=${encodeURIComponent(token)}`);
   const body: any = await res.json().catch(() => null);
   const t = typeof body?.timestamp === 'string' ? Date.parse(body.timestamp) : NaN;
   if (!Number.isFinite(t)) throw new Error(`Could not read the timestamp of media ${args.media}: ${body?.error?.message ?? `HTTP ${res.status}`}`);
-  return { id: args.media, postedAt: t };
+  return { id: args.media, postedAt: t, productType: String(body?.media_product_type ?? '') };
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -85,34 +85,44 @@ async function main() {
 
   while (true) {
     const t = Date.now();
+    // Account split and media insights are separate calls: a media failure must not hide the split.
+    let ft: Awaited<ReturnType<typeof rawSplit>> | null = null;
+    let fr: Awaited<ReturnType<typeof rawSplit>> | null = null;
     try {
-      const media = await client.mediaInsights(post.id, '');
-      const ft = await rawSplit('follow_type', post.postedAt, t);
-      const fr = await rawSplit('follower_type', post.postedAt, t);
+      ft = await rawSplit('follow_type', post.postedAt, t);
+      fr = await rawSplit('follower_type', post.postedAt, t);
       for (const [name, r] of [['follow_type', ft], ['follower_type', fr]] as const) {
         if (r.ok) breakdownOk[name]++;
         breakdownNote[name] = r.note;
       }
+    } catch (e) {
+      console.error(`[${new Date(t).toISOString()}] account split failed: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    const splitText = (r: typeof ft) => (r === null ? 'n/a' : r.ok ? `${r.follower ?? '-'}/${r.nonFollower ?? '-'}` : `n/a (${r.note})`);
+    try {
+      const media = await client.mediaInsights(post.id, post.productType);
       const sample: SpikeSample = {
         t,
         minutesSincePost: Math.round((t - post.postedAt) / 60_000),
         media: media.data,
-        follower: ft.follower,
-        nonFollower: ft.nonFollower,
-        followerTypeFollower: fr.follower,
-        followerTypeNonFollower: fr.nonFollower,
+        follower: ft?.follower ?? null,
+        nonFollower: ft?.nonFollower ?? null,
+        followerTypeFollower: fr?.follower ?? null,
+        followerTypeNonFollower: fr?.nonFollower ?? null,
         usagePct: media.usagePct,
       };
       samples.push(sample);
       appendFileSync(file, csvRow(sample) + '\n');
       console.log(
         `[${new Date(t).toISOString()}] +${sample.minutesSincePost}min views=${media.data.views ?? '-'} reach=${media.data.reach ?? '-'} ` +
-          `follow_type=${ft.ok ? `${ft.follower ?? '-'}/${ft.nonFollower ?? '-'}` : `n/a (${ft.note})`} ` +
-          `follower_type=${fr.ok ? `${fr.follower ?? '-'}/${fr.nonFollower ?? '-'}` : `n/a (${fr.note})`} usage=${media.usagePct}%`,
+          `follow_type=${splitText(ft)} follower_type=${splitText(fr)} usage=${media.usagePct}%`,
       );
     } catch (e) {
       errors++;
-      console.error(`[${new Date(t).toISOString()}] sample failed: ${e instanceof Error ? e.message : String(e)}`);
+      console.error(
+        `[${new Date(t).toISOString()}] media insights failed: ${e instanceof Error ? e.message : String(e)}; ` +
+          `account split follow_type=${splitText(ft)} follower_type=${splitText(fr)}`,
+      );
     }
     if (Date.now() + args.intervalSec * 1000 > endAt) break;
     await sleep(args.intervalSec * 1000);
