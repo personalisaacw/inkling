@@ -53,9 +53,9 @@ describe('minuteSeries', () => {
     expect(r.estNonFollower).toBeCloseTo(35);
     expect(r.quality).toBe('baseline_missing');
   });
-  it('windowSince change breaks delta', () => {
+  it("windowSince change not at the post breaks delta", () => {
     const media = [mp(P + 30_000, 50)];
-    const acct = [ap(P - MIN, 100, 100, P - 1), ap(P + 20_000, 130, 170, P)];
+    const acct = [ap(P - MIN, 100, 100, P - 1), ap(P + 20_000, 130, 170, P - 1 + 2 * MIN)];
     const r = minuteSeries(P, media, acct, base, null)[0];
     expect(r.estFollower).toBeNull();
     expect(r.quality).toBe('no_account_data');
@@ -83,6 +83,20 @@ describe('minuteSeries', () => {
     const rows = minuteSeries(P, media, [], base, P + 20 * MIN);
     expect(rows[19].quality).not.toBe('overlap');
     for (let i = 20; i < 60; i++) expect(rows[i].quality).toBe('overlap');
+  });
+  it('first anchored minute uses window restart', () => {
+    const media = [mp(P + 30_000, 50)];
+    const hourFloor = P - 17 * MIN;
+    const acct = [ap(P - MIN + 10_000, 900, 900, hourFloor), ap(P + 30_000, 30, 70, P)];
+    const r = minuteSeries(P, media, acct, base, null)[0];
+    expect(r.quality).not.toBe('no_account_data');
+    expect(r.estFollower).not.toBeNull();
+    expect(r.estNonFollower).not.toBeNull();
+  });
+  it('mismatched windows without a restart at the post stay no_account_data', () => {
+    const media = [mp(P + 30_000, 50)];
+    const acct = [ap(P - MIN + 10_000, 900, 900, P - 17 * MIN), ap(P + 30_000, 30, 70, P - 5 * MIN)];
+    expect(minuteSeries(P, media, acct, base, null)[0].quality).toBe('no_account_data');
   });
 });
 

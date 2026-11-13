@@ -103,13 +103,16 @@ function accountDelta(
     else break;
   }
   if (!last || last.follower === null || last.nonFollower === null) return null;
+  // The window restarts at the post: prior cumulative is 0.
+  if (last.windowSince === postedAt && (!prior || prior.windowSince !== postedAt)) {
+    return { f: last.follower, nf: last.nonFollower };
+  }
   if (prior) {
     if (prior.windowSince !== last.windowSince || prior.follower === null || prior.nonFollower === null) {
       return null;
     }
     return { f: last.follower - prior.follower, nf: last.nonFollower - prior.nonFollower };
   }
-  if (last.windowSince === postedAt) return { f: last.follower, nf: last.nonFollower };
   return null;
 }
 
