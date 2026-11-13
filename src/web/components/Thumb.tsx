@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 interface Props {
   url: string | null;
   type: string | null;
@@ -7,9 +9,10 @@ interface Props {
 const TYPE_LABEL: Record<string, string> = { REELS: 'Reel', FEED: 'Post', STORY: 'Story' };
 
 export function Thumb({ url, type, size = 48 }: Props) {
+  const [failed, setFailed] = useState(false);
   const style = { width: size, height: size };
-  if (url) {
-    return <img src={url} alt="" loading="lazy" style={style} className="rounded-control object-cover bg-line shrink-0" />;
+  if (url && !failed) {
+    return <img src={url} alt="" onError={() => setFailed(true)} loading="lazy" style={style} className="rounded-control object-cover bg-line shrink-0" />;
   }
   return (
     <div

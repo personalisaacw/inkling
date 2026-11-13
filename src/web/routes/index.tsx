@@ -115,7 +115,7 @@ function AccountPanel({ data, now }: { data: AccountOverview; now: number }) {
       </div>
 
       <div className="mt-8 pt-5 border-t border-line">
-        <div className="label">Views in the latest window</div>
+        <div className="label">Account views by audience</div>
         {rv && total > 0 ? (
           <>
             <div
@@ -131,7 +131,7 @@ function AccountPanel({ data, now }: { data: AccountOverview; now: number }) {
               <MetricCard label="Non-followers" value={nf} />
             </div>
             <p className="text-sm text-ink-2 mt-3" title={formatAbsolute(rv.windowSince)}>
-              Since {formatRelative(rv.windowSince, now)}
+              All content, as reported by Instagram · since {formatRelative(rv.windowSince, now)}
             </p>
           </>
         ) : (
@@ -174,6 +174,7 @@ function HomePage() {
 
   return (
     <>
+      <h1 className="sr-only">Home</h1>
       <HealthStrip health={health.data} now={now} />
       {newest ? (
         <div className="grid gap-10 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-14 items-start">
