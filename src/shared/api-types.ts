@@ -39,3 +39,11 @@ export interface AccountOverview {
   mediaCount: number | null;
   recentViews: { follower: number | null; nonFollower: number | null; windowSince: number } | null;
 }
+
+export interface RefreshResponse {
+  ok: true;
+  skipped: boolean;
+  newMedia: string[];
+  checkedAt: number;
+  error: string | null;
+}
