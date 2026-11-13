@@ -80,7 +80,18 @@ describe('gapReasonText', () => {
   it('explains known reasons in plain words', () => {
     expect(gapReasonText('missed_poll')).toMatch(/missed/i);
     expect(gapReasonText('error:rate_limit')).toMatch(/rate limit/i);
-    expect(gapReasonText('error:token')).toMatch(/sign-in/i);
+    expect(gapReasonText('error:token')).toMatch(/token/i);
+  });
+  it('has plain words for every error kind', () => {
+    const want: Record<string, RegExp> = {
+      unsupported_metric: /metric not available for this post type/i,
+      not_found: /post deleted or unavailable/i,
+      rate_limit: /rate limited/i,
+      permission: /permission missing/i,
+      token: /token problem/i,
+      other: /Instagram error/i,
+    };
+    for (const [k, re] of Object.entries(want)) expect(gapReasonText(`error:${k}`)).toMatch(re);
   });
   it('falls back to a readable string for unknown reasons', () => {
     expect(gapReasonText('weird thing')).toBe('Capture failed (weird thing)');

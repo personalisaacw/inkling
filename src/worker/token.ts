@@ -114,6 +114,9 @@ export async function maybeRefreshToken(
   if (env.DEMO_MODE === 'true' || !env.TOKEN_ENC_KEY) return 'skipped';
   const account = await loadAccount(db);
   if (!account) return 'skipped';
+  // A secret we have not adopted yet: the stored token (if any) is about to be replaced, so a refresh now
+  // would be discarded by the adoption on the next getAccessToken call.
+  if (env.IG_ACCESS_TOKEN && account.token_env_hash === null) return 'skipped';
   if (account.token_checked_at !== null && now - account.token_checked_at < CHECK_INTERVAL_MS) {
     return 'skipped';
   }

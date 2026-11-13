@@ -1,6 +1,7 @@
 import { env as baseEnv } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { runTick } from "../../src/worker/collector";
+import { recordGap } from "../../src/worker/db";
 import type { Env } from "../../src/worker/env";
 import { IgError, type InstagramClient } from "../../src/worker/ig/client";
 import { FakeInstagramClient } from "../../src/worker/ig/fake";
@@ -244,5 +245,39 @@ describe("runTick", () => {
       const g = await db.prepare("SELECT reason FROM capture_gap WHERE media_id='m1'").all<any>();
       expect(g.results).toEqual([{ reason: "error:not_found" }]);
     });
+  });
+
+  it("a token-refresh failure never aborts the tick", async () => {
+    await trackedPost("m1", NOW - 10 * MIN, null);
+    await db.prepare("UPDATE account SET token_expires_at = ? WHERE id = 1").bind(NOW + 1000).run();
+    const fake = new FakeInstagramClient(db, () => NOW);
+    const client = Object.create(fake) as InstagramClient;
+    client.refreshToken = async () => {
+      throw new IgError("token", "refresh rejected", 190);
+    };
+    const realEnv: Env = { ...(baseEnv as Env), DEMO_MODE: "false", TOKEN_ENC_KEY: btoa("k".repeat(32)) };
+    const r = await runTick(realEnv, NOW, client);
+    expect(r.error).toContain("refresh rejected");
+    expect(r.mediaCaptured).toEqual(["m1"]);
+    expect(r.accountCaptured).toBe(true);
+  });
+
+  it("scrubs access_token from stored last_error and gap reasons", async () => {
+    await trackedPost("m1", NOW - 10 * MIN, null);
+    const fake = new FakeInstagramClient(db, () => NOW);
+    const client = Object.create(fake) as InstagramClient;
+    client.mediaInsights = async () => {
+      throw new Error("fetch failed https://graph.instagram.com/v26.0/m1/insights?metric=views&access_token=SECRETTOK");
+    };
+    client.recentMedia = async () => {
+      throw new Error("boom access_token=SECRETTOK");
+    };
+    await runTick(env, NOW, client);
+    const a = await db.prepare("SELECT last_error FROM account").first<any>();
+    expect(a.last_error).not.toContain("SECRETTOK");
+    expect(a.last_error).toContain("access_token=[redacted]");
+    await recordGap(db, "m1", NOW, "error:x access_token=SECRETTOK&y");
+    const g = await db.prepare("SELECT reason FROM capture_gap").all<any>();
+    expect(JSON.stringify(g.results)).not.toContain("SECRETTOK");
   });
 });

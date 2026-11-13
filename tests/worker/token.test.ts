@@ -134,6 +134,17 @@ describe("maybeRefreshToken", () => {
     expect(await maybeRefreshToken(mkEnv({ TOKEN_ENC_KEY: undefined }), db, stubClient(calls), NOW)).toBe("skipped");
     expect(calls.n).toBe(0);
   });
+  it("skipped while the env token has not been adopted (token_env_hash null), then refreshes", async () => {
+    await seed(NOW + DAY);
+    const calls = { n: 0 };
+    const e = mkEnv({ IG_ACCESS_TOKEN: "envtok" });
+    expect(await maybeRefreshToken(e, db, stubClient(calls), NOW)).toBe("skipped");
+    expect(calls.n).toBe(0);
+    expect((await row()).token_checked_at).toBeNull();
+    await getAccessToken(e, db); // adopts the env token and records its hash
+    expect(await maybeRefreshToken(e, db, stubClient(calls), NOW)).toBe("refreshed");
+    expect(await decryptToken((await row()).token_enc, KEY)).toBe("NEWTOKEN");
+  });
   it("records check then propagates error", async () => {
     await seed(NOW + DAY);
     await expect(maybeRefreshToken(mkEnv(), db, stubClient({ n: 0 }, true), NOW)).rejects.toMatchObject({ kind: "token" });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GRAPH_BASE, IgError, RealInstagramClient } from "../../src/worker/ig/client";
+import { GRAPH_BASE, IgError, RealInstagramClient, scrubSecrets } from "../../src/worker/ig/client";
 import insightsPartial from "../fixtures/insights-partial.json";
 import insightsFull from "../fixtures/insights-full.json";
 import err100 from "../fixtures/error-100-profile-visits.json";
@@ -222,5 +222,21 @@ describe("RealInstagramClient", () => {
     const nf = e100("Unsupported get request. Object does not exist", { error_subcode: 33 });
     await expect(new RealInstagramClient("T", mockFetch([{ body: nf, status: 400 }]).fn).me()).rejects.toMatchObject({ kind: "not_found" });
     await expect(new RealInstagramClient("T", mockFetch([{ body: nf, status: 400 }]).fn).mediaInsights("m1", "FEED")).rejects.toMatchObject({ kind: "not_found" });
+  });
+
+  it("scrubs access_token from text", () => {
+    expect(scrubSecrets("GET https://x/me?fields=a&access_token=IGAA123abc&b=1 failed")).toBe("GET https://x/me?fields=a&access_token=[redacted]&b=1 failed");
+    expect(scrubSecrets("url?access_token=SECRET")).toBe("url?access_token=[redacted]");
+  });
+
+  it("never carries the token in error messages (network error and API error)", async () => {
+    const net = (async (u: RequestInfo | URL) => {
+      throw new TypeError(`fetch failed for ${String(u)}`);
+    }) as typeof fetch;
+    const e1 = await new RealInstagramClient("SECRETTOK", net).me().catch((x) => x);
+    expect(e1.message).not.toContain("SECRETTOK");
+    const body = { error: { message: "bad request access_token=SECRETTOK", code: 1 } };
+    const e2 = await new RealInstagramClient("SECRETTOK", mockFetch([{ body, status: 400 }]).fn).me().catch((x) => x);
+    expect(e2.message).not.toContain("SECRETTOK");
   });
 });

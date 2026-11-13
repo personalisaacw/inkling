@@ -1,4 +1,4 @@
-import type { IgMedia, IgMediaInsights, IgProfile } from './ig/client';
+import { scrubSecrets, type IgMedia, type IgMediaInsights, type IgProfile } from './ig/client';
 
 const MIN_MS = 60_000;
 
@@ -210,7 +210,7 @@ export async function recordGap(
 ): Promise<void> {
   await db
     .prepare(GAP_INSERT_SQL)
-    .bind(mediaId, expectedAt, reason)
+    .bind(mediaId, expectedAt, scrubSecrets(reason))
     .run();
 }
 
@@ -218,7 +218,7 @@ export async function recordGap(
 export async function setTickStatus(db: D1Database, at: number, error: string | null): Promise<void> {
   await db
     .prepare('UPDATE account SET last_tick_at = ?, last_error = ? WHERE id = (SELECT MIN(id) FROM account)')
-    .bind(at, error)
+    .bind(at, error === null ? null : scrubSecrets(error))
     .run();
 }
 

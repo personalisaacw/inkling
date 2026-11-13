@@ -22,7 +22,7 @@ import {
   upsertMedia,
 } from './db';
 import type { Env } from './env';
-import { IgError, RealInstagramClient, type IgProfile, type InstagramClient } from './ig/client';
+import { IgError, RealInstagramClient, scrubSecrets, type IgProfile, type InstagramClient } from './ig/client';
 import { FakeInstagramClient } from './ig/fake';
 import { getAccessToken, maybeRefreshToken } from './token';
 
@@ -46,7 +46,7 @@ export async function makeClient(env: Env, db: D1Database, now: () => number): P
   return new RealInstagramClient(await getAccessToken(env, db));
 }
 
-const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const errMsg = (e: unknown) => scrubSecrets(e instanceof Error ? e.message : String(e));
 const isTokenError = (e: unknown) => e instanceof IgError && e.kind === 'token';
 
 /** Never throws: any abort is recorded in the report and in account.last_error. */
@@ -112,7 +112,7 @@ async function tick(
   try {
     await maybeRefreshToken(env, db, client, now);
   } catch (e) {
-    if (isTokenError(e)) throw e;
+    // Refresh problems never abort a tick; the 24h throttle retries. A really dead token fails the polls below.
     note(errMsg(e));
   }
 

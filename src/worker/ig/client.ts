@@ -20,11 +20,16 @@ export interface IgResult<T> {
 
 export type IgErrorKind = 'token' | 'permission' | 'rate_limit' | 'unsupported_metric' | 'not_found' | 'other';
 
+/** Removes `access_token=<value>` (up to `&` or end of text) so a token never reaches storage or logs. */
+export function scrubSecrets(text: string): string {
+  return text.replace(/access_token=[^&\s"']*/gi, 'access_token=[redacted]');
+}
+
 export class IgError extends Error {
   kind: IgErrorKind;
   code?: number;
   constructor(kind: IgErrorKind, message: string, code?: number) {
-    super(message);
+    super(scrubSecrets(message));
     this.name = 'IgError';
     this.kind = kind;
     this.code = code;

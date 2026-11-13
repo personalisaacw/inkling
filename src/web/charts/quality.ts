@@ -62,14 +62,18 @@ export function gapReasonText(reason: string): string {
   if (reason === 'missed_poll') return 'Missed capture: the collector did not run on time';
   if (reason.startsWith('error:')) {
     switch (reason.slice(6)) {
+      case 'unsupported_metric':
+        return 'Metric not available for this post type';
+      case 'not_found':
+        return 'Post deleted or unavailable';
       case 'rate_limit':
-        return 'Skipped: Instagram rate limit reached';
-      case 'token':
-        return 'Skipped: Instagram sign-in expired';
+        return 'Rate limited by Instagram';
       case 'permission':
-        return 'Skipped: missing Instagram permission';
+        return 'Permission missing';
+      case 'token':
+        return 'Token problem';
       case 'other':
-        return 'Instagram returned an error';
+        return 'Instagram error';
     }
   }
   return `Capture failed (${reason})`;
