@@ -1,0 +1,98 @@
+// Deterministic fake curves for demo mode. Pure: no Worker/D1 imports (a node script imports this too).
+import type { MediaPoint } from './types';
+
+const MIN_MS = 60_000;
+const DAY_MS = 86_400_000;
+const FOLLOWER_EPOCH = Date.UTC(2026, 0, 1);
+
+/** Deterministic pseudo-random in [0,1) from (seed, salt). */
+function rnd(seed: number, salt: number): number {
+  let h = (Math.imul(seed | 0, 0x9e3779b1) ^ Math.imul(salt + 1, 0x85ebca6b)) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) >>> 0;
+  h = Math.imul(h ^ (h >>> 12), 0x297a2d39) >>> 0;
+  h = (h ^ (h >>> 15)) >>> 0;
+  return h / 4294967296;
+}
+
+export function isBreakout(seed: number): boolean {
+  return seed % 3 === 0;
+}
+
+function smoothstep(x: number): number {
+  const c = Math.min(1, Math.max(0, x));
+  return c * c * (3 - 2 * c);
+}
+
+/** Fast rise (exp, tau minutes) plus a slow tail; 0 at age 0, monotonic, tends to 1. */
+function rise(age: number, tau: number): number {
+  return 0.7 * (1 - Math.exp(-age / tau)) + 0.3 * (1 - Math.exp(-age / 900));
+}
+
+function floatSplit(seed: number, ageMin: number): { follower: number; nonFollower: number } {
+  const age = Math.max(0, ageMin);
+  const tau = 12 + rnd(seed, 1) * 20;
+  const followerTotal = 1500 + rnd(seed, 2) * 6000;
+  const follower = followerTotal * rise(age, tau);
+  // Non-followers: ~25% of the follower-led curve ...
+  let nonFollower = followerTotal * (0.25 / 0.75) * rise(age, tau);
+  // ... plus a breakout wave kicking in around minute 15-30 for breakout posts.
+  if (isBreakout(seed)) {
+    const wave = followerTotal * (3 + rnd(seed, 3) * 3);
+    nonFollower += wave * smoothstep((age - 10) / 30) * (0.8 + 0.2 * (1 - Math.exp(-age / 600)));
+  }
+  return { follower, nonFollower };
+}
+
+/** Cumulative views split by follow type at the given age; sums to demoMediaTotals(seed, ageMin).views. */
+export function demoMediaSplit(seed: number, ageMin: number): { follower: number; nonFollower: number } {
+  const s = floatSplit(seed, ageMin);
+  return { follower: Math.floor(s.follower), nonFollower: Math.floor(s.nonFollower) };
+}
+
+/** Cumulative totals at the given age in minutes. Monotonic non-decreasing in ageMin. */
+export function demoMediaTotals(seed: number, ageMin: number): Omit<MediaPoint, 't'> {
+  const split = demoMediaSplit(seed, ageMin);
+  const views = split.follower + split.nonFollower;
+  const breakout = isBreakout(seed);
+  const likes = Math.floor(views * (0.04 + rnd(seed, 4) * 0.04));
+  const comments = Math.floor(views * (0.003 + rnd(seed, 5) * 0.003));
+  const shares = Math.floor(views * (breakout ? 0.02 : 0.005) * (0.8 + rnd(seed, 6) * 0.4));
+  const saved = Math.floor(views * (0.008 + rnd(seed, 7) * 0.01));
+  return {
+    views,
+    reach: Math.floor(views * 0.8),
+    likes,
+    comments,
+    shares,
+    saved,
+    totalInteractions: likes + comments + shares + saved,
+    follows: Math.floor(split.nonFollower * 0.002),
+    profileVisits: Math.floor(views * 0.01),
+  };
+}
+
+/** Views by follow type over [since, until] (epoch ms): post contributions plus a 3 views/min baseline (40% follower). */
+export function demoAccountViews(
+  posts: { postedAt: number; seed: number }[],
+  since: number,
+  until: number,
+): { follower: number; nonFollower: number } {
+  let follower = 0;
+  let nonFollower = 0;
+  for (const p of posts) {
+    if (until <= p.postedAt) continue;
+    const from = demoMediaSplit(p.seed, (Math.max(since, p.postedAt) - p.postedAt) / MIN_MS);
+    const to = demoMediaSplit(p.seed, (until - p.postedAt) / MIN_MS);
+    follower += to.follower - from.follower;
+    nonFollower += to.nonFollower - from.nonFollower;
+  }
+  const baseline = Math.max(0, ((until - since) / MIN_MS) * 3);
+  follower += baseline * 0.4;
+  nonFollower += baseline * 0.6;
+  return { follower: Math.round(follower), nonFollower: Math.round(nonFollower) };
+}
+
+/** Deterministic, slowly increasing follower count (~12,000 base, +8/day). */
+export function demoFollowers(now: number): number {
+  return 12_000 + Math.max(0, Math.floor(((now - FOLLOWER_EPOCH) / DAY_MS) * 8));
+}

@@ -1,0 +1,10 @@
+{"data":[
+{"name":"views","period":"lifetime","values":[{"value":1200}]},
+{"name":"reach","period":"lifetime","values":[{"value":900}]},
+{"name":"likes","period":"lifetime","values":[{"value":80}]},
+{"name":"comments","period":"lifetime","values":[{"value":5}]},
+{"name":"saved","period":"lifetime","values":[{"value":12}]},
+{"name":"total_interactions","period":"lifetime","values":[{"value":100}]},
+{"name":"follows","period":"lifetime","values":[{"value":3}]},
+{"name":"profile_visits","period":"lifetime","values":[{"value":40}]}
+]}

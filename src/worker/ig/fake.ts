@@ -1,0 +1,82 @@
+import { demoAccountViews, demoFollowers, demoMediaTotals } from '../../shared/demoCurves';
+import {
+  IgError,
+  type IgMedia,
+  type IgMediaInsights,
+  type IgProfile,
+  type IgResult,
+  type InstagramClient,
+} from './client';
+
+const MIN_MS = 60_000;
+const USAGE_PCT = 5;
+
+interface DemoRow {
+  id: string;
+  posted_at: number;
+  seed: number;
+  media_product_type: string;
+  caption: string | null;
+}
+
+export class FakeInstagramClient implements InstagramClient {
+  constructor(
+    private db: D1Database,
+    private now: () => number,
+  ) {}
+
+  async me(): Promise<IgResult<IgProfile>> {
+    const row = await this.db.prepare('SELECT COUNT(*) AS n FROM demo_media').first<{ n: number }>();
+    const data: IgProfile = {
+      id: 'demo-ig-user',
+      username: 'demo_creator',
+      followersCount: demoFollowers(this.now()),
+      followsCount: 321,
+      mediaCount: row?.n ?? 0,
+    };
+    return { data, raw: { demo: true }, usagePct: USAGE_PCT };
+  }
+
+  async recentMedia(limit: number): Promise<IgResult<IgMedia[]>> {
+    const { results } = await this.db
+      .prepare('SELECT * FROM demo_media WHERE posted_at <= ? ORDER BY posted_at DESC LIMIT ?')
+      .bind(this.now(), limit)
+      .all<DemoRow>();
+    const data = results.map((r) => ({
+      id: r.id,
+      timestamp: r.posted_at,
+      mediaType: r.media_product_type === 'REELS' ? 'VIDEO' : 'IMAGE',
+      mediaProductType: r.media_product_type,
+      caption: r.caption,
+      permalink: `https://www.instagram.com/p/${r.id}/`,
+      thumbnailUrl: null,
+    }));
+    return { data, raw: { demo: true }, usagePct: USAGE_PCT };
+  }
+
+  async mediaInsights(mediaId: string, _productType: string): Promise<IgResult<IgMediaInsights>> {
+    const row = await this.db
+      .prepare('SELECT * FROM demo_media WHERE id = ?')
+      .bind(mediaId)
+      .first<DemoRow>();
+    if (!row) throw new IgError('other', `Unknown demo media ${mediaId}`);
+    const ageMin = Math.max(0, (this.now() - row.posted_at) / MIN_MS);
+    return { data: demoMediaTotals(row.seed, ageMin), raw: { demo: true }, usagePct: USAGE_PCT };
+  }
+
+  async accountViewsByFollowType(
+    since: number,
+    until: number,
+  ): Promise<IgResult<{ follower: number | null; nonFollower: number | null }>> {
+    const { results } = await this.db
+      .prepare('SELECT posted_at, seed FROM demo_media WHERE posted_at < ?')
+      .bind(until)
+      .all<{ posted_at: number; seed: number }>();
+    const posts = results.map((r) => ({ postedAt: r.posted_at, seed: r.seed }));
+    return { data: demoAccountViews(posts, since, until), raw: { demo: true }, usagePct: USAGE_PCT };
+  }
+
+  async refreshToken(): Promise<{ accessToken: string; expiresAt: number }> {
+    return { accessToken: 'demo-token', expiresAt: this.now() + 60 * 86_400_000 };
+  }
+}
