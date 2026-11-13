@@ -114,6 +114,17 @@ describe('traction', () => {
     expect(t.sharesSavesPer100Late).toBeCloseTo(1);
     expect(t.followsPer1kNonFollower).toBeCloseTo((4 / 130) * 1000);
   });
+  it('breakout ignores gaps', () => {
+    const mk = (withBreakout: boolean) =>
+      Array.from({ length: 30 }, (_, i) => {
+        if (i >= 10 && i <= 12) return row(i, 0, { quality: 'gap' });
+        if (i === 13) return row(i, 20);
+        if (i === 20 && withBreakout) return row(i, 40);
+        return row(i, 5);
+      });
+    expect(traction(mk(false), null).breakoutMinute).toBeNull();
+    expect(traction(mk(true), null).breakoutMinute).toBe(20);
+  });
   it('nulls on missing input', () => {
     const t = traction([], null);
     expect(Object.values(t).every((v) => v === null)).toBe(true);
