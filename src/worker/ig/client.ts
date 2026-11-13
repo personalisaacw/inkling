@@ -113,6 +113,17 @@ function kindForCode(code: number | undefined): IgErrorKind {
   return 'other';
 }
 
+function requireId(v: unknown): string {
+  if ((typeof v === 'string' && v !== '') || typeof v === 'number') return String(v);
+  throw new IgError('other', 'Instagram response missing user id');
+}
+
+function requireTimestamp(v: unknown): number {
+  const t = typeof v === 'string' ? Date.parse(v) : NaN;
+  if (!Number.isFinite(t)) throw new IgError('other', `Unparseable media timestamp: ${String(v)}`);
+  return t;
+}
+
 const numOrNull = (v: unknown): number | null => (typeof v === 'number' ? v : null);
 
 export class RealInstagramClient implements InstagramClient {
@@ -126,8 +137,15 @@ export class RealInstagramClient implements InstagramClient {
     params: Record<string, string>,
   ): Promise<{ body: any; usagePct: number }> {
     const qs = new URLSearchParams({ ...params, access_token: this.token });
-    const res = await this.fetchFn(`${GRAPH_BASE}${path}?${qs.toString()}`);
-    return this.parse(res);
+    return this.parse(await this.request(`${GRAPH_BASE}${path}?${qs.toString()}`));
+  }
+
+  private async request(url: string): Promise<Response> {
+    try {
+      return await this.fetchFn(url);
+    } catch (err) {
+      throw new IgError('other', `Network error: ${err instanceof Error ? err.message : String(err)}`);
+    }
   }
 
   private async parse(res: Response): Promise<{ body: any; usagePct: number }> {
@@ -145,6 +163,9 @@ export class RealInstagramClient implements InstagramClient {
       if (code === 100) throw new IgError('unsupported_metric', message, code);
       throw new IgError(kindForCode(code), message, code);
     }
+    if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+      throw new IgError('other', 'Instagram returned a non-JSON-object response');
+    }
     return { body, usagePct: parseUsage(res.headers) };
   }
 
@@ -154,7 +175,7 @@ export class RealInstagramClient implements InstagramClient {
     });
     return {
       data: {
-        id: String(body.user_id ?? body.id),
+        id: requireId(body.user_id ?? body.id),
         username: String(body.username ?? ''),
         followersCount: numOrNull(body.followers_count),
         followsCount: numOrNull(body.follows_count),
@@ -172,7 +193,7 @@ export class RealInstagramClient implements InstagramClient {
     });
     const data: IgMedia[] = ((body.data ?? []) as any[]).map((m) => ({
       id: String(m.id),
-      timestamp: Date.parse(m.timestamp),
+      timestamp: requireTimestamp(m.timestamp),
       mediaType: String(m.media_type ?? ''),
       mediaProductType: String(m.media_product_type ?? ''),
       caption: m.caption ?? null,
@@ -244,8 +265,14 @@ export class RealInstagramClient implements InstagramClient {
 
   async refreshToken(): Promise<{ accessToken: string; expiresAt: number }> {
     const qs = new URLSearchParams({ grant_type: 'ig_refresh_token', access_token: this.token });
-    const res = await this.fetchFn(`https://graph.instagram.com/refresh_access_token?${qs.toString()}`);
+    const res = await this.request(`https://graph.instagram.com/refresh_access_token?${qs.toString()}`);
     const { body } = await this.parse(res);
-    return { accessToken: String(body.access_token), expiresAt: Date.now() + Number(body.expires_in) * 1000 };
+    if (typeof body.access_token !== 'string' || body.access_token === '') {
+      throw new IgError('other', 'Token refresh response missing access_token');
+    }
+    if (typeof body.expires_in !== 'number' || !Number.isFinite(body.expires_in)) {
+      throw new IgError('other', 'Token refresh response missing expires_in');
+    }
+    return { accessToken: body.access_token, expiresAt: Date.now() + body.expires_in * 1000 };
   }
 }

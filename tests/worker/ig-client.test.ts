@@ -111,6 +111,45 @@ describe("RealInstagramClient", () => {
     expect(r.data).toEqual({ follower: null, nonFollower: null });
   });
 
+  it("refreshToken rejects missing access_token", async () => {
+    const c = new RealInstagramClient("T", mockFetch([{ body: { expires_in: 100 } }]).fn);
+    await expect(c.refreshToken()).rejects.toMatchObject({ name: "IgError", kind: "other" });
+  });
+
+  it("refreshToken rejects missing expires_in", async () => {
+    const c = new RealInstagramClient("T", mockFetch([{ body: { access_token: "NEW" } }]).fn);
+    await expect(c.refreshToken()).rejects.toMatchObject({ name: "IgError", kind: "other" });
+  });
+
+  it("non-JSON 200 throws IgError", async () => {
+    const fn = (async () => new Response("<html>oops</html>", { status: 200 })) as typeof fetch;
+    const c = new RealInstagramClient("T", fn);
+    await expect(c.me()).rejects.toBeInstanceOf(IgError);
+    await expect(c.recentMedia(3)).rejects.toBeInstanceOf(IgError);
+    await expect(c.mediaInsights("m1", "FEED")).rejects.toBeInstanceOf(IgError);
+    await expect(c.accountViewsByFollowType(0, 60_000)).rejects.toBeInstanceOf(IgError);
+    await expect(c.refreshToken()).rejects.toBeInstanceOf(IgError);
+  });
+
+  it("me without id throws IgError", async () => {
+    const c = new RealInstagramClient("T", mockFetch([{ body: { username: "x" } }]).fn);
+    await expect(c.me()).rejects.toMatchObject({ name: "IgError", kind: "other" });
+  });
+
+  it("recentMedia rejects unparseable timestamp", async () => {
+    const body = { data: [{ id: "m1", timestamp: "not-a-date" }] };
+    const c = new RealInstagramClient("T", mockFetch([{ body }]).fn);
+    await expect(c.recentMedia(1)).rejects.toMatchObject({ name: "IgError", kind: "other" });
+  });
+
+  it("wraps network errors in IgError", async () => {
+    const fn = (async () => {
+      throw new TypeError("network down");
+    }) as typeof fetch;
+    await expect(new RealInstagramClient("T", fn).me()).rejects.toMatchObject({ name: "IgError", kind: "other" });
+    await expect(new RealInstagramClient("T", fn).refreshToken()).rejects.toMatchObject({ kind: "other" });
+  });
+
   it("refreshToken", async () => {
     const { fn, urls } = mockFetch([{ body: { access_token: "NEW", token_type: "bearer", expires_in: 5184000 } }]);
     const before = Date.now();
