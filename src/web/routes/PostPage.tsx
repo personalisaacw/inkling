@@ -91,7 +91,9 @@ function Gaps({ gaps, now }: { gaps: PostDetail['gaps']; now: number }) {
 function Detail({ data, now }: { data: PostDetail; now: number }) {
   const { post } = data;
   const ageMin = (now - post.postedAt) / MIN_MS;
-  const minutes = useMemo(() => visibleMinutes(data.minute, ageMin), [data.minute, ageMin]);
+  // Only changes when a new minute starts (and stops changing after the first hour), so the chart is not rebuilt every tick.
+  const wholeMin = Math.min(Math.floor(ageMin), 60);
+  const minutes = useMemo(() => visibleMinutes(data.minute, wholeMin), [data.minute, wholeMin]);
   if (isWaiting(post)) {
     return (
       <>

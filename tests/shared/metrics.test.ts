@@ -139,6 +139,12 @@ describe('traction', () => {
     expect(traction(mk(false), null).breakoutMinute).toBeNull();
     expect(traction(mk(true), null).breakoutMinute).toBe(20);
   });
+  it('breakout needs history', () => {
+    const startup = [row(0, 0), row(1, 120), ...Array.from({ length: 10 }, (_, i) => row(i + 2, 100))];
+    expect(traction(startup, null).breakoutMinute).toBeNull();
+    const steady = Array.from({ length: 30 }, (_, i) => row(i, i === 12 ? 90 : 20));
+    expect(traction(steady, null).breakoutMinute).toBe(12);
+  });
   it('nulls on missing input', () => {
     const t = traction([], null);
     expect(Object.values(t).every((v) => v === null)).toBe(true);

@@ -100,6 +100,33 @@ export function BucketChart({ title, subtitle, buckets, emptyNote }: Props) {
           />
         </div>
       )}
+      {buckets.length > 0 ? (
+        <details className="mt-3 text-sm">
+          <summary className="cursor-pointer min-h-11 inline-flex items-center text-ink-2 hover:text-ink">Show as table</summary>
+          <div className="overflow-x-auto max-h-72 overflow-y-auto border border-line rounded-control">
+            <table className="w-full text-sm num">
+              <thead className="sticky top-0 bg-surface">
+                <tr className="label text-left">
+                  <th className="px-3 py-2 font-medium">After posting</th>
+                  <th className="px-3 py-2 font-medium text-right">Views</th>
+                  <th className="px-3 py-2 font-medium text-right">Reach</th>
+                  <th className="px-3 py-2 font-medium text-right">Interactions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {buckets.map((b) => (
+                  <tr key={b.start} className="border-t border-line">
+                    <td className="px-3 py-1.5">{formatAge(b.start)} to {formatAge(b.start + b.size)}</td>
+                    <td className="px-3 py-1.5 text-right">{b.dViews.toLocaleString('en-US')}</td>
+                    <td className="px-3 py-1.5 text-right">{b.dReach.toLocaleString('en-US')}</td>
+                    <td className="px-3 py-1.5 text-right">{b.dInteractions.toLocaleString('en-US')}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      ) : null}
     </section>
   );
 }

@@ -213,9 +213,10 @@ export function traction(rows: MinuteRow[], latest: MediaPoint | null): Traction
     // gap rows, and the backlog minute right after a gap, are not breakout candidates
     if (rows[i].quality === 'gap' || rows[i - 1].quality === 'gap') continue;
     const prev = rows.slice(Math.max(0, i - 5), i).filter((r) => r.quality !== 'gap');
-    if (prev.length === 0) continue;
+    // a jump needs history: at least 3 captured minutes before it, and a non-zero baseline
+    if (prev.length < 3) continue;
     const mean = prev.reduce((s, r) => s + r.dViews, 0) / prev.length;
-    if (rows[i].dViews >= 10 && rows[i].dViews >= 2 * mean) {
+    if (mean > 0 && rows[i].dViews >= 10 && rows[i].dViews >= 2 * mean) {
       breakoutMinute = rows[i].minute;
       break;
     }
