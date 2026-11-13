@@ -109,7 +109,8 @@ console.log(`Wrote .wrangler/seed-demo.sql (${sql.length} statements)`);
 execFileSync(
   'npx',
   ['wrangler', 'd1', 'execute', 'ig-dashboard-demo', '--local', '--env', 'demo', '--file', '.wrangler/seed-demo.sql'],
-  { stdio: 'inherit' },
+  // On Windows `npx` is `npx.cmd`, which Node can only start through a shell. Args are constants, so this is safe.
+  { stdio: 'inherit', shell: process.platform === 'win32' },
 );
 const breakout = posts.find((p) => isBreakout(p.seed))!;
 console.log(`Seeded ${posts.length} posts. Breakout post: ${breakout.id}`);
