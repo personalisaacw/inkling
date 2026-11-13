@@ -1,3 +1,4 @@
+import { runTick } from "./collector";
 import type { Env } from "./env";
 
 export default {
@@ -8,7 +9,7 @@ export default {
     }
     return env.ASSETS.fetch(request);
   },
-  async scheduled(_event: ScheduledController, _env: Env, _ctx: ExecutionContext): Promise<void> {
-    // Implemented in a later task (collector.runTick).
+  async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(runTick(env, Date.now()));
   },
 };
