@@ -10,16 +10,35 @@ import type {
 
 const MIN_MS = 60_000;
 
-const n0 = (v: number | null): number => v ?? 0;
+interface Cum {
+  views: number;
+  reach: number;
+  interactions: number;
+  sharesSaves: number;
+}
 
-/** Cumulative counters of one media point (nulls count as 0). */
-function cum(p: MediaPoint) {
-  return {
-    views: n0(p.views),
-    reach: n0(p.reach),
-    interactions: n0(p.totalInteractions),
-    sharesSaves: n0(p.shares) + n0(p.saved),
-  };
+/**
+ * Running cumulative counters. A null metric keeps its last non-null value (0 before the first one),
+ * and a counter that goes down is held at its previous high, so deltas are never negative.
+ */
+class Cumulative {
+  private last = { views: 0, reach: 0, interactions: 0, shares: 0, saved: 0 };
+  private high: Cum = { views: 0, reach: 0, interactions: 0, sharesSaves: 0 };
+
+  add(p: MediaPoint): Cum {
+    const l = this.last;
+    l.views = p.views ?? l.views;
+    l.reach = p.reach ?? l.reach;
+    l.interactions = p.totalInteractions ?? l.interactions;
+    l.shares = p.shares ?? l.shares;
+    l.saved = p.saved ?? l.saved;
+    const h = this.high;
+    h.views = Math.max(h.views, l.views);
+    h.reach = Math.max(h.reach, l.reach);
+    h.interactions = Math.max(h.interactions, l.interactions);
+    h.sharesSaves = Math.max(h.sharesSaves, l.shares + l.saved);
+    return { ...h };
+  }
 }
 
 interface MediaDelta {
@@ -35,25 +54,25 @@ function mediaDeltas(postedAt: number, media: MediaPoint[], startMin: number, en
   const sorted = [...media].sort((a, b) => a.t - b.t);
   const out: MediaDelta[] = [];
   let idx = 0;
-  let prev = { views: 0, reach: 0, interactions: 0, sharesSaves: 0 };
+  const acc = new Cumulative();
+  let prev: Cum = { views: 0, reach: 0, interactions: 0, sharesSaves: 0 };
   // advance to the last point before startMin
   const startT = postedAt + startMin * MIN_MS;
   while (idx < sorted.length && sorted[idx].t < startT) {
-    prev = cum(sorted[idx]);
+    prev = acc.add(sorted[idx]);
     idx++;
   }
   for (let m = startMin; m < endMin; m++) {
     const endT = postedAt + (m + 1) * MIN_MS;
-    let last: MediaPoint | null = null;
+    let c: Cum | null = null;
     while (idx < sorted.length && sorted[idx].t < endT) {
-      last = sorted[idx];
+      c = acc.add(sorted[idx]);
       idx++;
     }
-    if (!last) {
+    if (!c) {
       out.push({ dViews: 0, dReach: 0, dInteractions: 0, dSharesSaves: 0, hasPoint: false });
       continue;
     }
-    const c = cum(last);
     out.push({
       dViews: c.views - prev.views,
       dReach: c.reach - prev.reach,

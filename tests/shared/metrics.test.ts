@@ -100,6 +100,44 @@ describe('minuteSeries', () => {
   });
 });
 
+describe('null and decreasing counters', () => {
+  const base = { followerPerMin: 0, nonFollowerPerMin: 0 };
+  it('an intermittent null carries the last value: no negative delta, no spike', () => {
+    const media = [mp(P + 10_000, 100), mp(P + MIN + 10_000, null), mp(P + 2 * MIN + 10_000, 130)];
+    const rows = minuteSeries(P, media, [], base, null);
+    expect(rows[0].dViews).toBe(100);
+    expect(rows[1].dViews).toBe(0);
+    expect(rows[2].dViews).toBe(30);
+    expect(rows.every((r) => r.dViews >= 0)).toBe(true);
+  });
+  it('null shares/saved/interactions carry forward independently', () => {
+    const media = [
+      mp(P + 10_000, 10, { shares: 4, saved: 6, totalInteractions: 20 }),
+      mp(P + MIN + 10_000, 20, { shares: null, saved: 6, totalInteractions: null }),
+    ];
+    const rows = minuteSeries(P, media, [], base, null);
+    expect(rows[1].dSharesSaves).toBe(0);
+    expect(rows[1].dInteractions).toBe(0);
+  });
+  it('a decreasing counter clamps to 0 and does not create a later spike', () => {
+    const media = [mp(P + 10_000, 100), mp(P + MIN + 10_000, 90), mp(P + 2 * MIN + 10_000, 100)];
+    const rows = minuteSeries(P, media, [], base, null);
+    expect(rows.slice(0, 3).map((r) => r.dViews)).toEqual([100, 0, 0]);
+  });
+  it('nulls before the first value count as 0', () => {
+    const media = [mp(P + 10_000, null), mp(P + MIN + 10_000, 40)];
+    const rows = minuteSeries(P, media, [], base, null);
+    expect(rows[0].dViews).toBe(0);
+    expect(rows[1].dViews).toBe(40);
+  });
+  it('bucketSeries clamps too', () => {
+    const media = [mp(P + 10_000, 100), mp(P + 61 * MIN, 80)];
+    const b = bucketSeries(P, media, 0, 120, 60);
+    expect(b[0].dViews).toBe(100);
+    expect(b[1].dViews).toBe(0);
+  });
+});
+
 describe('bucketSeries', () => {
   it('sums minute deltas into buckets', () => {
     const media = [0, 5, 10, 15].map((m, i) => mp(P + m * MIN, [0, 10, 25, 45][i]));
