@@ -1,18 +1,18 @@
 # Design system: Gram Dash
 
-Direction: a quiet instrument panel. Warm-neutral paper, near-black ink, **one accent (flat Instagram magenta)** used only for "live / look here" and the single primary action. Numbers are the heroes: large, tabular, tightly set. Hierarchy comes from size and weight, not boxes. No decoration without a job.
+Direction: a quiet instrument panel. Rose-neutral paper (neutrals share the accent's hue at very low strength), near-black ink, **one accent (flat Instagram magenta)** used only for "live / look here" and the single primary action. Numbers are the heroes: large, tabular, tightly set. Hierarchy comes from size and weight, not boxes. No decoration without a job.
 
 References (proposed, none supplied): Linear's restraint in lists, Apple Stocks / Health single-number summaries, Plausible Analytics' density.
 
 ## Colour (CSS custom properties; light | dark via prefers-color-scheme)
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `--color-paper` | #faf8f5 | #121110 | page background |
-| `--color-surface` | #ffffff | #1a1917 | panels |
-| `--color-ink` | #1c1917 | #f2efea | primary text |
-| `--color-ink-2` | #57534e | #b4aea6 | secondary text |
-| `--color-ink-3` | #6b645d | #8f887f | labels (>= 4.5:1 on paper) |
-| `--color-line` | #e7e2da | #2b2926 | hairlines |
+| `--color-paper` | #fbf7f9 | #121111 | page background |
+| `--color-surface` | #ffffff | #1b1819 | panels |
+| `--color-ink` | #1c191a | #f4edf0 | primary text |
+| `--color-ink-2` | #585254 | #b6acb0 | secondary text |
+| `--color-ink-3` | #6c6266 | #91858a | labels (>= 4.5:1 on paper) |
+| `--color-line` | #e9e0e4 | #2c282a | hairlines |
 | `--color-accent` | #c13584 | #f06ba8 | the one accent, a single flat magenta (never a gradient): live, primary action, sparkline |
 | `--color-accent-soft` | #fbeaf3 | #2a1420 | accent tint background |
 | `--color-good` | #15803d | #4ade80 | healthy / complete |
@@ -20,6 +20,8 @@ References (proposed, none supplied): Linear's restraint in lists, Apple Stocks 
 | `--color-bad` | #b91c1c | #f87171 | error |
 
 Status colours are reserved for status and always paired with a text label.
+
+Rule: if the accent hue changes, the neutrals (paper, surface, ink, line, band) move with it, keeping the same lightness and strength.
 
 ## Type
 System UI stack, no webfont (offline PWA, no layout shift). Numbers use `tabular-nums`.
@@ -33,7 +35,7 @@ Scale (rem): 0.75 label (uppercase, tracking .06em) / 0.875 small / 1 body / 1.2
 - `StatusBadge`: dot + text; quality (ok, baseline_missing, no_account_data, gap, overlap) and health (ok, error, demo).
 - `EmptyState`: title + one explanatory sentence + optional action.
 - `Sparkline`: inline SVG, 2px accent line, end-point marker, no axes.
-- Stats band: the single permitted dark surface, used for the post metrics. Tokens `--color-band` (#1c1917 | #24221f), `--color-band-ink` (#f2efea), `--color-band-ink-2` (#b4aea6), `--color-band-line` (#34302c | #3a3733), `--color-band-good` (#4ade80), `--color-band-bad` (#f87171). The ink and good/bad values are the same in light and dark. No other dark surface in light mode.
+- Stats band: the single permitted dark surface, used for the post metrics. Tokens `--color-band` (#1c191a | #252123), `--color-band-ink` (#f4edf0), `--color-band-ink-2` (#b6acb0), `--color-band-line` (#352f31 | #3b3638), `--color-band-good` (#4ade80), `--color-band-bad` (#f87171). The ink and good/bad values are the same in light and dark. No other dark surface in light mode.
 
 ## Motion
 One pulse on the live dot (off under prefers-reduced-motion). Nothing else.
