@@ -297,3 +297,7 @@ After Task 9 the orchestrator dispatches the final reviewer (spec, this plan, th
 - Reconsider traction strip, traction panel, bucket charts and capture gaps (owner will raise).
 - Simple view following the chosen range.
 - "Estimated" wording on the chart itself.
+
+## Addendum (2026-12-02): Task 4b, neutral hue retune
+
+Added during the build at the owner's request ("Option A"). Runs after Task 4 and before Task 5. Values: spec section 3.7. Steps: extend `tests/web/tokens.test.ts` to pin every row of the 3.7 table (fail first), change the grey values in `src/web/styles.css` and in the reference `sketch.html`, update `DESIGN.md` (rose-neutral wording and the rule that neutrals follow the accent hue), run the verify loop on Home, Posts and a post page in light and dark, commit `feat(web): neutrals follow the magenta hue`.

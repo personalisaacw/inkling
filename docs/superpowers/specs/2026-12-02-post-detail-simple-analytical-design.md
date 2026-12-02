@@ -80,6 +80,32 @@ Exact values, light | dark:
 
 `DESIGN.md` and `PRODUCT.md` are updated in the same work: the accent is one flat Instagram magenta (the gradient stays on the never-do list), the stats band is the single permitted dark surface, and the follower series is deliberately lighter than the 3:1 rule (about 2.6:1 on white), because it is the secondary series and is always named in the legend.
 
+### 3.7 Neutral hue retune (added 2026-12-02, owner chose "Option A")
+
+The greys were tinted yellow-brown (hue about 56° to 85° in OKLCH) to sit beside the old orange. Beside magenta (hue 350°) they look muddy. Every grey keeps its lightness and tint strength and moves to hue 350°. Text contrast is unchanged (ink-3 on paper 5.5:1, dark ink-3 on dark surface 5.0:1). Light `--surface` stays `#ffffff`. These values replace the grey values above and in `styles.css`:
+
+| Token | Mode | Old | New |
+|---|---|---|---|
+| `--paper` | light | `#faf8f5` | `#fbf7f9` |
+| `--ink` | light | `#1c1917` | `#1c191a` |
+| `--ink-2` | light | `#57534e` | `#585254` |
+| `--ink-3` | light | `#6b645d` | `#6c6266` |
+| `--line` | light | `#e7e2da` | `#e9e0e4` |
+| `--paper` | dark | `#121110` | `#121111` |
+| `--surface` | dark | `#1a1917` | `#1b1819` |
+| `--ink` | dark | `#f2efea` | `#f4edf0` |
+| `--ink-2` | dark | `#b4aea6` | `#b6acb0` |
+| `--ink-3` | dark | `#8f887f` | `#91858a` |
+| `--line` | dark | `#2b2926` | `#2c282a` |
+| `--band` | light | `#1c1917` | `#1c191a` |
+| `--band` | dark | `#24221f` | `#252123` |
+| `--band-ink` | both | `#f2efea` | `#f4edf0` |
+| `--band-ink-2` | both | `#b4aea6` | `#b6acb0` |
+| `--band-line` | light | `#34302c` | `#352f31` |
+| `--band-line` | dark | `#3a3733` | `#3b3638` |
+
+`DESIGN.md` wording changes from "warm-neutral paper" to neutrals that share the accent's hue at very low strength ("rose-neutral"), with the rule: if the accent hue ever changes, the neutrals move with it.
+
 ## 4. Data
 
 ### 4.1 New `PostDetail` fields
