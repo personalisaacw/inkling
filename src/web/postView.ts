@@ -61,6 +61,15 @@ export function bandNumberSize(formatted: string): 'lg' | 'md' | 'sm' {
   return 'sm';
 }
 
+const SIZE_ORDER = ['lg', 'md', 'sm'] as const;
+
+/** One size for the whole band: the smallest step any number needs, so numbers, labels and percents stay aligned. */
+export function bandSize(formattedValues: string[]): 'lg' | 'md' | 'sm' {
+  let step = 0;
+  for (const v of formattedValues) step = Math.max(step, SIZE_ORDER.indexOf(bandNumberSize(v)));
+  return SIZE_ORDER[step];
+}
+
 const VIEW_KEY ='gd.post.view';
 const RANGE_KEY = 'gd.post.range';
 

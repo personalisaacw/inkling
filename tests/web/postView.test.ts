@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PreviousPost } from '../../src/shared/api-types';
 import type { MediaPoint } from '../../src/shared/types';
-import { bandNumberSize, deltaView, metricViews, readRange, readViewMode, savePref } from '../../src/web/postView';
+import { bandNumberSize, bandSize,deltaView, metricViews, readRange, readViewMode, savePref } from '../../src/web/postView';
 
 const point = (over: Partial<MediaPoint> = {}): MediaPoint => ({
   t: 0, views: 100, reach: 80, likes: 10, comments: 2, shares: 1, saved: 3,
@@ -98,5 +98,14 @@ describe('bandNumberSize', () => {
     expect(bandNumberSize('10,034')).toBe('md');
     expect(bandNumberSize('100,034')).toBe('sm');
     expect(bandNumberSize('1,234,567')).toBe('sm');
+  });
+});
+
+describe("bandSize", () => {
+  it("uses the smallest step any number needs, so the band stays aligned", () => {
+    expect(bandSize(["8,027", "620"])).toBe("lg");
+    expect(bandSize(["10,034", "8,027", "620"])).toBe("md");
+    expect(bandSize(["1,234,567", "31"])).toBe("sm");
+    expect(bandSize([])).toBe("lg");
   });
 });
