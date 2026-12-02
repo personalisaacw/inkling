@@ -70,7 +70,7 @@ export function bandSize(formattedValues: string[]): 'lg' | 'md' | 'sm' {
   return SIZE_ORDER[step];
 }
 
-const VIEW_KEY ='gd.post.view';
+const VIEW_KEY = 'gd.post.view';
 const RANGE_KEY = 'gd.post.range';
 
 function read(s: Pick<Storage, 'getItem'> | null, key: string): string | null {
