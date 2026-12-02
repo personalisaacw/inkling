@@ -15,6 +15,7 @@ import { accessAuth, type AccessAuthOptions } from './auth';
 import { runTick } from './collector';
 import {
   MEDIA_BY_ID_SQL,
+  TOP_COMMENTS_SQL,
   OVERVIEW_FOLLOWERS_SQL,
   OVERVIEW_NEWEST_PROFILE_SQL,
   OVERVIEW_RECENT_VIEWS_SQL,
@@ -153,7 +154,7 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
     const m = await db
       .prepare(MEDIA_BY_ID_SQL)
       .bind(c.req.param('id'))
-      .first<MediaSummaryRow & { account_id: number }>();
+      .first<MediaSummaryRow & { account_id: number; comments_fetched_at: number | null; comments_error: string | null }>();
     if (!m) return c.json({ error: 'not_found' }, 404);
 
     const { results: snaps } = await db
@@ -252,6 +253,11 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
       }
     }
 
+    const { results: commentRows } = await db
+      .prepare(TOP_COMMENTS_SQL)
+      .bind(m.id)
+      .all<{ username: string | null; text: string; like_count: number; commented_at: number }>();
+
     const body: PostDetail = {
       post: summary(m, latest, snaps.length, gaps.length),
       minute,
@@ -263,7 +269,11 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
       compareAgeMin,
       previous,
       similar,
-      comments: { items: [], error: null, fetchedAt: null },
+      comments: {
+        items: commentRows.map((c) => ({ username: c.username, text: c.text, likeCount: c.like_count, at: c.commented_at })),
+        error: m.comments_error === 'permission' || m.comments_error === 'other' ? m.comments_error : null,
+        fetchedAt: m.comments_fetched_at,
+      },
     };
     return c.json(body);
   });

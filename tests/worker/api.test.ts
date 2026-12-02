@@ -34,6 +34,7 @@ async function addSnap(id: string, postedAt: number, ageMin: number, views: numb
 
 beforeEach(async () => {
   for (const t of [
+    "media_comment",
     "media_snapshot",
     "account_snapshot",
     "account_profile_snapshot",
@@ -330,5 +331,43 @@ describe("refresh", () => {
   it("refresh requires auth", async () => {
     const locked: Env = { ...(baseEnv as Env), DEMO_MODE: undefined, ALLOW_UNAUTHENTICATED: undefined, CF_ACCESS_AUD: undefined };
     expect((await post(locked)).status).toBe(503);
+  });
+});
+
+describe("post detail comments", () => {
+  const detail = async (id: string) => (await (await get(`/api/posts/${id}`)).json()) as PostDetail;
+  const addComment = (mid: string, cid: string, likes: number, at: number) =>
+    db
+      .prepare("INSERT INTO media_comment (media_id, comment_id, username, text, like_count, commented_at) VALUES (?, ?, ?, ?, ?, ?)")
+      .bind(mid, cid, cid === "c1" ? null : "user_" + cid, "text " + cid, likes, at)
+      .run();
+
+  it("returns the top three by likes then recency", async () => {
+    await addPost("p", Date.now() - 10 * MIN);
+    await addComment("p", "c1", 1, 1000);
+    await addComment("p", "c2", 9, 2000);
+    await addComment("p", "c3", 9, 3000);
+    await addComment("p", "c4", 4, 4000);
+    await db.prepare("UPDATE media SET comments_fetched_at = 777 WHERE id = 'p'").run();
+    const d = await detail("p");
+    expect(d.comments.items.map((c) => [c.text, c.likeCount, c.at])).toEqual([
+      ["text c3", 9, 3000],
+      ["text c2", 9, 2000],
+      ["text c4", 4, 4000],
+    ]);
+    expect(d.comments.items[0]!.username).toBe("user_c3");
+    expect(d.comments.fetchedAt).toBe(777);
+    expect(d.comments.error).toBeNull();
+  });
+
+  it("exposes the stored error kind", async () => {
+    await addPost("p", Date.now() - 10 * MIN);
+    await db.prepare("UPDATE media SET comments_error = 'permission' WHERE id = 'p'").run();
+    expect((await detail("p")).comments.error).toBe("permission");
+  });
+
+  it("is empty for a post never fetched", async () => {
+    await addPost("p", Date.now() - 10 * MIN);
+    expect((await detail("p")).comments).toEqual({ items: [], error: null, fetchedAt: null });
   });
 });

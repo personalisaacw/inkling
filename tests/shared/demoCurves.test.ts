@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   demoAccountViews,
+  demoComments,
   demoFollowers,
   demoMediaSplit,
   demoMediaTotals,
@@ -55,5 +56,19 @@ describe("demoCurves", () => {
     expect(demoFollowers(1_800_000_000_000 + 86_400_000 * 5)).toBeGreaterThan(
       demoFollowers(1_800_000_000_000),
     );
+  });
+});
+
+describe('demoComments', () => {
+  it('is empty at age 0', () => {
+    expect(demoComments(7, 0)).toEqual([]);
+  });
+  it('is stable, bounded and well formed', () => {
+    const a = demoComments(7, 30);
+    expect(a.length).toBeGreaterThanOrEqual(1);
+    expect(a.length).toBeLessThanOrEqual(6);
+    expect(demoComments(7, 30)).toEqual(a);
+    expect(a.every((c) => c.likeCount >= 0)).toBe(true);
+    expect(new Set(a.map((c) => c.id)).size).toBe(a.length);
   });
 });

@@ -33,3 +33,11 @@ export function accountAnchor(posts: { postedAt: number }[], now: number): numbe
   }
   return best ?? Math.floor(now / HOUR_MS) * HOUR_MS;
 }
+
+/** Comments poll interval for a media item of the given age (minutes); null before posting or once past hour 60. */
+export function commentsIntervalMinutes(ageMin: number): 5 | 60 | null {
+  if (ageMin < 0) return null;
+  if (ageMin < 720) return 5;
+  if (ageMin < 3600) return 60;
+  return null;
+}

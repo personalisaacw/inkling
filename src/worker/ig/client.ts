@@ -46,10 +46,21 @@ export interface IgProfile {
 
 export type IgMediaInsights = Omit<MediaPoint, 't'>;
 
+export interface IgComment {
+  id: string;
+  text: string;
+  username: string | null;
+  likeCount: number;
+  /** Epoch ms. */
+  timestamp: number;
+}
+
 export interface InstagramClient {
   me(): Promise<IgResult<IgProfile>>;
   recentMedia(limit: number): Promise<IgResult<IgMedia[]>>;
   mediaInsights(mediaId: string, productType: string): Promise<IgResult<IgMediaInsights>>;
+  /** One page (the 50 newest comments); no paging. */
+  mediaComments(mediaId: string): Promise<IgResult<IgComment[]>>;
   /** since/until are epoch ms. */
   accountViewsByFollowType(
     since: number,
@@ -262,6 +273,21 @@ export class RealInstagramClient implements InstagramClient {
       if (key) out[key] = numOrNull(item.values?.[0]?.value ?? item.total_value?.value);
     }
     return { data: out, raw: result.body, usagePct: result.usagePct };
+  }
+
+  async mediaComments(mediaId: string): Promise<IgResult<IgComment[]>> {
+    const { body, usagePct } = await this.get(`/${mediaId}/comments`, {
+      fields: 'id,text,username,like_count,timestamp',
+      limit: '50',
+    });
+    const data: IgComment[] = ((body.data ?? []) as any[]).map((c) => ({
+      id: String(c.id),
+      text: String(c.text ?? ''),
+      username: typeof c.username === 'string' && c.username !== '' ? c.username : null,
+      likeCount: typeof c.like_count === 'number' ? c.like_count : 0,
+      timestamp: requireTimestamp(c.timestamp),
+    }));
+    return { data, raw: body, usagePct };
   }
 
   async accountViewsByFollowType(

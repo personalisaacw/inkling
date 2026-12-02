@@ -2,7 +2,7 @@
 // Run via `npm run seed:demo`. Imports only pure modules from src/shared.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { demoAccountViews, demoFollowers, demoMediaTotals, isBreakout } from '../src/shared/demoCurves';
+import { demoAccountViews, demoComments, demoFollowers, demoMediaTotals, isBreakout } from '../src/shared/demoCurves';
 
 const MIN = 60_000;
 const HOUR = 3_600_000;
@@ -38,6 +38,7 @@ if (!posts.some((p) => isBreakout(p.seed))) throw new Error('seed set needs a br
 
 const sql: string[] = [];
 for (const t of [
+  'media_comment',
   'capture_gap',
   'media_snapshot',
   'account_snapshot',
@@ -67,6 +68,13 @@ for (const p of posts) {
     `INSERT INTO demo_media (id, posted_at, seed, media_product_type, caption) VALUES (${q(p.id)}, ${p.postedAt}, ${p.seed}, ${q(p.type)}, ${q(p.caption)});`,
     `INSERT INTO media (id, account_id, media_type, media_product_type, caption, permalink, thumbnail_url, posted_at, detected_at, status) VALUES (${q(p.id)}, 1, ${q(p.type === 'REELS' ? 'VIDEO' : 'IMAGE')}, ${q(p.type)}, ${q(p.caption)}, ${q(`https://www.instagram.com/p/${p.id}/`)}, NULL, ${p.postedAt}, ${p.postedAt}, ${q(status)});`,
   );
+  const commentAge = Math.min((now - p.postedAt) / MIN, 3600);
+  for (const c of demoComments(p.seed, commentAge)) {
+    sql.push(
+      `INSERT INTO media_comment (media_id, comment_id, username, text, like_count, commented_at) VALUES (${q(p.id)}, ${q(c.id)}, ${q(c.username)}, ${q(c.text)}, ${c.likeCount}, ${p.postedAt + c.ageMin * MIN});`,
+    );
+  }
+  sql.push(`UPDATE media SET comments_fetched_at = ${now} WHERE id = ${q(p.id)};`);
   for (const age of captureAges((now - p.postedAt) / MIN)) {
     const t = p.postedAt + age * MIN;
     const d = demoMediaTotals(p.seed, age);

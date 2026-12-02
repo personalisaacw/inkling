@@ -1,6 +1,7 @@
-import { demoAccountViews, demoFollowers, demoMediaTotals } from '../../shared/demoCurves';
+import { demoAccountViews, demoComments, demoFollowers, demoMediaTotals } from '../../shared/demoCurves';
 import {
   IgError,
+  type IgComment,
   type IgMedia,
   type IgMediaInsights,
   type IgProfile,
@@ -62,6 +63,23 @@ export class FakeInstagramClient implements InstagramClient {
     if (!row) throw new IgError('other', `Unknown demo media ${mediaId}`);
     const ageMin = Math.max(0, (this.now() - row.posted_at) / MIN_MS);
     return { data: demoMediaTotals(row.seed, ageMin), raw: { demo: true }, usagePct: USAGE_PCT };
+  }
+
+  async mediaComments(mediaId: string): Promise<IgResult<IgComment[]>> {
+    const row = await this.db
+      .prepare('SELECT * FROM demo_media WHERE id = ?')
+      .bind(mediaId)
+      .first<DemoRow>();
+    if (!row) throw new IgError('other', `Unknown demo media ${mediaId}`);
+    const ageMin = Math.max(0, (this.now() - row.posted_at) / MIN_MS);
+    const data: IgComment[] = demoComments(row.seed, ageMin).map((c) => ({
+      id: c.id,
+      text: c.text,
+      username: c.username,
+      likeCount: c.likeCount,
+      timestamp: row.posted_at + c.ageMin * MIN_MS,
+    }));
+    return { data, raw: { demo: true }, usagePct: USAGE_PCT };
   }
 
   async accountViewsByFollowType(

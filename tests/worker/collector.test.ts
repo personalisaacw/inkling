@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { runTick } from "../../src/worker/collector";
 import { recordGap } from "../../src/worker/db";
 import type { Env } from "../../src/worker/env";
-import { IgError, type InstagramClient } from "../../src/worker/ig/client";
+import { IgError, type IgComment, type InstagramClient } from "../../src/worker/ig/client";
 import { FakeInstagramClient } from "../../src/worker/ig/fake";
 
 const MIN = 60_000;
@@ -44,6 +44,7 @@ async function trackedPost(id: string, postedAt: number, lastCapture: number | n
 
 beforeEach(async () => {
   for (const t of [
+    "media_comment",
     "media_snapshot",
     "account_snapshot",
     "account_profile_snapshot",
@@ -279,5 +280,95 @@ describe("runTick", () => {
     await recordGap(db, "m1", NOW, "error:x access_token=SECRETTOK&y");
     const g = await db.prepare("SELECT reason FROM capture_gap").all<any>();
     expect(JSON.stringify(g.results)).not.toContain("SECRETTOK");
+  });
+});
+
+describe("comments collection", () => {
+  const cmt = (id: string, text: string): IgComment => ({ id, text, username: "u", likeCount: 1, timestamp: NOW - MIN });
+  function stub(impl: (id: string) => Promise<IgComment[]>) {
+    const fake = new FakeInstagramClient(db, () => NOW);
+    const client = Object.create(fake) as InstagramClient;
+    const calls: string[] = [];
+    client.mediaComments = async (id) => {
+      calls.push(id);
+      return { data: await impl(id), raw: {}, usagePct: 5 };
+    };
+    return { client, calls, fake };
+  }
+  const rows = async () =>
+    (await db.prepare("SELECT comment_id FROM media_comment ORDER BY comment_id").all<any>()).results.map((r) => r.comment_id);
+  const media = (id: string) => db.prepare("SELECT * FROM media WHERE id = ?").bind(id).first<any>();
+
+  it("fetches, then respects the 5 minute cadence, then replaces rows", async () => {
+    await trackedPost("m1", NOW - 10 * MIN, null);
+    let list = [cmt("a", "one"), cmt("b", "two")];
+    const { client, calls } = stub(async () => list);
+    const r = await runTick(env, NOW, client);
+    expect(r.commentsFetched).toContain("m1");
+    expect(await rows()).toEqual(["a", "b"]);
+    expect((await media("m1")).comments_fetched_at).toBe(NOW);
+    expect((await media("m1")).comments_error).toBeNull();
+
+    const r2 = await runTick(env, NOW + 2 * MIN, client);
+    expect(calls).toHaveLength(1);
+    expect(r2.commentsFetched).toEqual([]);
+
+    list = [cmt("c", "three")];
+    const r3 = await runTick(env, NOW + 5 * MIN, client);
+    expect(calls).toHaveLength(2);
+    expect(r3.commentsFetched).toContain("m1");
+    expect(await rows()).toEqual(["c"]);
+  });
+
+  it("a permission failure is recorded on the post only", async () => {
+    await trackedPost("m1", NOW - 10 * MIN, NOW - 2 * MIN);
+    const { client } = stub(async () => {
+      throw new IgError("permission", "no comments permission", 10);
+    });
+    const r = await runTick(env, NOW, client);
+    expect(r.error).toBeNull();
+    expect((await db.prepare("SELECT last_error FROM account").first<any>()).last_error).toBeNull();
+    expect(await count("SELECT COUNT(*) n FROM capture_gap WHERE reason LIKE 'error:%'")).toBe(0);
+    expect((await media("m1")).comments_error).toBe("permission");
+    expect(await count("SELECT COUNT(*) n FROM media_snapshot WHERE captured_at = ?", NOW)).toBe(1);
+  });
+
+  it("any other failure is recorded as 'other' and keeps stored comments", async () => {
+    await trackedPost("m1", NOW - 10 * MIN, NOW - 2 * MIN);
+    let fail = false;
+    const { client } = stub(async () => {
+      if (fail) throw new Error("boom");
+      return [cmt("a", "one")];
+    });
+    await runTick(env, NOW, client);
+    fail = true;
+    const r = await runTick(env, NOW + 5 * MIN, client);
+    expect(r.error).toBeNull();
+    expect((await media("m1")).comments_error).toBe("other");
+    expect(await rows()).toEqual(["a"]);
+  });
+
+  it("a token error aborts the tick as before", async () => {
+    await trackedPost("m1", NOW - 10 * MIN, NOW - 2 * MIN);
+    const { client } = stub(async () => {
+      throw new IgError("token", "Error validating access token", 190);
+    });
+    const r = await runTick(env, NOW, client);
+    expect(r.error).toContain("Error validating access token");
+  });
+
+  it("skips comments above the rate-limit threshold", async () => {
+    await trackedPost("m1", NOW - 10 * MIN, NOW - 2 * MIN);
+    const { client, calls, fake } = stub(async () => []);
+    client.recentMedia = async (n) => ({ ...(await fake.recentMedia(n)), usagePct: 80 });
+    await runTick(env, NOW, client);
+    expect(calls).toEqual([]);
+  });
+
+  it("does not fetch comments for a post past 60 hours", async () => {
+    await trackedPost("old", NOW - 3700 * MIN, NOW - 10 * MIN);
+    const { client, calls } = stub(async () => []);
+    await runTick(env, NOW, client);
+    expect(calls).toEqual([]);
   });
 });

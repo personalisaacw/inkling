@@ -47,9 +47,9 @@ Your Instagram account must be a **Professional** account (Creator or Business) 
 1. Go to https://developers.facebook.com and log in. Register as a developer if asked *(label may differ)*.
 2. **My Apps, then Create App** *(label may differ)*. Choose the use case for the **Instagram API with Instagram Login** (Meta also calls it "Instagram business login" or "Manage messaging and content on Instagram"; match by meaning) *(label may differ)*.
 3. In the app dashboard, open the Instagram product's **API setup with Instagram login** page *(label may differ)*.
-4. Make sure the app has these two permissions: `instagram_business_basic` and `instagram_business_manage_insights`.
+4. Make sure the app has these three permissions: `instagram_business_basic`, `instagram_business_manage_insights` and `instagram_business_manage_comments`.
 5. Add your own Instagram account as a tester: **App roles, then Roles, then Add People, then Instagram Tester**, enter your Instagram username *(label may differ)*. Then accept the invite inside Instagram: Settings, then Website permissions (or Apps and websites), then Tester invites *(label may differ)*. Without this the token step fails while the app is in development mode.
-6. Back on the API setup page, under "Generate access tokens", add your Instagram account and click **Generate token** *(label may differ)*. Log in and approve both permissions. Copy the token to a safe place for the next steps.
+6. Back on the API setup page, under "Generate access tokens", add your Instagram account and click **Generate token** *(label may differ)*. Log in and approve all three permissions. Copy the token to a safe place for the next steps.
 
 The token is valid for 60 days. The Worker refreshes it automatically when fewer than 10 days remain and stores the refreshed one encrypted, so you normally enter it once.
 
@@ -140,5 +140,6 @@ After the first day or two, check that signing in renews on the phone: when your
 - **Health shows "stored token cannot be decrypted".** `TOKEN_ENC_KEY` was changed or lost. Put the key you want (`npx wrangler secret put TOKEN_ENC_KEY`), then put a valid token again (`npx wrangler secret put IG_ACCESS_TOKEN`).
 - **503 `access_not_configured`.** Section 6 is not complete: `CF_ACCESS_AUD` (and `CF_ACCESS_TEAM_DOMAIN`) are not set on the deployed Worker. Set them and redeploy.
 - **401 `unauthorized`.** The Access token did not verify: check that the AUD tag and team domain are exact, and that you are visiting through the Access-protected URL.
-- **No posts appearing.** Posts are detected within a minute of publishing, but only if the account is Professional and the token has both permissions. Check the home page status strip for a last error and make sure the cron ran (`last capture` on the home page).
+- **No posts appearing.** Posts are detected within a minute of publishing, but only if the account is Professional and the token has the basic and insights permissions. Check the home page status strip for a last error and make sure the cron ran (`last capture` on the home page).
 - **See what the Worker is doing:** `npx wrangler tail` streams live logs, including cron runs and errors.
+- **Top comments says a permission is needed.** The token was generated before `instagram_business_manage_comments` was added. Add that permission to the Meta app, generate a new token (section 3, step 6), then run `npx wrangler secret put IG_ACCESS_TOKEN` with it. Top comments fills in within 5 minutes. Nothing else in the dashboard is affected while this is missing.
