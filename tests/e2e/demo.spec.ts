@@ -111,7 +111,16 @@ test('post page shows the most similar post and top comments', async ({ page }) 
   expect(n).toBeLessThanOrEqual(3);
 });
 
-type Detail = { comments: { items: { text: string }[]; error: string | null }; similar: unknown };
+type Metrics = Record<string, number | null>;
+type Detail = {
+  post: { latest: Metrics | null; postedAt: number; status: string; captureCount: number };
+  minute: { minute: number; quality: string; estFollower: number | null; estNonFollower: number | null }[];
+  points: Metrics[];
+  gaps: { expectedAt: number; reason: string }[];
+  previous: { values: Metrics }[];
+  comments: { items: { text: string }[]; error: string | null };
+  similar: unknown;
+};
 async function rewritePost(page: import('@playwright/test').Page, edit: (d: Detail) => void) {
   await page.route('**/api/posts/*', async (route) => {
     const response = await route.fetch();
@@ -149,25 +158,44 @@ test('similar post empty state', async ({ page }) => {
   await expect(page.getByText('Not enough earlier posts to compare yet.')).toBeVisible();
 });
 
-type Metrics = Record<string, number | null>;
-type Rewritable = Detail & { post: { latest: Metrics | null }; previous: { values: Metrics }[] };
 
-test('phone stats band: a 7-digit number never touches the percent or label', async ({ page }) => {
+test('phone stats band: a 7-digit number keeps a gap from the percent and the label', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.route('**/api/posts/*', async (route) => {
     const response = await route.fetch();
-    const json = (await response.json()) as Rewritable;
+    const json = (await response.json()) as Detail;
     if (json.post.latest) json.post.latest.views = 1_234_567;
-    for (const p of json.previous) p.values.views = 12; // a delta of several million percent
+    for (const p of json.previous) p.values.views = 12_400; // a delta of about 9,900%
     await route.fulfill({ response, json });
   });
   await openBreakoutPost(page);
-  const row = page.getByRole('region', { name: 'Stats' }).locator('> div').first();
-  const [label, delta, value] = await Promise.all(
-    [0, 1, 2].map(async (i) => (await row.locator('> span').nth(i).boundingBox())!),
+  const rows = await page.getByRole('region', { name: 'Stats' }).evaluate((band) =>
+    [...band.children].map((row) => {
+      const [label, delta, value] = [...row.children] as HTMLElement[];
+      const textBox = (el: Element) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return range.getBoundingClientRect();
+      };
+      const labelBox = label.getBoundingClientRect();
+      const labelRight = Math.min(textBox(label).right, labelBox.right); // a truncated label ends at its box
+      const deltaText = delta.firstElementChild ? delta.firstElementChild.getBoundingClientRect() : null;
+      const valueText = textBox(value);
+      return {
+        text: value.textContent,
+        labelToDelta: deltaText ? deltaText.left - labelRight : null,
+        deltaToValue: deltaText ? valueText.left - deltaText.right : valueText.left - labelRight,
+        valueFits: valueText.right <= value.getBoundingClientRect().right + 0.5,
+      };
+    }),
   );
-  expect(value.x).toBeGreaterThanOrEqual(delta.x + delta.width - 0.5);
-  expect(delta.x).toBeGreaterThanOrEqual(label.x + label.width - 0.5);
+  expect(rows[0].text).toBe('1,234,567');
+  expect(rows.length).toBeGreaterThanOrEqual(6);
+  for (const r of rows) {
+    if (r.labelToDelta !== null) expect(r.labelToDelta).toBeGreaterThanOrEqual(4);
+    expect(r.deltaToValue).toBeGreaterThanOrEqual(4);
+    expect(r.valueFits).toBe(true);
+  }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
 
@@ -193,4 +221,84 @@ test('metric chart labels start with the metric name', async ({ page }) => {
   await page.getByRole('button', { name: 'Analytical view' }).click();
   const charts = page.getByRole('region', { name: 'Metrics compared' }).getByRole('img');
   await expect(charts.first()).toHaveAttribute('aria-label', /^Views: trend since posting/);
+});
+
+const MIN_MS = 60_000;
+const tableRows = (page: import('@playwright/test').Page) =>
+  page.getByRole('region', { name: 'Views chart' }).locator('tbody tr');
+
+test('six-metric reel: no follows or profile visits anywhere', async ({ page }) => {
+  await rewritePost(page, (d) => {
+    for (const o of [d.post.latest, ...d.points, ...d.previous.map((p) => p.values)]) {
+      if (o) {
+        o.follows = null;
+        o.profileVisits = null;
+      }
+    }
+  });
+  await openBreakoutPost(page);
+  const stats = page.getByRole('region', { name: 'Stats' });
+  await expect(stats.locator('> div')).toHaveCount(6);
+  await expect(stats.getByText('Follows')).toHaveCount(0);
+  await expect(stats.getByText('Profile visits')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Analytical view' }).click();
+  const grid = page.getByRole('region', { name: 'Metrics compared' });
+  await expect(grid.locator('> div > div')).toHaveCount(6);
+  await expect(grid.getByText('FOLLOWS', { exact: true })).toHaveCount(0);
+});
+
+test('no earlier posts: no percents, empty-state text everywhere', async ({ page }) => {
+  await rewritePost(page, (d) => {
+    d.previous = [];
+    d.similar = null;
+  });
+  await openBreakoutPost(page);
+  const stats = page.getByRole('region', { name: 'Stats' });
+  await expect(stats.locator('> div')).toHaveCount(8);
+  await expect(stats.getByText('%')).toHaveCount(0);
+  await expect(page.getByText('Not enough earlier posts to compare yet.')).toBeVisible();
+  await page.getByRole('button', { name: 'Analytical view' }).click();
+  const grid = page.getByRole('region', { name: 'Metrics compared' });
+  const cells = grid.locator('> div > div');
+  await expect(cells).toHaveCount(8);
+  await expect(grid.getByText('No earlier posts to compare')).toHaveCount(8);
+});
+
+test('capture gaps: list shows both, 1h chart still draws 12 steps', async ({ page }) => {
+  await rewritePost(page, (d) => {
+    for (const r of d.minute) {
+      if (r.minute === 20 || r.minute === 21) {
+        r.quality = 'gap';
+        r.estFollower = null;
+        r.estNonFollower = null;
+      }
+    }
+    d.gaps = [
+      { expectedAt: d.post.postedAt + 20 * MIN_MS, reason: 'missed_poll' },
+      { expectedAt: d.post.postedAt + 21 * MIN_MS, reason: 'missed_poll' },
+    ];
+  });
+  await openBreakoutPost(page);
+  await expect(page.getByTestId('gaps-list').getByRole('listitem')).toHaveCount(2);
+  const panel = page.getByRole('region', { name: 'Views chart' });
+  await panel.getByRole('button', { name: '1h' }).click();
+  await expect(panel.locator('canvas')).toBeVisible();
+  await panel.getByText('Show as table').click();
+  await expect(tableRows(page)).toHaveCount(12);
+});
+
+test('post still in its first hour: opens on 1h, later stages disabled, partial step listed', async ({ page }) => {
+  await rewritePost(page, (d) => {
+    d.post.postedAt = Date.now() - 38 * MIN_MS - 20_000;
+    d.post.status = 'tracking';
+    d.minute = d.minute.filter((r) => r.minute < 38);
+  });
+  await openBreakoutPost(page);
+  const panel = page.getByRole('region', { name: 'Views chart' });
+  await expect(panel.getByRole('button', { name: '1h' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(panel.getByRole('button', { name: '12h' })).toBeDisabled();
+  await expect(panel.getByRole('button', { name: '60h' })).toBeDisabled();
+  await panel.getByText('Show as table').click();
+  await expect(tableRows(page)).toHaveCount(8);
+  await expect(panel.getByText('(so far)')).toHaveCount(1);
 });
