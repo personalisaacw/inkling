@@ -43,39 +43,3 @@ export function useColorScheme(): 'dark' | 'light' {
     () => 'light',
   );
 }
-
-/** Diagonal-hatch tile used for flagged minutes. */
-export function hatchPattern(color: string, dir: 'up' | 'down'): { image: HTMLCanvasElement; repeat: 'repeat' } {
-  const size = 8;
-  const c = document.createElement('canvas');
-  c.width = size * 2;
-  c.height = size * 2;
-  const g = c.getContext('2d')!;
-  g.scale(2, 2);
-  g.strokeStyle = color;
-  g.lineWidth = 1;
-  g.globalAlpha = 0.55;
-  g.beginPath();
-  if (dir === 'up') {
-    g.moveTo(0, size);
-    g.lineTo(size, 0);
-    g.moveTo(-1, 1);
-    g.lineTo(1, -1);
-    g.moveTo(size - 1, size + 1);
-    g.lineTo(size + 1, size - 1);
-  } else {
-    g.moveTo(0, 0);
-    g.lineTo(size, size);
-    g.moveTo(-1, size - 1);
-    g.lineTo(1, size + 1);
-    g.moveTo(size - 1, -1);
-    g.lineTo(size + 1, 1);
-  }
-  g.stroke();
-  return { image: c, repeat: 'repeat' };
-}
-
-/** CSS equivalent of the hatch, for legend swatches. */
-export function hatchCss(dir: 'up' | 'down'): string {
-  return `repeating-linear-gradient(${dir === 'up' ? '45deg' : '135deg'}, var(--ink-3) 0 1px, transparent 1px 5px)`;
-}
