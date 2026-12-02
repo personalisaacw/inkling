@@ -8,12 +8,15 @@ import { MinuteSplitChart } from '../components/charts/MinuteSplitChart';
 import { TractionPanel, TractionStrip } from '../components/charts/TractionPanel';
 import { EmptyState } from '../components/EmptyState';
 import { MetricGrid } from '../components/post/MetricGrid';
+import { SimilarPostPanel } from '../components/post/SimilarPost';
 import { StatsBand } from '../components/post/StatsBand';
+import { TopCommentsPanel } from '../components/post/TopComments';
 import { ViewToggle } from '../components/post/ViewToggle';
 import { RefreshButton } from '../components/RefreshButton';
 import { QueryError } from '../components/QueryError';
 import { StatusBadge } from '../components/StatusBadge';
 import { Thumb } from '../components/Thumb';
+import { viewsCurve } from '../../shared/compare';
 import { formatAbsolute, formatRelative } from '../format';
 import { metricViews, readRange, readViewMode, savePref, type Range, type ViewMode } from '../postView';
 
@@ -110,6 +113,10 @@ function Detail({ data, now, view }: { data: PostDetail; now: number; view: View
   // Only changes when a new minute starts (and stops changing after the first hour), so the chart is not rebuilt every tick.
   const wholeMin = Math.min(Math.floor(ageMin), 60);
   const minutes = useMemo(() => visibleMinutes(data.minute, wholeMin), [data.minute, wholeMin]);
+  const mine = useMemo(
+    () => viewsCurve(data.points, post.postedAt, Math.min(60, Math.floor(data.compareAgeMin ?? wholeMin))),
+    [data.points, post.postedAt, data.compareAgeMin, wholeMin],
+  );
   if (isWaiting(post)) {
     return (
       <>
@@ -154,6 +161,10 @@ function Detail({ data, now, view }: { data: PostDetail; now: number; view: View
           </div>
         </section>
         <TractionPanel traction={data.traction} />
+      </div>
+      <div className="mt-4 lg:mt-6 grid gap-4 lg:gap-6 lg:grid-cols-2">
+        <SimilarPostPanel similar={data.similar} mine={mine} />
+        <TopCommentsPanel comments={data.comments} now={now} />
       </div>
       <div className="mt-4 lg:mt-6 grid gap-4 lg:gap-6 lg:grid-cols-2">
         <BucketChart

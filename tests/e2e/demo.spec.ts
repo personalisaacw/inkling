@@ -38,7 +38,8 @@ test('refresh button checks for new posts', async ({ page }) => {
 
 async function openBreakoutPost(page: import('@playwright/test').Page) {
   await page.goto('/posts');
-  await page.getByRole('link', { name: /3 things I wish I knew before starting out/ }).click();
+  // `.last()`: a post simulated earlier in the run can share this caption and is listed first.
+  await page.getByRole('link', { name: /3 things I wish I knew before starting out/ }).last().click();
   await expect(page.locator('main header')).toBeVisible();
 }
 
@@ -77,4 +78,55 @@ test('post header time is relative, without "Posted"', async ({ page }) => {
 test('post page has a refresh button', async ({ page }) => {
   await openBreakoutPost(page);
   await expect(page.getByRole('button', { name: 'Refresh' })).toBeVisible();
+});
+
+test('post page shows the most similar post and top comments', async ({ page }) => {
+  await openBreakoutPost(page);
+  const similar = page.getByRole('region', { name: 'Most similar post' });
+  await expect(page.getByRole('heading', { name: 'Most similar post' })).toBeVisible();
+  await expect(similar.getByText(/^\d+% match$/)).toBeVisible();
+  await expect(similar.locator('a[href*="/posts/"]')).toHaveCount(1);
+  const comments = page.getByRole('region', { name: 'Top comments' });
+  await expect(page.getByRole('heading', { name: 'Top comments' })).toBeVisible();
+  const n = await comments.getByRole('listitem').count();
+  expect(n).toBeGreaterThanOrEqual(1);
+  expect(n).toBeLessThanOrEqual(3);
+});
+
+type Detail = { comments: { items: { text: string }[]; error: string | null }; similar: unknown };
+async function rewritePost(page: import('@playwright/test').Page, edit: (d: Detail) => void) {
+  await page.route('**/api/posts/*', async (route) => {
+    const response = await route.fetch();
+    const json = (await response.json()) as Detail;
+    edit(json);
+    await route.fulfill({ response, json });
+  });
+}
+
+test('comment text is plain text and long text does not overflow', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await rewritePost(page, (d) => {
+    d.comments.items[0].text = `<img src=x onerror="window.__x=1">${'a'.repeat(2000)}`;
+  });
+  await openBreakoutPost(page);
+  await expect(page.getByText('<img', { exact: false }).first()).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { __x?: number }).__x)).toBeUndefined();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+});
+
+test('comments permission message', async ({ page }) => {
+  await rewritePost(page, (d) => {
+    d.comments.items = [];
+    d.comments.error = 'permission';
+  });
+  await openBreakoutPost(page);
+  await expect(page.getByText('Comments need one more Instagram permission. See docs/SETUP.md.')).toBeVisible();
+});
+
+test('similar post empty state', async ({ page }) => {
+  await rewritePost(page, (d) => {
+    d.similar = null;
+  });
+  await openBreakoutPost(page);
+  await expect(page.getByText('Not enough earlier posts to compare yet.')).toBeVisible();
 });
