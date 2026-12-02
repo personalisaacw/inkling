@@ -106,6 +106,29 @@ The greys were tinted yellow-brown (hue about 56° to 85° in OKLCH) to sit besi
 
 `DESIGN.md` wording changes from "warm-neutral paper" to neutrals that share the accent's hue at very low strength ("rose-neutral"), with the rule: if the accent hue ever changes, the neutrals move with it.
 
+### 3.8 Chart stages (added 2026-12-02, owner approved)
+
+Supersedes the parts of 3.4 about the axis and the tooltip, and removes the "Hours 1 to 12" and "Hours 12 to 60" bar charts from the Keep list: this one chart replaces them. Reference sketch: `docs/superpowers/specs/assets/2026-12-02-post-detail/chart-stages.html` (and `.png`).
+
+The chart never draws more than about 12 points, joined by straight lines with a small dot on each point, so it reads as sharp, like Fathom. The step between points grows with the window:
+
+| Stage | Window | One point per | Shows | Reached when the post is |
+|---|---|---|---|---|
+| `15m` | first 15 minutes | 1 minute | follower vs non-follower (estimated) | any age |
+| `1h` | first hour | 5 minutes | follower vs non-follower (estimated) | 15 minutes or older |
+| `12h` | first 12 hours | 1 hour | all views, one line | 60 minutes or older |
+| `60h` | first 60 hours | 6 hours | all views, one line | 12 hours or older |
+
+- **Default stage** follows the post's age: under 15 min `15m`, under 60 min `1h`, under 12 h `12h`, otherwise `60h`. It keeps following the age until the owner picks a stage; the choice lasts for the visit only.
+- **Switch:** four buttons `15m`, `1h`, `12h`, `60h` in a group labelled "Time window", on the legend row, `aria-pressed` on the active one, at least 44px tall. Stages not yet reached are disabled.
+- **Title and legend:** split stages keep "Follower vs non-follower" with "Non-follower" and "Follower". The other two stages are titled "Views" with one legend item, "All views", in the main colour.
+- **A point** is the views in its step, drawn at the step's midpoint. A step still in progress is scaled up to a full step and its segment is dotted.
+- **Split values** are the sum of the per-minute estimates in the step. If no minute in the step has an estimate, the step has no split value and the lines break there.
+- **Time axis:** `15m`: 0, 5 min, 10 min, 15 min. `1h`: 0, 15 min, 30 min, 45 min, 60 min. `12h`: 0, 3 h, 6 h, 9 h, 12 h. `60h`: 0, 12 h, 24 h, 36 h, 48 h, 60 h. No vertical axis labels or gridlines.
+- **Tooltip:** the step's range ("Minutes 10 to 15", "Hour 3", "Hours 12 to 18"), then "Followers (est.)" and "Non-followers (est.)" or "Views". On split stages a last line reads "Data: OK", or "Data: includes missed or lower-quality minutes" when any minute in the step is flagged. An in-progress step adds "So far, scaled to a full step".
+- **Show as table** stays under the chart, collapsed, listing the current stage's points.
+- No new API fields and no new Instagram calls: the first hour comes from `minute`, hours 1 to 12 from `fiveMin`, hours 12 to 60 from `hourly`.
+
 ## 4. Data
 
 ### 4.1 New `PostDetail` fields
