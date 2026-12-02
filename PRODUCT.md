@@ -26,7 +26,7 @@ Capture what happens in the first hour after each post (minute by minute) plus g
 Quiet, precise, data-dense. A well-made instrument, not a SaaS template. No celebration, no growth-hack energy.
 
 ## Anti-references
-Generic SaaS dashboards with a row of identical stat cards, gradient text, emoji icons, centred hero blocks, Instagram's own pink-orange gradient.
+Generic SaaS dashboards with a row of identical stat cards, gradient text, emoji icons, centred hero blocks, Instagram's own pink-orange gradient (the accent is one flat Instagram magenta, never the gradient).
 
 ## Success
 Open on a phone, know in three seconds whether the new post is outperforming, and trust the number.
