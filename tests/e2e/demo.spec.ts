@@ -10,24 +10,24 @@ test('posts list shows 8 seeded posts', async ({ page }) => {
   await expect(page.locator('main ul > li')).toHaveCount(8);
 });
 
-test('breakout post shows the simplified follower vs non-follower chart', async ({ page }) => {
-  await page.goto('/posts');
-  await page.getByRole('link', { name: /3 things I wish I knew before starting out/ }).click();
-  await expect(page.getByRole('heading', { name: 'Follower vs non-follower' })).toBeVisible();
-  await expect(page.getByText('Estimated follower split')).toHaveCount(0);
-  const panel = page.getByRole('region', { name: 'Follower vs non-follower' });
-  await expect(panel.getByText('Non-follower', { exact: true })).toBeVisible();
-  await expect(panel.getByText('Follower', { exact: true })).toBeVisible();
-  await expect(panel.getByText(/missed capture/i)).toHaveCount(0);
-  await expect(page.locator('main canvas').first()).toBeVisible();
-});
-
 test('simulate new post shows the live card', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Simulate new post' }).click();
   await expect(page.getByRole('heading', { name: /^Live/ })).toBeVisible({ timeout: 30_000 });
   await page.goto('/posts');
   await expect(page.locator('main ul > li')).toHaveCount(9);
+});
+
+test('a new post opens on the 15m stage with later stages disabled', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Simulate new post' }).click();
+  await expect(page.getByRole('heading', { name: /^Live/ })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('link', { name: 'Open post' }).first().click();
+  const panel = page.getByRole('region', { name: 'Views chart' });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole('button', { name: '15m' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(panel.getByRole('button', { name: '12h' })).toBeDisabled();
+  await expect(panel.getByRole('button', { name: '60h' })).toBeDisabled();
 });
 
 test('refresh button checks for new posts', async ({ page }) => {
@@ -42,6 +42,24 @@ async function openBreakoutPost(page: import('@playwright/test').Page) {
   await page.getByRole('link', { name: /3 things I wish I knew before starting out/ }).last().click();
   await expect(page.locator('main header')).toBeVisible();
 }
+
+test('breakout post shows one staged views chart', async ({ page }) => {
+  await openBreakoutPost(page);
+  const panel = page.getByRole('region', { name: 'Views chart' });
+  await expect(panel.getByRole('heading', { name: 'Views', exact: true })).toBeVisible();
+  await expect(panel.getByText('All views')).toBeVisible();
+  await expect(panel.getByRole('button', { name: '60h' })).toHaveAttribute('aria-pressed', 'true');
+  for (const s of ['15m', '1h', '12h', '60h']) await expect(panel.getByRole('button', { name: s })).toBeEnabled();
+  await panel.getByRole('button', { name: '1h' }).click();
+  await expect(panel.getByRole('heading', { name: 'Follower vs non-follower' })).toBeVisible();
+  await expect(panel.getByText('Non-follower', { exact: true })).toBeVisible();
+  await expect(panel.getByText('Follower', { exact: true })).toBeVisible();
+  await expect(panel.getByRole('button', { name: '1h' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(panel.locator('canvas')).toBeVisible();
+  await expect(panel.getByText('Missed capture')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Hours 1 to 12' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Hours 12 to 60' })).toHaveCount(0);
+});
 
 test('post detail shows the simple view by default', async ({ page }) => {
   await openBreakoutPost(page);

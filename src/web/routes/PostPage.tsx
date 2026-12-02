@@ -2,9 +2,8 @@ import { Link, getRouteApi } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
 import type { PostDetail } from '../../shared/api-types';
 import { ApiError, useNow, usePost } from '../api';
-import { visibleMinutes, gapReasonText, isWaiting, postStatus } from '../charts/quality';
-import { BucketChart } from '../components/charts/BucketChart';
-import { MinuteSplitChart } from '../components/charts/MinuteSplitChart';
+import { gapReasonText, isWaiting, postStatus } from '../charts/quality';
+import { StagedChart } from '../components/charts/StagedChart';
 import { TractionPanel, TractionStrip } from '../components/charts/TractionPanel';
 import { EmptyState } from '../components/EmptyState';
 import { MetricGrid } from '../components/post/MetricGrid';
@@ -112,7 +111,6 @@ function Detail({ data, now, view }: { data: PostDetail; now: number; view: View
   const ageMin = (now - post.postedAt) / MIN_MS;
   // Only changes when a new minute starts (and stops changing after the first hour), so the chart is not rebuilt every tick.
   const wholeMin = Math.min(Math.floor(ageMin), 60);
-  const minutes = useMemo(() => visibleMinutes(data.minute, wholeMin), [data.minute, wholeMin]);
   const mine = useMemo(
     () => viewsCurve(data.points, post.postedAt, Math.min(60, Math.floor(data.compareAgeMin ?? wholeMin))),
     [data.points, post.postedAt, data.compareAgeMin, wholeMin],
@@ -144,41 +142,12 @@ function Detail({ data, now, view }: { data: PostDetail; now: number; view: View
       ) : null}
       <TractionStrip traction={data.traction} />
       <div className="mt-6 grid gap-4 lg:gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <section aria-label="Follower vs non-follower" className="bg-surface border border-line rounded-panel p-4 sm:p-5 min-w-0">
-          <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-1.5">
-            <h2 className="text-base font-semibold">Follower vs non-follower</h2>
-            <ul className="list-none m-0 p-0 flex gap-x-5 text-sm text-ink-2">
-              <li className="inline-flex items-center gap-2">
-                <span aria-hidden className="size-2.5 rounded-full bg-series-nonfollower" /> Non-follower
-              </li>
-              <li className="inline-flex items-center gap-2">
-                <span aria-hidden className="size-2.5 rounded-full bg-series-follower" /> Follower
-              </li>
-            </ul>
-          </div>
-          <div className="mt-3">
-            <MinuteSplitChart rows={minutes} />
-          </div>
-        </section>
+        <StagedChart data={data} ageMin={ageMin} />
         <TractionPanel traction={data.traction} />
       </div>
       <div className="mt-4 lg:mt-6 grid gap-4 lg:gap-6 lg:grid-cols-2">
         <SimilarPostPanel similar={data.similar} mine={mine} />
         <TopCommentsPanel comments={data.comments} now={now} />
-      </div>
-      <div className="mt-4 lg:mt-6 grid gap-4 lg:gap-6 lg:grid-cols-2">
-        <BucketChart
-          title="Hours 1 to 12"
-          subtitle="Views in 5-minute steps"
-          buckets={data.fiveMin}
-          emptyNote="Available after the first hour."
-        />
-        <BucketChart
-          title="Hours 12 to 60"
-          subtitle="Views per hour"
-          buckets={data.hourly}
-          emptyNote="Available after 12 hours."
-        />
       </div>
       <section className="mt-6" aria-labelledby="gaps-heading">
         <h2 id="gaps-heading" className="label mb-1">
