@@ -54,7 +54,14 @@ export function deltaView(deltaPct: number): { text: string; dir: 'up' | 'down' 
   return { text, dir: 'flat', sr: (n) => `same as your last ${n} posts` };
 }
 
-const VIEW_KEY = 'gd.post.view';
+/** Size step for a number in the desktop stats band, from its formatted length, so it stays inside its column. */
+export function bandNumberSize(formatted: string): 'lg' | 'md' | 'sm' {
+  if (formatted.length <= 5) return 'lg';
+  if (formatted.length <= 6) return 'md';
+  return 'sm';
+}
+
+const VIEW_KEY ='gd.post.view';
 const RANGE_KEY = 'gd.post.range';
 
 function read(s: Pick<Storage, 'getItem'> | null, key: string): string | null {
