@@ -144,6 +144,87 @@ describe("posts", () => {
   });
 });
 
+describe("post detail comparison", () => {
+  const base = Date.now() - 3 * 86_400_000;
+  const detail = async (id: string) => (await (await get(`/api/posts/${id}`)).json()) as PostDetail;
+
+  it("lists earlier posts at the same age, newest first", async () => {
+    await addPost("A", base);
+    await addPost("B", base + 1000 * MIN);
+    await addPost("C", base + 2000 * MIN);
+    await addSnap("A", base, 5, 100);
+    await addSnap("A", base, 10, 200);
+    await addSnap("B", base + 1000 * MIN, 5, 50);
+    await addSnap("C", base + 2000 * MIN, 5, 80);
+    await addSnap("C", base + 2000 * MIN, 7, 120);
+    const d = await detail("C");
+    expect(d.compareAgeMin).toBe(7);
+    expect(d.points.length).toBe(2);
+    expect(d.previous.map((p) => p.id)).toEqual(["B", "A"]);
+    expect(d.previous[0].values.views).toBe(50);
+    expect(d.previous[1].values.views).toBe(100);
+    expect(d.comments).toEqual({ items: [], error: null, fetchedAt: null });
+  });
+
+  it("lists an earlier post with no snapshot at that age with null values", async () => {
+    await addPost("A", base);
+    await addPost("C", base + 1000 * MIN);
+    await addSnap("A", base, 20, 100);
+    await addSnap("C", base + 1000 * MIN, 5, 80);
+    const d = await detail("C");
+    expect(d.previous.map((p) => p.id)).toEqual(["A"]);
+    expect(d.previous[0].values.views).toBeNull();
+  });
+
+  it("limits to the 15 newest earlier posts", async () => {
+    for (let i = 0; i < 17; i++) await addPost(`E${i}`, base + i * 100 * MIN);
+    await addPost("T", base + 5000 * MIN);
+    await addSnap("T", base + 5000 * MIN, 5, 10);
+    const d = await detail("T");
+    expect(d.previous.length).toBe(15);
+    const ids = d.previous.map((p) => p.id);
+    expect(ids).not.toContain("E0");
+    expect(ids).not.toContain("E1");
+  });
+
+  it("has no previous and no similar post when there are no earlier posts", async () => {
+    await addPost("T", base);
+    await addSnap("T", base, 5, 10);
+    const d = await detail("T");
+    expect(d.previous).toEqual([]);
+    expect(d.similar).toBeNull();
+  });
+
+  it("finds the most similar earlier post by first-hour views", async () => {
+    const at = (i: number) => base + i * 1000 * MIN;
+    await addPost("X", at(0));
+    await addPost("Y", at(1));
+    await addPost("T", at(2));
+    const xs = [10, 20, 30, 41];
+    const ys = [1, 2, 3, 4];
+    const ts = [10, 20, 30, 40];
+    for (let m = 1; m <= 4; m++) {
+      await addSnap("X", at(0), m, xs[m - 1]);
+      await addSnap("Y", at(1), m, ys[m - 1]);
+      await addSnap("T", at(2), m, ts[m - 1]);
+    }
+    await addSnap("X", at(0), 60, 500);
+    await addSnap("Y", at(1), 60, 50);
+    const d = await detail("T");
+    expect(d.similar?.id).toBe("X");
+    expect(d.similar!.match).toBeGreaterThan(0.9);
+    expect(d.similar!.curve.length).toBe(61);
+  });
+
+  it("has no similar post when the target is too young", async () => {
+    await addPost("X", base);
+    await addPost("T", base + 1000 * MIN);
+    await addSnap("X", base, 2, 10);
+    await addSnap("T", base + 1000 * MIN, 2, 10);
+    expect((await detail("T")).similar).toBeNull();
+  });
+});
+
 describe("account overview", () => {
   it("assembles followers and recent views", async () => {
     const now = Date.now();
