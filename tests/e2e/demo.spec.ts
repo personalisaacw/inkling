@@ -150,6 +150,16 @@ test('comments permission message', async ({ page }) => {
   await expect(page.getByText('Comments need one more Instagram permission. See docs/SETUP.md.')).toBeVisible();
 });
 
+test('comments other-failure message', async ({ page }) => {
+  await rewritePost(page, (d) => {
+    d.comments.items = [];
+    d.comments.error = 'other';
+  });
+  await openBreakoutPost(page);
+  await expect(page.getByText("Couldn't load comments. It will retry on the next check.")).toBeVisible();
+  await expect(page.getByText('No comments yet.')).toHaveCount(0);
+});
+
 test('similar post empty state', async ({ page }) => {
   await rewritePost(page, (d) => {
     d.similar = null;
@@ -157,7 +167,6 @@ test('similar post empty state', async ({ page }) => {
   await openBreakoutPost(page);
   await expect(page.getByText('Not enough earlier posts to compare yet.')).toBeVisible();
 });
-
 
 test('phone stats band: a 7-digit number keeps a gap from the percent and the label', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -244,7 +253,14 @@ test('six-metric reel: no follows or profile visits anywhere', async ({ page }) 
   await page.getByRole('button', { name: 'Analytical view' }).click();
   const grid = page.getByRole('region', { name: 'Metrics compared' });
   await expect(grid.locator('> div > div')).toHaveCount(6);
-  await expect(grid.getByText('FOLLOWS', { exact: true })).toHaveCount(0);
+  await expect(grid.getByText('Follows', { exact: true })).toHaveCount(0);
+  await expect(grid.getByText('Visits', { exact: true })).toHaveCount(0);
+  // two full rows of three at desktop width
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const tops = await grid.locator('> div > div').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+  expect([...new Set(tops)]).toHaveLength(2);
+  expect(tops.slice(0, 3).every((t) => t === tops[0])).toBe(true);
+  expect(tops.slice(3).every((t) => t === tops[3])).toBe(true);
 });
 
 test('no earlier posts: no percents, empty-state text everywhere', async ({ page }) => {
