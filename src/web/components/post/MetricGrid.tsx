@@ -100,16 +100,18 @@ function RangeSwitch({ range, onRange }: { range: Range; onRange: (r: Range) => 
 export function MetricGrid({ metrics, range, onRange }: { metrics: MetricView[]; range: Range; onRange: (r: Range) => void }) {
   const total = metrics.length;
   const lastRow = (i: number, cols: number) => i >= total - (total % cols || cols);
+  // Six metrics fill two rows of three at lg; any other count uses four columns.
+  const lg = total === 6 ? 3 : 4;
   return (
     <section aria-label="Metrics compared">
       <RangeSwitch range={range} onRange={onRange} />
-      <div className="mt-2 grid grid-cols-2 lg:grid-cols-4 bg-surface border border-line rounded-panel overflow-hidden">
+      <div className={`mt-2 grid grid-cols-2 ${lg === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-4'} bg-surface border border-line rounded-panel overflow-hidden`}>
         {metrics.map((m, i) => {
           const edge = [
             (i + 1) % 2 === 0 ? 'border-r-0' : 'border-r',
-            (i + 1) % 4 === 0 ? 'lg:border-r-0' : 'lg:border-r',
+            (i + 1) % lg === 0 ? 'lg:border-r-0' : 'lg:border-r',
             lastRow(i, 2) ? 'border-b-0' : 'border-b',
-            lastRow(i, 4) ? 'lg:border-b-0' : 'lg:border-b',
+            lastRow(i, lg) ? 'lg:border-b-0' : 'lg:border-b',
           ].join(' ');
           return (
             <div key={m.key} className={`min-w-0 border-line px-3.5 pt-3 pb-2.5 lg:px-[18px] lg:pt-4 lg:pb-3.5 ${edge}`}>
@@ -129,7 +131,7 @@ export function MetricGrid({ metrics, range, onRange }: { metrics: MetricView[];
               </div>
               <CellChart m={m} />
               {m.cmp ? (
-                <div className="flex justify-between text-[0.6875rem] text-ink-3 mt-[3px]">
+                <div className="flex justify-between text-xs text-ink-3 mt-[3px]">
                   <span>last {m.cmp.n} posts</span>
                   <span>this post</span>
                 </div>
