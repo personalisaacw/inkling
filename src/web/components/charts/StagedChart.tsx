@@ -61,7 +61,7 @@ export function StagedChart({ data, ageMin }: Props) {
       return {
         animation: false,
         textStyle: { fontFamily: t.font },
-        grid: { left: 8, right: 12, top: 12, bottom: 28, containLabel: true },
+        grid: { left: 8, right: 12, top: 12, bottom: 0, containLabel: true },
         tooltip: {
           trigger: 'axis',
           confine: true,
@@ -119,7 +119,7 @@ export function StagedChart({ data, ageMin }: Props) {
   return (
     <section aria-label="Views chart" className="bg-surface border border-line rounded-panel p-4 sm:p-5 min-w-0 flex flex-col">
       <h2 className="text-base font-semibold">{split ? 'Follower vs non-follower' : 'Views'}</h2>
-      <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+      <div className="mt-1 flex flex-col items-start gap-y-1 sm:flex-row sm:items-center sm:justify-between sm:gap-x-4">
         <ul className="list-none m-0 p-0 flex gap-x-4 text-sm text-ink-2">
           {split ? (
             <>
@@ -170,7 +170,7 @@ export function StagedChart({ data, ageMin }: Props) {
       )}
       {points.length > 0 && points.length <= 2 ? <p className="text-sm text-ink-2 mt-2">Just started: the chart fills in as views come in.</p> : null}
       {points.length > 0 ? (
-        <details className="mt-3 text-sm">
+        <details className="text-sm">
           <summary className="cursor-pointer min-h-11 inline-flex items-center text-ink-2 hover:text-ink">Show as table</summary>
           <div className="overflow-x-auto max-h-72 overflow-y-auto border border-line rounded-control">
             <table className="w-full text-sm num">
