@@ -1,5 +1,5 @@
 import { Link, getRouteApi } from '@tanstack/react-router';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { PostDetail } from '../../shared/api-types';
 import { ApiError, useNow, usePost } from '../api';
 import { visibleMinutes, gapReasonText, isWaiting, postStatus } from '../charts/quality';
@@ -7,11 +7,15 @@ import { BucketChart } from '../components/charts/BucketChart';
 import { MinuteSplitChart } from '../components/charts/MinuteSplitChart';
 import { TractionPanel, TractionStrip } from '../components/charts/TractionPanel';
 import { EmptyState } from '../components/EmptyState';
-import { MetricCard } from '../components/MetricCard';
+import { MetricGrid } from '../components/post/MetricGrid';
+import { StatsBand } from '../components/post/StatsBand';
+import { ViewToggle } from '../components/post/ViewToggle';
+import { RefreshButton } from '../components/RefreshButton';
 import { QueryError } from '../components/QueryError';
 import { StatusBadge } from '../components/StatusBadge';
 import { Thumb } from '../components/Thumb';
 import { formatAbsolute, formatRelative } from '../format';
+import { metricViews, readRange, readViewMode, savePref, type Range, type ViewMode } from '../postView';
 
 const MIN_MS = 60_000;
 const route = getRouteApi('/posts/$id');
@@ -24,7 +28,25 @@ function BackLink() {
   );
 }
 
-function Header({ post, now }: { post: PostDetail['post']; now: number }) {
+function storage(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function Header({
+  post,
+  now,
+  asOf,
+  toggle,
+}: {
+  post: PostDetail['post'];
+  now: number;
+  asOf: number;
+  toggle?: React.ReactNode;
+}) {
   return (
     <header className="flex items-start gap-4">
       <Thumb url={post.thumbnailUrl} type={post.mediaProductType} size={56} />
@@ -33,7 +55,7 @@ function Header({ post, now }: { post: PostDetail['post']; now: number }) {
           {post.caption || 'No caption'}
         </h1>
         <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-2">
-          <span title={formatAbsolute(post.postedAt)}>Posted {formatRelative(post.postedAt, now)}</span>
+          <span title={formatAbsolute(post.postedAt)}>{formatRelative(post.postedAt, asOf)}</span>
           <StatusBadge kind="health" value={postStatus(post, now)} />
           {post.permalink ? (
             <a href={post.permalink} target="_blank" rel="noreferrer" className="inline-flex items-center min-h-11 text-ink-2 underline underline-offset-2 hover:text-ink">
@@ -42,22 +64,8 @@ function Header({ post, now }: { post: PostDetail['post']; now: number }) {
           ) : null}
         </div>
       </div>
+      {toggle}
     </header>
-  );
-}
-
-function Totals({ latest }: { latest: NonNullable<PostDetail['post']['latest']> }) {
-  return (
-    <section aria-label="Totals" className="mt-6 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-x-6 gap-y-4 py-4 border-y border-line">
-      <MetricCard label="Views" value={latest.views} size="sm" />
-      <MetricCard label="Reach" value={latest.reach} size="sm" />
-      <MetricCard label="Likes" value={latest.likes} size="sm" />
-      <MetricCard label="Comments" value={latest.comments} size="sm" />
-      <MetricCard label="Shares" value={latest.shares} size="sm" />
-      <MetricCard label="Saves" value={latest.saved} size="sm" />
-      <MetricCard label="Follows" value={latest.follows} size="sm" />
-      <MetricCard label="Profile visits" value={latest.profileVisits} size="sm" />
-    </section>
   );
 }
 
@@ -88,7 +96,15 @@ function Gaps({ gaps, now }: { gaps: PostDetail['gaps']; now: number }) {
   );
 }
 
-function Detail({ data, now }: { data: PostDetail; now: number }) {
+interface ViewState {
+  asOf: number;
+  mode: ViewMode;
+  range: Range;
+  setMode: (m: ViewMode) => void;
+  setRange: (r: Range) => void;
+}
+
+function Detail({ data, now, view }: { data: PostDetail; now: number; view: ViewState }) {
   const { post } = data;
   const ageMin = (now - post.postedAt) / MIN_MS;
   // Only changes when a new minute starts (and stops changing after the first hour), so the chart is not rebuilt every tick.
@@ -97,7 +113,7 @@ function Detail({ data, now }: { data: PostDetail; now: number }) {
   if (isWaiting(post)) {
     return (
       <>
-        <Header post={post} now={now} />
+        <Header post={post} now={now} asOf={view.asOf} />
         <div className="mt-8">
           <EmptyState title="Waiting for first capture">
             The collector checks for new numbers every minute. This page fills in on its own once the first capture arrives.
@@ -108,8 +124,17 @@ function Detail({ data, now }: { data: PostDetail; now: number }) {
   }
   return (
     <>
-      <Header post={post} now={now} />
-      {post.latest ? <Totals latest={post.latest} /> : null}
+      <Header post={post} now={now} asOf={view.asOf} toggle={<ViewToggle mode={view.mode} onChange={view.setMode} />} />
+      {post.latest && view.mode === 'simple' ? (
+        <StatsBand metrics={metricViews(post.latest, data.points, data.previous, 5)} />
+      ) : null}
+      {post.latest && view.mode === 'analytical' ? (
+        <MetricGrid
+          metrics={metricViews(post.latest, data.points, data.previous, view.range)}
+          range={view.range}
+          onRange={view.setRange}
+        />
+      ) : null}
       <TractionStrip traction={data.traction} />
       <div className="mt-6 grid gap-4 lg:gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <section className="bg-surface border border-line rounded-panel p-4 sm:p-5 min-w-0">
@@ -151,6 +176,21 @@ export default function PostPage() {
   const { id } = route.useParams();
   const detail = usePost(id);
   const now = useNow();
+  const [mode, setModeState] = useState<ViewMode>(() => readViewMode(storage()));
+  const [range, setRangeState] = useState<Range>(() => readRange(storage()));
+  // The header time is fixed at the moment the data loaded or the view changed; it does not tick.
+  const [asOf, setAsOf] = useState(() => Date.now());
+  useEffect(() => {
+    setAsOf(Date.now());
+  }, [detail.dataUpdatedAt, mode]);
+  const setMode = (m: ViewMode) => {
+    setModeState(m);
+    savePref(storage(), 'gd.post.view', m);
+  };
+  const setRange = (r: Range) => {
+    setRangeState(r);
+    savePref(storage(), 'gd.post.range', String(r));
+  };
   let body;
   if (detail.isError && !detail.data) {
     const notFound = detail.error instanceof ApiError && detail.error.status === 404;
@@ -171,11 +211,14 @@ export default function PostPage() {
   } else if (!detail.data) {
     body = <p className="text-ink-2">Loading post…</p>;
   } else {
-    body = <Detail data={detail.data} now={now} />;
+    body = <Detail data={detail.data} now={now} view={{ asOf, mode, range, setMode, setRange }} />;
   }
   return (
     <section>
-      <BackLink />
+      <div className="flex items-center justify-between gap-3">
+        <BackLink />
+        <RefreshButton className="justify-end" />
+      </div>
       <div className="mt-2">{body}</div>
     </section>
   );
