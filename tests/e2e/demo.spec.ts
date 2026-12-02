@@ -305,8 +305,11 @@ test('capture gaps: list shows both, 1h chart still draws 12 steps', async ({ pa
 
 test('post still in its first hour: opens on 1h, later stages disabled, partial step listed', async ({ page }) => {
   await rewritePost(page, (d) => {
-    d.post.postedAt = Date.now() - 38 * MIN_MS - 20_000;
+    const shift = Date.now() - 38 * MIN_MS - 20_000 - d.post.postedAt;
+    d.post.postedAt += shift;
     d.post.status = 'tracking';
+    // Snapshots move with the post so their ages stay as captured.
+    d.points = d.points.map((p) => ({ ...p, t: p.t + shift })).filter((p) => p.t - d.post.postedAt < 38 * MIN_MS);
     d.minute = d.minute.filter((r) => r.minute < 38);
   });
   await openBreakoutPost(page);
