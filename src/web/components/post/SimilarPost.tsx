@@ -24,7 +24,7 @@ function CurveChart({ other, mine }: { other: number[]; mine: number[] }) {
         viewBox={`0 0 ${W} ${H}`}
         role="img"
         aria-label={`This post so far (solid) against the similar post over its first hour (dashed), up to minute ${Math.max(0, end)}`}
-        className="block w-full"
+        className="block w-full overflow-visible"
       >
         <polyline points={points(other, max)} fill="none" stroke="var(--color-ink-3)" strokeWidth="1.5" strokeDasharray="4 4" />
         {mine.length > 1 ? (

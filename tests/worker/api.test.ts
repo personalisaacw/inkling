@@ -360,6 +360,15 @@ describe("post detail comments", () => {
     expect(d.comments.error).toBeNull();
   });
 
+  it("returns a comment without a username as null", async () => {
+    await addPost("p", Date.now() - 10 * MIN);
+    await addComment("p", "c1", 20, 1000);
+    await addComment("p", "c2", 1, 2000);
+    const d = await detail("p");
+    expect(d.comments.items[0]).toMatchObject({ text: "text c1", username: null });
+    expect(d.comments.items[1]!.username).toBe("user_c2");
+  });
+
   it("exposes the stored error kind", async () => {
     await addPost("p", Date.now() - 10 * MIN);
     await db.prepare("UPDATE media SET comments_error = 'permission' WHERE id = 'p'").run();
