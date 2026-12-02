@@ -137,11 +137,18 @@ function Detail({ data, now, view }: { data: PostDetail; now: number; view: View
       ) : null}
       <TractionStrip traction={data.traction} />
       <div className="mt-6 grid gap-4 lg:gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <section className="bg-surface border border-line rounded-panel p-4 sm:p-5 min-w-0">
-          <h2 className="text-base font-semibold">Estimated follower split</h2>
-          <p className="text-sm text-ink-2 mt-0.5">
-            Views per minute in the first hour, split by who watched. The split is an estimate from account-wide numbers.
-          </p>
+        <section aria-label="Follower vs non-follower" className="bg-surface border border-line rounded-panel p-4 sm:p-5 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-1.5">
+            <h2 className="text-base font-semibold">Follower vs non-follower</h2>
+            <ul className="list-none m-0 p-0 flex gap-x-5 text-sm text-ink-2">
+              <li className="inline-flex items-center gap-2">
+                <span aria-hidden className="size-2.5 rounded-full bg-series-nonfollower" /> Non-follower
+              </li>
+              <li className="inline-flex items-center gap-2">
+                <span aria-hidden className="size-2.5 rounded-full bg-series-follower" /> Follower
+              </li>
+            </ul>
+          </div>
           <div className="mt-3">
             <MinuteSplitChart rows={minutes} />
           </div>

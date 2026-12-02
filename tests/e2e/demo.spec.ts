@@ -10,10 +10,15 @@ test('posts list shows 8 seeded posts', async ({ page }) => {
   await expect(page.locator('main ul > li')).toHaveCount(8);
 });
 
-test('breakout post shows the hour-1 chart and the estimated split', async ({ page }) => {
+test('breakout post shows the simplified follower vs non-follower chart', async ({ page }) => {
   await page.goto('/posts');
   await page.getByRole('link', { name: /3 things I wish I knew before starting out/ }).click();
-  await expect(page.getByText('Estimated follower split').first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Follower vs non-follower' })).toBeVisible();
+  await expect(page.getByText('Estimated follower split')).toHaveCount(0);
+  const panel = page.getByRole('region', { name: 'Follower vs non-follower' });
+  await expect(panel.getByText('Non-follower', { exact: true })).toBeVisible();
+  await expect(panel.getByText('Follower', { exact: true })).toBeVisible();
+  await expect(panel.getByText(/missed capture/i)).toHaveCount(0);
   await expect(page.locator('main canvas').first()).toBeVisible();
 });
 
