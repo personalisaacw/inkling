@@ -1,5 +1,5 @@
 import type { PostDetail } from '../../../shared/api-types';
-import { formatExact, formatRelative } from '../../format';
+import { formatRelative } from '../../format';
 
 function Heart() {
   return (
@@ -28,7 +28,7 @@ export function TopCommentsPanel({ comments, now }: { comments: PostDetail['comm
                 </div>
                 <div className="text-[0.9375rem] leading-snug text-ink line-clamp-3 break-words">{c.text}</div>
               </div>
-              <span className="num shrink-0 whitespace-nowrap text-sm text-ink-2" title={`${formatExact(c.likeCount)} likes`}>
+              <span className="num shrink-0 whitespace-nowrap text-sm text-ink-2">
                 <Heart />
                 {c.likeCount}
                 <span className="sr-only"> likes</span>
