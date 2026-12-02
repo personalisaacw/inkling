@@ -49,4 +49,11 @@ Colours come from CSS variables so dark mode follows `prefers-color-scheme`. Two
 |---|---|---|---|
 | `--series-follower` | #d98abb | #8e4a6e | estimated follower views (secondary series, deliberately lighter) |
 | `--series-nonfollower` | #c13584 (= accent) | #f06ba8 (= accent) | estimated non-follower views (the "look here" series) |
-Total views line uses `--ink`; single-series bars use `--ink-3`. Areas are 28% fills with a 2px line; bars max 24px with a 4px rounded top; hairline gridlines. Minutes flagged as lower quality are shaded: 45-degree hatch = missed capture, 135-degree hatch = another post went live, solid grey = no account data / no baseline. A legend names every series and flag; every chart has a "Show as table" alternative where space allows.
+The post chart never draws more than about 12 points (15 on the first stage), joined by straight lines (no smoothing) with a 5px dot on each point, 2px line, 28% (follower) and 20% (non-follower, all views) area fills, no vertical axis, time labels only at the stage ticks. The step between points grows with the window; a step still in progress is scaled to a full step and drawn dotted:
+| Stage | Window | One point per | Shows |
+|---|---|---|---|
+| `15m` | first 15 min | 1 min | follower vs non-follower (est.) |
+| `1h` | first hour | 5 min | follower vs non-follower (est.) |
+| `12h` | first 12 h | 1 h | all views (main colour) |
+| `60h` | first 60 h | 6 h | all views (main colour) |
+Minutes flagged as lower quality are listed in the tooltip's "Data:" line and the Capture gaps list. Other charts (the Most similar post sparkline): hairline gridlines. A legend names every series and flag; every chart has a "Show as table" alternative where space allows.
