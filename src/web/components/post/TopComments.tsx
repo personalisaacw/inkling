@@ -40,7 +40,9 @@ export function TopCommentsPanel({ comments, now }: { comments: PostDetail['comm
         <p className="mt-3 text-sm text-ink-2">
           {comments.error === 'permission'
             ? 'Comments need one more Instagram permission. See docs/SETUP.md.'
-            : 'No comments yet.'}
+            : comments.error === 'other'
+              ? "Couldn't load comments. It will retry on the next check."
+              : 'No comments yet.'}
         </p>
       )}
     </section>
