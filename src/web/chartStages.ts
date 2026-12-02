@@ -37,34 +37,59 @@ export interface StagePoint {
   flagged: boolean;
 }
 
+/**
+ * Snapshot cadence of the collector: every minute for the first hour, every 5 minutes to hour 12, hourly after.
+ * A snapshot's whole delta lands in the bucket where it was taken, so a step still in progress is
+ * scaled by the time its captured data covers: the snapshots taken in it, plus the gap before its first one.
+ */
+const cadenceAt = (a: number) => (a < 60 ? 1 : a < 720 ? 5 : 60);
+const leadBefore = (a: number) => (a <= 0 ? 0 : a <= 60 ? 1 : a <= 720 ? 5 : 60);
+
+/**
+ * `ageMin` is the clock age; `dataAgeMin` is the age of the latest snapshot (null when there is none).
+ * Steps are only as complete as the captured data, not the clock.
+ */
 export function stagePoints(
   stage: Stage,
   data: { minute: MinuteRow[]; fiveMin: Bucket[]; hourly: Bucket[] },
   ageMin: number,
+  dataAgeMin: number | null,
 ): StagePoint[] {
   const { stepMin, windowMin, split } = STAGES[stage];
-  const age = split ? Math.floor(ageMin) : ageMin;
-  const covered = Math.min(age, windowMin);
+  if (dataAgeMin === null && data.minute.length + data.fiveMin.length + data.hourly.length === 0) return [];
+  const dataAge = Math.min(dataAgeMin ?? ageMin, ageMin);
+  // Split stages count whole captured minutes: minute m is captured once a snapshot at or after m exists.
+  const covered = split ? Math.min(Math.floor(ageMin), Math.floor(dataAge) + 1, windowMin) : Math.min(dataAge, windowMin);
   const out: StagePoint[] = [];
   for (let from = 0; from < covered; from += stepMin) {
     const to = from + stepMin;
     const end = Math.min(to, covered);
-    const scale = stepMin / (end - from);
-    const rows = data.minute.filter((r) => r.minute >= from && r.minute < end);
+    const partial = end < to;
+    let scale = 1;
+    if (partial) {
+      if (split) scale = stepMin / (end - from);
+      else {
+        const span = from === 0 ? end : Math.floor((end - from) / cadenceAt(from)) * cadenceAt(from) + leadBefore(from);
+        scale = stepMin / span;
+      }
+    }
     let follower: number | null = null;
     let nonFollower: number | null = null;
     let total = 0;
     let flagged = false;
     if (split) {
-      for (const r of rows) {
+      for (const r of data.minute) {
+        if (r.minute < from || r.minute >= end) continue;
         if (r.quality !== 'gap') total += r.dViews;
         if (r.quality !== 'ok') flagged = true;
         if (r.estFollower !== null) follower = (follower ?? 0) + r.estFollower;
         if (r.estNonFollower !== null) nonFollower = (nonFollower ?? 0) + r.estNonFollower;
       }
     } else {
-      for (const r of rows) total += r.dViews;
-      for (const k of [data.fiveMin, data.hourly]) for (const bk of k) if (bk.start >= from && bk.start < end) total += bk.dViews;
+      // A snapshot at or before the covered end belongs to the step; one starting exactly at `to` belongs to the next.
+      const inStep = (start: number) => start >= from && start < to && start <= covered;
+      for (const r of data.minute) if (inStep(r.minute)) total += r.dViews;
+      for (const k of [data.fiveMin, data.hourly]) for (const bk of k) if (inStep(bk.start)) total += bk.dViews;
     }
     out.push({
       from,
@@ -73,7 +98,7 @@ export function stagePoints(
       follower: follower === null ? null : follower * scale,
       nonFollower: nonFollower === null ? null : nonFollower * scale,
       total: total * scale,
-      partial: end < to,
+      partial,
       flagged,
     });
   }

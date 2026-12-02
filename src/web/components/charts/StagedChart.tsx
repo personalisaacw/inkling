@@ -9,6 +9,8 @@ interface Props {
   data: Pick<PostDetail, 'minute' | 'fiveMin' | 'hourly'>;
   /** Un-floored age of the post in minutes. */
   ageMin: number;
+  /** Age in minutes of the latest snapshot (compareAgeMin), or null. */
+  dataAgeMin: number | null;
 }
 
 const num = (n: number | null) => (n === null ? '–' : n >= 10 ? Math.round(n).toLocaleString('en-US') : (Math.round(n * 10) / 10).toString());
@@ -41,14 +43,14 @@ function seriesFor(name: string, color: string, opacity: number, t: ChartTheme, 
   return out;
 }
 
-export function StagedChart({ data, ageMin }: Props) {
+export function StagedChart({ data, ageMin, dataAgeMin }: Props) {
   const [picked, setPicked] = useState<Stage | null>(null);
   const reached = reachedStages(ageMin);
-  const stage = picked ?? autoStage(ageMin);
+  const stage = picked && reached.includes(picked) ? picked : autoStage(ageMin);
   const cfg = STAGES[stage];
-  // Whole minutes: the chart is not rebuilt on every clock tick.
-  const ageKey = Math.floor(ageMin);
-  const points = useMemo(() => stagePoints(stage, data, ageKey), [stage, data, ageKey]);
+  // Whole minutes, capped at the last stage window: the chart is not rebuilt on every clock tick.
+  const ageKey = Math.min(Math.floor(ageMin), 3600);
+  const points = useMemo(() => stagePoints(stage, data, ageKey, dataAgeMin), [stage, data, ageKey, dataAgeMin]);
   const byX = useMemo(() => new Map(points.map((p) => [p.x, p])), [points]);
 
   const build = useCallback(
