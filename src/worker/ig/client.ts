@@ -280,13 +280,19 @@ export class RealInstagramClient implements InstagramClient {
       fields: 'id,text,username,like_count,timestamp',
       limit: '50',
     });
-    const data: IgComment[] = ((body.data ?? []) as any[]).map((c) => ({
-      id: String(c.id),
-      text: String(c.text ?? ''),
-      username: typeof c.username === 'string' && c.username !== '' ? c.username : null,
-      likeCount: typeof c.like_count === 'number' ? c.like_count : 0,
-      timestamp: requireTimestamp(c.timestamp),
-    }));
+    // A comment with a missing id or text, or an unparseable timestamp, is skipped; it must not fail the page.
+    const data: IgComment[] = [];
+    for (const c of (body.data ?? []) as any[]) {
+      const timestamp = typeof c?.timestamp === 'string' ? Date.parse(c.timestamp) : NaN;
+      if (c?.id == null || typeof c.text !== 'string' || !Number.isFinite(timestamp)) continue;
+      data.push({
+        id: String(c.id),
+        text: c.text,
+        username: typeof c.username === 'string' && c.username !== '' ? c.username : null,
+        likeCount: typeof c.like_count === 'number' ? c.like_count : 0,
+        timestamp,
+      });
+    }
     return { data, raw: body, usagePct };
   }
 

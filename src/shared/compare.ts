@@ -46,6 +46,7 @@ export function curveMatch(a: number[], b: number[]): number | null {
   return 1 - diff / max;
 }
 
+/** Candidates must be passed newest first: the first of equally good matches wins, so the most recent post is preferred. */
 export function mostSimilar(
   target: number[],
   candidates: { id: string; curve: number[] }[],

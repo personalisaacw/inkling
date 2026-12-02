@@ -115,6 +115,10 @@ function Detail({ data, now, view }: { data: PostDetail; now: number; view: View
     () => viewsCurve(data.points, post.postedAt, Math.min(60, Math.floor(data.compareAgeMin ?? wholeMin))),
     [data.points, post.postedAt, data.compareAgeMin, wholeMin],
   );
+  const metrics = useMemo(
+    () => (post.latest ? metricViews(post.latest, data.points, data.previous, view.mode === 'simple' ? 5 : view.range) : []),
+    [post.latest, data.points, data.previous, view.mode, view.range],
+  );
   if (isWaiting(post)) {
     return (
       <>
@@ -131,11 +135,11 @@ function Detail({ data, now, view }: { data: PostDetail; now: number; view: View
     <>
       <Header post={post} now={now} asOf={view.asOf} toggle={<ViewToggle mode={view.mode} onChange={view.setMode} />} />
       {post.latest && view.mode === 'simple' ? (
-        <StatsBand metrics={metricViews(post.latest, data.points, data.previous, 5)} />
+        <StatsBand metrics={metrics} />
       ) : null}
       {post.latest && view.mode === 'analytical' ? (
         <MetricGrid
-          metrics={metricViews(post.latest, data.points, data.previous, view.range)}
+          metrics={metrics}
           range={view.range}
           onRange={view.setRange}
         />

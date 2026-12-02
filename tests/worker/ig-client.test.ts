@@ -256,6 +256,18 @@ describe("RealInstagramClient", () => {
     ]);
   });
 
+  it("mediaComments skips a malformed comment and keeps the rest", async () => {
+    const body = {
+      data: [
+        { id: "c1", text: "first", like_count: 1, timestamp: "2026-12-02T10:00:00+0000" },
+        { id: "c2", text: "bad time", like_count: 1, timestamp: "not a date" },
+        { id: "c3", text: "third", username: "u3", like_count: 2, timestamp: "2026-12-02T10:10:00+0000" },
+      ],
+    };
+    const r = await new RealInstagramClient("TOK", mockFetch([{ body }]).fn).mediaComments("123");
+    expect(r.data.map((c) => c.id)).toEqual(["c1", "c3"]);
+  });
+
   it("mediaComments maps Graph error 10 to a permission error", async () => {
     const { fn } = mockFetch([{ body: err10Comments, status: 400 }]);
     const e = await new RealInstagramClient("TOK", fn).mediaComments("123").catch((x) => x);

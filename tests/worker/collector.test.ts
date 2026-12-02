@@ -355,6 +355,7 @@ describe("comments collection", () => {
     });
     const r = await runTick(env, NOW, client);
     expect(r.error).toContain("Error validating access token");
+    expect((await media("m1")).comments_error).toBeNull();
   });
 
   it("skips comments above the rate-limit threshold", async () => {
