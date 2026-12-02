@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PreviousPost } from '../../src/shared/api-types';
 import type { MediaPoint } from '../../src/shared/types';
-import { deltaView, metricViews, readRange, readViewMode, savePref } from '../../src/web/postView';
+import { bandNumberSize, deltaView, metricViews, readRange, readViewMode, savePref } from '../../src/web/postView';
 
 const point = (over: Partial<MediaPoint> = {}): MediaPoint => ({
   t: 0, views: 100, reach: 80, likes: 10, comments: 2, shares: 1, saved: 3,
@@ -88,5 +88,15 @@ describe('stored preferences', () => {
     expect(seen).toEqual([['gd.post.range', '15']]);
     expect(() => savePref(throwing, 'gd.post.view', 'simple')).not.toThrow();
     expect(() => savePref(null, 'gd.post.view', 'simple')).not.toThrow();
+  });
+});
+
+describe('bandNumberSize', () => {
+  it('keeps the large size for short numbers and steps down as the formatted number grows', () => {
+    expect(bandNumberSize('7')).toBe('lg');
+    expect(bandNumberSize('1,284')).toBe('lg');
+    expect(bandNumberSize('10,034')).toBe('md');
+    expect(bandNumberSize('100,034')).toBe('sm');
+    expect(bandNumberSize('1,234,567')).toBe('sm');
   });
 });
