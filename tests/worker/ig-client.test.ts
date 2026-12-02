@@ -8,6 +8,8 @@ import accountFt from "../fixtures/account-follow-type.json";
 import accountNone from "../fixtures/account-no-breakdown.json";
 import meFx from "../fixtures/me.json";
 import mediaList from "../fixtures/media-list.json";
+import commentsFx from "../fixtures/comments.json";
+import err10Comments from "../fixtures/error-10-comments.json";
 
 function mockFetch(responses: { body: unknown; status?: number; headers?: Record<string, string> }[]) {
   const urls: string[] = [];
@@ -238,5 +240,26 @@ describe("RealInstagramClient", () => {
     const body = { error: { message: "bad request access_token=SECRETTOK", code: 1 } };
     const e2 = await new RealInstagramClient("SECRETTOK", mockFetch([{ body, status: 400 }]).fn).me().catch((x) => x);
     expect(e2.message).not.toContain("SECRETTOK");
+  });
+
+  it("mediaComments requests one page and maps fields", async () => {
+    const { fn, urls } = mockFetch([{ body: commentsFx }]);
+    const r = await new RealInstagramClient("TOK", fn).mediaComments("123");
+    expect(urls).toHaveLength(1);
+    expect(urls[0]).toContain("/123/comments");
+    expect(decodeURIComponent(urls[0]!)).toContain("fields=id,text,username,like_count,timestamp");
+    expect(urls[0]).toContain("limit=50");
+    expect(r.data).toEqual([
+      { id: "c1", text: "Love this one", username: "sample_user_one", likeCount: 12, timestamp: Date.parse("2026-12-02T10:00:00+0000") },
+      { id: "c2", text: "Where was this shot?", username: null, likeCount: 3, timestamp: Date.parse("2026-12-02T10:05:00+0000") },
+      { id: "c3", text: "Saving this for later", username: "sample_user_three", likeCount: 0, timestamp: Date.parse("2026-12-02T10:10:00+0000") },
+    ]);
+  });
+
+  it("mediaComments maps Graph error 10 to a permission error", async () => {
+    const { fn } = mockFetch([{ body: err10Comments, status: 400 }]);
+    const e = await new RealInstagramClient("TOK", fn).mediaComments("123").catch((x) => x);
+    expect(e).toBeInstanceOf(IgError);
+    expect(e.kind).toBe("permission");
   });
 });

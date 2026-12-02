@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
-import { demoMediaTotals } from "../../src/shared/demoCurves";
+import { demoComments, demoMediaTotals } from "../../src/shared/demoCurves";
 import { FakeInstagramClient } from "../../src/worker/ig/fake";
 
 const NOW = 1_800_000_000_000;
@@ -44,5 +44,20 @@ describe("FakeInstagramClient", () => {
 
   it("refreshToken returns now+60d", async () => {
     expect((await mk().refreshToken()).expiresAt).toBe(NOW + 60 * 86_400_000);
+  });
+
+  it("mediaComments uses demo comments with absolute timestamps", async () => {
+    const r = await mk().mediaComments("a");
+    const expected = demoComments(3, 120);
+    expect(r.data.length).toBeGreaterThan(0);
+    expect(r.data).toEqual(
+      expected.map((c) => ({
+        id: c.id,
+        text: c.text,
+        username: c.username,
+        likeCount: c.likeCount,
+        timestamp: NOW - 120 * 60_000 + c.ageMin * 60_000,
+      })),
+    );
   });
 });

@@ -1,6 +1,7 @@
 import {
   accountAnchor,
   accountIntervalMinutes,
+  commentsIntervalMinutes,
   isDue,
   mediaIntervalMinutes,
   profileIntervalMinutes,
@@ -16,6 +17,8 @@ import {
   lastProfileCapture,
   markComplete,
   recordGap,
+  replaceComments,
+  setCommentsError,
   setTickStatus,
   trackingMedia,
   upsertAccount,
@@ -35,6 +38,7 @@ const MAX_FINAL_FAILURES = 3;
 export interface TickReport {
   newMedia: string[];
   mediaCaptured: string[];
+  commentsFetched: string[];
   accountCaptured: boolean;
   profileCaptured: boolean;
   skippedForRateLimit: number;
@@ -55,6 +59,7 @@ export async function runTick(env: Env, now: number, client?: InstagramClient): 
   const report: TickReport = {
     newMedia: [],
     mediaCaptured: [],
+    commentsFetched: [],
     accountCaptured: false,
     profileCaptured: false,
     skippedForRateLimit: 0,
@@ -161,6 +166,26 @@ async function tick(
       } else if (interval === 'final') {
         const failures = await errorGapCount(db, m.id, m.posted_at + FINAL_AGE_MIN * MIN_MS);
         if (failures >= MAX_FINAL_FAILURES || ageMin > FINAL_AGE_MIN + FINAL_GRACE_MIN) await markComplete(db, m.id);
+      }
+    }
+  }
+
+  // Comments: slow cadence, best effort. A failure is stored on the post and never reaches note(), recordGap() or
+  // the account's last_error, so it cannot fail a tick or make capture health look broken. Token errors still abort.
+  for (const m of tracking) {
+    const interval = commentsIntervalMinutes((now - m.posted_at) / MIN_MS);
+    if (interval === null || !isDue(m.comments_fetched_at, interval, now) || skip()) continue;
+    try {
+      const r = await client.mediaComments(m.id);
+      seen(r);
+      await replaceComments(db, m.id, r.data, now);
+      report.commentsFetched.push(m.id);
+    } catch (e) {
+      if (isTokenError(e)) throw e;
+      try {
+        await setCommentsError(db, m.id, e instanceof IgError && e.kind === 'permission' ? 'permission' : 'other', now);
+      } catch {
+        // Even recording the failure must not affect the tick.
       }
     }
   }

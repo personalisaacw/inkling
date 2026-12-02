@@ -96,3 +96,41 @@ export function demoAccountViews(
 export function demoFollowers(now: number): number {
   return 12_000 + Math.max(0, Math.floor(((now - FOLLOWER_EPOCH) / DAY_MS) * 8));
 }
+
+const DEMO_COMMENT_TEXTS = [
+  'This is exactly what I needed today',
+  'Saving this for later',
+  'How long did this take you?',
+  'The ending got me, watched it twice',
+  'Sending this to my friend right now',
+  'More of this please',
+] as const;
+const DEMO_COMMENT_USERS = [
+  'sample_user_one',
+  'demo_fan_22',
+  'just_browsing',
+  'weekend_maker',
+  'quiet_observer',
+  'coffee_and_code',
+] as const;
+
+/** Deterministic fake comments visible at the given age: one more every 10 minutes (max 6), likes growing with age. */
+export function demoComments(
+  seed: number,
+  ageMin: number,
+): { id: string; text: string; username: string; likeCount: number; ageMin: number }[] {
+  const out: { id: string; text: string; username: string; likeCount: number; ageMin: number }[] = [];
+  for (let i = 0; i < DEMO_COMMENT_TEXTS.length; i++) {
+    const appearAt = 1 + i * 10;
+    if (ageMin < appearAt) break;
+    const base = Math.floor(rnd(seed, 30 + i) * 40) * (isBreakout(seed) ? 3 : 1);
+    out.push({
+      id: `demo-${seed}-c${i + 1}`,
+      text: DEMO_COMMENT_TEXTS[(seed + i) % DEMO_COMMENT_TEXTS.length]!,
+      username: DEMO_COMMENT_USERS[(seed + i * 5) % DEMO_COMMENT_USERS.length]!,
+      likeCount: Math.floor(base * rise(ageMin - appearAt, 120)),
+      ageMin: appearAt,
+    });
+  }
+  return out;
+}

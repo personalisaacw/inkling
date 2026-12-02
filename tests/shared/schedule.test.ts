@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   accountAnchor,
   accountIntervalMinutes,
+  commentsIntervalMinutes,
   isDue,
   mediaIntervalMinutes,
   profileIntervalMinutes,
@@ -50,5 +51,16 @@ describe('accountAnchor', () => {
   it('floors now to the UTC hour when no recent post', () => {
     const now = T + 800 * MIN;
     expect(accountAnchor([{ postedAt: T }], now)).toBe(Math.floor(now / 3_600_000) * 3_600_000);
+  });
+});
+
+describe('commentsIntervalMinutes', () => {
+  it('is 5 until hour 12, 60 until hour 60, then null', () => {
+    expect(commentsIntervalMinutes(-1)).toBeNull();
+    expect(commentsIntervalMinutes(0)).toBe(5);
+    expect(commentsIntervalMinutes(719)).toBe(5);
+    expect(commentsIntervalMinutes(720)).toBe(60);
+    expect(commentsIntervalMinutes(3599)).toBe(60);
+    expect(commentsIntervalMinutes(3600)).toBeNull();
   });
 });

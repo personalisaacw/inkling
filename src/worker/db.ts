@@ -1,4 +1,4 @@
-import { scrubSecrets, type IgMedia, type IgMediaInsights, type IgProfile } from './ig/client';
+import { scrubSecrets, type IgComment, type IgMedia, type IgMediaInsights, type IgProfile } from './ig/client';
 
 const MIN_MS = 60_000;
 
@@ -13,6 +13,8 @@ export interface MediaRow {
   posted_at: number;
   detected_at: number;
   status: string;
+  comments_fetched_at: number | null;
+  comments_error: string | null;
 }
 
 /** Upserts by ig_user_id; adopts a lone placeholder row (null ig_user_id) before inserting. Never touches token fields. */
@@ -197,6 +199,36 @@ export async function trackingMedia(db: D1Database): Promise<MediaRow[]> {
   return results;
 }
 
+/** Replaces the post's stored comments with this list and stamps the fetch time; clears any earlier error. */
+export async function replaceComments(
+  db: D1Database,
+  mediaId: string,
+  comments: IgComment[],
+  now: number,
+): Promise<void> {
+  const ins = db.prepare(
+    'INSERT OR REPLACE INTO media_comment (media_id, comment_id, username, text, like_count, commented_at) VALUES (?, ?, ?, ?, ?, ?)',
+  );
+  await db.batch([
+    db.prepare('DELETE FROM media_comment WHERE media_id = ?').bind(mediaId),
+    ...comments.map((c) => ins.bind(mediaId, c.id, c.username, c.text, c.likeCount, c.timestamp)),
+    db.prepare('UPDATE media SET comments_fetched_at = ?, comments_error = NULL WHERE id = ?').bind(now, mediaId),
+  ]);
+}
+
+/** Records a failed comments fetch on the post (stored comments are kept). Never touches capture gaps or account status. */
+export async function setCommentsError(
+  db: D1Database,
+  mediaId: string,
+  kind: 'permission' | 'other',
+  now: number,
+): Promise<void> {
+  await db
+    .prepare('UPDATE media SET comments_fetched_at = ?, comments_error = ? WHERE id = ?')
+    .bind(now, kind, mediaId)
+    .run();
+}
+
 export async function markComplete(db: D1Database, mediaId: string): Promise<void> {
   await db.prepare("UPDATE media SET status = 'complete' WHERE id = ?").bind(mediaId).run();
 }
@@ -239,7 +271,9 @@ LEFT JOIN media_snapshot s ON s.media_id = m.id
 ORDER BY m.posted_at DESC`;
 
 export const MEDIA_BY_ID_SQL =
-  'SELECT id, account_id, caption, permalink, thumbnail_url, media_product_type, posted_at, status FROM media WHERE id = ?';
+  'SELECT id, account_id, caption, permalink, thumbnail_url, media_product_type, posted_at, status, comments_fetched_at, comments_error FROM media WHERE id = ?';
+export const TOP_COMMENTS_SQL =
+  'SELECT username, text, like_count, commented_at FROM media_comment WHERE media_id = ? ORDER BY like_count DESC, commented_at DESC LIMIT 3';
 export const POST_SNAPSHOTS_SQL = `SELECT ${SNAP_COLS} FROM media_snapshot WHERE media_id = ? ORDER BY capture_minute`;
 export const POST_ACCOUNT_SQL = `SELECT capture_minute, MIN(captured_at) AS captured_at, MIN(window_since) AS window_since,
                 MAX(CASE WHEN breakdown_value = 'FOLLOWER' THEN value END) AS follower,
@@ -288,6 +322,7 @@ export const HOT_QUERIES: Record<string, { sql: string; binds: unknown[] }> = {
   postSnapshots: { sql: POST_SNAPSHOTS_SQL, binds: ['m'] },
   postAccountPoints: { sql: POST_ACCOUNT_SQL, binds: [1, 0, 1] },
   postGaps: { sql: POST_GAPS_SQL, binds: ['m'] },
+  topComments: { sql: TOP_COMMENTS_SQL, binds: ['m'] },
   postNext: { sql: POST_NEXT_SQL, binds: [1, 0] },
   prevAtAge: { sql: PREV_AT_AGE_SQL, binds: [1, 1, 5] },
   prevFirstHour: { sql: PREV_FIRST_HOUR_SQL, binds: [1, 1] },

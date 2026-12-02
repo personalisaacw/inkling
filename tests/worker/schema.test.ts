@@ -15,8 +15,16 @@ describe("schema", () => {
       "account_profile_snapshot",
       "capture_gap",
       "demo_media",
+      "media_comment",
     ]) {
       expect(names).toContain(t);
     }
+  });
+
+  it("has the comments columns on media", async () => {
+    const { results } = await env.DB.prepare("PRAGMA table_info(media)").all<{ name: string }>();
+    const cols = results.map((r) => r.name);
+    expect(cols).toContain("comments_fetched_at");
+    expect(cols).toContain("comments_error");
   });
 });
