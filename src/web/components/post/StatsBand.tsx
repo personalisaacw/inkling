@@ -1,19 +1,21 @@
 import { formatExact } from '../../format';
-import { METRIC_LABEL, bandNumberSize, type MetricView } from '../../postView';
+import { METRIC_LABEL, bandSize, type MetricView } from '../../postView';
 import { Delta } from './Delta';
 
 const DESKTOP_SIZE = { lg: 'lg:text-[2rem]', md: 'lg:text-[1.5rem]', sm: 'lg:text-[1.125rem]' } as const;
 
 /** The Simple view: one dark band, one row per metric below lg, one row of columns from lg. */
 export function StatsBand({ metrics }: { metrics: MetricView[] }) {
+  const values = metrics.map((m) => formatExact(m.value));
+  const sizeClass = DESKTOP_SIZE[bandSize(values)];
   return (
     <section
       aria-label="Stats"
       className="mt-4 bg-band text-band-ink rounded-panel px-[18px] py-1.5 lg:grid lg:px-2 lg:pt-[22px] lg:pb-5"
       style={{ gridTemplateColumns: `repeat(${metrics.length}, minmax(0, 1fr))` }}
     >
-      {metrics.map((m) => {
-        const value = formatExact(m.value);
+      {metrics.map((m, i) => {
+        const value = values[i];
         return (
           <div
             key={m.key}
@@ -26,7 +28,7 @@ export function StatsBand({ metrics }: { metrics: MetricView[] }) {
               {m.cmp ? <Delta deltaPct={m.cmp.deltaPct} n={m.cmp.n} onBand /> : null}
             </span>
             <span
-              className={`num w-[68px] text-right text-[1.0625rem] font-semibold lg:order-1 lg:w-auto lg:text-left lg:leading-[1.05] ${DESKTOP_SIZE[bandNumberSize(value)]}`}
+              className={`num w-[68px] text-right text-[1.0625rem] font-semibold lg:order-1 lg:w-auto lg:text-left lg:leading-[1.05] ${sizeClass}`}
             >
               {value}
             </span>
