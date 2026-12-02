@@ -148,3 +148,49 @@ test('similar post empty state', async ({ page }) => {
   await openBreakoutPost(page);
   await expect(page.getByText('Not enough earlier posts to compare yet.')).toBeVisible();
 });
+
+type Metrics = Record<string, number | null>;
+type Rewritable = Detail & { post: { latest: Metrics | null }; previous: { values: Metrics }[] };
+
+test('phone stats band: a 7-digit number never touches the percent or label', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route('**/api/posts/*', async (route) => {
+    const response = await route.fetch();
+    const json = (await response.json()) as Rewritable;
+    if (json.post.latest) json.post.latest.views = 1_234_567;
+    for (const p of json.previous) p.values.views = 12; // a delta of several million percent
+    await route.fulfill({ response, json });
+  });
+  await openBreakoutPost(page);
+  const row = page.getByRole('region', { name: 'Stats' }).locator('> div').first();
+  const [label, delta, value] = await Promise.all(
+    [0, 1, 2].map(async (i) => (await row.locator('> span').nth(i).boundingBox())!),
+  );
+  expect(value.x).toBeGreaterThanOrEqual(delta.x + delta.width - 0.5);
+  expect(delta.x).toBeGreaterThanOrEqual(label.x + label.width - 0.5);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+});
+
+test('phone chart header keeps its height when the stage changes', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openBreakoutPost(page);
+  const panel = page.getByRole('region', { name: 'Views chart' });
+  const headerBottom = async () => {
+    const group = (await panel.getByRole('group', { name: 'Time window' }).boundingBox())!;
+    return group.y + group.height - (await panel.boundingBox())!.y;
+  };
+  const legend = (await panel.getByText('All views').boundingBox())!;
+  const group = (await panel.getByRole('group', { name: 'Time window' }).boundingBox())!;
+  expect(group.y).toBeGreaterThanOrEqual(legend.y + legend.height); // two rows
+  const at60 = await headerBottom();
+  await panel.getByRole('button', { name: '1h' }).click();
+  await expect(panel.getByText('Non-follower', { exact: true })).toBeVisible();
+  expect(Math.abs((await headerBottom()) - at60)).toBeLessThanOrEqual(1);
+});
+
+test('metric chart labels start with the metric name', async ({ page }) => {
+  await openBreakoutPost(page);
+  await page.getByRole('button', { name: 'Analytical view' }).click();
+  const charts = page.getByRole('region', { name: 'Metrics compared' }).getByRole('img');
+  await expect(charts.first()).toHaveAttribute('aria-label', /^Views: trend since posting/);
+});

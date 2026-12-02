@@ -21,14 +21,14 @@ export function StatsBand({ metrics }: { metrics: MetricView[] }) {
             key={m.key}
             className="flex items-center min-h-11 border-b border-band-line last:border-b-0 lg:flex-col lg:items-start lg:min-h-0 lg:min-w-0 lg:border-b-0 lg:border-l lg:px-3 lg:first:border-l-0"
           >
-            <span className="flex-1 text-[0.9375rem] lg:order-2 lg:flex-none lg:mt-1.5 lg:text-[0.8125rem] lg:text-band-ink-2">
+            <span className="min-w-0 flex-1 max-lg:truncate text-[0.9375rem] lg:order-2 lg:flex-none lg:mt-1.5 lg:text-[0.8125rem] lg:text-band-ink-2">
               {METRIC_LABEL[m.key]}
             </span>
-            <span className="w-16 flex justify-end lg:order-3 lg:w-auto lg:mt-1.5 lg:min-h-5">
+            <span className="min-w-16 shrink-0 flex justify-end pl-2 lg:order-3 lg:min-w-0 lg:pl-0 lg:mt-1.5 lg:min-h-5">
               {m.cmp ? <Delta deltaPct={m.cmp.deltaPct} n={m.cmp.n} onBand /> : null}
             </span>
             <span
-              className={`num w-[68px] text-right text-[1.0625rem] font-semibold lg:order-1 lg:w-auto lg:text-left lg:leading-[1.05] ${sizeClass}`}
+              className={`num min-w-[68px] shrink-0 pl-3 text-right text-[1.0625rem] font-semibold lg:order-1 lg:min-w-0 lg:pl-0 lg:text-left lg:leading-[1.05] ${sizeClass}`}
             >
               {value}
             </span>
