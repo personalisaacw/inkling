@@ -36,6 +36,11 @@ Scale (rem): 0.75 label (uppercase, tracking .06em) / 0.875 small / 1 body / 1.2
 - `EmptyState`: title + one explanatory sentence + optional action.
 - `Sparkline`: inline SVG, 2px accent line, end-point marker, no axes.
 - Stats band: the single permitted dark surface, used for the post metrics. Tokens `--color-band` (#1c191a | #252123), `--color-band-ink` (#f4edf0), `--color-band-ink-2` (#b6acb0), `--color-band-line` (#352f31 | #3b3638), `--color-band-good` (#4ade80), `--color-band-bad` (#f87171). The ink and good/bad values are the same in light and dark. No other dark surface in light mode.
+- Stats band layout: one row per metric below `lg` (label left, percent vs your last 5 posts, then the number; the label truncates, the number never shrinks or overlaps the percent), one row of equal columns from `lg` (number, label, percent). Percents always carry an arrow and screen-reader text. One number size for the whole band.
+- Metric grid (Analytical view): a single hairline-divided panel, 2 columns on phone and tablet, 4 from `lg`. Each cell: label, percent, number, "avg of last N", this post's trend line, then one bar per earlier post with this post last (accent) and a dashed average line. A cell with no earlier posts shows "No earlier posts to compare" and no bars.
+- View toggle: one 44px icon button at the top right of the post header that switches Simple (band) and Analytical (grid); `aria-pressed`, remembered in local storage.
+- Range switch: segmented control "Last 5 posts / Last 15 posts" above the grid; 44px targets, active segment is the ink fill. Remembered in local storage.
+- Staged chart: one panel with a title, a legend row and the "Time window" switch (15m, 1h, 12h, 60h; stages not reached yet are disabled). Below `sm` the legend and the switch sit on two rows so the header height does not change between stages. "Show as table" sits directly under the time axis.
 
 ## Motion
 One pulse on the live dot (off under prefers-reduced-motion). Nothing else.
