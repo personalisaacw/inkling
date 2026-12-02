@@ -78,6 +78,8 @@ Exact values, light | dark:
 | `--band-good` (new) | `#4ade80` | `#4ade80` |
 | `--band-bad` (new) | `#f87171` | `#f87171` |
 
+The grey and band values in this table are superseded by section 3.7.
+
 `DESIGN.md` and `PRODUCT.md` are updated in the same work: the accent is one flat Instagram magenta (the gradient stays on the never-do list), the stats band is the single permitted dark surface, and the follower series is deliberately lighter than the 3:1 rule (about 2.6:1 on white), because it is the secondary series and is always named in the legend.
 
 ### 3.7 Neutral hue retune (added 2026-12-02, owner chose "Option A")
