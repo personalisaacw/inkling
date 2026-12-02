@@ -30,3 +30,46 @@ test('refresh button checks for new posts', async ({ page }) => {
   await page.getByRole('button', { name: 'Refresh' }).click();
   await expect(page.getByText(/^(Updated|Found \d+ new posts?)/)).toBeVisible({ timeout: 30_000 });
 });
+
+async function openBreakoutPost(page: import('@playwright/test').Page) {
+  await page.goto('/posts');
+  await page.getByRole('link', { name: /3 things I wish I knew before starting out/ }).click();
+  await expect(page.locator('main header')).toBeVisible();
+}
+
+test('post detail shows the simple view by default', async ({ page }) => {
+  await openBreakoutPost(page);
+  const stats = page.getByRole('region', { name: 'Stats' });
+  await expect(stats).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Analytical view' })).toHaveAttribute('aria-pressed', 'false');
+  await expect(stats.getByText('Views').first()).toBeVisible();
+  await expect(stats.getByText('%').first()).toBeVisible();
+});
+
+test('view toggle and range are remembered', async ({ page }) => {
+  await openBreakoutPost(page);
+  const toggle = page.getByRole('button', { name: 'Analytical view' });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('region', { name: 'Metrics compared' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Stats' })).toBeHidden();
+  const r15 = page.getByRole('button', { name: 'Last 15 posts' });
+  await r15.click();
+  await expect(r15).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText(/avg of last \d+/).first()).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Analytical view' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Last 15 posts' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('post header time is relative, without "Posted"', async ({ page }) => {
+  await openBreakoutPost(page);
+  const header = page.locator('main header');
+  await expect(header.getByText(/^\d+ (min|h|d) ago$|^just now$/)).toBeVisible();
+  await expect(header.getByText('Posted')).toHaveCount(0);
+});
+
+test('post page has a refresh button', async ({ page }) => {
+  await openBreakoutPost(page);
+  await expect(page.getByRole('button', { name: 'Refresh' })).toBeVisible();
+});
