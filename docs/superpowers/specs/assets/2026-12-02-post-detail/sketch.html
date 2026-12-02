@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Post detail sketch v3: Simple and Analytical</title>
+<style>
+  :root { --desk:#e9e5de; --desk-ink:#1c1917; --desk-ink-2:#57534e; }
+  @media (prefers-color-scheme: dark) { :root { --desk:#0a0908; --desk-ink:#f2efea; --desk-ink-2:#b4aea6; } }
+
+  /* Light tokens. Accent and both series now come from Instagram's magenta. */
+  .frame {
+    --paper:#faf8f5; --surface:#fff; --ink:#1c1917; --ink-2:#57534e; --ink-3:#6b645d; --line:#e7e2da;
+    --accent:#c13584; --accent-soft:#fbeaf3; --good:#15803d; --bad:#b91c1c;
+    --series-nonfollower:#c13584; --series-follower:#d98abb;
+    --band:#1c1917; --band-ink:#f2efea; --band-ink-2:#b4aea6; --band-line:#34302c; --band-good:#4ade80; --band-bad:#f87171;
+  }
+  .frame[data-theme="dark"] {
+    --paper:#121110; --surface:#1a1917; --ink:#f2efea; --ink-2:#b4aea6; --ink-3:#8f887f; --line:#2b2926;
+    --accent:#f06ba8; --accent-soft:#2a1420; --good:#4ade80; --bad:#f87171;
+    --series-nonfollower:#f06ba8; --series-follower:#8e4a6e;
+    --band:#24221f; --band-line:#3a3733;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--desk); color:var(--desk-ink); font:16px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  .page { max-width:1240px; margin:0 auto; padding:32px 16px 72px; }
+  .page > h1 { font-size:1.5rem; margin:0 0 4px; }
+  .page > p { color:var(--desk-ink-2); margin:0 0 8px; max-width:75ch; }
+  .cap { font-size:.75rem; text-transform:uppercase; letter-spacing:.06em; color:var(--desk-ink-2); margin:40px 0 10px; font-weight:500; }
+  .cap2x { font-size:.75rem; text-transform:uppercase; letter-spacing:.06em; color:var(--desk-ink-2); margin-bottom:8px; font-weight:500; }
+  .phones { display:flex; flex-wrap:wrap; gap:24px; }
+  .scroll { overflow-x:auto; }
+  .frame { background:var(--paper); color:var(--ink); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  .frame.m { width:390px; max-width:100%; border-radius:28px; padding:20px 16px 24px; }
+  .frame.d { width:1200px; padding:28px 40px 32px; }
+  .num { font-variant-numeric:tabular-nums; letter-spacing:-.01em; }
+  .label { font-size:.75rem; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-3); font-weight:500; }
+
+  .head { display:flex; gap:12px; align-items:flex-start; }
+  .thumb { width:48px; height:48px; border-radius:8px; background:var(--line); flex:none; display:grid; place-items:center; font-size:.75rem; color:var(--ink-3); text-transform:uppercase; letter-spacing:.06em; }
+  .head h2 { margin:0; font-size:1.125rem; line-height:1.3; font-weight:650; }
+  .d .head h2 { font-size:1.25rem; }
+  .meta { margin-top:2px; font-size:.875rem; color:var(--ink-2); display:flex; flex-wrap:wrap; gap:2px 14px; }
+  .live { color:var(--accent); font-weight:500; }
+  .live::before { content:""; display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--accent); margin-right:6px; vertical-align:1px; }
+  .toggle { margin-left:auto; flex:none; width:44px; height:44px; border-radius:8px; border:1px solid var(--line); background:var(--surface); color:var(--ink-2); display:grid; place-items:center; cursor:pointer; }
+  .toggle[aria-pressed="true"] { background:var(--ink); color:var(--paper); border-color:var(--ink); }
+  .band, .grid { margin-top:16px; }
+  .range { display:inline-flex; margin-top:16px; border:1px solid var(--line); border-radius:8px; background:var(--surface); padding:2px; }
+  .range + .grid { margin-top:8px; }
+  .range button { font:inherit; font-size:.8125rem; font-weight:500; color:var(--ink-2); background:none; border:0; border-radius:6px; min-height:36px; padding:0 14px; cursor:pointer; }
+  .range button[aria-pressed="true"] { background:var(--ink); color:var(--paper); }
+
+  .delta { display:inline-flex; align-items:center; gap:3px; font-size:.8125rem; font-weight:500; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .delta svg { width:12px; height:12px; }
+  .delta.up { color:var(--good); } .delta.down { color:var(--bad); }
+  .band .delta.up { color:var(--band-good); } .band .delta.down { color:var(--band-bad); }
+  .sr { position:absolute; left:-9999px; }
+
+  .band { background:var(--band); color:var(--band-ink); border-radius:12px; }
+  .m .band { padding:6px 18px; }
+  .m .band .row { display:flex; align-items:center; min-height:44px; border-bottom:1px solid var(--band-line); }
+  .m .band .row:last-child { border-bottom:0; }
+  .m .band .row .name { flex:1; font-size:.9375rem; }
+  .m .band .row .delta { width:64px; justify-content:flex-end; }
+  .m .band .row .val { width:68px; text-align:right; font-size:1.0625rem; font-weight:650; }
+  .d .band { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); padding:22px 8px 20px; }
+  .d .band .cell { padding:0 16px; border-left:1px solid var(--band-line); }
+  .d .band .cell:first-child { border-left:0; }
+  .d .band .val { font-size:2rem; line-height:1.05; font-weight:650; }
+  .d .band .name { font-size:.8125rem; color:var(--band-ink-2); margin-top:6px; }
+  .d .band .delta { margin-top:6px; }
+
+  .grid { display:grid; background:var(--surface); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  .m .grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .d .grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .grid .cell { padding:12px 14px 10px; border-right:1px solid var(--line); border-bottom:1px solid var(--line); min-width:0; }
+  .d .grid .cell { padding:16px 18px 14px; }
+  .m .grid .cell:nth-child(2n), .d .grid .cell:nth-child(4n) { border-right:0; }
+  .m .grid .cell:nth-last-child(-n+2), .d .grid .cell:nth-last-child(-n+4) { border-bottom:0; }
+  .grid .top { display:flex; justify-content:space-between; align-items:baseline; gap:6px; }
+  .grid .top .label { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .grid .val { font-size:1.375rem; font-weight:650; line-height:1.15; margin-top:2px; }
+  .d .grid .val { font-size:1.75rem; }
+  .grid .avg { font-size:.75rem; color:var(--ink-2); }
+  .grid svg { display:block; width:100%; margin-top:8px; overflow:visible; }
+  .grid .cap2 { display:flex; justify-content:space-between; font-size:.6875rem; color:var(--ink-3); margin-top:3px; }
+
+  .panel { background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:14px 14px 12px; min-width:0; }
+  .d .panel { padding:20px 24px 16px; }
+  .panel h3 { margin:0; font-size:.9375rem; font-weight:650; }
+  .chart { margin-top:12px; }
+  .d .chart { margin-top:16px; }
+  .chart .hd { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:6px 16px; }
+  .legend { display:flex; flex-wrap:wrap; gap:4px 16px; font-size:.8125rem; color:var(--ink-2); }
+  .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:6px; }
+  .chart svg { display:block; width:100%; margin-top:10px; }
+  svg text { font-size:11px; fill:var(--ink-3); font-variant-numeric:tabular-nums; }
+
+  .more { display:grid; gap:12px; margin-top:12px; }
+  .d .more { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; margin-top:16px; }
+  .sim { display:flex; gap:12px; margin-top:12px; align-items:flex-start; }
+  .sim .t { font-weight:500; line-height:1.3; }
+  .sim .s { font-size:.8125rem; color:var(--ink-2); margin-top:2px; }
+  .match { margin-left:auto; flex:none; text-align:right; }
+  .match b { display:block; font-size:1.25rem; font-weight:650; line-height:1.1; }
+  .match span { font-size:.75rem; color:var(--ink-2); }
+  .simline { font-size:.875rem; color:var(--ink-2); margin:10px 0 0; }
+  .simline strong { color:var(--ink); font-weight:650; }
+  .comments { list-style:none; margin:8px 0 0; padding:0; }
+  .comments li { padding:10px 0; border-bottom:1px solid var(--line); display:flex; gap:12px; align-items:baseline; }
+  .comments li:last-child { border-bottom:0; padding-bottom:2px; }
+  .comments .u { font-weight:500; font-size:.875rem; }
+  .comments .x { font-size:.9375rem; line-height:1.35; }
+  .comments .w { font-size:.75rem; color:var(--ink-3); }
+  .comments .lk { margin-left:auto; flex:none; font-size:.8125rem; color:var(--ink-2); white-space:nowrap; }
+  .below { margin-top:14px; padding:12px 14px; border:1px dashed var(--line); border-radius:12px; font-size:.8125rem; color:var(--ink-3); }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Post detail sketch v3: Simple and Analytical</h1>
+  <p>Same post, 23 minutes after posting, made-up numbers. The view button and the Last 5 / Last 15 switch now work in this sketch, so you can click them.</p>
+
+  <div class="cap">Phone · 390 wide</div>
+  <div class="phones">
+    <div><div class="cap2x">Simple · light</div><div class="frame m" data-dev="m" data-mode="simple"></div></div>
+    <div><div class="cap2x">Simple · dark</div><div class="frame m" data-dev="m" data-mode="simple" data-theme="dark"></div></div>
+    <div><div class="cap2x">Analytical · last 5 posts · light</div><div class="frame m" data-dev="m" data-mode="analytical"></div></div>
+  </div>
+
+  <div class="cap">Desktop · Simple · light</div>
+  <div class="scroll"><div class="frame d" data-dev="d" data-mode="simple"></div></div>
+
+  <div class="cap">Desktop · Analytical · last 15 posts · dark</div>
+  <div class="scroll"><div class="frame d" data-dev="d" data-mode="analytical" data-range="15" data-theme="dark"></div></div>
+</div>
+
+<script>
+const NOW = 23;
+const avg = a => a.reduce((s, x) => s + x, 0) / a.length;
+const METRICS = [
+  ['Views', 1284, [820, 1010, 760, 1150, 910]],
+  ['Reach', 1031, [700, 860, 640, 950, 850]],
+  ['Likes', 96, [80, 95, 70, 100, 85]],
+  ['Comments', 7, [9, 12, 6, 10, 8]],
+  ['Shares', 14, [8, 10, 6, 11, 8]],
+  ['Saves', 21, [18, 24, 16, 22, 20]],
+  ['Follows', 3, [5, 6, 4, 5, 5]],
+  ['Profile visits', 18, [15, 19, 13, 18, 17]],
+];
+const rnd = (i, j) => { const x = Math.sin(i * 12.9898 + j * 78.233) * 43758.5453; return x - Math.floor(x); };
+// prev(i, n): the n most recent earlier posts, oldest first. The 5 newest are the fixed values above.
+const prev = (i, n) => { const p5 = METRICS[i][2]; if (n === 5) return p5;
+  const a = avg(p5); return [...Array.from({ length: 10 }, (_, j) => Math.max(1, Math.round(a * (0.7 + 0.55 * rnd(i, j))))), ...p5]; };
+const fmt = n => n.toLocaleString('en-US');
+const UP = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l6-6M4.5 3H9v4.5"/></svg>';
+const DOWN = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l6 6M9 4.5V9H4.5"/></svg>';
+const ICON = '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 16V10M10 16V4M16 16v-8"/></svg>';
+const HEART = '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-1px;margin-right:4px"><path d="M6 10.2S1.5 7.6 1.5 4.6A2.3 2.3 0 0 1 6 3.7a2.3 2.3 0 0 1 4.5.9c0 3-4.5 5.6-4.5 5.6z"/></svg>';
+const pl = p => p.map(q => q.map(n => n.toFixed(1)).join(',')).join(' ');
+
+function delta(v, prev, n = 5) {
+  const p = Math.round((v / avg(prev) - 1) * 100);
+  return `<span class="delta ${p >= 0 ? 'up' : 'down'}">${p >= 0 ? UP : DOWN}${Math.abs(p)}%<span class="sr"> ${p >= 0 ? 'above' : 'below'} your last ${n} posts</span></span>`;
+}
+
+function header(mode) {
+  return `<div class="head">
+    <div class="thumb">Reel</div>
+    <div style="min-width:0">
+      <h2>Morning light on the ridge trail, first frost of the year</h2>
+      <div class="meta"><span>23 min ago</span><span class="live">Live</span></div>
+    </div>
+    <button class="toggle" aria-pressed="${mode === 'analytical'}" aria-label="Analytical view" title="Analytical view">${ICON}</button>
+  </div>`;
+}
+
+function band(dev) {
+  if (dev === 'm') return `<div class="band">${METRICS.map(([n, v, p]) =>
+    `<div class="row"><span class="name">${n}</span>${delta(v, p)}<span class="val num">${fmt(v)}</span></div>`).join('')}</div>`;
+  return `<div class="band">${METRICS.map(([n, v, p]) =>
+    `<div class="cell"><div class="val num">${fmt(v)}</div><div class="name">${n}</div>${delta(v, p)}</div>`).join('')}</div>`;
+}
+
+function cellChart(v, prev, i) {
+  const W = 160, SH = 26, BH = 40, gap = 10, k = 0.06 + (i % 3) * 0.03;
+  const pts = Array.from({ length: NOW + 1 }, (_, t) =>
+    [t / NOW * W, SH - (1 - Math.exp(-k * t)) / (1 - Math.exp(-k * NOW)) * (SH - 2)]);
+  const N = prev.length, all = [...prev, v], max = Math.max(...all), step = W / (N + 1), bw = step * .68, top = SH + gap;
+  const bars = all.map((x, j) => {
+    const h = Math.max(2, x / max * BH);
+    return `<rect x="${(j * step + (step - bw) / 2).toFixed(1)}" y="${(top + BH - h).toFixed(1)}" width="${bw}" height="${h.toFixed(1)}" rx="${N > 5 ? 1 : 2}" fill="${j === N ? 'var(--accent)' : 'var(--ink-3)'}" opacity="${j === N ? 1 : .38}"/>`;
+  }).join('');
+  const ay = (top + BH - avg(prev) / max * BH).toFixed(1);
+  return `<svg viewBox="0 0 ${W} ${top + BH}" preserveAspectRatio="none" role="img" aria-label="Trend since posting, then the last ${N} posts and this post">
+    <polyline points="${pl(pts)}" fill="none" stroke="var(--ink)" stroke-width="1.5" vector-effect="non-scaling-stroke"/>${bars}
+    <line x1="0" x2="${W}" y1="${ay}" y2="${ay}" stroke="var(--ink-2)" stroke-dasharray="3 3" stroke-width="1" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
+function grid(n) {
+  return `<div class="range" role="group" aria-label="Compare with">
+    <button data-range="5" aria-pressed="${n === 5}">Last 5 posts</button><button data-range="15" aria-pressed="${n === 15}">Last 15 posts</button></div>
+  <div class="grid">${METRICS.map(([name, v], i) => { const p = prev(i, n); return `<div class="cell">
+    <div class="top"><span class="label">${name}</span>${delta(v, p, n)}</div>
+    <div class="val num">${fmt(v)}</div>
+    <div class="avg">avg of last ${n}: <span class="num">${fmt(Math.round(avg(p)))}</span></div>
+    ${cellChart(v, p, i)}
+    <div class="cap2"><span>last ${n} posts</span><span>this post</span></div>
+  </div>`; }).join('')}</div>`;
+}
+
+function mainChart(dev) {
+  const W = dev === 'm' ? 340 : 1070, H = dev === 'm' ? 180 : 280, L = 2, R = 2, T = 6, B = 22;
+  const fol = t => 38 * (t / 4) * Math.exp(1 - t / 4) + 6;
+  const non = t => 74 * (1 - Math.exp(-t / 9)) + 5 * Math.sin(t * 1.3);
+  const MAX = 80, x = t => L + t / 60 * (W - L - R), y = v => T + (1 - v / MAX) * (H - T - B);
+  const series = (f, col, op) => {
+    const p = Array.from({ length: NOW + 1 }, (_, t) => [x(t), y(f(t))]);
+    return `<polygon points="${x(0)},${y(0)} ${pl(p)} ${x(NOW)},${y(0)}" fill="${col}" opacity="${op}"/>
+      <polyline points="${pl(p.slice(0, NOW))}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>
+      <polyline points="${pl(p.slice(NOW - 1))}" fill="none" stroke="${col}" stroke-width="2" stroke-dasharray="2 4" stroke-linecap="round"/>
+      <circle cx="${x(NOW)}" cy="${y(f(NOW))}" r="3.5" fill="${col}"/>`;
+  };
+  const xl = [0, 15, 30, 45, 60].map(t => `<text x="${x(t)}" y="${H - 5}" text-anchor="${t === 0 ? 'start' : t === 60 ? 'end' : 'middle'}">${t} min</text>`).join('');
+  return `<section class="panel chart">
+    <div class="hd"><h3>Follower vs non-follower</h3>
+      <div class="legend"><span><i style="background:var(--series-nonfollower)"></i>Non-follower</span><span><i style="background:var(--series-follower)"></i>Follower</span></div></div>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Non-follower views pass follower views at about minute 7">
+      <line x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line)"/>
+      ${series(fol, 'var(--series-follower)', .28)}${series(non, 'var(--series-nonfollower)', .2)}${xl}
+    </svg>
+  </section>`;
+}
+
+function similar(dev) {
+  const W = dev === 'm' ? 340 : 500, H = 70;
+  const curve = (k, end, upto) => Array.from({ length: upto + 1 }, (_, t) =>
+    [t / 60 * W, H - 4 - (1 - Math.exp(-k * t)) / (1 - Math.exp(-k * 60)) * end * (H - 10)]);
+  const other = curve(0.035, 1, 60), mine = curve(0.034, 1.04, NOW);
+  return `<section class="panel">
+    <h3>Most similar post</h3>
+    <div class="sim">
+      <div class="thumb">Reel</div>
+      <div style="min-width:0"><div class="t">Fog rolling over the lake at 6am</div><div class="s">Posted 12 days ago</div></div>
+      <div class="match"><b class="num">91%</b><span>match</span></div>
+    </div>
+    <svg viewBox="0 0 ${W} ${H + 18}" role="img" aria-label="This post tracks the similar post closely through minute 23" style="display:block;width:100%;margin-top:10px">
+      <polyline points="${pl(other)}" fill="none" stroke="var(--ink-3)" stroke-width="1.5" stroke-dasharray="4 4"/>
+      <polyline points="${pl(mine)}" fill="none" stroke="var(--accent)" stroke-width="2"/>
+      <circle cx="${mine[NOW][0]}" cy="${mine[NOW][1]}" r="3.5" fill="var(--accent)"/>
+      <text x="0" y="${H + 14}">0 min</text><text x="${W}" y="${H + 14}" text-anchor="end">60 min</text>
+    </svg>
+  </section>`;
+}
+
+function comments() {
+  const C = [
+    ['hollis.outdoors', 'This is the trail by the old fire tower, right? Went last October and it looked nothing like this.', 14, '9 min ago'],
+    ['maya.kessler', 'The light at 0:07 is unreal.', 9, '17 min ago'],
+    ['tidewater.film', 'What lens was this shot on?', 4, '5 min ago'],
+  ];
+  return `<section class="panel">
+    <h3>Top comments</h3>
+    <ul class="comments">${C.map(([u, x, l, w]) => `<li>
+      <div style="min-width:0"><div><span class="u">${u}</span> <span class="w">· ${w}</span></div><div class="x">${x}</div></div>
+      <span class="lk num">${HEART}${l}</span></li>`).join('')}</ul>
+  </section>`;
+}
+
+function render(f) {
+  const { dev, mode } = f.dataset, n = Number(f.dataset.range || 5);
+  f.innerHTML = header(mode) + (mode === 'simple' ? band(dev) : grid(n)) + mainChart(dev) +
+    `<div class="more">${similar(dev)}${comments()}</div>` +
+    `<div class="below">Unchanged below: traction (velocity, breakout), hours 1 to 12, hours 12 to 60, missed captures.</div>`;
+}
+document.querySelectorAll('.frame').forEach(f => {
+  render(f);
+  f.addEventListener('click', e => {
+    const t = e.target.closest('.toggle'), r = e.target.closest('[data-range]');
+    if (t) f.dataset.mode = f.dataset.mode === 'simple' ? 'analytical' : 'simple';
+    else if (r) f.dataset.range = r.dataset.range;
+    else return;
+    render(f);
+  });
+});
+</script>
+</body>
+</html>
