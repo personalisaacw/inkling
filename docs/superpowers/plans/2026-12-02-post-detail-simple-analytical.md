@@ -298,6 +298,10 @@ After Task 9 the orchestrator dispatches the final reviewer (spec, this plan, th
 - Simple view following the chosen range.
 - "Estimated" wording on the chart itself.
 
+## Addendum (2026-12-02): Task 8b, chart stages
+
+Added during the build at the owner's request. Runs after Task 8 and before Task 9. Behaviour: spec section 3.8; reference `assets/2026-12-02-post-detail/chart-stages.html`. A pure module `src/web/chartStages.ts` (stage table, `autoStage`, `reachedStages`, `stagePoints`, `stepLabel`, unit-tested first) feeds a new `StagedChart` component that replaces `MinuteSplitChart` and both `BucketChart` sections on the post page: at most about 12 straight-line points per window (15m, 1h, 12h, 60h), follower split on the first two stages only, dotted in-progress step, "Time window" switch. e2e updated for the default `60h` stage on old posts. Commit `feat(web): staged 12-point views chart replaces the bucket charts`.
+
 ## Addendum (2026-12-02): Task 4b, neutral hue retune
 
 Added during the build at the owner's request ("Option A"). Runs after Task 4 and before Task 5. Values: spec section 3.7. Steps: extend `tests/web/tokens.test.ts` to pin every row of the 3.7 table (fail first), change the grey values in `src/web/styles.css` and in the reference `sketch.html`, update `DESIGN.md` (rose-neutral wording and the rule that neutrals follow the accent hue), run the verify loop on Home, Posts and a post page in light and dark, commit `feat(web): neutrals follow the magenta hue`.
