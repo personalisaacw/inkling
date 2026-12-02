@@ -1,3 +1,4 @@
+import type { MetricValues } from './compare';
 import type { Bucket, MediaPoint, MinuteRow, Traction } from './types';
 
 export interface HealthResponse {
@@ -21,6 +22,19 @@ export interface PostSummary {
   gapCount: number;
 }
 
+export interface PreviousPost { id: string; postedAt: number; values: MetricValues }
+export interface SimilarPost {
+  id: string;
+  caption: string | null;
+  thumbnailUrl: string | null;
+  mediaProductType: string | null;
+  postedAt: number;
+  match: number;
+  /** Cumulative views at minutes 0..60 (length 61). */
+  curve: number[];
+}
+export interface TopComment { username: string | null; text: string; likeCount: number; at: number }
+
 export interface PostDetail {
   post: PostSummary;
   minute: MinuteRow[];
@@ -30,6 +44,14 @@ export interface PostDetail {
   hourly: Bucket[];
   traction: Traction;
   gaps: { expectedAt: number; reason: string }[];
+  /** Every snapshot of this post, oldest first. */
+  points: MediaPoint[];
+  /** Age in minutes of the latest snapshot; null if none. */
+  compareAgeMin: number | null;
+  /** Up to 15 earlier posts, newest first. */
+  previous: PreviousPost[];
+  similar: SimilarPost | null;
+  comments: { items: TopComment[]; error: 'permission' | 'other' | null; fetchedAt: number | null };
 }
 
 export interface AccountOverview {

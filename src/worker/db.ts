@@ -250,6 +250,19 @@ export const POST_ACCOUNT_SQL = `SELECT capture_minute, MIN(captured_at) AS capt
 export const POST_NEXT_SQL =
   'SELECT posted_at FROM media WHERE account_id = ? AND posted_at > ? ORDER BY posted_at LIMIT 1';
 export const POST_GAPS_SQL = 'SELECT expected_at, reason FROM capture_gap WHERE media_id = ? ORDER BY expected_at';
+const PREV_MEDIA_15 = `SELECT id, caption, thumbnail_url, media_product_type, posted_at
+      FROM media WHERE account_id = ?1 AND posted_at < ?2 ORDER BY posted_at DESC LIMIT 15`;
+/** Binds: account_id, posted_at, age minutes. The 15 newest earlier posts with their last snapshot at or before that age. */
+export const PREV_AT_AGE_SQL = `SELECT m.id, m.posted_at, s.views, s.reach, s.likes, s.comments, s.shares, s.saved, s.follows, s.profile_visits
+FROM (${PREV_MEDIA_15}) m
+LEFT JOIN media_snapshot s ON s.media_id = m.id
+  AND s.capture_minute = (SELECT MAX(capture_minute) FROM media_snapshot WHERE media_id = m.id AND minutes_since_post <= ?3)
+ORDER BY m.posted_at DESC`;
+/** Binds: account_id, posted_at. First-hour views for the same 15 posts, plus the columns SimilarPost needs. */
+export const PREV_FIRST_HOUR_SQL = `SELECT m.id, m.caption, m.thumbnail_url, m.media_product_type, m.posted_at, s.captured_at, s.views
+FROM (${PREV_MEDIA_15}) m
+JOIN media_snapshot s ON s.media_id = m.id AND s.minutes_since_post <= 60
+ORDER BY m.posted_at DESC, s.capture_minute`;
 export const OVERVIEW_FOLLOWERS_SQL = `SELECT captured_at, followers_count FROM account_profile_snapshot
          WHERE account_id = ? AND capture_minute >= ? AND followers_count IS NOT NULL ORDER BY capture_minute`;
 export const OVERVIEW_NEWEST_PROFILE_SQL =
@@ -276,6 +289,8 @@ export const HOT_QUERIES: Record<string, { sql: string; binds: unknown[] }> = {
   postAccountPoints: { sql: POST_ACCOUNT_SQL, binds: [1, 0, 1] },
   postGaps: { sql: POST_GAPS_SQL, binds: ['m'] },
   postNext: { sql: POST_NEXT_SQL, binds: [1, 0] },
+  prevAtAge: { sql: PREV_AT_AGE_SQL, binds: [1, 1, 5] },
+  prevFirstHour: { sql: PREV_FIRST_HOUR_SQL, binds: [1, 1] },
   overviewFollowers: { sql: OVERVIEW_FOLLOWERS_SQL, binds: [1, 0] },
   overviewNewestProfile: { sql: OVERVIEW_NEWEST_PROFILE_SQL, binds: [1] },
   overviewRecentViews: { sql: OVERVIEW_RECENT_VIEWS_SQL, binds: [1, 1] },

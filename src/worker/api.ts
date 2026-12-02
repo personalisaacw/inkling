@@ -1,11 +1,14 @@
 import { Hono } from 'hono';
 import type {
   AccountOverview,
+  PreviousPost,
+  SimilarPost,
   HealthResponse,
   PostDetail,
   PostSummary,
   RefreshResponse,
 } from '../shared/api-types';
+import { mostSimilar, viewsCurve, type MetricValues } from '../shared/compare';
 import { bucketSeries, computeBaseline, minuteSeries, traction } from '../shared/metrics';
 import type { AccountPoint, MediaPoint } from '../shared/types';
 import { accessAuth, type AccessAuthOptions } from './auth';
@@ -16,6 +19,8 @@ import {
   OVERVIEW_NEWEST_PROFILE_SQL,
   OVERVIEW_RECENT_VIEWS_SQL,
   POSTS_SQL,
+  PREV_AT_AGE_SQL,
+  PREV_FIRST_HOUR_SQL,
   POST_ACCOUNT_SQL,
   POST_GAPS_SQL,
   POST_NEXT_SQL,
@@ -62,6 +67,29 @@ function toPoint(r: SnapRow): MediaPoint {
     follows: r.follows,
     profileVisits: r.profile_visits,
   };
+}
+
+interface PrevAtAgeRow {
+  id: string;
+  posted_at: number;
+  views: number | null;
+  reach: number | null;
+  likes: number | null;
+  comments: number | null;
+  shares: number | null;
+  saved: number | null;
+  follows: number | null;
+  profile_visits: number | null;
+}
+
+interface FirstHourRow {
+  id: string;
+  caption: string | null;
+  thumbnail_url: string | null;
+  media_product_type: string | null;
+  posted_at: number;
+  captured_at: number;
+  views: number | null;
 }
 
 interface MediaSummaryRow {
@@ -168,6 +196,62 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
     const fiveMin = media.length ? bucketSeries(m.posted_at, media, 60, 720, 5).filter(started) : [];
     const hourly = media.length ? bucketSeries(m.posted_at, media, 720, 3600, 60).filter(started) : [];
 
+    const compareAgeMin = latest ? (latest.captured_at - m.posted_at) / MIN_MS : null;
+    let previous: PreviousPost[] = [];
+    let similar: SimilarPost | null = null;
+    if (compareAgeMin !== null) {
+      const { results: prevRows } = await db
+        .prepare(PREV_AT_AGE_SQL)
+        .bind(m.account_id, m.posted_at, compareAgeMin)
+        .all<PrevAtAgeRow>();
+      previous = prevRows.map((r) => ({
+        id: r.id,
+        postedAt: r.posted_at,
+        values: {
+          views: r.views,
+          reach: r.reach,
+          likes: r.likes,
+          comments: r.comments,
+          shares: r.shares,
+          saved: r.saved,
+          follows: r.follows,
+          profileVisits: r.profile_visits,
+        } satisfies MetricValues,
+      }));
+      if (previous.length) {
+        const { results: hour } = await db
+          .prepare(PREV_FIRST_HOUR_SQL)
+          .bind(m.account_id, m.posted_at)
+          .all<FirstHourRow>();
+        const byPost = new Map<string, { row: FirstHourRow; pts: { t: number; views: number | null }[] }>();
+        for (const r of hour) {
+          const e = byPost.get(r.id) ?? { row: r, pts: [] };
+          e.pts.push({ t: r.captured_at, views: r.views });
+          byPost.set(r.id, e);
+        }
+        const n = Math.min(60, Math.floor(compareAgeMin));
+        const targetCurve = viewsCurve(media, m.posted_at, n);
+        // previous is newest first, so mostSimilar's keep-first tie rule picks the newer post.
+        const candidates = previous.flatMap((p) => {
+          const e = byPost.get(p.id);
+          return e ? [{ id: p.id, curve: viewsCurve(e.pts, e.row.posted_at, n) }] : [];
+        });
+        const best = mostSimilar(targetCurve, candidates);
+        const e = best ? byPost.get(best.id) : undefined;
+        if (best && e) {
+          similar = {
+            id: best.id,
+            caption: e.row.caption,
+            thumbnailUrl: e.row.thumbnail_url,
+            mediaProductType: e.row.media_product_type,
+            postedAt: e.row.posted_at,
+            match: best.match,
+            curve: viewsCurve(e.pts, e.row.posted_at, 60),
+          };
+        }
+      }
+    }
+
     const body: PostDetail = {
       post: summary(m, latest, snaps.length, gaps.length),
       minute,
@@ -175,6 +259,11 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
       hourly,
       traction: traction(minute, latest ? toPoint(latest) : null),
       gaps: gaps.map((g) => ({ expectedAt: g.expected_at, reason: g.reason })),
+      points: media,
+      compareAgeMin,
+      previous,
+      similar,
+      comments: { items: [], error: null, fetchedAt: null },
     };
     return c.json(body);
   });
