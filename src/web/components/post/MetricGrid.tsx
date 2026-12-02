@@ -29,12 +29,12 @@ function CellChart({ m }: { m: MetricView }) {
   const bw = step * 0.68;
   const label =
     n === 0
-      ? 'Trend since posting'
-      : `Trend since posting, then the last ${n} posts and this post`;
+      ? `${GRID_LABEL[m.key]}: trend since posting`
+      : `${GRID_LABEL[m.key]}: trend since posting, then the last ${n} posts and this post`;
   return (
     <svg
       className="block w-full mt-2 overflow-visible"
-      viewBox={`0 0 ${W} ${TOP + BAR_H}`}
+      viewBox={`0 0 ${W} ${n === 0 ? LINE_H : TOP + BAR_H}`}
       preserveAspectRatio="none"
       role="img"
       aria-label={label}

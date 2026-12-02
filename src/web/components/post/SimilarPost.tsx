@@ -52,9 +52,9 @@ export function SimilarPostPanel({ similar, mine }: { similar: SimilarPost | nul
               <Link
                 to="/posts/$id"
                 params={{ id: similar.id }}
-                className="inline-flex items-center min-h-11 font-medium leading-snug text-ink underline-offset-2 hover:underline line-clamp-2 break-words"
+                className="flex items-center min-h-11 font-medium leading-snug text-ink underline-offset-2 hover:underline"
               >
-                {similar.caption || 'No caption'}
+                <span className="line-clamp-2 break-words">{similar.caption || 'No caption'}</span>
               </Link>
               <div className="text-sm text-ink-2">{formatRelative(similar.postedAt)}</div>
             </div>
