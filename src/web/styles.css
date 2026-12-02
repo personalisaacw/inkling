@@ -8,14 +8,21 @@
   --ink-2: #57534e;
   --ink-3: #6b645d;
   --line: #e7e2da;
-  --accent: #c2410c;
-  --accent-soft: #fdeee3;
+  --accent: #c13584;
+  --accent-soft: #fbeaf3;
   --good: #15803d;
   --warn: #a16207;
   --bad: #b91c1c;
   /* Chart series (validated with the dataviz validator, see DESIGN.md) */
-  --series-follower: #2a78d6;
-  --series-nonfollower: #c2410c;
+  --series-follower: #d98abb;
+  --series-nonfollower: #c13584;
+  /* Stats band: the single dark surface (see DESIGN.md) */
+  --band: #1c1917;
+  --band-ink: #f2efea;
+  --band-ink-2: #b4aea6;
+  --band-line: #34302c;
+  --band-good: #4ade80;
+  --band-bad: #f87171;
   color-scheme: light dark;
 }
 
@@ -27,13 +34,15 @@
     --ink-2: #b4aea6;
     --ink-3: #8f887f;
     --line: #2b2926;
-    --accent: #fb923c;
-    --accent-soft: #2a1a10;
+    --accent: #f06ba8;
+    --accent-soft: #2a1420;
     --good: #4ade80;
     --warn: #facc15;
     --bad: #f87171;
-    --series-follower: #3987e5;
-    --series-nonfollower: #d95926;
+    --series-follower: #8e4a6e;
+    --series-nonfollower: #f06ba8;
+    --band: #24221f;
+    --band-line: #3a3733;
   }
 }
 
@@ -51,6 +60,12 @@
   --color-bad: var(--bad);
   --color-series-follower: var(--series-follower);
   --color-series-nonfollower: var(--series-nonfollower);
+  --color-band: var(--band);
+  --color-band-ink: var(--band-ink);
+  --color-band-ink-2: var(--band-ink-2);
+  --color-band-line: var(--band-line);
+  --color-band-good: var(--band-good);
+  --color-band-bad: var(--band-bad);
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --radius-control: 8px;
   --radius-panel: 12px;
