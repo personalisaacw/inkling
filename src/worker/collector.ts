@@ -25,6 +25,7 @@ import {
   replaceComments,
   setCommentsError,
   setTickStatus,
+  setViewsBreakdown,
   startBackoff,
   trackingMedia,
   upsertAccount,
@@ -54,9 +55,12 @@ export interface TickReport {
 
 export async function makeClient(env: Env, db: D1Database, now: () => number): Promise<InstagramClient> {
   if (env.DEMO_MODE === 'true') return new FakeInstagramClient(db, now);
-  const account = await db.prepare('SELECT ig_user_id FROM account ORDER BY id LIMIT 1').first<{ ig_user_id: string | null }>();
+  const account = await db
+    .prepare('SELECT ig_user_id, views_breakdown FROM account ORDER BY id LIMIT 1')
+    .first<{ ig_user_id: string | null; views_breakdown: string | null }>();
   return new RealInstagramClient(getAccessToken(env), {
     igUserId: account?.ig_user_id ?? null,
+    viewsBreakdown: account?.views_breakdown ?? null,
     preferredUserId: env.IG_USER_ID ?? null,
   });
 }
@@ -159,8 +163,10 @@ async function tick(
   };
 
   const existing = await db
-    .prepare('SELECT id, ig_user_id FROM account ORDER BY id LIMIT 1')
-    .first<{ id: number; ig_user_id: string | null }>();
+    .prepare('SELECT id, ig_user_id, views_breakdown FROM account ORDER BY id LIMIT 1')
+    .first<{ id: number; ig_user_id: string | null; views_breakdown: string | null }>();
+  const demo = env.DEMO_MODE === 'true';
+  let storedBreakdown = demo ? null : (existing?.views_breakdown ?? null);
   let accountId: number;
   let profile: IgProfile | null = null;
   if (existing === null || existing.ig_user_id === null) {
@@ -238,8 +244,17 @@ async function tick(
       seen(r);
       await insertAccountSnapshots(db, accountId, now, since, now, r.data, r.raw);
       report.accountCaptured = true;
+      if (!demo && r.data.breakdown !== null && r.data.breakdown !== storedBreakdown) {
+        await setViewsBreakdown(db, accountId, r.data.breakdown);
+        storedBreakdown = r.data.breakdown;
+      }
     } catch (e) {
       if (isHardKind(e, 'not_found')) throw e;
+      // A stored name that now fails softly is forgotten, so the next due poll detects the name again.
+      if (storedBreakdown !== null) {
+        await setViewsBreakdown(db, accountId, null).catch(() => {});
+        storedBreakdown = null;
+      }
       outcome.soft.push(errMsg(e));
       note(`account poll: ${errMsg(e)}`);
     }

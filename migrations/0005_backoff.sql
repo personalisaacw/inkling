@@ -1,3 +1,4 @@
 ALTER TABLE account ADD COLUMN backoff_until INTEGER;
 ALTER TABLE account ADD COLUMN backoff_step INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE account ADD COLUMN fail_streak INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE account ADD COLUMN views_breakdown TEXT;
