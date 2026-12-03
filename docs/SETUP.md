@@ -12,14 +12,14 @@ Meta and Cloudflare rename dashboard menus often. Steps marked *(label may diffe
 |---|---|---|---|
 | Cloudflare account | https://dash.cloudflare.com/sign-up (free) | `npx wrangler login` (opens a browser) | No (login is stored by wrangler) |
 | D1 `database_id` | Printed by `npx wrangler d1 create ig-dashboard` | `database_id` of the top-level `d1_databases` entry in `wrangler.jsonc` | No |
-| `IG_ACCESS_TOKEN` | Meta developer dashboard, Instagram API setup, "Generate token" (section 3) | `npx wrangler secret put IG_ACCESS_TOKEN` (deployed); `IG_ACCESS_TOKEN=...` in `.dev.vars` (local spike only) | **Yes** |
-| `TOKEN_ENC_KEY` | You generate it: `openssl rand -base64 32` | `npx wrangler secret put TOKEN_ENC_KEY` | **Yes** |
+| `IG_ACCESS_TOKEN` | Meta developer dashboard, API setup with Unified login, "Generate token" (section 3). It starts with `EAA`. | `npx wrangler secret put IG_ACCESS_TOKEN` (deployed); `IG_ACCESS_TOKEN=...` in `.dev.vars` (local probe and spike only) | **Yes** |
+| `IG_USER_ID` (optional) | Only needed if several Instagram accounts are assigned to your token (section 8) | `npx wrangler secret put IG_USER_ID` | No, but there is no reason to publish it |
 | `CF_ACCESS_TEAM_DOMAIN` | Zero Trust dashboard, your team domain, like `yourteam.cloudflareaccess.com` | `npx wrangler secret put CF_ACCESS_TEAM_DOMAIN` (a plain `vars` entry in `wrangler.jsonc` also works; it is not sensitive) | No |
 | `CF_ACCESS_AUD` | Application Audience (AUD) tag of your Access application (section 6) | `npx wrangler secret put CF_ACCESS_AUD` (or `vars`) | No, but keep it out of public repos |
 
-`TOKEN_ENC_KEY` encrypts the refreshed Instagram token before it is stored in D1. Keep a copy somewhere safe. If you lose it or change it, the stored token becomes unreadable; recover with `npx wrangler secret put TOKEN_ENC_KEY` (new key), then `npx wrangler secret put IG_ACCESS_TOKEN` again with a valid token. The Worker then falls back to that secret and re-encrypts on the next refresh.
+The Worker reads the token straight from the `IG_ACCESS_TOKEN` secret. It does not refresh or store the token. An older version of this app also used a `TOKEN_ENC_KEY` secret; the Worker now ignores it, so you do not need to create it, and it does no harm if it is still set.
 
-The demo (`npm run demo`) needs no `.dev.vars` at all; the demo environment allows API access by itself. `.dev.vars` is only used here for the spike's `IG_ACCESS_TOKEN`.
+The demo (`npm run demo`) needs no `.dev.vars` at all; the demo environment allows API access by itself. `.dev.vars` is only used here for the probe's and the spike's `IG_ACCESS_TOKEN`. If your `.dev.vars` holds a real token, run `npm test` without it (rename the file for the test run); the test runner loads that file.
 
 ## 2. Try it without keys
 
@@ -40,25 +40,49 @@ npx playwright install chromium   # one time
 npm run test:e2e      # starts the demo server itself and drives it in a browser
 ```
 
-## 3. Instagram and Meta
+## 3. Instagram and Meta (API setup with Unified login)
+
+This app uses Meta's **Instagram API with Unified login**. Its calls go to `https://graph.facebook.com` and its token starts with `EAA`. It does not use "Instagram API with Instagram Login" (`graph.instagram.com`, tokens starting with `IGAA`); a token of that kind will not work here.
 
 Your Instagram account must be a **Professional** account (Creator or Business) and public. Switch in the Instagram app: Settings, then Account type and tools, then Switch to professional account *(label may differ)*.
 
 1. Go to https://developers.facebook.com and log in. Register as a developer if asked *(label may differ)*.
-2. **My Apps, then Create App** *(label may differ)*. Choose the use case for the **Instagram API with Instagram Login** (Meta also calls it "Instagram business login" or "Manage messaging and content on Instagram"; match by meaning) *(label may differ)*.
-3. In the app dashboard, open the Instagram product's **API setup with Instagram login** page *(label may differ)*.
-4. Make sure the app has these three permissions: `instagram_business_basic`, `instagram_business_manage_insights` and `instagram_business_manage_comments`.
-5. Add your own Instagram account as a tester: **App roles, then Roles, then Add People, then Instagram Tester**, enter your Instagram username *(label may differ)*. Then accept the invite inside Instagram: Settings, then Website permissions (or Apps and websites), then Tester invites *(label may differ)*. Without this the token step fails while the app is in development mode.
-6. Back on the API setup page, under "Generate access tokens", add your Instagram account and click **Generate token** *(label may differ)*. Log in and approve all three permissions. Copy the token to a safe place for the next steps.
+2. **My Apps, then Create App** *(label may differ)*. Choose the use case that manages messaging and content on Instagram; match by meaning *(label may differ)*.
+3. In the app dashboard, open the Instagram product's **API setup with Unified login** page *(label may differ)*.
+4. A business portfolio is required for this setup. Create one or pick yours when asked. Whether your Instagram account must belong to the same business portfolio is not confirmed by Meta's pages; if the token step cannot find your account, check this first.
+5. Create a login configuration *(label may differ)* with these three permissions: `instagram_basic`, `instagram_manage_insights` and `instagram_manage_comments`. `instagram_manage_insights` is not in the default configuration, so add it by hand. Without it the post and account insights calls fail.
+6. Add your own Instagram account as a tester: **App roles, then Roles, then Add People, then Instagram Tester**, enter your Instagram username *(label may differ)*. Then accept the invite inside Instagram: Settings, then Website permissions (or Apps and websites), then Tester invites *(label may differ)*. Without this the token step can fail while the app is in development mode.
+7. Back on the API setup page, click **Generate token** *(label may differ)* and approve the permissions. The token is shown **once**. Copy it to a safe place for the next steps. If you can choose how long the token lasts, choose one that does not expire. Which expiry options Meta offers is not verified here.
 
-The token is valid for 60 days. The Worker refreshes it automatically when fewer than 10 days remain and stores the refreshed one encrypted, so you normally enter it once.
+**There is no automatic refresh.** The Worker uses the token you give it until it stops working. When it expires or is revoked, generate a new one and run `npx wrangler secret put IG_ACCESS_TOKEN` again (section 8).
+
+### Check your token
+
+Before you deploy, check that every call the app makes works with your token. This makes one real request per call to Meta and prints a short report. It never prints the token.
+
+```bash
+npm run probe
+```
+
+It reads `IG_ACCESS_TOKEN` from the environment, or from `.dev.vars` if the environment has none. To pass the token without saving it in your shell history:
+
+```bash
+read -s IG_ACCESS_TOKEN && export IG_ACCESS_TOKEN
+npm run probe
+```
+
+(Paste the token and press Enter; nothing is shown on screen.) A good report is a list of lines starting with `OK`, one per call (account lookup, profile, media, media insights, account views, comments), ending with `N of M calls succeeded`. A line starting with `FAIL` names the call and the error Meta returned. The probe tries the account views call with two breakdown names (`follower_type` and `follow_type`) because Meta's pages do not settle which one is right; the app tries both too, so one `FAIL` on that pair is expected to be harmless (the probe does not confirm this itself). Any other `FAIL` should be fixed before you deploy; the usual causes are in section 8.
 
 Official docs (versions and menus change; these are the references this project follows):
 
-- Business Login / tokens: https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/business-login
+- Platform overview and rate limits: https://developers.facebook.com/documentation/instagram-platform/overview
+- Unified login: https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login
+- Get started: https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/get-started
+- Authentication and tokens: https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/authentication
+- Permissions: https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/permissions
+- Migrating from Instagram Login: https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/migration
 - Media insights: https://developers.facebook.com/documentation/instagram-platform/reference/instagram-media/insights
 - Account insights: https://developers.facebook.com/documentation/instagram-platform/api-reference/instagram-user/insights
-- Platform overview and rate limits: https://developers.facebook.com/documentation/instagram-platform/overview
 
 ## 4. Run the Phase 0 spike (do this before trusting the minute split)
 
@@ -68,6 +92,7 @@ The spike answers one question with your real account: does Instagram update the
    ```
    IG_ACCESS_TOKEN=paste-your-token-here
    ```
+   (The probe in section 3 reads the same file.)
 2. Publish a test post (a Reel or photo) on the account.
 3. Right after posting, run:
    ```bash
@@ -98,14 +123,12 @@ Copy the `database_id` it prints into the top-level `d1_databases` entry of `wra
 ```bash
 npm run db:migrate:remote           # creates the tables in your D1 database
 npx wrangler secret put IG_ACCESS_TOKEN     # paste the token when prompted
-openssl rand -base64 32                     # prints a key; copy it
-npx wrangler secret put TOKEN_ENC_KEY       # paste the key when prompted
 npm run deploy
 ```
 
 `wrangler secret put` may ask to create the Worker the first time; say yes. After `npm run deploy`, note the URL it prints: `https://ig-dashboard.<your-subdomain>.workers.dev`.
 
-The cron trigger (every minute) is created by the deploy from `wrangler.jsonc`; there is nothing to schedule by hand. Within a minute or two, the home page shows the last capture. `https://<your-url>/api/health` returns 503 until section 6 is done; after that it needs a browser session that has logged in through Access (curl gets 401).
+The cron trigger (every minute) is created by the deploy from the `triggers` entry in `wrangler.jsonc`; there is nothing to schedule by hand. (If that entry holds `"crons": []`, the schedule is paused and the Worker only runs when you press **Refresh** on the home page.) Within a minute or two, the home page shows the last capture. `https://<your-url>/api/health` returns 503 until section 6 is done; after that it needs a browser session that has logged in through Access (curl gets 401).
 
 **Free plan limits.** One run per minute is 1,440 cron runs a day, well within the free plan. Each run is kept small to stay under the free CPU limit. If you see "Exceeded CPU Time Limits" errors in the Worker's Metrics or in `npx wrangler tail`, upgrade to Workers Paid ($5/month); no code changes are needed.
 
@@ -136,10 +159,12 @@ After the first day or two, check that signing in renews on the phone: when your
 
 ## 8. Troubleshooting
 
-- **Health shows an error about the token, or the status says "Capture error".** The token expired or was revoked. Generate a new token (section 3, step 6), then run `npx wrangler secret put IG_ACCESS_TOKEN` with it. That is enough: the Worker notices the new secret on its next tick, discards the old stored token and uses the new one. The status clears at that capture.
-- **Health shows "stored token cannot be decrypted".** `TOKEN_ENC_KEY` was changed or lost. Put the key you want (`npx wrangler secret put TOKEN_ENC_KEY`), then put a valid token again (`npx wrangler secret put IG_ACCESS_TOKEN`).
+- **Health shows an error about the token, or the status says "Capture error".** The token expired or was revoked. Generate a new token (section 3, step 7), check it with `npm run probe`, then run `npx wrangler secret put IG_ACCESS_TOKEN` with it. The Worker notices the new secret on its next run.
+- **"... Instagram calls are paused until YYYY-MM-DD HH:MM UTC."** After a token, permission or rate-limit error the Worker stops calling Instagram for a while: 5 minutes after the first such error, 30 after the second in a row, 60 after the third and later. This keeps a broken setup from sending failing requests every minute. While paused, a run (scheduled or from the Refresh button) makes no Instagram call and shows this message. Putting a new token in with `npx wrangler secret put IG_ACCESS_TOKEN` ends the pause at the next run. Otherwise it ends by itself at the time shown, and a successful run clears the count.
+- **"No Instagram account is assigned to this access token."** The token does not give access to any Instagram account. In the Meta app's Unified login setup, connect your professional account, then generate a new token and set it. If it still fails, see the business portfolio note in section 3, step 4.
+- **"Several Instagram accounts are assigned to this token."** The token covers more than one account and the Worker will not guess. Find the ID of the account you want to track (`npm run probe` prints no account IDs, so use Meta's Graph API Explorer or the app dashboard; where exactly is not verified here), then run `npx wrangler secret put IG_USER_ID` with it. For a local run, put `IG_USER_ID=...` in `.dev.vars`.
 - **503 `access_not_configured`.** Section 6 is not complete: `CF_ACCESS_AUD` (and `CF_ACCESS_TEAM_DOMAIN`) are not set on the deployed Worker. Set them and redeploy.
 - **401 `unauthorized`.** The Access token did not verify: check that the AUD tag and team domain are exact, and that you are visiting through the Access-protected URL.
-- **No posts appearing.** Posts are detected within a minute of publishing, but only if the account is Professional and the token has the basic and insights permissions. Check the home page status strip for a last error and make sure the cron ran (`last capture` on the home page).
+- **No posts appearing.** Posts are detected within a minute of publishing, but only if the account is Professional and the token has the `instagram_basic` and `instagram_manage_insights` permissions. Check the home page status strip for a last error and make sure the cron ran (`last capture` on the home page).
 - **See what the Worker is doing:** `npx wrangler tail` streams live logs, including cron runs and errors.
-- **Top comments says a permission is needed.** The token was generated before `instagram_business_manage_comments` was added. Add that permission to the Meta app, generate a new token (section 3, step 6), then run `npx wrangler secret put IG_ACCESS_TOKEN` with it. Top comments fills in within 5 minutes. Nothing else in the dashboard is affected while this is missing.
+- **Top comments says a permission is needed.** The token was generated before `instagram_manage_comments` was added to the login configuration. Add that permission there, generate a new token (section 3, step 7), then run `npx wrangler secret put IG_ACCESS_TOKEN` with it. Top comments fills in within 5 minutes. Nothing else in the dashboard is affected while this is missing.
