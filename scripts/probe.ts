@@ -2,7 +2,7 @@
 // Run: `npm run probe`. Reads IG_ACCESS_TOKEN from the environment or .dev.vars.
 // Prints only formatReport output, usage header names with numbers, and progress text. Never the token.
 import { existsSync, readFileSync } from 'node:fs';
-import { metricsFor, scrubSecrets } from '../src/worker/ig/client';
+import { metricsFor, redactToken, scrubSecrets } from '../src/worker/ig/client';
 import { parseDevVars } from './spike-lib';
 import { PROBE_BASE, formatReport, summarise, usageNumbers, type ProbeResult } from './probe-lib';
 
@@ -13,7 +13,7 @@ function loadToken(): string {
     console.error('IG_ACCESS_TOKEN not found. Put IG_ACCESS_TOKEN=... in .dev.vars (gitignored) or set it in the environment.');
     process.exit(1);
   }
-  return token;
+  return token.trim();
 }
 
 const token = loadToken();
@@ -38,7 +38,7 @@ async function call(name: string, path: string, params: Record<string, string>):
   } catch {
     // network failure: reported below as a non-JSON response
   }
-  const result = summarise(name, status, body);
+  const result = summarise(name, status, body, token);
   results.push(result);
   return { ok: result.ok, body };
 }
@@ -87,6 +87,6 @@ async function main() {
 }
 
 main().catch((e) => {
-  console.error(e instanceof Error ? scrubSecrets(e.message) : 'probe failed');
+  console.error(e instanceof Error ? scrubSecrets(redactToken(e.message, token)) : 'probe failed');
   process.exit(1);
 });

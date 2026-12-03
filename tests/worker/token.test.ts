@@ -23,6 +23,14 @@ describe("getAccessToken", () => {
     });
   });
 
+  it("trims surrounding whitespace", () => {
+    expect(getAccessToken(envWith({ IG_ACCESS_TOKEN: "  EAAx \n" }))).toBe("EAAx");
+  });
+
+  it("treats a whitespace-only secret as missing", () => {
+    expect(() => getAccessToken(envWith({ IG_ACCESS_TOKEN: "   " }))).toThrow(/No Instagram access token/);
+  });
+
   it("treats an empty secret as missing", () => {
     expect(() => getAccessToken(envWith({ IG_ACCESS_TOKEN: "" }))).toThrow(/No Instagram access token/);
   });

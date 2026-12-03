@@ -1,5 +1,5 @@
 // Pure helpers for scripts/probe.ts (unit-tested in tests/shared/probe.test.ts). No network.
-import { scrubSecrets } from '../src/worker/ig/client';
+import { redactToken, scrubSecrets } from '../src/worker/ig/client';
 
 export const PROBE_BASE = 'https://graph.facebook.com/v27.0';
 
@@ -13,14 +13,17 @@ const isObject = (v: unknown): v is Record<string, any> => typeof v === 'object'
 const sortedKeys = (v: unknown): string => (isObject(v) ? Object.keys(v).sort().join(', ') : '');
 
 /** Safe one-line summary of a Graph response: never includes tokens, captions, comment text or usernames other than the account's own. */
-export function summarise(name: string, status: number, body: unknown): ProbeResult {
+export function summarise(name: string, status: number, body: unknown, token?: string): ProbeResult {
   if (!isObject(body)) return { name, ok: false, detail: `non-JSON response (HTTP ${status})` };
   if (isObject(body.error)) {
     const e = body.error;
     const code = e.error_subcode !== undefined ? `${e.code}/${e.error_subcode}` : `${e.code}`;
-    const message = scrubSecrets(String(e.message ?? '')).slice(0, 200);
+    const message = scrubSecrets(redactToken(String(e.message ?? ''), token ?? ''))
+      .replace(/\d{10,}/g, '[id]')
+      .slice(0, 200);
     return { name, ok: false, detail: `error ${code}: ${message}` };
   }
+  if (status >= 400) return { name, ok: false, detail: `HTTP ${status}` };
   if (Array.isArray(body.data)) {
     const first = body.data[0];
     if (isObject(first) && typeof first.name === 'string') {
