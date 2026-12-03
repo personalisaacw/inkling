@@ -1,5 +1,5 @@
 // Pure helpers for scripts/spike.ts (unit-tested in tests/shared/spike.test.ts).
-import type { IgMediaInsights } from '../src/worker/ig/client';
+import type { IgErrorKind, IgMediaInsights } from '../src/worker/ig/client';
 
 /** Parse a `.dev.vars` file: KEY=VALUE per line, `#` comments, optional surrounding quotes. */
 export function parseDevVars(text: string): Record<string, string> {
@@ -98,4 +98,45 @@ export function parseArgs(argv: string[]): SpikeArgs {
     }
   }
   return args;
+}
+
+export type SpikeCall = 'follow_type' | 'follower_type' | 'media';
+
+export interface SpikeState {
+  /** Breakdown names that errored once and are not called again. */
+  deadBreakdowns: string[];
+  /** Consecutive samples in which any call errored. */
+  errorSamples: number;
+}
+
+export interface SpikeCallResult {
+  call: SpikeCall;
+  /** The error kind, or null when the call did not fail. */
+  error: IgErrorKind | null;
+}
+
+export const MAX_ERROR_SAMPLES = 3;
+
+/**
+ * Decides what the spike does after one sample. Stops the whole run on the first token, permission or rate_limit
+ * error from any call, stops calling a breakdown name after its first error of any kind, and stops the run when
+ * three samples in a row had any error. Pure: returns a new state.
+ */
+export function nextSpikeState(state: SpikeState, results: readonly SpikeCallResult[]): { state: SpikeState; stop: string | null } {
+  const dead = new Set(state.deadBreakdowns);
+  let stop: string | null = null;
+  let anyError = false;
+  for (const r of results) {
+    if (r.error === null) continue;
+    anyError = true;
+    if (r.call !== 'media') dead.add(r.call);
+    if (stop === null && (r.error === 'token' || r.error === 'permission' || r.error === 'rate_limit')) {
+      stop = `the ${r.call} call failed with a ${r.error} error, and retrying would only repeat it`;
+    }
+  }
+  const errorSamples = anyError ? state.errorSamples + 1 : 0;
+  if (stop === null && errorSamples >= MAX_ERROR_SAMPLES) {
+    stop = `${MAX_ERROR_SAMPLES} samples in a row had an error`;
+  }
+  return { state: { deadBreakdowns: [...dead], errorSamples }, stop };
 }

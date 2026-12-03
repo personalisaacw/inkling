@@ -158,7 +158,7 @@ function parseUsage(headers: Headers): number {
   return m;
 }
 
-function kindForCode(code: number | undefined): IgErrorKind {
+export function kindForCode(code: number | undefined): IgErrorKind {
   if (code === 190) return 'token';
   if (code === 10 || code === 200) return 'permission';
   if (code === 4 || code === 17 || code === 32 || code === 613) return 'rate_limit';

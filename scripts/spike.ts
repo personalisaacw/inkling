@@ -2,8 +2,8 @@
 // Runs in Node: `npm run spike -- --media <id> --minutes 90 --interval 60`
 // Reads IG_ACCESS_TOKEN from .dev.vars (or the environment). The token is never printed.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { GRAPH_BASE, RealInstagramClient } from '../src/worker/ig/client';
-import { CSV_HEADER, csvRow, parseArgs, parseDevVars, type SpikeSample } from './spike-lib';
+import { GRAPH_BASE, IgError, RealInstagramClient, kindForCode, redactToken, scrubSecrets, type IgErrorKind } from '../src/worker/ig/client';
+import { CSV_HEADER, csvRow, nextSpikeState, parseArgs, parseDevVars, type SpikeCallResult, type SpikeSample, type SpikeState } from './spike-lib';
 
 function loadToken(): string {
   let token = process.env.IG_ACCESS_TOKEN;
@@ -12,12 +12,15 @@ function loadToken(): string {
     console.error('IG_ACCESS_TOKEN not found. Put IG_ACCESS_TOKEN=... in .dev.vars (gitignored) or set it in the environment.');
     process.exit(1);
   }
-  return token;
+  return token.trim();
 }
 
 const token = loadToken();
 const args = parseArgs(process.argv.slice(2));
 const client = new RealInstagramClient(token);
+
+/** Every message printed goes through this: the token must never reach the console. */
+const safe = (m: string): string => scrubSecrets(redactToken(m, token));
 
 /** Raw /{id}/insights call for one breakdown name. Returns the parsed split, or why it failed. */
 async function rawSplit(
@@ -25,7 +28,7 @@ async function rawSplit(
   breakdown: 'follow_type' | 'follower_type',
   since: number,
   until: number,
-): Promise<{ follower: number | null; nonFollower: number | null; ok: boolean; note: string }> {
+): Promise<{ follower: number | null; nonFollower: number | null; ok: boolean; note: string; kind: IgErrorKind | null }> {
   const qs = new URLSearchParams({
     metric: 'views',
     period: 'day',
@@ -38,7 +41,10 @@ async function rawSplit(
   try {
     const res = await fetch(`${GRAPH_BASE}/${igUserId}/insights?${qs.toString()}`);
     const body: any = await res.json().catch(() => null);
-    if (!res.ok || body?.error) return { follower: null, nonFollower: null, ok: false, note: String(body?.error?.message ?? `HTTP ${res.status}`) };
+    if (!res.ok || body?.error) {
+      const code: number | undefined = typeof body?.error?.code === 'number' ? body.error.code : undefined;
+      return { follower: null, nonFollower: null, ok: false, note: safe(String(body?.error?.message ?? `HTTP ${res.status}`)), kind: kindForCode(code) };
+    }
     const results: any[] = body?.data?.[0]?.total_value?.breakdowns?.[0]?.results ?? [];
     let follower: number | null = null;
     let nonFollower: number | null = null;
@@ -47,9 +53,9 @@ async function rawSplit(
       if (dim === 'FOLLOWER') follower = typeof r.value === 'number' ? r.value : null;
       else if (dim === 'NON_FOLLOWER') nonFollower = typeof r.value === 'number' ? r.value : null;
     }
-    return { follower, nonFollower, ok: results.length > 0, note: results.length > 0 ? 'ok' : 'no breakdown results' };
+    return { follower, nonFollower, ok: results.length > 0, note: results.length > 0 ? 'ok' : 'no breakdown results', kind: null };
   } catch (e) {
-    return { follower: null, nonFollower: null, ok: false, note: e instanceof Error ? e.message : String(e) };
+    return { follower: null, nonFollower: null, ok: false, note: safe(e instanceof Error ? e.message : String(e)), kind: 'other' };
   }
 }
 
@@ -65,7 +71,7 @@ async function resolvePost(): Promise<{ id: string; postedAt: number; productTyp
   const res = await fetch(`${GRAPH_BASE}/${args.media}?fields=timestamp,media_product_type&access_token=${encodeURIComponent(token)}`);
   const body: any = await res.json().catch(() => null);
   const t = typeof body?.timestamp === 'string' ? Date.parse(body.timestamp) : NaN;
-  if (!Number.isFinite(t)) throw new Error(`Could not read the timestamp of media ${args.media}: ${body?.error?.message ?? `HTTP ${res.status}`}`);
+  if (!Number.isFinite(t)) throw new Error(`Could not read the timestamp of media ${args.media}: ${safe(String(body?.error?.message ?? `HTTP ${res.status}`))}`);
   return { id: args.media, postedAt: t, productType: String(body?.media_product_type ?? '') };
 }
 
@@ -84,25 +90,28 @@ async function main() {
   const breakdownNote = { follow_type: '', follower_type: '' };
   const endAt = Date.now() + args.minutes * 60_000;
   let errors = 0;
+  let state: SpikeState = { deadBreakdowns: [], errorSamples: 0 };
 
   while (true) {
     const t = Date.now();
+    const results: SpikeCallResult[] = [];
     // Account split and media insights are separate calls: a media failure must not hide the split.
+    // A breakdown name that has failed once is not called again.
     let ft: Awaited<ReturnType<typeof rawSplit>> | null = null;
     let fr: Awaited<ReturnType<typeof rawSplit>> | null = null;
-    try {
-      ft = await rawSplit(igUserId, 'follow_type', post.postedAt, t);
-      fr = await rawSplit(igUserId, 'follower_type', post.postedAt, t);
-      for (const [name, r] of [['follow_type', ft], ['follower_type', fr]] as const) {
-        if (r.ok) breakdownOk[name]++;
-        breakdownNote[name] = r.note;
-      }
-    } catch (e) {
-      console.error(`[${new Date(t).toISOString()}] account split failed: ${e instanceof Error ? e.message : String(e)}`);
+    for (const name of ['follow_type', 'follower_type'] as const) {
+      if (state.deadBreakdowns.includes(name)) continue;
+      const r = await rawSplit(igUserId, name, post.postedAt, t);
+      if (name === 'follow_type') ft = r;
+      else fr = r;
+      if (r.ok) breakdownOk[name]++;
+      breakdownNote[name] = r.note;
+      results.push({ call: name, error: r.kind });
     }
     const splitText = (r: typeof ft) => (r === null ? 'n/a' : r.ok ? `${r.follower ?? '-'}/${r.nonFollower ?? '-'}` : `n/a (${r.note})`);
     try {
       const media = await client.mediaInsights(post.id, post.productType);
+      results.push({ call: 'media', error: null });
       const sample: SpikeSample = {
         t,
         minutesSincePost: Math.round((t - post.postedAt) / 60_000),
@@ -121,10 +130,20 @@ async function main() {
       );
     } catch (e) {
       errors++;
+      results.push({ call: 'media', error: e instanceof IgError ? e.kind : 'other' });
       console.error(
-        `[${new Date(t).toISOString()}] media insights failed: ${e instanceof Error ? e.message : String(e)}; ` +
+        `[${new Date(t).toISOString()}] media insights failed: ${safe(e instanceof Error ? e.message : String(e))}; ` +
           `account split follow_type=${splitText(ft)} follower_type=${splitText(fr)}`,
       );
+    }
+    const next = nextSpikeState(state, results);
+    for (const d of next.state.deadBreakdowns) {
+      if (!state.deadBreakdowns.includes(d)) console.error(`Not calling breakdown ${d} again: it returned an error.`);
+    }
+    state = next.state;
+    if (next.stop !== null) {
+      console.error(`Stopping the spike: ${next.stop}.`);
+      break;
     }
     if (Date.now() + args.intervalSec * 1000 > endAt) break;
     await sleep(args.intervalSec * 1000);
@@ -169,6 +188,6 @@ function summarise(
 }
 
 main().catch((e) => {
-  console.error(e instanceof Error ? e.message : String(e));
+  console.error(safe(e instanceof Error ? e.message : String(e)));
   process.exit(1);
 });
