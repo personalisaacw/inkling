@@ -214,13 +214,14 @@ async function tick(
       const kind = e instanceof IgError ? e.kind : 'other';
       await recordGap(db, m.id, now, `error:${kind}`);
       note(`media ${m.id}: ${errMsg(e)}`);
-      if (isHardKind(e)) throw e;
       if (kind === 'not_found') {
         await markComplete(db, m.id);
       } else if (interval === 'final') {
         const failures = await errorGapCount(db, m.id, m.posted_at + FINAL_AGE_MIN * MIN_MS);
         if (failures >= MAX_FINAL_FAILURES || ageMin > FINAL_AGE_MIN + FINAL_GRACE_MIN) await markComplete(db, m.id);
       }
+      // Post bookkeeping is done; a rate limit now stops the run. Other kinds (including permission) are per post.
+      if (kind === 'rate_limit') throw e;
     }
   }
 
