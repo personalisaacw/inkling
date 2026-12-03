@@ -57,14 +57,17 @@ At the start of every real (non-demo) run, if there is no account row, insert a 
 
 Revised 2026-12-03 after the Task 4 review showed the first definition still let some failures repeat every minute (a missing insights permission on the account-views call; a Meta outage once the account is known).
 
-Calls are in two groups. **Account-level calls:** the account lookup, profile, recent posts, account views. **Post calls:** post insights. Comments are neither: a comments failure is never counted and never pauses.
+Calls are in two groups. **Account-level calls:** the account lookup, profile, recent posts, account views. **Post calls:** post insights. Comments are neither: a comments failure is never counted and never pauses, with one exception listed below (a dead token).
 
 - A **hard failure** stops the run at once (no further Instagram call in that run) and starts or extends the pause. Hard failures are:
   - any failure before the account is known;
-  - kind `token`, `permission` or `rate_limit` on any account-level call or on post insights;
-  - kind `not_found` on an account-level call (Graph uses it for "does not exist or missing permissions").
+  - kind `token`, `permission` or `rate_limit` on any account-level call;
+  - kind `token` or `rate_limit` on post insights (kind `permission` on post insights is a per-post condition, see below);
+  - kind `not_found` on an account-level call (Graph uses it for "does not exist or missing permissions");
+  - kind `token` on a comments call (the token is dead for every call).
 - A **soft failure** is any other failure of an account-level call (network error, non-JSON body, kind `other`). The run continues. A run with at least one soft failure adds 1 to a streak; when the streak reaches 3 the run ends in a pause. This tolerates a brief network blip without losing five minutes of a post's first hour.
-- Other post-insights failures (`not_found`, `unsupported_metric`, `other`) keep today's behaviour: a capture gap on that post, with its own retry spacing. They are not counted.
+- Other post-insights failures (`permission`, `not_found`, `unsupported_metric`, `other`) keep today's behaviour: a capture gap on that post, with its own retry spacing, and the existing rules that mark a post complete (not found, or repeated failures of the final capture). They are not counted. Instagram can refuse insights for one post (for example a post from before the account became professional), and that must not pause the whole collector. A token-wide missing insights permission is still caught, because the account-views call fails with `permission` in the same run.
+- The per-post bookkeeping (recording the gap, marking a post complete) always happens before a hard failure stops the run, so a post can never be left tracked forever.
 - A **clean run** (no hard and no soft failure) resets the streak, resets the pause step and clears the pause.
 - Pause length: 5 minutes for the first pause, 30 for the second in a row, 60 for the third and later.
 - `last_error` reads `<reason> Instagram calls are paused until <YYYY-MM-DD HH:MM> UTC.` The report of the run that starts a pause carries the same text in `error`.
