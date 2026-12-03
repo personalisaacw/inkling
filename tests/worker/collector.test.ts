@@ -1,5 +1,6 @@
 import { env as baseEnv } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
+import { backoffMinutes } from "../../src/shared/schedule";
 import { runTick } from "../../src/worker/collector";
 import { ensureAccountRow, recordGap, startBackoff } from "../../src/worker/db";
 import type { Env } from "../../src/worker/env";
@@ -650,6 +651,11 @@ describe("back-off: hard and soft failures", () => {
     const total = () => METHODS.reduce((n, m) => n + calls[m], 0);
     return { client, calls, failures, total };
   }
+  const resetAll = async () => {
+    for (const t of ["media_comment", "media_snapshot", "account_snapshot", "account_profile_snapshot", "capture_gap", "media", "demo_media", "account"]) {
+      await db.prepare(`DELETE FROM ${t}`).run();
+    }
+  };
   const tracked = () => trackedPost("m1", T - 10 * MIN, T - 2 * MIN);
 
   it("a blocking recent-posts failure stops the run after exactly one call", async () => {
@@ -697,14 +703,93 @@ describe("back-off: hard and soft failures", () => {
     expect(total()).toBe(before);
   });
 
-  it("post insights failing permission is hard", async () => {
+  it("post insights failing permission is per post: gap recorded, no pause, the run continues", async () => {
     await tracked();
     const { client, calls, failures } = spy();
     failures.mediaInsights = permission;
     await runTick(envA, T, client);
+    expect(await count("SELECT COUNT(*) n FROM capture_gap WHERE reason = 'error:permission'")).toBe(1);
+    const a = await acct();
+    expect(a.backoff_step).toBe(0);
+    expect(a.backoff_until).toBeNull();
+    expect(a.fail_streak).toBe(0);
+    expect(calls.accountViewsByFollowType).toBeGreaterThan(0);
+    expect(calls.mediaComments).toBeGreaterThan(0);
+  });
+
+  const FINAL_AGE = 3610 * MIN;
+  const status = async (id: string) =>
+    (await db.prepare("SELECT status FROM media WHERE id = ?").bind(id).first<any>()).status;
+
+  it("a final-stage post failing permission three times is completed, and the run stays clean", async () => {
+    await trackedPost("old", T - FINAL_AGE, T - 3000 * MIN);
+    const { client, failures } = spy();
+    failures.mediaInsights = permission;
+    for (const m of [0, 60, 120]) await runTick(envA, T + m * MIN, client);
+    expect(await status("old")).toBe("complete");
+    const a = await acct();
+    expect(a.backoff_step).toBe(0);
+    expect(a.backoff_until).toBeNull();
+  });
+
+  it("a final-stage post failing rate_limit is recorded before the pause, and completes after three attempts", async () => {
+    await trackedPost("old", T - FINAL_AGE, T - 3000 * MIN);
+    const { client, failures } = spy();
+    failures.mediaInsights = rateLimit;
+    await runTick(envA, T, client);
+    expect(await count("SELECT COUNT(*) n FROM capture_gap WHERE media_id = 'old' AND reason = 'error:rate_limit'")).toBe(1);
     expect((await acct()).backoff_step).toBe(1);
-    expect(calls.mediaComments).toBe(0);
-    expect(calls.accountViewsByFollowType).toBe(0);
+    expect(await status("old")).toBe("tracking");
+    for (const m of [60, 120]) await runTick(envA, T + m * MIN, client);
+    expect(await status("old")).toBe("complete");
+  });
+
+  it("missing insights permission across the token pauses via account views", async () => {
+    await tracked();
+    const { client, failures } = spy();
+    failures.mediaInsights = permission;
+    failures.accountViewsByFollowType = permission;
+    await runTick(envA, T, client);
+    expect((await acct()).backoff_step).toBe(1);
+  });
+
+  it("soft failures on account views and on the profile poll each count toward the streak", async () => {
+    for (const m of ["accountViewsByFollowType", "me"] as const) {
+      await resetAll();
+      await tracked();
+      const { client, failures } = spy();
+      failures[m] = other;
+      await runTick(envA, T, client);
+      const a = await acct();
+      expect(a.fail_streak).toBe(1);
+      expect(a.backoff_until).toBeNull();
+    }
+  });
+
+  it("a hard failure at account views makes no later call; at the profile poll, no comments call", async () => {
+    await tracked();
+    let s = spy();
+    s.failures.accountViewsByFollowType = permission;
+    await runTick(envA, T, s.client);
+    expect(s.calls.me).toBe(0);
+    expect(s.calls.mediaComments).toBe(0);
+    await resetAll();
+    await tracked();
+    s = spy();
+    s.failures.me = permission;
+    await runTick(envA, T + 10 * MIN, s.client);
+    expect(s.calls.me).toBe(1);
+    expect(s.calls.mediaComments).toBe(0);
+  });
+
+  it("startBackoff delays match backoffMinutes for steps 1 to 4", async () => {
+    await db.prepare("INSERT INTO account (id, created_at) VALUES (1, 0)").run();
+    for (const step of [1, 2, 3, 4]) {
+      await startBackoff(db, 1, T, "x");
+      const a = await acct();
+      expect(a.backoff_step).toBe(step);
+      expect(a.backoff_until).toBe(T + backoffMinutes(step) * MIN);
+    }
   });
 
   it("post insights failing other records a gap, does not pause and leaves the streak alone", async () => {
