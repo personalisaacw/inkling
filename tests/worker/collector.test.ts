@@ -406,6 +406,27 @@ describe("comments collection", () => {
     await runTick(env, NOW, client);
     expect(calls).toEqual([]);
   });
+  it("a post whose comments permission is missing is retried hourly, not every 5 minutes", async () => {
+    await trackedPost("m1", NOW - 30 * MIN, NOW - 2 * MIN);
+    await db.prepare("UPDATE media SET comments_error = 'permission', comments_fetched_at = ? WHERE id = 'm1'").bind(NOW - 10 * MIN).run();
+    const { client, calls } = stub(async () => []);
+    await runTick(env, NOW, client);
+    expect(calls).toEqual([]);
+    await runTick(env, NOW + 49 * MIN, client);
+    expect(calls).toEqual([]);
+    await runTick(env, NOW + 50 * MIN, client);
+    expect(calls).toEqual(["m1"]);
+  });
+
+  it("the hourly comments retry still stops at 60 hours, and other errors keep the 5 minute cadence", async () => {
+    await trackedPost("old", NOW - 3700 * MIN, NOW - 10 * MIN);
+    await db.prepare("UPDATE media SET comments_error = 'permission', comments_fetched_at = ? WHERE id = 'old'").bind(NOW - 600 * MIN).run();
+    await trackedPost("m2", NOW - 30 * MIN, NOW - 2 * MIN);
+    await db.prepare("UPDATE media SET comments_error = 'other', comments_fetched_at = ? WHERE id = 'm2'").bind(NOW - 10 * MIN).run();
+    const { client, calls } = stub(async () => []);
+    await runTick(env, NOW, client);
+    expect(calls).toEqual(["m2"]);
+  });
 });
 
 describe("first-run errors", () => {

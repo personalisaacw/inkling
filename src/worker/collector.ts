@@ -281,7 +281,9 @@ async function tick(
   // A failure is stored on the post and never reaches note(), recordGap() or the account's last_error, so it
   // cannot fail a tick or make capture health look broken. Token errors still abort.
   for (const m of tracking) {
-    const interval = commentsIntervalMinutes((now - m.posted_at) / MIN_MS);
+    let interval = commentsIntervalMinutes((now - m.posted_at) / MIN_MS);
+    // With the comments permission missing every attempt fails, so retry hourly whatever the post's age.
+    if (interval !== null && m.comments_error === 'permission') interval = 60;
     if (interval === null || !isDue(m.comments_fetched_at, interval, now) || skip()) continue;
     try {
       const r = await client.mediaComments(m.id);
