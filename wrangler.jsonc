@@ -11,7 +11,9 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
   },
-  "triggers": { "crons": ["* * * * *"] },
+  // PAUSED 2026-12-03: the Meta app is restricted and every Instagram call was failing.
+  // To resume, restore ["* * * * *"] and run `npm run deploy`. See docs/RESUME-AFTER-META-RESTRICTION.md first.
+  "triggers": { "crons": [] },
   "d1_databases": [
     {
       "binding": "DB",
