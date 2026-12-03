@@ -19,8 +19,9 @@ const token = loadToken();
 const args = parseArgs(process.argv.slice(2));
 const client = new RealInstagramClient(token);
 
-/** Raw /me/insights call for one breakdown name. Returns the parsed split, or why it failed. */
+/** Raw /{id}/insights call for one breakdown name. Returns the parsed split, or why it failed. */
 async function rawSplit(
+  igUserId: string,
   breakdown: 'follow_type' | 'follower_type',
   since: number,
   until: number,
@@ -35,7 +36,7 @@ async function rawSplit(
     access_token: token,
   });
   try {
-    const res = await fetch(`${GRAPH_BASE}/me/insights?${qs.toString()}`);
+    const res = await fetch(`${GRAPH_BASE}/${igUserId}/insights?${qs.toString()}`);
     const body: any = await res.json().catch(() => null);
     if (!res.ok || body?.error) return { follower: null, nonFollower: null, ok: false, note: String(body?.error?.message ?? `HTTP ${res.status}`) };
     const results: any[] = body?.data?.[0]?.total_value?.breakdowns?.[0]?.results ?? [];
@@ -71,6 +72,7 @@ async function resolvePost(): Promise<{ id: string; postedAt: number; productTyp
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function main() {
+  const igUserId = (await client.me()).data.id;
   const post = await resolvePost();
   mkdirSync('spike-output', { recursive: true });
   const file = `spike-output/${post.id}.csv`;
@@ -89,8 +91,8 @@ async function main() {
     let ft: Awaited<ReturnType<typeof rawSplit>> | null = null;
     let fr: Awaited<ReturnType<typeof rawSplit>> | null = null;
     try {
-      ft = await rawSplit('follow_type', post.postedAt, t);
-      fr = await rawSplit('follower_type', post.postedAt, t);
+      ft = await rawSplit(igUserId, 'follow_type', post.postedAt, t);
+      fr = await rawSplit(igUserId, 'follower_type', post.postedAt, t);
       for (const [name, r] of [['follow_type', ft], ['follower_type', fr]] as const) {
         if (r.ok) breakdownOk[name]++;
         breakdownNote[name] = r.note;

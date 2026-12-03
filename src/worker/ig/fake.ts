@@ -93,8 +93,4 @@ export class FakeInstagramClient implements InstagramClient {
     const posts = results.map((r) => ({ postedAt: r.posted_at, seed: r.seed }));
     return { data: demoAccountViews(posts, since, until), raw: { demo: true }, usagePct: USAGE_PCT };
   }
-
-  async refreshToken(): Promise<{ accessToken: string; expiresAt: number }> {
-    return { accessToken: 'demo-token', expiresAt: this.now() + 60 * 86_400_000 };
-  }
 }

@@ -1,5 +1,5 @@
 import { env as baseEnv } from "cloudflare:workers";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../../src/worker/api";
 import { runTick } from "../../src/worker/collector";
 import type { Env } from "../../src/worker/env";
@@ -26,16 +26,21 @@ const FEED_POSTED = NOW - 2 * MIN;
 
 /** Mocked Graph API: the follow-type breakdown only has results while `split.on` is true. */
 function graph() {
-  const state = { split: true, insightsMetrics: {} as Record<string, string[]> };
+  const state = { split: true, insightsMetrics: {} as Record<string, string[]>, lookups: 0 };
   const json = (body: unknown) =>
     new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
   const fn = (async (input: RequestInfo | URL) => {
     const url = new URL(String(input));
-    const path = url.pathname.replace("/v26.0", "");
-    if (path === "/me") {
-      return json({ user_id: "1789", username: "creator", followers_count: 1000, follows_count: 5, media_count: 2 });
+    expect(url.origin).toBe("https://graph.facebook.com");
+    const path = url.pathname.replace("/v27.0", "");
+    if (path === "/me/assigned_instagram_accounts") {
+      state.lookups++;
+      return json({ data: [{ id: "1789", username: "creator" }] });
     }
-    if (path === "/me/media") {
+    if (path === "/1789") {
+      return json({ id: "1789", username: "creator", followers_count: 1000, follows_count: 5, media_count: 2 });
+    }
+    if (path === "/1789/media") {
       return json({
         data: [
           { id: "feed1", timestamp: igTime(FEED_POSTED), media_type: "IMAGE", media_product_type: "FEED", caption: "f" },
@@ -43,7 +48,7 @@ function graph() {
         ],
       });
     }
-    if (path === "/me/insights") {
+    if (path === "/1789/insights") {
       const results = state.split
         ? [
             { dimension_values: ["FOLLOWER"], value: 40 },
@@ -81,16 +86,36 @@ beforeEach(async () => {
   }
 });
 
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
 describe("runTick in real mode (mocked Graph API)", () => {
+  it("looks the account up on the first run only, then uses the stored ig_user_id", async () => {
+    const g = graph();
+    vi.stubGlobal("fetch", g.fn);
+
+    const r1 = await runTick(env, NOW);
+    expect(r1.error).toBeNull();
+    expect(g.state.lookups).toBe(1);
+    expect((await db.prepare("SELECT ig_user_id FROM account").first<any>()).ig_user_id).toBe("1789");
+
+    const r2 = await runTick(env, NOW + MIN);
+    expect(r2.error).toBeNull();
+    expect(g.state.lookups).toBe(1);
+  });
+
   it("captures a REELS and a FEED post with correct metrics, flags and no unsupported-metric gap", async () => {
     const g = graph();
-    const client = new RealInstagramClient("TOK", g.fn);
+    const client = new RealInstagramClient("TOK", { fetchFn: g.fn });
 
     const r1 = await runTick(env, NOW, client);
     expect(r1.error).toBeNull();
     expect(r1.newMedia.sort()).toEqual(["feed1", "reel1"]);
     expect(r1.mediaCaptured.sort()).toEqual(["feed1", "reel1"]);
     expect(r1.accountCaptured).toBe(true);
+    expect((await db.prepare("SELECT ig_user_id FROM account").first<any>()).ig_user_id).toBe("1789");
+    expect(g.state.lookups).toBe(1);
 
     g.state.split = false; // second tick: breakdown returns no results, counters grow
     const r2 = await runTick(env, NOW + MIN, client);

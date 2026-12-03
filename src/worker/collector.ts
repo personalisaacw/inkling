@@ -27,7 +27,7 @@ import {
 import type { Env } from './env';
 import { IgError, RealInstagramClient, scrubSecrets, type IgProfile, type InstagramClient } from './ig/client';
 import { FakeInstagramClient } from './ig/fake';
-import { getAccessToken, maybeRefreshToken } from './token';
+import { getAccessToken } from './token';
 
 const MIN_MS = 60_000;
 const RATE_LIMIT_PCT = 75;
@@ -47,7 +47,11 @@ export interface TickReport {
 
 export async function makeClient(env: Env, db: D1Database, now: () => number): Promise<InstagramClient> {
   if (env.DEMO_MODE === 'true') return new FakeInstagramClient(db, now);
-  return new RealInstagramClient(await getAccessToken(env, db));
+  const account = await db.prepare('SELECT ig_user_id FROM account ORDER BY id LIMIT 1').first<{ ig_user_id: string | null }>();
+  return new RealInstagramClient(getAccessToken(env), {
+    igUserId: account?.ig_user_id ?? null,
+    preferredUserId: env.IG_USER_ID ?? null,
+  });
 }
 
 const errMsg = (e: unknown) => scrubSecrets(e instanceof Error ? e.message : String(e));
@@ -112,13 +116,6 @@ async function tick(
     seen(me);
     profile = me.data;
     accountId = await upsertAccount(db, me.data.id, me.data.username, now);
-  }
-
-  try {
-    await maybeRefreshToken(env, db, client, now);
-  } catch (e) {
-    // Refresh problems never abort a tick; the 24h throttle retries. A really dead token fails the polls below.
-    note(errMsg(e));
   }
 
   if (!skip()) {

@@ -42,10 +42,6 @@ describe("FakeInstagramClient", () => {
     expect(r.data.follower! + r.data.nonFollower!).toBeGreaterThan(90);
   });
 
-  it("refreshToken returns now+60d", async () => {
-    expect((await mk().refreshToken()).expiresAt).toBe(NOW + 60 * 86_400_000);
-  });
-
   it("mediaComments uses demo comments with absolute timestamps", async () => {
     const r = await mk().mediaComments("a");
     const expected = demoComments(3, 120);
