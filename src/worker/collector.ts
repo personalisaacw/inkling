@@ -7,6 +7,7 @@ import {
   profileIntervalMinutes,
 } from '../shared/schedule';
 import {
+  ensureAccountRow,
   errorGapCount,
   insertAccountSnapshots,
   insertMediaSnapshot,
@@ -74,6 +75,8 @@ export async function runTick(env: Env, now: number, client?: InstagramClient): 
   };
 
   try {
+    // A row must exist before anything can fail, so the error always has somewhere to be stored.
+    if (env.DEMO_MODE !== 'true') await ensureAccountRow(db, now);
     await tick(env, db, now, client, report, note);
   } catch (e) {
     note(errMsg(e));
@@ -107,15 +110,19 @@ async function tick(
     return true;
   };
 
-  let accountId =
-    (await db.prepare('SELECT id FROM account ORDER BY id LIMIT 1').first<{ id: number }>())?.id ?? null;
+  const existing = await db
+    .prepare('SELECT id, ig_user_id FROM account ORDER BY id LIMIT 1')
+    .first<{ id: number; ig_user_id: string | null }>();
+  let accountId: number;
   let profile: IgProfile | null = null;
-  if (accountId === null) {
-    // First run: failure here aborts the tick (there is no account row to attach an error to).
+  if (existing === null || existing.ig_user_id === null) {
+    // First run (no row, or a placeholder): a failure here aborts the tick; runTick stores it on the row.
     const me = await client.me();
     seen(me);
     profile = me.data;
     accountId = await upsertAccount(db, me.data.id, me.data.username, now);
+  } else {
+    accountId = existing.id;
   }
 
   if (!skip()) {
