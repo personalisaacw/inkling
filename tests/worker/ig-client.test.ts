@@ -358,4 +358,15 @@ describe("RealInstagramClient", () => {
     expect(c.urls[0]).toContain("https://graph.facebook.com/v27.0/m9/comments?");
     expect(noIgUrl([...i.urls, ...c.urls])).toBe(true);
   });
+
+  it("drops a top-level paging key from every returned raw", async () => {
+    const paging = { next: "https://graph.facebook.com/v27.0/1789/media?access_token=SECRET123&after=x" };
+    const media = await new RealInstagramClient("TOK", { igUserId: "1789", fetchFn: mockFetch([{ body: { ...mediaList, paging } }]).fn }).recentMedia(5);
+    expect(media.raw).not.toHaveProperty("paging");
+    expect(JSON.stringify(media.raw)).not.toContain("SECRET123");
+    const comments = await new RealInstagramClient("TOK", { igUserId: "1789", fetchFn: mockFetch([{ body: { ...commentsFx, paging } }]).fn }).mediaComments("123");
+    expect(comments.raw).not.toHaveProperty("paging");
+    const ins = await new RealInstagramClient("TOK", { igUserId: "1789", fetchFn: mockFetch([{ body: { ...insightsFull, paging } }]).fn }).mediaInsights("123", "FEED");
+    expect(ins.raw).not.toHaveProperty("paging");
+  });
 });

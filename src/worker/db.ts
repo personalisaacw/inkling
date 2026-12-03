@@ -114,7 +114,7 @@ export async function insertMediaSnapshot(
       d.totalInteractions,
       d.follows,
       d.profileVisits,
-      JSON.stringify(raw ?? null),
+      scrubSecrets(JSON.stringify(raw ?? null)),
     )
     .run();
 }
@@ -131,7 +131,7 @@ export async function insertAccountSnapshots(
   const sql = `INSERT OR IGNORE INTO account_snapshot (account_id, captured_at, capture_minute, window_since, window_until, metric, breakdown_value, value, raw)
     VALUES (?, ?, ?, ?, ?, 'views', ?, ?, ?)`;
   const minute = Math.floor(capturedAt / MIN_MS);
-  const rawJson = JSON.stringify(raw ?? null);
+  const rawJson = scrubSecrets(JSON.stringify(raw ?? null));
   await db.batch(
     (
       [

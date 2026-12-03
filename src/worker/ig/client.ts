@@ -234,6 +234,8 @@ export class RealInstagramClient implements InstagramClient {
     if (body === null || typeof body !== 'object' || Array.isArray(body)) {
       throw new IgError('other', 'Instagram returned a non-JSON-object response');
     }
+    // The client never follows paging, and paging URLs embed the access token: drop them before anything is stored.
+    delete body.paging;
     return { body, usagePct: parseUsage(res.headers) };
   }
 
