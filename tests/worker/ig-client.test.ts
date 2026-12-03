@@ -66,7 +66,14 @@ describe("RealInstagramClient", () => {
 
   it("maps permission and rate limit errors", async () => {
     const mk = (code: number) => ({ error: { message: "x", type: "OAuthException", code } });
-    for (const [code, kind] of [[10, "permission"], [200, "permission"], [4, "rate_limit"], [17, "rate_limit"], [32, "rate_limit"], [613, "rate_limit"], [1, "other"]] as const) {
+    const cases = [
+      [10, "permission"], [200, "permission"], [201, "permission"], [299, "permission"],
+      [4, "rate_limit"], [17, "rate_limit"], [32, "rate_limit"], [613, "rate_limit"],
+      [80000, "rate_limit"], [80002, "rate_limit"], [80014, "rate_limit"], [341, "rate_limit"], [368, "rate_limit"],
+      [190, "token"], [102, "token"],
+      [80015, "other"], [300, "other"], [1, "other"],
+    ] as const;
+    for (const [code, kind] of cases) {
       const c = new RealInstagramClient("T", { igUserId: "1789", fetchFn: mockFetch([{ body: mk(code), status: 400 }]).fn });
       await expect(c.me()).rejects.toMatchObject({ kind });
     }

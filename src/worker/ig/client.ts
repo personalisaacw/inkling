@@ -159,9 +159,11 @@ function parseUsage(headers: Headers): number {
 }
 
 export function kindForCode(code: number | undefined): IgErrorKind {
-  if (code === 190) return 'token';
-  if (code === 10 || code === 200) return 'permission';
-  if (code === 4 || code === 17 || code === 32 || code === 613) return 'rate_limit';
+  if (code === undefined) return 'other';
+  if (code === 190 || code === 102) return 'token';
+  if (code === 10 || (code >= 200 && code <= 299)) return 'permission';
+  if (code === 4 || code === 17 || code === 32 || code === 613 || code === 341 || code === 368) return 'rate_limit';
+  if (code >= 80000 && code <= 80014) return 'rate_limit';
   return 'other';
 }
 
