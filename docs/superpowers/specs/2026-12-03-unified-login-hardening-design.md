@@ -35,11 +35,11 @@ Base: `https://graph.facebook.com/v27.0`. Token passed as today.
 | Profile | `GET /me?fields=user_id,username,followers_count,follows_count,media_count` | `GET /{ig-user-id}?fields=id,username,followers_count,follows_count,media_count` |
 | Recent posts | `GET /me/media?fields=…&limit=N` | `GET /{ig-user-id}/media?fields=…&limit=N` (same fields) |
 | Post insights | `GET /{media-id}/insights?metric=…` | unchanged path |
-| Account views split | `GET /me/insights?metric=views&period=day&metric_type=total_value&breakdown=…&since&until` | `GET /{ig-user-id}/insights?…` (same parameters; try `follower_type` first, then `follow_type`) |
+| Account views split | `GET /me/insights?metric=views&period=day&metric_type=total_value&breakdown=…&since&until` | `GET /{ig-user-id}/insights?…` (same parameters; detect `follower_type` first, then `follow_type`, and remember the one that works: section 5) |
 | Comments | `GET /{media-id}/comments?fields=id,text,username,like_count,timestamp&limit=50` | unchanged path |
 | Token refresh | `GET graph.instagram.com/refresh_access_token` | none |
 
-Permissions in the Meta login configuration: `instagram_basic`, `instagram_manage_insights` (not in the default configuration; must be added), `instagram_manage_comments`.
+Permissions in the Meta login configuration: `instagram_basic`, `instagram_manage_insights` (not in the default configuration; must be added), `instagram_manage_comments`. Meta also lists `instagram_manage_messages` in the default Unified login configuration; this app does not use it and it can be left in.
 
 Account lookup rules:
 - Exactly one assigned account: use it.
@@ -67,14 +67,17 @@ Calls are in two groups. **Account-level calls:** the account lookup, profile, r
   - kind `token` on a comments call (the token is dead for every call).
 - A **soft failure** is any other failure of an account-level call (network error, non-JSON body, kind `other`). The run continues. A run with at least one soft failure adds 1 to a streak; when the streak reaches 3 the run ends in a pause. This tolerates a brief network blip without losing five minutes of a post's first hour.
 - Other post-insights failures (`permission`, `not_found`, `unsupported_metric`, `other`) keep today's behaviour: a capture gap on that post, with its own retry spacing, and the existing rules that mark a post complete (not found, or repeated failures of the final capture). They are not counted. Instagram can refuse insights for one post (for example a post from before the account became professional), and that must not pause the whole collector. A token-wide missing insights permission is still caught, because the account-views call fails with `permission` in the same run.
-- The per-post bookkeeping (recording the gap, marking a post complete) always happens before a hard failure stops the run, so a post can never be left tracked forever.
+- The per-post bookkeeping (recording the gap, marking a post complete) happens before a hard failure stops the run, except a dead token, which stops the run before any per-post bookkeeping.
 - A **clean run** (no hard and no soft failure) resets the streak, resets the pause step and clears the pause.
 - Pause length: 5 minutes for the first pause, 30 for the second in a row, 60 for the third and later.
-- `last_error` reads `<reason> Instagram calls are paused until <YYYY-MM-DD HH:MM> UTC.` The report of the run that starts a pause carries the same text in `error`.
+- `last_error` reads `<reason>. Instagram calls are paused until <YYYY-MM-DD HH:MM> UTC.` with exactly one full stop between (none is added when the reason already ends in `.`, `!` or `?`). The report of the run that starts a pause carries the same text in `error`.
 - While paused, a run (scheduled or from the Refresh button) makes no Instagram call, leaves `last_tick_at` and `last_error` as they are, and its report's `error` is the stored message.
 - The pause ends early, and the streak and step reset, when the `IG_ACCESS_TOKEN` secret or the `IG_USER_ID` variable changes (the stored hash covers both).
 - Demo mode never pauses.
-- Stored in three new `account` columns (migration `0005_backoff.sql`): `backoff_until INTEGER`, `backoff_step INTEGER NOT NULL DEFAULT 0`, `fail_streak INTEGER NOT NULL DEFAULT 0`.
+- Stored in four new `account` columns (migration `0005_backoff.sql`): `backoff_until INTEGER`, `backoff_step INTEGER NOT NULL DEFAULT 0`, `fail_streak INTEGER NOT NULL DEFAULT 0`, `views_breakdown TEXT` (see below).
+- **Error-code mapping** (Graph error `code`, applied by the client): 190 and 102 map to `token`; 10 and 200 to 299 map to `permission`; 4, 17, 32, 613, 341, 368 and 80000 to 80014 map to `rate_limit`; code 100 keeps its own handling (subcode 33 is `not_found`; on an insights call it is `unsupported_metric`; otherwise `other`); everything else is `other` (so 80015 and 300 stay `other`).
+- **Views breakdown memory.** `account.views_breakdown` holds the breakdown name that works (`follower_type` or `follow_type`). With a stored name the client makes one request with that name only, and a failure is thrown as usual. With none stored it tries `follower_type`; if that returns results it is done; if it returns empty results or fails with a non-hard error (anything but `token`, `permission`, `rate_limit`) it tries `follow_type`; a failure of the second is thrown; two empty results give null values. After a successful call that names a breakdown, the collector stores it once. A soft failure of the account-views call while a name is stored clears it, so the next due poll detects again. Without this, a wrong first name would fail on every run and hold the collector at one run an hour.
+- **Comments retry.** A post whose stored `comments_error` is `permission` has a comments interval of 60 minutes whatever its age (still never fetched after 3600 minutes), so a missing comments permission costs one call an hour per post, not one every 5 minutes.
 
 Worst cases, against 1,440 failing calls a day before:
 - Permanently bad token or missing permission: 1 call, then 1 after 5 minutes, 1 after 30, then 1 an hour: about 26 calls on the first day and 24 a day after.
