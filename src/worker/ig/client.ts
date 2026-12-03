@@ -1,6 +1,6 @@
 import type { MediaPoint } from '../../shared/types';
 
-export const GRAPH_BASE = 'https://graph.instagram.com/v26.0';
+export const GRAPH_BASE = 'https://graph.facebook.com/v27.0';
 
 export interface IgMedia {
   id: string;
@@ -66,7 +66,6 @@ export interface InstagramClient {
     since: number,
     until: number,
   ): Promise<IgResult<{ follower: number | null; nonFollower: number | null }>>;
-  refreshToken(): Promise<{ accessToken: string; expiresAt: number }>;
 }
 
 const MEDIA_METRICS = [
@@ -167,10 +166,38 @@ function requireTimestamp(v: unknown): number {
 const numOrNull = (v: unknown): number | null => (typeof v === 'number' ? v : null);
 
 export class RealInstagramClient implements InstagramClient {
+  private igUserId: string | null;
+  private preferredUserId: string | null;
+  private fetchFn: typeof fetch;
+
   constructor(
     private token: string,
-    private fetchFn: typeof fetch = fetch,
-  ) {}
+    opts: { igUserId?: string | null; preferredUserId?: string | null; fetchFn?: typeof fetch } = {},
+  ) {
+    this.igUserId = opts.igUserId || null;
+    this.preferredUserId = opts.preferredUserId || null;
+    this.fetchFn = opts.fetchFn ?? fetch;
+  }
+
+  /** The Instagram account ID: the one given at construction, else looked up once and remembered. */
+  private async userId(): Promise<{ id: string; usagePct: number }> {
+    if (this.igUserId) return { id: this.igUserId, usagePct: 0 };
+    const { body, usagePct } = await this.get('/me/assigned_instagram_accounts', { fields: 'id,username' });
+    const accounts = ((body.data ?? []) as any[]).filter((a) => a?.id != null).map((a) => String(a.id));
+    if (accounts.length === 0) {
+      throw new IgError(
+        'permission',
+        "No Instagram account is assigned to this access token. Connect your professional account in the Meta app's Unified login setup.",
+      );
+    }
+    let id: string | undefined = accounts.length === 1 ? accounts[0] : undefined;
+    if (id === undefined && this.preferredUserId && accounts.includes(this.preferredUserId)) id = this.preferredUserId;
+    if (id === undefined) {
+      throw new IgError('other', 'Several Instagram accounts are assigned to this token. Set IG_USER_ID to the one to track.');
+    }
+    this.igUserId = id;
+    return { id, usagePct };
+  }
 
   private async get(
     path: string,
@@ -211,12 +238,13 @@ export class RealInstagramClient implements InstagramClient {
   }
 
   async me(): Promise<IgResult<IgProfile>> {
-    const { body, usagePct } = await this.get('/me', {
-      fields: 'user_id,username,followers_count,follows_count,media_count',
+    const { id } = await this.userId();
+    const { body, usagePct } = await this.get(`/${id}`, {
+      fields: 'id,username,followers_count,follows_count,media_count',
     });
     return {
       data: {
-        id: requireId(body.user_id ?? body.id),
+        id: requireId(body.id),
         username: String(body.username ?? ''),
         followersCount: numOrNull(body.followers_count),
         followsCount: numOrNull(body.follows_count),
@@ -228,7 +256,8 @@ export class RealInstagramClient implements InstagramClient {
   }
 
   async recentMedia(limit: number): Promise<IgResult<IgMedia[]>> {
-    const { body, usagePct } = await this.get('/me/media', {
+    const { id } = await this.userId();
+    const { body, usagePct } = await this.get(`/${id}/media`, {
       fields: 'id,timestamp,media_type,media_product_type,caption,permalink,thumbnail_url',
       limit: String(limit),
     });
@@ -300,9 +329,10 @@ export class RealInstagramClient implements InstagramClient {
     since: number,
     until: number,
   ): Promise<IgResult<{ follower: number | null; nonFollower: number | null }>> {
+    const { id } = await this.userId();
     let last: { body: any; usagePct: number } | null = null;
-    for (const breakdown of ['follow_type', 'follower_type']) {
-      last = await this.get('/me/insights', {
+    for (const breakdown of ['follower_type', 'follow_type']) {
+      last = await this.get(`/${id}/insights`, {
         metric: 'views',
         period: 'day',
         metric_type: 'total_value',
@@ -323,18 +353,5 @@ export class RealInstagramClient implements InstagramClient {
       }
     }
     return { data: { follower: null, nonFollower: null }, raw: last?.body ?? null, usagePct: last?.usagePct ?? 0 };
-  }
-
-  async refreshToken(): Promise<{ accessToken: string; expiresAt: number }> {
-    const qs = new URLSearchParams({ grant_type: 'ig_refresh_token', access_token: this.token });
-    const res = await this.request(`https://graph.instagram.com/refresh_access_token?${qs.toString()}`);
-    const { body } = await this.parse(res);
-    if (typeof body.access_token !== 'string' || body.access_token === '') {
-      throw new IgError('other', 'Token refresh response missing access_token');
-    }
-    if (typeof body.expires_in !== 'number' || !Number.isFinite(body.expires_in)) {
-      throw new IgError('other', 'Token refresh response missing expires_in');
-    }
-    return { accessToken: body.access_token, expiresAt: Date.now() + body.expires_in * 1000 };
   }
 }

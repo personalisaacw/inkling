@@ -248,27 +248,12 @@ describe("runTick", () => {
     });
   });
 
-  it("a token-refresh failure never aborts the tick", async () => {
-    await trackedPost("m1", NOW - 10 * MIN, null);
-    await db.prepare("UPDATE account SET token_expires_at = ? WHERE id = 1").bind(NOW + 1000).run();
-    const fake = new FakeInstagramClient(db, () => NOW);
-    const client = Object.create(fake) as InstagramClient;
-    client.refreshToken = async () => {
-      throw new IgError("token", "refresh rejected", 190);
-    };
-    const realEnv: Env = { ...(baseEnv as Env), DEMO_MODE: "false", TOKEN_ENC_KEY: btoa("k".repeat(32)) };
-    const r = await runTick(realEnv, NOW, client);
-    expect(r.error).toContain("refresh rejected");
-    expect(r.mediaCaptured).toEqual(["m1"]);
-    expect(r.accountCaptured).toBe(true);
-  });
-
   it("scrubs access_token from stored last_error and gap reasons", async () => {
     await trackedPost("m1", NOW - 10 * MIN, null);
     const fake = new FakeInstagramClient(db, () => NOW);
     const client = Object.create(fake) as InstagramClient;
     client.mediaInsights = async () => {
-      throw new Error("fetch failed https://graph.instagram.com/v26.0/m1/insights?metric=views&access_token=SECRETTOK");
+      throw new Error("fetch failed https://graph.facebook.com/v27.0/m1/insights?metric=views&access_token=SECRETTOK");
     };
     client.recentMedia = async () => {
       throw new Error("boom access_token=SECRETTOK");

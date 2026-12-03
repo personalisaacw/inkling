@@ -6,7 +6,10 @@ import err100 from "../fixtures/error-100-profile-visits.json";
 import err190 from "../fixtures/error-190.json";
 import accountFt from "../fixtures/account-follow-type.json";
 import accountNone from "../fixtures/account-no-breakdown.json";
-import meFx from "../fixtures/me.json";
+import meFx from "../fixtures/profile.json";
+import assigned from "../fixtures/assigned-accounts.json";
+import assignedTwo from "../fixtures/assigned-accounts-two.json";
+import assignedNone from "../fixtures/assigned-accounts-none.json";
 import mediaList from "../fixtures/media-list.json";
 import commentsFx from "../fixtures/comments.json";
 import err10Comments from "../fixtures/error-10-comments.json";
@@ -27,7 +30,7 @@ function mockFetch(responses: { body: unknown; status?: number; headers?: Record
 describe("RealInstagramClient", () => {
   it("parses partial insights", async () => {
     const { fn, urls } = mockFetch([{ body: insightsPartial }]);
-    const c = new RealInstagramClient("TOK", fn);
+    const c = new RealInstagramClient("TOK", { igUserId: "1789", fetchFn: fn });
     const r = await c.mediaInsights("m1", "REELS");
     expect(r.data.shares).toBeNull();
     expect(r.data.views).toBe(1200);
@@ -39,7 +42,7 @@ describe("RealInstagramClient", () => {
 
   it("retries without unsupported metric", async () => {
     const { fn, urls } = mockFetch([{ body: err100, status: 400 }, { body: insightsFull }]);
-    const c = new RealInstagramClient("TOK", fn);
+    const c = new RealInstagramClient("TOK", { igUserId: "1789", fetchFn: fn });
     const r = await c.mediaInsights("m1", "FEED");
     expect(urls).toHaveLength(2);
     expect(urls[1]).not.toContain("profile_visits");
@@ -49,12 +52,12 @@ describe("RealInstagramClient", () => {
 
   it("throws unsupported_metric when #100 names no requested metric", async () => {
     const body = { error: { message: "(#100) Unsupported get request", type: "OAuthException", code: 100 } };
-    const c = new RealInstagramClient("TOK", mockFetch([{ body, status: 400 }]).fn);
+    const c = new RealInstagramClient("TOK", { igUserId: "1789", fetchFn: mockFetch([{ body, status: 400 }]).fn });
     await expect(c.mediaInsights("m1", "FEED")).rejects.toMatchObject({ kind: "unsupported_metric", code: 100 });
   });
 
   it("maps token error", async () => {
-    const c = new RealInstagramClient("TOK", mockFetch([{ body: err190, status: 400 }]).fn);
+    const c = new RealInstagramClient("TOK", { igUserId: "1789", fetchFn: mockFetch([{ body: err190, status: 400 }]).fn });
     const e = await c.me().catch((x) => x);
     expect(e).toBeInstanceOf(IgError);
     expect(e.kind).toBe("token");
@@ -64,25 +67,25 @@ describe("RealInstagramClient", () => {
   it("maps permission and rate limit errors", async () => {
     const mk = (code: number) => ({ error: { message: "x", type: "OAuthException", code } });
     for (const [code, kind] of [[10, "permission"], [200, "permission"], [4, "rate_limit"], [17, "rate_limit"], [32, "rate_limit"], [613, "rate_limit"], [1, "other"]] as const) {
-      const c = new RealInstagramClient("T", mockFetch([{ body: mk(code), status: 400 }]).fn);
+      const c = new RealInstagramClient("T", { igUserId: "1789", fetchFn: mockFetch([{ body: mk(code), status: 400 }]).fn });
       await expect(c.me()).rejects.toMatchObject({ kind });
     }
   });
 
   it("reads usage header", async () => {
     const headers = { "x-business-use-case-usage": JSON.stringify({ "123": [{ call_count: 80, total_time: 10 }] }) };
-    const c = new RealInstagramClient("T", mockFetch([{ body: meFx, headers }]).fn);
+    const c = new RealInstagramClient("T", { igUserId: "1789", fetchFn: mockFetch([{ body: meFx, headers }]).fn });
     expect((await c.me()).usagePct).toBe(80);
   });
 
   it("reads X-App-Usage header", async () => {
     const headers = { "x-app-usage": JSON.stringify({ call_count: 5, total_cputime: 42, total_time: 7 }) };
-    const c = new RealInstagramClient("T", mockFetch([{ body: meFx, headers }]).fn);
+    const c = new RealInstagramClient("T", { igUserId: "1789", fetchFn: mockFetch([{ body: meFx, headers }]).fn });
     expect((await c.me()).usagePct).toBe(42);
   });
 
   it("maps me and media", async () => {
-    const c = new RealInstagramClient("T", mockFetch([{ body: meFx }, { body: mediaList }]).fn);
+    const c = new RealInstagramClient("T", { igUserId: "1789", fetchFn: mockFetch([{ body: meFx }, { body: mediaList }]).fn });
     const me = await c.me();
     expect(me.data).toEqual({ id: "1789", username: "creator", followersCount: 1234, followsCount: 56, mediaCount: 78 });
     const m = await c.recentMedia(5);
@@ -90,57 +93,46 @@ describe("RealInstagramClient", () => {
     expect(m.data[1]).toMatchObject({ caption: null, permalink: null, thumbnailUrl: null });
   });
 
-  it("account call parses follow_type breakdown", async () => {
+  it("account call parses the first breakdown (follower_type)", async () => {
     const { fn, urls } = mockFetch([{ body: accountFt }]);
-    const r = await new RealInstagramClient("T", fn).accountViewsByFollowType(1_700_000_000_000, 1_700_000_600_000);
+    const r = await new RealInstagramClient("T", { igUserId: "1789", fetchFn: fn }).accountViewsByFollowType(1_700_000_000_000, 1_700_000_600_000);
     expect(r.data).toEqual({ follower: 200, nonFollower: 300 });
-    expect(urls[0]).toContain("breakdown=follow_type");
+    expect(urls[0]).toContain("breakdown=follower_type");
     expect(urls[0]).toContain("since=1700000000");
     expect(urls[0]).toContain("until=1700000600");
     expect(urls[0]).toContain("metric_type=total_value");
   });
 
-  it("falls back to follower_type", async () => {
+  it("falls back to follow_type", async () => {
     const { fn, urls } = mockFetch([{ body: accountNone }, { body: accountFt }]);
-    const r = await new RealInstagramClient("T", fn).accountViewsByFollowType(0, 60_000);
+    const r = await new RealInstagramClient("T", { igUserId: "1789", fetchFn: fn }).accountViewsByFollowType(0, 60_000);
     expect(urls).toHaveLength(2);
-    expect(urls[1]).toContain("breakdown=follower_type");
+    expect(urls[1]).toContain("breakdown=follow_type");
     expect(r.data.nonFollower).toBe(300);
   });
 
   it("returns nulls when neither breakdown has results", async () => {
-    const r = await new RealInstagramClient("T", mockFetch([{ body: accountNone }]).fn).accountViewsByFollowType(0, 60_000);
+    const r = await new RealInstagramClient("T", { igUserId: "1789", fetchFn: mockFetch([{ body: accountNone }]).fn }).accountViewsByFollowType(0, 60_000);
     expect(r.data).toEqual({ follower: null, nonFollower: null });
-  });
-
-  it("refreshToken rejects missing access_token", async () => {
-    const c = new RealInstagramClient("T", mockFetch([{ body: { expires_in: 100 } }]).fn);
-    await expect(c.refreshToken()).rejects.toMatchObject({ name: "IgError", kind: "other" });
-  });
-
-  it("refreshToken rejects missing expires_in", async () => {
-    const c = new RealInstagramClient("T", mockFetch([{ body: { access_token: "NEW" } }]).fn);
-    await expect(c.refreshToken()).rejects.toMatchObject({ name: "IgError", kind: "other" });
   });
 
   it("non-JSON 200 throws IgError", async () => {
     const fn = (async () => new Response("<html>oops</html>", { status: 200 })) as typeof fetch;
-    const c = new RealInstagramClient("T", fn);
+    const c = new RealInstagramClient("T", { igUserId: "1789", fetchFn: fn });
     await expect(c.me()).rejects.toBeInstanceOf(IgError);
     await expect(c.recentMedia(3)).rejects.toBeInstanceOf(IgError);
     await expect(c.mediaInsights("m1", "FEED")).rejects.toBeInstanceOf(IgError);
     await expect(c.accountViewsByFollowType(0, 60_000)).rejects.toBeInstanceOf(IgError);
-    await expect(c.refreshToken()).rejects.toBeInstanceOf(IgError);
   });
 
   it("me without id throws IgError", async () => {
-    const c = new RealInstagramClient("T", mockFetch([{ body: { username: "x" } }]).fn);
+    const c = new RealInstagramClient("T", { igUserId: "1789", fetchFn: mockFetch([{ body: { username: "x" } }]).fn });
     await expect(c.me()).rejects.toMatchObject({ name: "IgError", kind: "other" });
   });
 
   it("recentMedia rejects unparseable timestamp", async () => {
     const body = { data: [{ id: "m1", timestamp: "not-a-date" }] };
-    const c = new RealInstagramClient("T", mockFetch([{ body }]).fn);
+    const c = new RealInstagramClient("T", { igUserId: "1789", fetchFn: mockFetch([{ body }]).fn });
     await expect(c.recentMedia(1)).rejects.toMatchObject({ name: "IgError", kind: "other" });
   });
 
@@ -148,17 +140,7 @@ describe("RealInstagramClient", () => {
     const fn = (async () => {
       throw new TypeError("network down");
     }) as typeof fetch;
-    await expect(new RealInstagramClient("T", fn).me()).rejects.toMatchObject({ name: "IgError", kind: "other" });
-    await expect(new RealInstagramClient("T", fn).refreshToken()).rejects.toMatchObject({ kind: "other" });
-  });
-
-  it("refreshToken", async () => {
-    const { fn, urls } = mockFetch([{ body: { access_token: "NEW", token_type: "bearer", expires_in: 5184000 } }]);
-    const before = Date.now();
-    const r = await new RealInstagramClient("OLD", fn).refreshToken();
-    expect(urls[0]).toBe("https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=OLD");
-    expect(r.accessToken).toBe("NEW");
-    expect(r.expiresAt).toBeGreaterThanOrEqual(before + 5184000_000);
+    await expect(new RealInstagramClient("T", { igUserId: "1789", fetchFn: fn }).me()).rejects.toMatchObject({ name: "IgError", kind: "other" });
   });
 
   const REEL_METRICS = "views,reach,likes,comments,shares,saved,total_interactions";
@@ -167,17 +149,17 @@ describe("RealInstagramClient", () => {
 
   it("REELS requests exactly the 7 reel metrics", async () => {
     const { fn, urls } = mockFetch([{ body: insightsFull }]);
-    await new RealInstagramClient("T", fn).mediaInsights("m1", "REELS");
+    await new RealInstagramClient("T", { igUserId: "1789", fetchFn: fn }).mediaInsights("m1", "REELS");
     expect(metricsOf(urls[0]!)).toBe(REEL_METRICS);
   });
 
   it("STORY requests the 6 story metrics; FEED and unknown request all 9", async () => {
     const story = mockFetch([{ body: insightsFull }]);
-    await new RealInstagramClient("T", story.fn).mediaInsights("m1", "STORY");
+    await new RealInstagramClient("T", { igUserId: "1789", fetchFn: story.fn }).mediaInsights("m1", "STORY");
     expect(metricsOf(story.urls[0]!)).toBe("views,reach,shares,total_interactions,follows,profile_visits");
     for (const t of ["FEED", ""]) {
       const f = mockFetch([{ body: insightsFull }]);
-      await new RealInstagramClient("T", f.fn).mediaInsights("m1", t);
+      await new RealInstagramClient("T", { igUserId: "1789", fetchFn: f.fn }).mediaInsights("m1", t);
       expect(metricsOf(f.urls[0]!).split(",")).toHaveLength(9);
     }
   });
@@ -188,7 +170,7 @@ describe("RealInstagramClient", () => {
       { body: e100("(#100) The following metrics are not supported for this media: follows"), status: 400 },
       { body: insightsFull },
     ]);
-    const r = await new RealInstagramClient("T", fn).mediaInsights("m1", "FEED");
+    const r = await new RealInstagramClient("T", { igUserId: "1789", fetchFn: fn }).mediaInsights("m1", "FEED");
     expect(urls).toHaveLength(3);
     expect(metricsOf(urls[2]!)).not.toMatch(/profile_visits|follows/);
     expect(r.data.shares).toBe(7);
@@ -197,7 +179,7 @@ describe("RealInstagramClient", () => {
   it("gives up after 3 removals with unsupported_metric", async () => {
     const mk = (m: string) => ({ body: e100(`(#100) metric not supported: ${m}`), status: 400 });
     const { fn, urls } = mockFetch([mk("follows"), mk("profile_visits"), mk("saved"), mk("shares")]);
-    await expect(new RealInstagramClient("T", fn).mediaInsights("m1", "FEED")).rejects.toMatchObject({ kind: "unsupported_metric" });
+    await expect(new RealInstagramClient("T", { igUserId: "1789", fetchFn: fn }).mediaInsights("m1", "FEED")).rejects.toMatchObject({ kind: "unsupported_metric" });
     expect(urls).toHaveLength(4);
   });
 
@@ -205,7 +187,7 @@ describe("RealInstagramClient", () => {
     const { fn, urls } = mockFetch([
       { body: e100("(#100) metric[0] must be one of the following values: views, reach, likes, comments, shares, saved, total_interactions"), status: 400 },
     ]);
-    await expect(new RealInstagramClient("T", fn).mediaInsights("m1", "REELS")).rejects.toMatchObject({ kind: "unsupported_metric" });
+    await expect(new RealInstagramClient("T", { igUserId: "1789", fetchFn: fn }).mediaInsights("m1", "REELS")).rejects.toMatchObject({ kind: "unsupported_metric" });
     expect(urls).toHaveLength(1);
   });
 
@@ -214,20 +196,20 @@ describe("RealInstagramClient", () => {
       { body: e100("(#100) follows metric must be one of the following values: views, reach"), status: 400 },
       { body: insightsFull },
     ]);
-    await new RealInstagramClient("T", fn).mediaInsights("m1", "FEED");
+    await new RealInstagramClient("T", { igUserId: "1789", fetchFn: fn }).mediaInsights("m1", "FEED");
     expect(metricsOf(urls[1]!)).toBe("views,reach,likes,comments,shares,saved,total_interactions,profile_visits");
   });
 
   it("code 100 off the insights endpoints is 'other'; subcode 33 is not_found anywhere", async () => {
-    const c1 = new RealInstagramClient("T", mockFetch([{ body: e100("bad field"), status: 400 }]).fn);
+    const c1 = new RealInstagramClient("T", { igUserId: "1789", fetchFn: mockFetch([{ body: e100("bad field"), status: 400 }]).fn });
     await expect(c1.me()).rejects.toMatchObject({ kind: "other", code: 100 });
     const nf = e100("Unsupported get request. Object does not exist", { error_subcode: 33 });
-    await expect(new RealInstagramClient("T", mockFetch([{ body: nf, status: 400 }]).fn).me()).rejects.toMatchObject({ kind: "not_found" });
-    await expect(new RealInstagramClient("T", mockFetch([{ body: nf, status: 400 }]).fn).mediaInsights("m1", "FEED")).rejects.toMatchObject({ kind: "not_found" });
+    await expect(new RealInstagramClient("T", { igUserId: "1789", fetchFn: mockFetch([{ body: nf, status: 400 }]).fn }).me()).rejects.toMatchObject({ kind: "not_found" });
+    await expect(new RealInstagramClient("T", { igUserId: "1789", fetchFn: mockFetch([{ body: nf, status: 400 }]).fn }).mediaInsights("m1", "FEED")).rejects.toMatchObject({ kind: "not_found" });
   });
 
   it("scrubs access_token from text", () => {
-    expect(scrubSecrets("GET https://x/me?fields=a&access_token=IGAA123abc&b=1 failed")).toBe("GET https://x/me?fields=a&access_token=[redacted]&b=1 failed");
+    expect(scrubSecrets("GET https://x/me?fields=a&access_token=EAA123abc&b=1 failed")).toBe("GET https://x/me?fields=a&access_token=[redacted]&b=1 failed");
     expect(scrubSecrets("url?access_token=SECRET")).toBe("url?access_token=[redacted]");
   });
 
@@ -235,16 +217,16 @@ describe("RealInstagramClient", () => {
     const net = (async (u: RequestInfo | URL) => {
       throw new TypeError(`fetch failed for ${String(u)}`);
     }) as typeof fetch;
-    const e1 = await new RealInstagramClient("SECRETTOK", net).me().catch((x) => x);
+    const e1 = await new RealInstagramClient("SECRETTOK", { igUserId: "1789", fetchFn: net }).me().catch((x) => x);
     expect(e1.message).not.toContain("SECRETTOK");
     const body = { error: { message: "bad request access_token=SECRETTOK", code: 1 } };
-    const e2 = await new RealInstagramClient("SECRETTOK", mockFetch([{ body, status: 400 }]).fn).me().catch((x) => x);
+    const e2 = await new RealInstagramClient("SECRETTOK", { igUserId: "1789", fetchFn: mockFetch([{ body, status: 400 }]).fn }).me().catch((x) => x);
     expect(e2.message).not.toContain("SECRETTOK");
   });
 
   it("mediaComments requests one page and maps fields", async () => {
     const { fn, urls } = mockFetch([{ body: commentsFx }]);
-    const r = await new RealInstagramClient("TOK", fn).mediaComments("123");
+    const r = await new RealInstagramClient("TOK", { igUserId: "1789", fetchFn: fn }).mediaComments("123");
     expect(urls).toHaveLength(1);
     expect(urls[0]).toContain("/123/comments");
     expect(decodeURIComponent(urls[0]!)).toContain("fields=id,text,username,like_count,timestamp");
@@ -264,14 +246,116 @@ describe("RealInstagramClient", () => {
         { id: "c3", text: "third", username: "u3", like_count: 2, timestamp: "2026-12-02T10:10:00+0000" },
       ],
     };
-    const r = await new RealInstagramClient("TOK", mockFetch([{ body }]).fn).mediaComments("123");
+    const r = await new RealInstagramClient("TOK", { igUserId: "1789", fetchFn: mockFetch([{ body }]).fn }).mediaComments("123");
     expect(r.data.map((c) => c.id)).toEqual(["c1", "c3"]);
   });
 
   it("mediaComments maps Graph error 10 to a permission error", async () => {
     const { fn } = mockFetch([{ body: err10Comments, status: 400 }]);
-    const e = await new RealInstagramClient("TOK", fn).mediaComments("123").catch((x) => x);
+    const e = await new RealInstagramClient("TOK", { igUserId: "1789", fetchFn: fn }).mediaComments("123").catch((x) => x);
     expect(e).toBeInstanceOf(IgError);
     expect(e.kind).toBe("permission");
+  });
+
+  const noIgUrl = (urls: string[]) => urls.every((u) => !u.includes("graph.instagram.com"));
+  const NO_ACCT = "No Instagram account is assigned to this access token. Connect your professional account in the Meta app's Unified login setup.";
+  const MANY_ACCT = "Several Instagram accounts are assigned to this token. Set IG_USER_ID to the one to track.";
+
+  it("uses the Facebook Graph host and version", () => {
+    expect(GRAPH_BASE).toBe("https://graph.facebook.com/v27.0");
+  });
+
+  it("me() with no id known looks up the assigned account, then reads the profile", async () => {
+    const { fn, urls } = mockFetch([{ body: assigned }, { body: meFx }]);
+    const r = await new RealInstagramClient("TOK", { fetchFn: fn }).me();
+    expect(urls).toHaveLength(2);
+    expect(urls[0]).toContain("https://graph.facebook.com/v27.0/me/assigned_instagram_accounts?");
+    expect(new URL(urls[0]!).searchParams.get("fields")).toBe("id,username");
+    expect(urls[1]).toContain("https://graph.facebook.com/v27.0/1789?");
+    expect(new URL(urls[1]!).searchParams.get("fields")).toBe("id,username,followers_count,follows_count,media_count");
+    expect(r.data).toEqual({ id: "1789", username: "creator", followersCount: 1234, followsCount: 56, mediaCount: 78 });
+    expect(noIgUrl(urls)).toBe(true);
+  });
+
+  it("me() with a known id makes one request", async () => {
+    const { fn, urls } = mockFetch([{ body: meFx }]);
+    await new RealInstagramClient("TOK", { igUserId: "1789", fetchFn: fn }).me();
+    expect(urls).toHaveLength(1);
+    expect(urls[0]).toContain("/v27.0/1789?");
+  });
+
+  it("the resolved id is remembered: recentMedia after me() does no second lookup", async () => {
+    const { fn, urls } = mockFetch([{ body: assigned }, { body: meFx }, { body: mediaList }]);
+    const c = new RealInstagramClient("TOK", { fetchFn: fn });
+    await c.me();
+    await c.recentMedia(5);
+    expect(urls).toHaveLength(3);
+    expect(urls[2]).toContain("/v27.0/1789/media?");
+  });
+
+  it("no assigned account throws a permission error", async () => {
+    const e = await new RealInstagramClient("TOK", { fetchFn: mockFetch([{ body: assignedNone }]).fn }).me().catch((x) => x);
+    expect(e).toBeInstanceOf(IgError);
+    expect(e.kind).toBe("permission");
+    expect(e.message).toBe(NO_ACCT);
+  });
+
+  it("two assigned accounts and no preference throws kind other", async () => {
+    const e = await new RealInstagramClient("TOK", { fetchFn: mockFetch([{ body: assignedTwo }]).fn }).me().catch((x) => x);
+    expect(e).toBeInstanceOf(IgError);
+    expect(e.kind).toBe("other");
+    expect(e.message).toBe(MANY_ACCT);
+  });
+
+  it("two assigned accounts and a preference matching none throws kind other", async () => {
+    const e = await new RealInstagramClient("TOK", { preferredUserId: "999", fetchFn: mockFetch([{ body: assignedTwo }]).fn }).me().catch((x) => x);
+    expect(e.kind).toBe("other");
+    expect(e.message).toBe(MANY_ACCT);
+  });
+
+  it("two assigned accounts with a matching preference uses the preferred one", async () => {
+    const { fn, urls } = mockFetch([{ body: assignedTwo }, { body: { id: "2468", username: "second" } }]);
+    const r = await new RealInstagramClient("TOK", { preferredUserId: "2468", fetchFn: fn }).me();
+    expect(urls[1]).toContain("/v27.0/2468?");
+    expect(r.data.id).toBe("2468");
+  });
+
+  it("recentMedia(5) requests /{id}/media with the same fields and limit", async () => {
+    const { fn, urls } = mockFetch([{ body: mediaList }]);
+    await new RealInstagramClient("TOK", { igUserId: "1789", fetchFn: fn }).recentMedia(5);
+    const u = new URL(urls[0]!);
+    expect(u.origin + u.pathname).toBe("https://graph.facebook.com/v27.0/1789/media");
+    expect(u.searchParams.get("fields")).toBe("id,timestamp,media_type,media_product_type,caption,permalink,thumbnail_url");
+    expect(u.searchParams.get("limit")).toBe("5");
+  });
+
+  it("recentMedia and accountViewsByFollowType look up the id when not known", async () => {
+    const a = mockFetch([{ body: assigned }, { body: mediaList }]);
+    await new RealInstagramClient("TOK", { fetchFn: a.fn }).recentMedia(5);
+    expect(a.urls[0]).toContain("/me/assigned_instagram_accounts");
+    expect(a.urls[1]).toContain("/v27.0/1789/media?");
+    const b = mockFetch([{ body: assigned }, { body: accountFt }]);
+    await new RealInstagramClient("TOK", { fetchFn: b.fn }).accountViewsByFollowType(0, 60_000);
+    expect(b.urls[0]).toContain("/me/assigned_instagram_accounts");
+    expect(b.urls[1]).toContain("/v27.0/1789/insights?");
+  });
+
+  it("accountViewsByFollowType requests /{id}/insights, follower_type first, then follow_type", async () => {
+    const { fn, urls } = mockFetch([{ body: accountNone }, { body: accountFt }]);
+    await new RealInstagramClient("TOK", { igUserId: "1789", fetchFn: fn }).accountViewsByFollowType(0, 60_000);
+    expect(urls[0]).toContain("/v27.0/1789/insights?");
+    expect(urls[0]).toContain("breakdown=follower_type");
+    expect(urls[1]).toContain("/v27.0/1789/insights?");
+    expect(urls[1]).toContain("breakdown=follow_type");
+  });
+
+  it("mediaInsights and mediaComments use the media id paths on the new host", async () => {
+    const i = mockFetch([{ body: insightsFull }]);
+    await new RealInstagramClient("TOK", { igUserId: "1789", fetchFn: i.fn }).mediaInsights("m9", "FEED");
+    expect(i.urls[0]).toContain("https://graph.facebook.com/v27.0/m9/insights?");
+    const c = mockFetch([{ body: commentsFx }]);
+    await new RealInstagramClient("TOK", { igUserId: "1789", fetchFn: c.fn }).mediaComments("m9");
+    expect(c.urls[0]).toContain("https://graph.facebook.com/v27.0/m9/comments?");
+    expect(noIgUrl([...i.urls, ...c.urls])).toBe(true);
   });
 });
