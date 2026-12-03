@@ -32,12 +32,13 @@ Done by the plan `docs/superpowers/plans/2026-12-03-unified-login-hardening.md` 
 
 - The client now uses Unified login: `https://graph.facebook.com/v27.0`, account found through `/me/assigned_instagram_accounts` (optional `IG_USER_ID` if several are assigned). No token refresh; the token is the `IG_ACCESS_TOKEN` secret and `TOKEN_ENC_KEY` is ignored.
 - Errors from the very first run are recorded and shown on the home page.
-- Back-off: after a token, permission or rate-limit error no Instagram call is made for 5, then 30, then 60 minutes (the message ends `Instagram calls are paused until <YYYY-MM-DD HH:MM> UTC.`). A new token secret resumes at the next run. This needs migration `0005_backoff.sql` (step 4 below).
+- Back-off: The Worker pauses at once after: any failure before your account has been found (including an outage, a missing token secret, or "Several Instagram accounts"); a token, permission, rate-limit or "does not exist" error on the account lookup, profile, recent posts or account views calls; a token or rate-limit error on a post's insights; a token error on comments. It also pauses when three runs in a row have any other failure on those account calls, for example a Meta outage. A permission error on one post's insights or on comments does not pause. The first pause is 5 minutes, the next in a row 30, then 60. At about the time shown the next run tries again and, if it fails, starts a longer pause. A new `IG_ACCESS_TOKEN` or a changed `IG_USER_ID` ends the pause at the next run. A run with no such failure clears the count. The message ends `Instagram calls are paused until <YYYY-MM-DD HH:MM> UTC.` This needs migration `0005_backoff.sql` (step 4 below).
+- To end a pause by hand when something was fixed on Meta's side with the same token: `npx wrangler d1 execute ig-dashboard --remote --command "UPDATE account SET backoff_until = NULL, backoff_step = 0, fail_streak = 0"`
 - `npm run probe` checks every call once and never prints the token.
 
 The `IGAA` check from the earlier plan is not needed: the right token starts with `EAA`.
 
-Local test note: the test runner loads `.dev.vars`. The token tests now pass their own environment, and most of the old failures are gone, but the safe habit is to run `npm test` without a real `IG_ACCESS_TOKEN` in `.dev.vars` (rename the file for the run).
+Local test note: Run `npm test` with no real token in `.dev.vars`.
 
 ### 2. Generate the token (Unified login)
 
@@ -58,7 +59,7 @@ Paste the token when it waits (nothing is shown). Expect `OK` lines and `N of M 
 ### 4. Apply the migration and set the token
 
 ```bash
-npm run db:migrate:remote      # applies 0005_backoff.sql
+npm run db:migrate:remote      # applies 0005_backoff.sql: adds backoff_until, backoff_step, fail_streak and views_breakdown to account
 npx wrangler secret put IG_ACCESS_TOKEN    # paste the EAA... token when prompted
 ```
 
@@ -67,7 +68,7 @@ Replace or delete the `IG_ACCESS_TOKEN` line in the local `.dev.vars` too.
 ### 5. Deploy with the schedule still paused, then run once by hand
 
 - Leave `"crons": []` in `wrangler.jsonc`, then `npm run deploy`.
-- Open the live home page and press **Refresh** once. This makes a single capture run.
+- Open the live home page and press **Refresh** once. This makes a single capture run of about 10 to 15 Instagram calls; pressing it again within 15 seconds does nothing.
 - Expect "Capture healthy" and a recent last capture. If it shows an error or a "paused until" message, fix that before step 6.
 
 ### 6. Re-enable the schedule and deploy
@@ -78,7 +79,7 @@ Replace or delete the `IG_ACCESS_TOKEN` line in the local `.dev.vars` too.
 ### 7. Verify within five minutes
 
 - Home page status reads "Capture healthy" with a recent last capture.
-- `npx wrangler d1 execute ig-dashboard --remote --command "SELECT username, last_error FROM account"` returns one row with your username and no error.
+- `npx wrangler d1 execute ig-dashboard --remote --command "SELECT username, last_error, backoff_step, fail_streak, backoff_until, views_breakdown FROM account"` returns one row with your username, `last_error` null, `backoff_step` 0, `fail_streak` 0, `backoff_until` null and `views_breakdown` set to `follower_type` or `follow_type` (the one that worked).
 - `npx wrangler tail` shows a run each minute with no errors.
 - If any of these fail, pause the schedule again (set `crons` to `[]`, `npm run deploy` or `npx wrangler triggers deploy`) before investigating, so failing calls do not pile up.
 

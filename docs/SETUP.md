@@ -50,7 +50,7 @@ Your Instagram account must be a **Professional** account (Creator or Business) 
 2. **My Apps, then Create App** *(label may differ)*. Choose the use case that manages messaging and content on Instagram; match by meaning *(label may differ)*.
 3. In the app dashboard, open the Instagram product's **API setup with Unified login** page *(label may differ)*.
 4. A business portfolio is required for this setup. Create one or pick yours when asked. Whether your Instagram account must belong to the same business portfolio is not confirmed by Meta's pages; if the token step cannot find your account, check this first.
-5. Create a login configuration *(label may differ)* with these three permissions: `instagram_basic`, `instagram_manage_insights` and `instagram_manage_comments`. `instagram_manage_insights` is not in the default configuration, so add it by hand. Without it the post and account insights calls fail.
+5. Create a login configuration *(label may differ)* with these three permissions: `instagram_basic`, `instagram_manage_insights` and `instagram_manage_comments`. `instagram_manage_insights` is not in the default configuration, so add it by hand. Without it the post and account insights calls fail. Meta's default configuration also includes `instagram_manage_messages`; this app does not use it, and it can be left in.
 6. Add your own Instagram account as a tester: **App roles, then Roles, then Add People, then Instagram Tester**, enter your Instagram username *(label may differ)*. Then accept the invite inside Instagram: Settings, then Website permissions (or Apps and websites), then Tester invites *(label may differ)*. Without this the token step can fail while the app is in development mode.
 7. Back on the API setup page, click **Generate token** *(label may differ)* and approve the permissions. The token is shown **once**. Copy it to a safe place for the next steps. If you can choose how long the token lasts, choose one that does not expire. Which expiry options Meta offers is not verified here.
 
@@ -71,7 +71,9 @@ read -s IG_ACCESS_TOKEN && export IG_ACCESS_TOKEN
 npm run probe
 ```
 
-(Paste the token and press Enter; nothing is shown on screen.) A good report is a list of lines starting with `OK`, one per call (account lookup, profile, media, media insights, account views, comments), ending with `N of M calls succeeded`. A line starting with `FAIL` names the call and the error Meta returned. The probe tries the account views call with two breakdown names (`follower_type` and `follow_type`) because Meta's pages do not settle which one is right; the app tries both too, so one `FAIL` on that pair is expected to be harmless (the probe does not confirm this itself). Any other `FAIL` should be fixed before you deploy; the usual causes are in section 8.
+(Paste the token and press Enter; nothing is shown on screen.) The report has seven result lines (account lookup, profile, media, media insights, account views with `follower_type`, account views with `follow_type`, comments), ending with `N of M calls succeeded`, plus a progress line at the start and usage lines. A line starting with `OK` passed; a line starting with `FAIL` names the call and the error Meta returned. With no posts, the media insights and comments checks are skipped. With no assigned account, the probe stops after one line. The probe checks the first assigned account only.
+
+The probe tries the account views call with two breakdown names (`follower_type` and `follow_type`) because Meta's pages do not settle which one is right. The app detects which of the two works on its first account poll and remembers it. One `FAIL` on that pair is fine. If both `FAIL`, do not deploy; share the report. Any other `FAIL` should be fixed before you deploy; the usual causes are in section 8.
 
 Official docs (versions and menus change; these are the references this project follows):
 
@@ -87,6 +89,8 @@ Official docs (versions and menus change; these are the references this project 
 ## 4. Run the Phase 0 spike (do this before trusting the minute split)
 
 The spike answers one question with your real account: does Instagram update the account-level follower / non-follower split fast enough for the dashboard's per-minute "Estimated follower split"?
+
+Run the spike only after a probe where every line is `OK`, except at most one of the two breakdown lines. It stops itself on a token, permission or rate-limit error, stops calling a breakdown name after its first error, and stops after three samples in a row with an error, so a broken setup cannot repeat failing calls for the full 90 minutes.
 
 1. Create `.dev.vars` in the repo root (it is gitignored):
    ```
@@ -104,7 +108,7 @@ The spike answers one question with your real account: does Instagram update the
 What to look for in the summary:
 
 1. **How soon the post's counters change.** If views move within a few minutes, minute-level post curves are meaningful.
-2. **Which breakdown name works**, `follow_type` or `follower_type`. The app tries both; this tells you which one your account returns.
+2. **Which breakdown name works**, `follow_type` or `follower_type`. The app detects the working one on its first account poll and remembers it; this tells you which one your account returns.
 3. **Whether the account split changes with sub-day windows.** The spike asks for the split from the post time to now, once a minute. If the numbers move during the first hour, the minute-level estimate is viable. If they stay frozen (daily refresh only), treat the split as coarse and rely on the exact per-minute totals.
 
 Go / no-go: **go** if counters move within minutes and the split changes during the hour; otherwise keep using the exact numbers and treat the split as indicative only. You can tune what counts as a "breakout" minute with `BREAKOUT_MULTIPLIER` in `src/shared/metrics.ts` (default 1.5). It is compiled into the Worker, so after changing it run `npm run deploy`.
@@ -128,7 +132,7 @@ npm run deploy
 
 `wrangler secret put` may ask to create the Worker the first time; say yes. After `npm run deploy`, note the URL it prints: `https://ig-dashboard.<your-subdomain>.workers.dev`.
 
-The cron trigger (every minute) is created by the deploy from the `triggers` entry in `wrangler.jsonc`; there is nothing to schedule by hand. (If that entry holds `"crons": []`, the schedule is paused and the Worker only runs when you press **Refresh** on the home page.) Within a minute or two, the home page shows the last capture. `https://<your-url>/api/health` returns 503 until section 6 is done; after that it needs a browser session that has logged in through Access (curl gets 401).
+The cron trigger (every minute) is created by the deploy from the `triggers` entry in `wrangler.jsonc`; there is nothing to schedule by hand. (If that entry holds `"crons": []`, the schedule is paused and the Worker only runs when you press **Refresh** on the home page.) Once the schedule is on, within a minute or two, the home page shows the last capture. `https://<your-url>/api/health` returns 503 until section 6 is done; after that it needs a browser session that has logged in through Access (curl gets 401).
 
 **Free plan limits.** One run per minute is 1,440 cron runs a day, well within the free plan. Each run is kept small to stay under the free CPU limit. If you see "Exceeded CPU Time Limits" errors in the Worker's Metrics or in `npx wrangler tail`, upgrade to Workers Paid ($5/month); no code changes are needed.
 
@@ -159,12 +163,21 @@ After the first day or two, check that signing in renews on the phone: when your
 
 ## 8. Troubleshooting
 
-- **Health shows an error about the token, or the status says "Capture error".** The token expired or was revoked. Generate a new token (section 3, step 7), check it with `npm run probe`, then run `npx wrangler secret put IG_ACCESS_TOKEN` with it. The Worker notices the new secret on its next run.
-- **"... Instagram calls are paused until YYYY-MM-DD HH:MM UTC."** After a token, permission or rate-limit error the Worker stops calling Instagram for a while: 5 minutes after the first such error, 30 after the second in a row, 60 after the third and later. This keeps a broken setup from sending failing requests every minute. While paused, a run (scheduled or from the Refresh button) makes no Instagram call and shows this message. Putting a new token in with `npx wrangler secret put IG_ACCESS_TOKEN` ends the pause at the next run. Otherwise it ends by itself at the time shown, and a successful run clears the count.
+- **The status says "Capture error".** The badge shows for any stored error, so read the message beside it. If it is about the token, the token expired or was revoked. Generate a new token (section 3, step 7), check it with `npm run probe`, then run `npx wrangler secret put IG_ACCESS_TOKEN` with it. The Worker notices the new secret on its next run.
+- **"... Instagram calls are paused until YYYY-MM-DD HH:MM UTC."** This keeps a broken setup from sending failing requests every minute. The Worker pauses at once after: any failure before your account has been found (including an outage, a missing token secret, or "Several Instagram accounts"); a token, permission, rate-limit or "does not exist" error on the account lookup, profile, recent posts or account views calls; a token or rate-limit error on a post's insights; a token error on comments. It also pauses when three runs in a row have any other failure on those account calls, for example a Meta outage. A permission error on one post's insights or on comments does not pause. The first pause is 5 minutes, the next in a row 30, then 60. At about the time shown the next run tries again and, if it fails, starts a longer pause. A new `IG_ACCESS_TOKEN` or a changed `IG_USER_ID` ends the pause at the next run. A run with no such failure clears the count. While paused, a run (scheduled or from the Refresh button) makes no Instagram call and shows this message.
+  If you fixed something on Meta's side and kept the same token, clear the pause by hand instead of waiting:
+  ```bash
+  npx wrangler d1 execute ig-dashboard --remote --command "UPDATE account SET backoff_until = NULL, backoff_step = 0, fail_streak = 0"
+  ```
 - **"No Instagram account is assigned to this access token."** The token does not give access to any Instagram account. In the Meta app's Unified login setup, connect your professional account, then generate a new token and set it. If it still fails, see the business portfolio note in section 3, step 4.
-- **"Several Instagram accounts are assigned to this token."** The token covers more than one account and the Worker will not guess. Find the ID of the account you want to track (`npm run probe` prints no account IDs, so use Meta's Graph API Explorer or the app dashboard; where exactly is not verified here), then run `npx wrangler secret put IG_USER_ID` with it. For a local run, put `IG_USER_ID=...` in `.dev.vars`.
+- **"Several Instagram accounts are assigned to this token."** The token covers more than one account and the Worker will not guess. Find the ID of the account you want to track (`npm run probe` prints no account IDs, so use Meta's Graph API Explorer or the app dashboard; where exactly is not verified here), then run `npx wrangler secret put IG_USER_ID` with it. A value that matches none of the assigned accounts gives the same error. The probe checks the first assigned account only.
+- **Switching to a different Instagram account.** Once an account has been stored, changing `IG_USER_ID` or using a token for a different account does not switch accounts. To start over with another account, clear the stored account ID:
+  ```bash
+  npx wrangler d1 execute ig-dashboard --remote --command "UPDATE account SET ig_user_id = NULL, username = NULL, views_breakdown = NULL"
+  ```
+  The next run looks the account up again. Existing posts stay attached to the same row.
 - **503 `access_not_configured`.** Section 6 is not complete: `CF_ACCESS_AUD` (and `CF_ACCESS_TEAM_DOMAIN`) are not set on the deployed Worker. Set them and redeploy.
 - **401 `unauthorized`.** The Access token did not verify: check that the AUD tag and team domain are exact, and that you are visiting through the Access-protected URL.
-- **No posts appearing.** Posts are detected within a minute of publishing, but only if the account is Professional and the token has the `instagram_basic` and `instagram_manage_insights` permissions. Check the home page status strip for a last error and make sure the cron ran (`last capture` on the home page).
+- **No posts appearing.** Posts are detected within a minute of publishing, but only if the account is Professional and the token has the `instagram_basic` and `instagram_manage_insights` permissions. Check the home page status strip for a last error, or whether the Worker is paused (see the message beside the status), and make sure the cron ran (`last capture` on the home page).
 - **See what the Worker is doing:** `npx wrangler tail` streams live logs, including cron runs and errors.
-- **Top comments says a permission is needed.** The token was generated before `instagram_manage_comments` was added to the login configuration. Add that permission there, generate a new token (section 3, step 7), then run `npx wrangler secret put IG_ACCESS_TOKEN` with it. Top comments fills in within 5 minutes. Nothing else in the dashboard is affected while this is missing.
+- **Top comments says a permission is needed.** The token was generated before `instagram_manage_comments` was added to the login configuration. Add that permission there, generate a new token (section 3, step 7), then run `npx wrangler secret put IG_ACCESS_TOKEN` with it. Top comments fills in within 5 minutes for posts under 12 hours old and within an hour for older ones; while the comments permission is missing it retries once an hour. Nothing else in the dashboard is affected while this is missing.
