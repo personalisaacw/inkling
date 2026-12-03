@@ -385,6 +385,12 @@ describe("RealInstagramClient", () => {
     expect(e.message).not.toContain("abcdefghijklmnopqrstuvwxyz");
   });
 
+  it("does not redact a token shorter than 8 characters (it would mangle messages)", async () => {
+    const body = { error: { code: 1, message: "bad request for T and TOK" } };
+    const e = await new RealInstagramClient("T", { igUserId: "1789", fetchFn: mockFetch([{ body, status: 400 }]).fn }).me().catch((x) => x);
+    expect(e.message).toBe("bad request for T and TOK");
+  });
+
   it("redacts its own token literally, raw and URL-encoded, from error messages", async () => {
     const tok = "TOKabc/+=";
     const body = { error: { code: 1, message: `bad ${tok} and ${encodeURIComponent(tok)} and ${new URLSearchParams({ t: tok }).toString().slice(2)}` } };
@@ -443,10 +449,25 @@ describe("RealInstagramClient", () => {
       expect(urls).toHaveLength(2);
     });
 
-    it("an empty first result then a failing second throws the second error", async () => {
-      const second = { error: { message: "second failed", code: 1 } };
-      const { c } = mk({}, [{ body: accountNone }, { body: second, status: 400 }]);
-      await expect(c.accountViewsByFollowType(0, 60_000)).rejects.toMatchObject({ message: "second failed" });
+    it("state A: empty first then a soft-failing second returns the first name with nulls, no throw", async () => {
+      const { c, urls } = mk({}, [{ body: accountNone }, { body: e100, status: 400 }]);
+      const r = await c.accountViewsByFollowType(0, 60_000);
+      expect(r.data).toEqual({ follower: null, nonFollower: null, breakdown: "follower_type" });
+      expect(urls).toHaveLength(2);
+    });
+
+    it("state B: soft-failing first then an empty second returns the second name with nulls, no throw", async () => {
+      const { c, urls } = mk({}, [{ body: e100, status: 400 }, { body: accountNone }]);
+      const r = await c.accountViewsByFollowType(0, 60_000);
+      expect(r.data).toEqual({ follower: null, nonFollower: null, breakdown: "follow_type" });
+      expect(urls).toHaveLength(2);
+    });
+
+    it("a hard error on the second name after an empty or failed first is thrown", async () => {
+      for (const first of [{ body: accountNone }, { body: e100, status: 400 }]) {
+        const { c } = mk({}, [first, { body: { error: { message: "x", code: 190 } }, status: 400 }]);
+        await expect(c.accountViewsByFollowType(0, 60_000)).rejects.toMatchObject({ kind: "token" });
+      }
     });
 
     it("both empty returns nulls with breakdown null", async () => {

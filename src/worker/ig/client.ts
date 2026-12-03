@@ -30,7 +30,8 @@ export function scrubSecrets(text: string): string {
 
 /** Replaces a known token (raw, encodeURIComponent and form-encoded) wherever it appears in text. */
 export function redactToken(text: string, token: string): string {
-  if (!token) return text;
+  // A very short literal would mangle ordinary messages.
+  if (token.length < 8) return text;
   let out = text;
   for (const form of new Set([token, encodeURIComponent(token), new URLSearchParams({ t: token }).toString().slice(2)])) {
     out = out.split(form).join('[redacted]');
@@ -402,15 +403,26 @@ export class RealInstagramClient implements InstagramClient {
       return r.results.length > 0 ? split(r, this.viewsBreakdown) : empty(r);
     }
 
-    // Detection: the first name may be unsupported (an error) or empty; only a hard failure stops the search.
+    // Detection. A valid response (even an empty one) is evidence that Meta accepts that name, so it is remembered
+    // when the other name fails softly. Only a hard failure, or both names failing, is thrown.
     const [first, second] = VIEWS_BREAKDOWNS;
+    const isHard = (err: unknown) =>
+      !(err instanceof IgError) || err.kind === 'token' || err.kind === 'permission' || err.kind === 'rate_limit';
+    let firstEmpty: Awaited<ReturnType<typeof attempt>> | null = null;
     try {
       const r = await attempt(first);
       if (r.results.length > 0) return split(r, first);
+      firstEmpty = r;
     } catch (err) {
-      if (!(err instanceof IgError) || err.kind === 'token' || err.kind === 'permission' || err.kind === 'rate_limit') throw err;
+      if (isHard(err)) throw err;
     }
-    const r = await attempt(second);
-    return r.results.length > 0 ? split(r, second) : empty(r);
-  }
-}
+    try {
+      const r = await attempt(second);
+      if (r.results.length > 0) return split(r, second);
+      // Both answered empty: nothing to remember. Only the second answered: remember it.
+      return firstEmpty !== null ? empty(r) : { ...empty(r), data: { follower: null, nonFollower: null, breakdown: second } };
+    } catch (err) {
+      if (isHard(err) || firstEmpty === null) throw err;
+      return { ...empty(firstEmpty), data: { follower: null, nonFollower: null, breakdown: first } };
+    }
+  }}

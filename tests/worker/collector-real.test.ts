@@ -26,7 +26,7 @@ const FEED_POSTED = NOW - 2 * MIN;
 
 /** Mocked Graph API: the follow-type breakdown only has results while `split.on` is true. */
 function graph() {
-  const state = { split: true, insightsMetrics: {} as Record<string, string[]>, lookups: 0, badBreakdown: null as string | null, mediaHtml502: false, accountInsights: [] as string[] };
+  const state = { split: true, insightsMetrics: {} as Record<string, string[]>, lookups: 0, badBreakdown: null as string | null, emptyBreakdown: null as string | null, mediaHtml502: false, accountInsights: [] as string[] };
   const json = (body: unknown) =>
     new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
   const fn = (async (input: RequestInfo | URL) => {
@@ -55,7 +55,7 @@ function graph() {
       if (breakdown === state.badBreakdown) {
         return new Response(JSON.stringify({ error: { message: "(#100) unsupported breakdown", code: 100 } }), { status: 400 });
       }
-      const results = state.split
+      const results = state.split && breakdown !== state.emptyBreakdown
         ? [
             { dimension_values: ["FOLLOWER"], value: 40 },
             { dimension_values: ["NON_FOLLOWER"], value: 60 },
@@ -177,6 +177,27 @@ describe("runTick in real mode (mocked Graph API)", () => {
     expect(r2.accountCaptured).toBe(true);
     expect(g.state.accountInsights).toEqual(["follow_type"]);
   });
+});
+
+describe("breakdown detection when one name is empty and the other errors", () => {
+  for (const [label, bad, empty, name] of [
+    ["state B", "follower_type", "follow_type", "follow_type"],
+    ["state A", "follow_type", "follower_type", "follower_type"],
+  ] as const) {
+    it(`${label}: the name that responded is remembered and the next poll makes one request`, async () => {
+      const g = graph();
+      g.state.badBreakdown = bad;
+      g.state.emptyBreakdown = empty;
+      vi.stubGlobal("fetch", g.fn);
+      const r1 = await runTick(env, NOW);
+      expect(r1.error).toBeNull();
+      expect((await db.prepare("SELECT views_breakdown, fail_streak FROM account").first<any>())).toEqual({ views_breakdown: name, fail_streak: 0 });
+      g.state.accountInsights.length = 0;
+      const r2 = await runTick(env, NOW + MIN);
+      expect(r2.error).toBeNull();
+      expect(g.state.accountInsights).toEqual([name]);
+    });
+  }
 });
 
 describe("first-run and outage failures through the real client", () => {
