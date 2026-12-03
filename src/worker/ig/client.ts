@@ -78,8 +78,17 @@ export interface InstagramClient {
   accountViewsByFollowType(
     since: number,
     until: number,
-  ): Promise<IgResult<{ follower: number | null; nonFollower: number | null }>>;
+  ): Promise<IgResult<AccountViews>>;
 }
+
+/** Account views split by follower type; `breakdown` is the breakdown name that produced the results, or null. */
+export interface AccountViews {
+  follower: number | null;
+  nonFollower: number | null;
+  breakdown: string | null;
+}
+
+export const VIEWS_BREAKDOWNS = ['follower_type', 'follow_type'] as const;
 
 const MEDIA_METRICS = [
   'views',
@@ -183,13 +192,15 @@ const numOrNull = (v: unknown): number | null => (typeof v === 'number' ? v : nu
 export class RealInstagramClient implements InstagramClient {
   private igUserId: string | null;
   private preferredUserId: string | null;
+  private viewsBreakdown: string | null;
   private fetchFn: typeof fetch;
 
   constructor(
     private token: string,
-    opts: { igUserId?: string | null; preferredUserId?: string | null; fetchFn?: typeof fetch } = {},
+    opts: { igUserId?: string | null; preferredUserId?: string | null; viewsBreakdown?: string | null; fetchFn?: typeof fetch } = {},
   ) {
     this.igUserId = opts.igUserId || null;
+    this.viewsBreakdown = (VIEWS_BREAKDOWNS as readonly string[]).includes(opts.viewsBreakdown ?? '') ? opts.viewsBreakdown! : null;
     this.preferredUserId = opts.preferredUserId || null;
     this.fetchFn = opts.fetchFn ?? fetch;
   }
@@ -342,14 +353,10 @@ export class RealInstagramClient implements InstagramClient {
     return { data, raw: body, usagePct };
   }
 
-  async accountViewsByFollowType(
-    since: number,
-    until: number,
-  ): Promise<IgResult<{ follower: number | null; nonFollower: number | null }>> {
+  async accountViewsByFollowType(since: number, until: number): Promise<IgResult<AccountViews>> {
     const { id } = await this.userId();
-    let last: { body: any; usagePct: number } | null = null;
-    for (const breakdown of ['follower_type', 'follow_type']) {
-      last = await this.get(`/${id}/insights`, {
+    const attempt = async (breakdown: string) => {
+      const r = await this.get(`/${id}/insights`, {
         metric: 'views',
         period: 'day',
         metric_type: 'total_value',
@@ -357,18 +364,40 @@ export class RealInstagramClient implements InstagramClient {
         since: String(Math.floor(since / 1000)),
         until: String(Math.floor(until / 1000)),
       });
-      const results: any[] = last.body?.data?.[0]?.total_value?.breakdowns?.[0]?.results ?? [];
-      if (results.length > 0) {
-        let follower: number | null = null;
-        let nonFollower: number | null = null;
-        for (const r of results) {
-          const dim = r.dimension_values?.[0];
-          if (dim === 'FOLLOWER') follower = numOrNull(r.value);
-          else if (dim === 'NON_FOLLOWER') nonFollower = numOrNull(r.value);
-        }
-        return { data: { follower, nonFollower }, raw: last.body, usagePct: last.usagePct };
+      const results: any[] = r.body?.data?.[0]?.total_value?.breakdowns?.[0]?.results ?? [];
+      return { ...r, results };
+    };
+    const split = (r: Awaited<ReturnType<typeof attempt>>, breakdown: string): IgResult<AccountViews> => {
+      let follower: number | null = null;
+      let nonFollower: number | null = null;
+      for (const x of r.results) {
+        const dim = x.dimension_values?.[0];
+        if (dim === 'FOLLOWER') follower = numOrNull(x.value);
+        else if (dim === 'NON_FOLLOWER') nonFollower = numOrNull(x.value);
       }
+      return { data: { follower, nonFollower, breakdown }, raw: r.body, usagePct: r.usagePct };
+    };
+    const empty = (r: Awaited<ReturnType<typeof attempt>>): IgResult<AccountViews> => ({
+      data: { follower: null, nonFollower: null, breakdown: null },
+      raw: r.body,
+      usagePct: r.usagePct,
+    });
+
+    // A remembered name is used alone: one request, and a failure is the caller's to handle.
+    if (this.viewsBreakdown) {
+      const r = await attempt(this.viewsBreakdown);
+      return r.results.length > 0 ? split(r, this.viewsBreakdown) : empty(r);
     }
-    return { data: { follower: null, nonFollower: null }, raw: last?.body ?? null, usagePct: last?.usagePct ?? 0 };
+
+    // Detection: the first name may be unsupported (an error) or empty; only a hard failure stops the search.
+    const [first, second] = VIEWS_BREAKDOWNS;
+    try {
+      const r = await attempt(first);
+      if (r.results.length > 0) return split(r, first);
+    } catch (err) {
+      if (!(err instanceof IgError) || err.kind === 'token' || err.kind === 'permission' || err.kind === 'rate_limit') throw err;
+    }
+    const r = await attempt(second);
+    return r.results.length > 0 ? split(r, second) : empty(r);
   }
 }

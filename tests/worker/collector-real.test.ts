@@ -26,7 +26,7 @@ const FEED_POSTED = NOW - 2 * MIN;
 
 /** Mocked Graph API: the follow-type breakdown only has results while `split.on` is true. */
 function graph() {
-  const state = { split: true, insightsMetrics: {} as Record<string, string[]>, lookups: 0 };
+  const state = { split: true, insightsMetrics: {} as Record<string, string[]>, lookups: 0, badBreakdown: null as string | null, accountInsights: [] as string[] };
   const json = (body: unknown) =>
     new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
   const fn = (async (input: RequestInfo | URL) => {
@@ -49,6 +49,11 @@ function graph() {
       });
     }
     if (path === "/1789/insights") {
+      const breakdown = url.searchParams.get("breakdown")!;
+      state.accountInsights.push(breakdown);
+      if (breakdown === state.badBreakdown) {
+        return new Response(JSON.stringify({ error: { message: "(#100) unsupported breakdown", code: 100 } }), { status: 400 });
+      }
       const results = state.split
         ? [
             { dimension_values: ["FOLLOWER"], value: 40 },
@@ -153,5 +158,22 @@ describe("runTick in real mode (mocked Graph API)", () => {
     // minute 3: the follow-type call returned no results, so the split is unavailable
     expect(feed.minute[3]).toMatchObject({ dViews: 50, quality: "no_account_data" });
     expect(feed.minute[3]!.estFollower).toBeNull();
+  });
+
+  it("remembers the breakdown name that worked, so the next account poll makes one request", async () => {
+    const g = graph();
+    g.state.badBreakdown = "follower_type";
+    vi.stubGlobal("fetch", g.fn);
+
+    const r1 = await runTick(env, NOW);
+    expect(r1.error).toBeNull();
+    expect(r1.accountCaptured).toBe(true);
+    expect(g.state.accountInsights).toEqual(["follower_type", "follow_type"]);
+    expect((await db.prepare("SELECT views_breakdown FROM account").first<any>()).views_breakdown).toBe("follow_type");
+
+    g.state.accountInsights.length = 0;
+    const r2 = await runTick(env, NOW + MIN);
+    expect(r2.accountCaptured).toBe(true);
+    expect(g.state.accountInsights).toEqual(["follow_type"]);
   });
 });

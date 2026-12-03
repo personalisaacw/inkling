@@ -303,6 +303,11 @@ export async function startBackoff(db: D1Database, id: number, now: number, reas
   return row!.last_error;
 }
 
+/** Remembers which views breakdown name works for this account (null forgets it, so the next poll detects again). */
+export async function setViewsBreakdown(db: D1Database, id: number, name: string | null): Promise<void> {
+  await db.prepare('UPDATE account SET views_breakdown = ? WHERE id = ?').bind(name, id).run();
+}
+
 /** A clean run: no pause, step 0, streak 0. */
 export async function clearBackoff(db: D1Database, id: number): Promise<void> {
   await db

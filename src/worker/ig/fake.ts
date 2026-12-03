@@ -1,6 +1,7 @@
 import { demoAccountViews, demoComments, demoFollowers, demoMediaTotals } from '../../shared/demoCurves';
 import {
   IgError,
+  type AccountViews,
   type IgComment,
   type IgMedia,
   type IgMediaInsights,
@@ -82,15 +83,12 @@ export class FakeInstagramClient implements InstagramClient {
     return { data, raw: { demo: true }, usagePct: USAGE_PCT };
   }
 
-  async accountViewsByFollowType(
-    since: number,
-    until: number,
-  ): Promise<IgResult<{ follower: number | null; nonFollower: number | null }>> {
+  async accountViewsByFollowType(since: number, until: number): Promise<IgResult<AccountViews>> {
     const { results } = await this.db
       .prepare('SELECT posted_at, seed FROM demo_media WHERE posted_at < ?')
       .bind(until)
       .all<{ posted_at: number; seed: number }>();
     const posts = results.map((r) => ({ postedAt: r.posted_at, seed: r.seed }));
-    return { data: demoAccountViews(posts, since, until), raw: { demo: true }, usagePct: USAGE_PCT };
+    return { data: { ...demoAccountViews(posts, since, until), breakdown: 'follower_type' }, raw: { demo: true }, usagePct: USAGE_PCT };
   }
 }

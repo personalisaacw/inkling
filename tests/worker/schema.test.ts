@@ -36,5 +36,6 @@ describe("schema: back-off", () => {
     expect(cols).toContain("backoff_until");
     expect(cols).toContain("backoff_step");
     expect(cols).toContain("fail_streak");
+    expect(cols).toContain("views_breakdown");
   });
 });

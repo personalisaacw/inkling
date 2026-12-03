@@ -269,6 +269,54 @@ describe("runTick", () => {
   });
 });
 
+describe("views breakdown memory", () => {
+  const envA: Env = { ...(baseEnv as Env), DEMO_MODE: undefined, IG_ACCESS_TOKEN: "A" };
+  const stored = async () => (await db.prepare("SELECT views_breakdown AS v FROM account").first<any>()).v;
+  const clientWith = (impl: () => Promise<any>) => {
+    const client = Object.create(new FakeInstagramClient(db, () => NOW)) as InstagramClient;
+    client.accountViewsByFollowType = impl;
+    return client;
+  };
+
+  it("a soft account-views failure clears the stored name so the next poll detects again", async () => {
+    await db.prepare("INSERT INTO account (id, ig_user_id, username, created_at, views_breakdown) VALUES (1, 'u', 'u', 0, 'follow_type')").run();
+    await runTick(
+      envA,
+      NOW,
+      clientWith(async () => {
+        throw new IgError("other", "weird", 1);
+      }),
+    );
+    expect(await stored()).toBeNull();
+  });
+
+  it("a hard account-views failure keeps the stored name", async () => {
+    await db.prepare("INSERT INTO account (id, ig_user_id, username, created_at, views_breakdown) VALUES (1, 'u', 'u', 0, 'follow_type')").run();
+    await runTick(
+      envA,
+      NOW,
+      clientWith(async () => {
+        throw new IgError("permission", "blocked", 10);
+      }),
+    );
+    expect(await stored()).toBe("follow_type");
+  });
+
+  it("a successful call with a name stores it, and a null name stores nothing", async () => {
+    await db.prepare("INSERT INTO account (id, ig_user_id, username, created_at) VALUES (1, 'u', 'u', 0)").run();
+    const data = { follower: 1, nonFollower: 2 };
+    await runTick(envA, NOW, clientWith(async () => ({ data: { ...data, breakdown: null }, raw: {}, usagePct: 1 })));
+    expect(await stored()).toBeNull();
+    await runTick(envA, NOW + 180 * MIN, clientWith(async () => ({ data: { ...data, breakdown: "follow_type" }, raw: {}, usagePct: 1 })));
+    expect(await stored()).toBe("follow_type");
+  });
+
+  it("demo mode never stores a breakdown name", async () => {
+    await runTick(env, NOW);
+    expect(await stored()).toBeNull();
+  });
+});
+
 describe("comments collection", () => {
   const cmt = (id: string, text: string): IgComment => ({ id, text, username: "u", likeCount: 1, timestamp: NOW - MIN });
   function stub(impl: (id: string) => Promise<IgComment[]>) {

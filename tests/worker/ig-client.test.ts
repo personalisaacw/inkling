@@ -103,7 +103,7 @@ describe("RealInstagramClient", () => {
   it("account call parses the first breakdown (follower_type)", async () => {
     const { fn, urls } = mockFetch([{ body: accountFt }]);
     const r = await new RealInstagramClient("T", { igUserId: "1789", fetchFn: fn }).accountViewsByFollowType(1_700_000_000_000, 1_700_000_600_000);
-    expect(r.data).toEqual({ follower: 200, nonFollower: 300 });
+    expect(r.data).toEqual({ follower: 200, nonFollower: 300, breakdown: "follower_type" });
     expect(urls[0]).toContain("breakdown=follower_type");
     expect(urls[0]).toContain("since=1700000000");
     expect(urls[0]).toContain("until=1700000600");
@@ -120,7 +120,7 @@ describe("RealInstagramClient", () => {
 
   it("returns nulls when neither breakdown has results", async () => {
     const r = await new RealInstagramClient("T", { igUserId: "1789", fetchFn: mockFetch([{ body: accountNone }]).fn }).accountViewsByFollowType(0, 60_000);
-    expect(r.data).toEqual({ follower: null, nonFollower: null });
+    expect(r.data).toEqual({ follower: null, nonFollower: null, breakdown: null });
   });
 
   it("non-JSON 200 throws IgError", async () => {
@@ -396,5 +396,62 @@ describe("RealInstagramClient", () => {
     }) as typeof fetch;
     const e2 = await new RealInstagramClient(tok, { igUserId: "1789", fetchFn: net }).me().catch((x) => x);
     expect(e2.message).not.toContain("TOKabc");
+  });
+
+  describe("views breakdown detection", () => {
+    const e100 = { error: { message: "(#100) bad breakdown", type: "OAuthException", code: 100 } };
+    const mk = (opts: object, responses: Parameters<typeof mockFetch>[0]) => {
+      const m = mockFetch(responses);
+      return { c: new RealInstagramClient("T", { igUserId: "1789", fetchFn: m.fn, ...opts }), urls: m.urls };
+    };
+
+    it("falls through to follow_type when follower_type errors with a non-hard error", async () => {
+      const { c, urls } = mk({}, [{ body: e100, status: 400 }, { body: accountFt }]);
+      const r = await c.accountViewsByFollowType(0, 60_000);
+      expect(r.data).toEqual({ follower: 200, nonFollower: 300, breakdown: "follow_type" });
+      expect(urls).toHaveLength(2);
+      expect(urls[0]).toContain("breakdown=follower_type");
+      expect(urls[1]).toContain("breakdown=follow_type");
+    });
+
+    it("a stored name is the only one requested", async () => {
+      const { c, urls } = mk({ viewsBreakdown: "follow_type" }, [{ body: accountFt }]);
+      const r = await c.accountViewsByFollowType(0, 60_000);
+      expect(urls).toHaveLength(1);
+      expect(urls[0]).toContain("breakdown=follow_type");
+      expect(r.data.breakdown).toBe("follow_type");
+    });
+
+    it("a stored name that fails throws and tries nothing else", async () => {
+      const { c, urls } = mk({ viewsBreakdown: "follow_type" }, [{ body: e100, status: 400 }, { body: accountFt }]);
+      await expect(c.accountViewsByFollowType(0, 60_000)).rejects.toMatchObject({ code: 100 });
+      expect(urls).toHaveLength(1);
+    });
+
+    it("a hard error on the first name is thrown with no second request", async () => {
+      for (const code of [10, 190, 4]) {
+        const { c, urls } = mk({}, [{ body: { error: { message: "x", code } }, status: 400 }, { body: accountFt }]);
+        await expect(c.accountViewsByFollowType(0, 60_000)).rejects.toBeInstanceOf(IgError);
+        expect(urls).toHaveLength(1);
+      }
+    });
+
+    it("when both names fail, the second error is thrown", async () => {
+      const second = { error: { message: "second failed", code: 1 } };
+      const { c, urls } = mk({}, [{ body: e100, status: 400 }, { body: second, status: 400 }]);
+      await expect(c.accountViewsByFollowType(0, 60_000)).rejects.toMatchObject({ message: "second failed" });
+      expect(urls).toHaveLength(2);
+    });
+
+    it("an empty first result then a failing second throws the second error", async () => {
+      const second = { error: { message: "second failed", code: 1 } };
+      const { c } = mk({}, [{ body: accountNone }, { body: second, status: 400 }]);
+      await expect(c.accountViewsByFollowType(0, 60_000)).rejects.toMatchObject({ message: "second failed" });
+    });
+
+    it("both empty returns nulls with breakdown null", async () => {
+      const { c } = mk({}, [{ body: accountNone }]);
+      expect((await c.accountViewsByFollowType(0, 60_000)).data).toEqual({ follower: null, nonFollower: null, breakdown: null });
+    });
   });
 });
