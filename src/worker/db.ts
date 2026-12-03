@@ -17,6 +17,14 @@ export interface MediaRow {
   comments_error: string | null;
 }
 
+/** Returns the id of the first account row, inserting a placeholder (ig_user_id NULL) when the table is empty. */
+export async function ensureAccountRow(db: D1Database, now: number): Promise<number> {
+  const existing = await db.prepare('SELECT id FROM account ORDER BY id LIMIT 1').first<{ id: number }>();
+  if (existing) return existing.id;
+  const res = await db.prepare('INSERT INTO account (created_at) VALUES (?)').bind(now).run();
+  return res.meta.last_row_id as number;
+}
+
 /** Upserts by ig_user_id; adopts a lone placeholder row (null ig_user_id) before inserting. Never touches token fields. */
 export async function upsertAccount(
   db: D1Database,

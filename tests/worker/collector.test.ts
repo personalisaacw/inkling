@@ -358,3 +358,53 @@ describe("comments collection", () => {
     expect(calls).toEqual([]);
   });
 });
+
+describe("first-run errors", () => {
+  const prodEnv: Env = { ...(baseEnv as Env), DEMO_MODE: undefined };
+  const failingMe = (err: Error) => {
+    const client = Object.create(new FakeInstagramClient(db, () => NOW)) as InstagramClient;
+    client.me = async () => {
+      throw err;
+    };
+    return client;
+  };
+  const accounts = () => db.prepare("SELECT * FROM account").all<any>().then((r) => r.results);
+
+  it("stores a scrubbed token error on a placeholder row when there is no account yet", async () => {
+    const r = await runTick(prodEnv, NOW, failingMe(new IgError("token", "bad token access_token=SECRET")));
+    expect(r.error).toContain("bad token");
+    const rows = await accounts();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].ig_user_id).toBeNull();
+    expect(rows[0].last_error).toContain("bad token");
+    expect(rows[0].last_error).toContain("[redacted]");
+    expect(rows[0].last_error).not.toContain("SECRET");
+    expect(rows[0].last_tick_at).toBe(NOW);
+
+    const { createApp } = await import("../../src/worker/api");
+    const res = await createApp().request("/api/health", {}, { ...prodEnv, ALLOW_UNAUTHENTICATED: "true" });
+    const body = (await res.json()) as any;
+    expect(body.lastError).toBe(rows[0].last_error);
+    expect(body.ok).toBe(false);
+  });
+
+  it("stores an outage (plain Error) too", async () => {
+    await runTick(prodEnv, NOW, failingMe(new Error("fetch failed")));
+    const rows = await accounts();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].last_error).toContain("fetch failed");
+  });
+
+  it("the next successful run adopts the same row and clears the error", async () => {
+    await runTick(prodEnv, NOW, failingMe(new Error("fetch failed")));
+    const first = (await accounts())[0];
+    const r = await runTick(prodEnv, NOW + MIN, new FakeInstagramClient(db, () => NOW + MIN));
+    expect(r.error).toBeNull();
+    const rows = await accounts();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].id).toBe(first.id);
+    expect(rows[0].ig_user_id).not.toBeNull();
+    expect(rows[0].last_error).toBeNull();
+    expect(r.profileCaptured).toBe(true);
+  });
+});
