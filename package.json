@@ -17,7 +17,8 @@
     "demo:reset": "wrangler d1 migrations apply ig-dashboard-demo --local --env demo && tsx scripts/seed-demo.ts",
     "demo:ci": "vite build && wrangler d1 migrations apply ig-dashboard-demo --local --env demo && tsx scripts/seed-demo.ts && wrangler dev --env demo",
     "test:e2e": "playwright test",
-    "spike": "tsx scripts/spike.ts"
+    "spike": "tsx scripts/spike.ts",
+    "probe": "tsx scripts/probe.ts"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.107.1",
