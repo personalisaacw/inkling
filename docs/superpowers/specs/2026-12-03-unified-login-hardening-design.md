@@ -55,16 +55,27 @@ At the start of every real (non-demo) run, if there is no account row, insert a 
 
 ## 5. Back-off
 
-- A **blocking error** is: the run aborted (a token error, or any failure before the account is known), or the recent-posts call failed with kind `permission` or `rate_limit`. A comments failure is never blocking.
-- After a blocking error, no Instagram call is made until a delay has passed: 5 minutes after the first, 30 after the second in a row, 60 after the third and later.
-- `last_error` reads `<reason> Instagram calls are paused until <YYYY-MM-DD HH:MM> UTC.`
-- While paused, a run (scheduled or from the Refresh button) makes no Instagram call, leaves `last_tick_at` and `last_error` as they are, and its report's `error` is the stored message.
-- The pause ends early when the `IG_ACCESS_TOKEN` secret changes (its hash differs from `token_env_hash`).
-- A run whose recent-posts call succeeds resets the count and clears the pause.
-- Demo mode never backs off.
-- Stored in two new `account` columns (migration `0005_backoff.sql`): `backoff_until INTEGER`, `backoff_step INTEGER NOT NULL DEFAULT 0`.
+Revised 2026-12-03 after the Task 4 review showed the first definition still let some failures repeat every minute (a missing insights permission on the account-views call; a Meta outage once the account is known).
 
-Worst case with a permanently bad token: 1 call, then 1 after 5 minutes, 1 after 30, then 1 an hour: about 26 calls on the first day and 24 a day after, against 1,440 before.
+Calls are in two groups. **Account-level calls:** the account lookup, profile, recent posts, account views. **Post calls:** post insights. Comments are neither: a comments failure is never counted and never pauses.
+
+- A **hard failure** stops the run at once (no further Instagram call in that run) and starts or extends the pause. Hard failures are:
+  - any failure before the account is known;
+  - kind `token`, `permission` or `rate_limit` on any account-level call or on post insights;
+  - kind `not_found` on an account-level call (Graph uses it for "does not exist or missing permissions").
+- A **soft failure** is any other failure of an account-level call (network error, non-JSON body, kind `other`). The run continues. A run with at least one soft failure adds 1 to a streak; when the streak reaches 3 the run ends in a pause. This tolerates a brief network blip without losing five minutes of a post's first hour.
+- Other post-insights failures (`not_found`, `unsupported_metric`, `other`) keep today's behaviour: a capture gap on that post, with its own retry spacing. They are not counted.
+- A **clean run** (no hard and no soft failure) resets the streak, resets the pause step and clears the pause.
+- Pause length: 5 minutes for the first pause, 30 for the second in a row, 60 for the third and later.
+- `last_error` reads `<reason> Instagram calls are paused until <YYYY-MM-DD HH:MM> UTC.` The report of the run that starts a pause carries the same text in `error`.
+- While paused, a run (scheduled or from the Refresh button) makes no Instagram call, leaves `last_tick_at` and `last_error` as they are, and its report's `error` is the stored message.
+- The pause ends early, and the streak and step reset, when the `IG_ACCESS_TOKEN` secret or the `IG_USER_ID` variable changes (the stored hash covers both).
+- Demo mode never pauses.
+- Stored in three new `account` columns (migration `0005_backoff.sql`): `backoff_until INTEGER`, `backoff_step INTEGER NOT NULL DEFAULT 0`, `fail_streak INTEGER NOT NULL DEFAULT 0`.
+
+Worst cases, against 1,440 failing calls a day before:
+- Permanently bad token or missing permission: 1 call, then 1 after 5 minutes, 1 after 30, then 1 an hour: about 26 calls on the first day and 24 a day after.
+- Permanent outage with the account known: three runs of account-level calls, then the same pause schedule, one run's worth of calls per window.
 
 ## 6. Out of scope
 
