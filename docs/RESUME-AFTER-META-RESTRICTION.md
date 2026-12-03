@@ -54,7 +54,7 @@ read -s IG_ACCESS_TOKEN && export IG_ACCESS_TOKEN
 npm run probe
 ```
 
-Paste the token when it waits (nothing is shown). Expect `OK` lines and `N of M calls succeeded`. Fix any `FAIL` (see `docs/SETUP.md` section 8) before going on.
+Paste the token when it waits (nothing is shown). Expect `OK` lines and `N of M calls succeeded`. Fix any `FAIL` (see `docs/SETUP.md` section 8) before going on, except one `FAIL` on the two account views lines; if both fail, do not deploy.
 
 ### 4. Apply the migration and set the token
 
@@ -79,7 +79,7 @@ Replace or delete the `IG_ACCESS_TOKEN` line in the local `.dev.vars` too.
 ### 7. Verify within five minutes
 
 - Home page status reads "Capture healthy" with a recent last capture.
-- `npx wrangler d1 execute ig-dashboard --remote --command "SELECT username, last_error, backoff_step, fail_streak, backoff_until, views_breakdown FROM account"` returns one row with your username, `last_error` null, `backoff_step` 0, `fail_streak` 0, `backoff_until` null and `views_breakdown` set to `follower_type` or `follow_type` (the one that worked).
+- `npx wrangler d1 execute ig-dashboard --remote --command "SELECT username, last_error, backoff_step, fail_streak, backoff_until, views_breakdown FROM account"` returns one row with your username, `last_error` null, `backoff_step` 0, `fail_streak` 0, `backoff_until` null and `views_breakdown` set to `follower_type` or `follow_type` (the one that worked), or still null if both names return no data yet for an account with no views in the window; it fills in on a later poll.
 - `npx wrangler tail` shows a run each minute with no errors.
 - If any of these fail, pause the schedule again (set `crons` to `[]`, `npm run deploy` or `npx wrangler triggers deploy`) before investigating, so failing calls do not pile up.
 
