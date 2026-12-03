@@ -294,7 +294,7 @@ export async function startBackoff(db: D1Database, id: number, now: number, reas
       `UPDATE account SET
          backoff_step = backoff_step + 1,
          backoff_until = ?1 + ${delayMs},
-         last_error = ?2 || ' Instagram calls are paused until ' || strftime('%Y-%m-%d %H:%M', (?1 + ${delayMs}) / 1000, 'unixepoch') || ' UTC.',
+         last_error = ?2 || CASE WHEN substr(?2, -1) IN ('.', '!', '?') THEN '' ELSE '.' END || ' Instagram calls are paused until ' || strftime('%Y-%m-%d %H:%M', (?1 + ${delayMs}) / 1000, 'unixepoch') || ' UTC.',
          last_tick_at = ?1
        WHERE id = ?3 RETURNING last_error`,
     )
