@@ -93,7 +93,7 @@ const REEL_METRICS: readonly string[] = [
 const STORY_METRICS: readonly string[] = ['views', 'reach', 'shares', 'total_interactions', 'follows', 'profile_visits'];
 const MAX_METRIC_REMOVALS = 3;
 
-function metricsFor(productType: string): string[] {
+export function metricsFor(productType: string): string[] {
   if (productType === 'REELS') return [...REEL_METRICS];
   if (productType === 'STORY') return [...STORY_METRICS];
   return [...MEDIA_METRICS];
