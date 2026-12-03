@@ -8,6 +8,7 @@ export async function tokenHash(token: string): Promise<string> {
 }
 
 export function getAccessToken(env: Env): string {
-  if (env.IG_ACCESS_TOKEN) return env.IG_ACCESS_TOKEN;
+  const token = env.IG_ACCESS_TOKEN?.trim();
+  if (token) return token;
   throw new IgError('token', 'No Instagram access token configured. Run `npx wrangler secret put IG_ACCESS_TOKEN`.');
 }

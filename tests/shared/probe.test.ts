@@ -79,6 +79,25 @@ describe('summarise', () => {
     expect(r.detail).toBe('metrics: views; breakdown values: , ');
   });
 
+  it('removes a bare EAA token and the probe token from error details', () => {
+    const r = summarise('x', 400, { error: { code: 190, message: 'Malformed access token EAAabcdefghijklmnopqrstuvwxyz123' } });
+    expect(r.detail).not.toContain('abcdefghijklmnopqrstuvwxyz');
+    const r2 = summarise('x', 400, { error: { code: 1, message: 'bad TOKabc/+= and TOKabc%2F%2B%3D' } }, 'TOKabc/+=');
+    expect(r2.detail).not.toContain('TOKabc');
+  });
+
+  it('replaces long digit runs in error details with [id]', () => {
+    const r = summarise('x', 400, { error: { code: 100, message: "Object with ID '17841400000000000' does not exist" } });
+    expect(r.detail).toContain('[id]');
+    expect(r.detail).not.toContain('17841400000000000');
+  });
+
+  it('treats an error status without an error key as a failure', () => {
+    expect(summarise('x', 500, { data: [] })).toEqual({ name: 'x', ok: false, detail: 'HTTP 500' });
+    expect(summarise('x', 400, { id: '1' })).toEqual({ name: 'x', ok: false, detail: 'HTTP 400' });
+    expect(summarise('x', 200, { id: '1' }).ok).toBe(true);
+  });
+
   it('flags a non-object body', () => {
     expect(summarise('x', 502, null)).toEqual({ name: 'x', ok: false, detail: 'non-JSON response (HTTP 502)' });
   });

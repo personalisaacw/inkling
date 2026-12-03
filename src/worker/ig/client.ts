@@ -20,9 +20,22 @@ export interface IgResult<T> {
 
 export type IgErrorKind = 'token' | 'permission' | 'rate_limit' | 'unsupported_metric' | 'not_found' | 'other';
 
-/** Removes `access_token=<value>` (up to `&` or end of text) so a token never reaches storage or logs. */
+/**
+ * Removes `access_token=<value>` (up to `&` or end of text) and any bare run that looks like a Meta token
+ * (`EAA…`), so a token never reaches storage or logs even when Meta echoes it in an error message.
+ */
 export function scrubSecrets(text: string): string {
-  return text.replace(/access_token=[^&\s"']*/gi, 'access_token=[redacted]');
+  return text.replace(/access_token=[^&\s"']*/gi, 'access_token=[redacted]').replace(/EAA[A-Za-z0-9]{20,}/g, '[redacted]');
+}
+
+/** Replaces a known token (raw, encodeURIComponent and form-encoded) wherever it appears in text. */
+export function redactToken(text: string, token: string): string {
+  if (!token) return text;
+  let out = text;
+  for (const form of new Set([token, encodeURIComponent(token), new URLSearchParams({ t: token }).toString().slice(2)])) {
+    out = out.split(form).join('[redacted]');
+  }
+  return out;
 }
 
 export class IgError extends Error {
@@ -211,7 +224,7 @@ export class RealInstagramClient implements InstagramClient {
     try {
       return await this.fetchFn(url);
     } catch (err) {
-      throw new IgError('other', `Network error: ${err instanceof Error ? err.message : String(err)}`);
+      throw new IgError('other', redactToken(`Network error: ${err instanceof Error ? err.message : String(err)}`, this.token));
     }
   }
 
@@ -226,7 +239,7 @@ export class RealInstagramClient implements InstagramClient {
     if (!res.ok || body?.error) {
       const e = body?.error;
       const code: number | undefined = typeof e?.code === 'number' ? e.code : undefined;
-      const message = String(e?.message ?? `HTTP ${res.status}`);
+      const message = redactToken(String(e?.message ?? `HTTP ${res.status}`), this.token);
       if (code === 100 && e?.error_subcode === 33) throw new IgError('not_found', message, code);
       if (code === 100) throw new IgError(insights ? 'unsupported_metric' : 'other', message, code);
       throw new IgError(kindForCode(code), message, code);

@@ -369,4 +369,25 @@ describe("RealInstagramClient", () => {
     const ins = await new RealInstagramClient("TOK", { igUserId: "1789", fetchFn: mockFetch([{ body: { ...insightsFull, paging } }]).fn }).mediaInsights("123", "FEED");
     expect(ins.raw).not.toHaveProperty("paging");
   });
+
+  it("scrubs a bare EAA token echoed in Meta's own error text", async () => {
+    expect(scrubSecrets("Malformed access token EAAabcdefghijklmnopqrstuvwxyz123 given")).toBe("Malformed access token [redacted] given");
+    const body = { error: { code: 190, message: "Malformed access token EAAabcdefghijklmnopqrstuvwxyz123" } };
+    const e = await new RealInstagramClient("TOK", { igUserId: "1789", fetchFn: mockFetch([{ body, status: 400 }]).fn }).me().catch((x) => x);
+    expect(e.message).not.toContain("EAAabcdefghijklmnopqrstuvwxyz123");
+    expect(e.message).not.toContain("abcdefghijklmnopqrstuvwxyz");
+  });
+
+  it("redacts its own token literally, raw and URL-encoded, from error messages", async () => {
+    const tok = "TOKabc/+=";
+    const body = { error: { code: 1, message: `bad ${tok} and ${encodeURIComponent(tok)} and ${new URLSearchParams({ t: tok }).toString().slice(2)}` } };
+    const e = await new RealInstagramClient(tok, { igUserId: "1789", fetchFn: mockFetch([{ body, status: 400 }]).fn }).me().catch((x) => x);
+    expect(e.message).not.toContain("TOKabc");
+    expect(e.message).not.toContain(encodeURIComponent(tok));
+    const net = (async () => {
+      throw new TypeError(`failed ${tok} ${encodeURIComponent(tok)}`);
+    }) as typeof fetch;
+    const e2 = await new RealInstagramClient(tok, { igUserId: "1789", fetchFn: net }).me().catch((x) => x);
+    expect(e2.message).not.toContain("TOKabc");
+  });
 });
