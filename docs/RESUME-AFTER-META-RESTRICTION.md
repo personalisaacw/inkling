@@ -81,6 +81,7 @@ Replace or delete the `IG_ACCESS_TOKEN` line in the local `.dev.vars` too.
 - Home page status reads "Capture healthy" with a recent last capture.
 - `npx wrangler d1 execute ig-dashboard --remote --command "SELECT username, last_error, backoff_step, fail_streak, backoff_until, views_breakdown FROM account"` returns one row with your username, `last_error` null, `backoff_step` 0, `fail_streak` 0, `backoff_until` null and `views_breakdown` set to `follower_type` or `follow_type` (the one that worked), or still null if both names return no data yet for an account with no views in the window; it fills in on a later poll.
 - `npx wrangler tail` shows a run each minute with no errors.
+- If the follower split stays empty while the status says "Capture healthy", the app may have remembered the breakdown name that returns no data: run `npm run probe` and, if the other `account views` line shows breakdown values, clear it with `npx wrangler d1 execute ig-dashboard --remote --command "UPDATE account SET views_breakdown = NULL"` (see `docs/SETUP.md` section 8).
 - If any of these fail, pause the schedule again (set `crons` to `[]`, `npm run deploy` or `npx wrangler triggers deploy`) before investigating, so failing calls do not pile up.
 
 ### 8. Try it before a real reel
