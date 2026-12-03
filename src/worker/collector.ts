@@ -9,6 +9,7 @@ import {
 import {
   accountState,
   adoptTokenHash,
+  bumpFailStreak,
   clearBackoff,
   ensureAccountRow,
   errorGapCount,
@@ -39,6 +40,7 @@ const RATE_LIMIT_PCT = 75;
 const FINAL_AGE_MIN = 3600;
 const FINAL_GRACE_MIN = 120;
 const MAX_FINAL_FAILURES = 3;
+const SOFT_STREAK_LIMIT = 3;
 
 export interface TickReport {
   newMedia: string[];
@@ -79,7 +81,7 @@ export async function runTick(env: Env, now: number, client?: InstagramClient): 
   };
 
   const demo = env.DEMO_MODE === 'true';
-  const outcome: TickOutcome = { recentOk: false, recentBlockingError: null };
+  const outcome: TickOutcome = { soft: [] };
   let accountId: number | null = null;
   let abortReason: string | null = null;
 
@@ -88,7 +90,8 @@ export async function runTick(env: Env, now: number, client?: InstagramClient): 
       // A row must exist before anything can fail, so the error always has somewhere to be stored.
       accountId = await ensureAccountRow(db, now);
       const state = await accountState(db);
-      const hash = env.IG_ACCESS_TOKEN ? await tokenHash(env.IG_ACCESS_TOKEN) : null;
+      // The hash covers the token and the user id: a change in either gives the run a fresh start.
+      const hash = env.IG_ACCESS_TOKEN ? await tokenHash(`${env.IG_ACCESS_TOKEN}\n${env.IG_USER_ID ?? ''}`) : null;
       if (hash !== null && hash !== state?.token_env_hash) {
         await adoptTokenHash(db, accountId, hash);
       } else if (state?.backoff_until != null && now < state.backoff_until) {
@@ -103,14 +106,20 @@ export async function runTick(env: Env, now: number, client?: InstagramClient): 
     note(abortReason);
   }
 
-  const blockingReason = abortReason ?? outcome.recentBlockingError;
   try {
-    if (!demo && accountId !== null && blockingReason !== null) {
-      await startBackoff(db, accountId, now, blockingReason);
-    } else {
-      if (!demo && accountId !== null && outcome.recentOk) await clearBackoff(db, accountId);
-      await setTickStatus(db, now, report.error);
+    if (!demo && accountId !== null) {
+      let reason: string | null = abortReason; // a hard failure
+      if (reason === null && outcome.soft.length > 0) {
+        const streak = await bumpFailStreak(db, accountId);
+        if (streak >= SOFT_STREAK_LIMIT) reason = outcome.soft.join('; ');
+      }
+      if (reason !== null) {
+        report.error = await startBackoff(db, accountId, now, reason);
+        return report;
+      }
+      if (outcome.soft.length === 0) await clearBackoff(db, accountId);
     }
+    await setTickStatus(db, now, report.error);
   } catch (e) {
     note(errMsg(e));
   }
@@ -119,10 +128,13 @@ export async function runTick(env: Env, now: number, client?: InstagramClient): 
 
 /** What a tick learned about the recent-posts call, for the back-off decision in runTick. */
 interface TickOutcome {
-  recentOk: boolean;
-  /** Message of a recent-posts failure of kind permission or rate_limit, else null. */
-  recentBlockingError: string | null;
+  /** Messages of soft failures (any non-hard failure of an account-level call). Hard failures are thrown out of tick. */
+  soft: string[];
 }
+
+// Hard failures stop the run at once and pause; anything else on an account-level call is soft.
+const isHardKind = (e: unknown, extra?: 'not_found') =>
+  e instanceof IgError && (e.kind === 'token' || e.kind === 'permission' || e.kind === 'rate_limit' || e.kind === extra);
 
 async function tick(
   env: Env,
@@ -168,12 +180,9 @@ async function tick(
       for (const m of recent.data) {
         if (await upsertMedia(db, accountId, m, now)) report.newMedia.push(m.id);
       }
-      outcome.recentOk = true;
     } catch (e) {
-      if (isTokenError(e)) throw e;
-      if (e instanceof IgError && (e.kind === 'permission' || e.kind === 'rate_limit')) {
-        outcome.recentBlockingError = errMsg(e);
-      }
+      if (isHardKind(e, 'not_found')) throw e;
+      outcome.soft.push(errMsg(e));
       note(errMsg(e));
     }
   }
@@ -205,6 +214,7 @@ async function tick(
       const kind = e instanceof IgError ? e.kind : 'other';
       await recordGap(db, m.id, now, `error:${kind}`);
       note(`media ${m.id}: ${errMsg(e)}`);
+      if (isHardKind(e)) throw e;
       if (kind === 'not_found') {
         await markComplete(db, m.id);
       } else if (interval === 'final') {
@@ -228,7 +238,8 @@ async function tick(
       await insertAccountSnapshots(db, accountId, now, since, now, r.data, r.raw);
       report.accountCaptured = true;
     } catch (e) {
-      if (isTokenError(e)) throw e;
+      if (isHardKind(e, 'not_found')) throw e;
+      outcome.soft.push(errMsg(e));
       note(`account poll: ${errMsg(e)}`);
     }
   }
@@ -244,7 +255,8 @@ async function tick(
       await insertProfileSnapshot(db, accountId, now, profile);
       report.profileCaptured = true;
     } catch (e) {
-      if (isTokenError(e)) throw e;
+      if (isHardKind(e, 'not_found')) throw e;
+      outcome.soft.push(errMsg(e));
       note(`profile poll: ${errMsg(e)}`);
     }
   }

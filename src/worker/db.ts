@@ -1,4 +1,3 @@
-import { backoffMinutes } from '../shared/schedule';
 import { scrubSecrets, type IgComment, type IgMedia, type IgMediaInsights, type IgProfile } from './ig/client';
 
 const MIN_MS = 60_000;
@@ -283,28 +282,48 @@ export async function accountState(db: D1Database): Promise<AccountState | null>
     .first<AccountState>();
 }
 
-const utcMinute = (ms: number) => new Date(ms).toISOString().slice(0, 16).replace('T', ' ');
+/**
+ * Counts one more pause: step + 1, calls paused for 5, 30, then 60 minutes (the schedule's backoffMinutes table),
+ * and the message stored as last_error. One statement, so overlapping runs cannot lose an increment.
+ * Returns the stored message.
+ */
+export async function startBackoff(db: D1Database, id: number, now: number, reason: string): Promise<string> {
+  const delayMs = 'CASE backoff_step WHEN 0 THEN 300000 WHEN 1 THEN 1800000 ELSE 3600000 END';
+  const row = await db
+    .prepare(
+      `UPDATE account SET
+         backoff_step = backoff_step + 1,
+         backoff_until = ?1 + ${delayMs},
+         last_error = ?2 || ' Instagram calls are paused until ' || strftime('%Y-%m-%d %H:%M', (?1 + ${delayMs}) / 1000, 'unixepoch') || ' UTC.',
+         last_tick_at = ?1
+       WHERE id = ?3 RETURNING last_error`,
+    )
+    .bind(now, scrubSecrets(reason), id)
+    .first<{ last_error: string }>();
+  return row!.last_error;
+}
 
-/** Counts one more blocking error: step + 1, pauses calls for backoffMinutes(step), and stores the message as last_error. */
-export async function startBackoff(db: D1Database, id: number, now: number, reason: string): Promise<void> {
-  const row = await db.prepare('SELECT backoff_step FROM account WHERE id = ?').bind(id).first<{ backoff_step: number }>();
-  const step = (row?.backoff_step ?? 0) + 1;
-  const until = now + backoffMinutes(step) * MIN_MS;
-  const message = scrubSecrets(`${reason} Instagram calls are paused until ${utcMinute(until)} UTC.`);
+/** A clean run: no pause, step 0, streak 0. */
+export async function clearBackoff(db: D1Database, id: number): Promise<void> {
   await db
-    .prepare('UPDATE account SET backoff_step = ?, backoff_until = ?, last_error = ?, last_tick_at = ? WHERE id = ?')
-    .bind(step, until, message, now, id)
+    .prepare('UPDATE account SET backoff_step = 0, backoff_until = NULL, fail_streak = 0 WHERE id = ?')
+    .bind(id)
     .run();
 }
 
-export async function clearBackoff(db: D1Database, id: number): Promise<void> {
-  await db.prepare('UPDATE account SET backoff_step = 0, backoff_until = NULL WHERE id = ?').bind(id).run();
+/** Adds one to the consecutive-soft-failure streak and returns the new value. */
+export async function bumpFailStreak(db: D1Database, id: number): Promise<number> {
+  const row = await db
+    .prepare('UPDATE account SET fail_streak = fail_streak + 1 WHERE id = ? RETURNING fail_streak')
+    .bind(id)
+    .first<{ fail_streak: number }>();
+  return row!.fail_streak;
 }
 
-/** Remembers the hash of the token now in use and ends any pause (a new token deserves a fresh try). */
+/** Remembers the hash of the credentials now in use and ends any pause (a new token or user deserves a fresh try). */
 export async function adoptTokenHash(db: D1Database, id: number, hash: string): Promise<void> {
   await db
-    .prepare('UPDATE account SET token_env_hash = ?, backoff_step = 0, backoff_until = NULL WHERE id = ?')
+    .prepare('UPDATE account SET token_env_hash = ?, backoff_step = 0, backoff_until = NULL, fail_streak = 0 WHERE id = ?')
     .bind(hash, id)
     .run();
 }

@@ -338,7 +338,7 @@ describe("refresh", () => {
         .prepare(
           "INSERT INTO account (id, ig_user_id, username, created_at, last_tick_at, last_error, token_env_hash, backoff_step, backoff_until) VALUES (1, 'u', 'u', 0, ?, ?, ?, 1, ?)",
         )
-        .bind(Date.now() - 60_000, message, await tokenHash("TOK"), Date.now() + 10 * MIN)
+        .bind(Date.now() - 60_000, message, await tokenHash("TOK\n"), Date.now() + 10 * MIN)
         .run();
       const fetchSpy = vi.fn(async () => new Response("{}"));
       vi.stubGlobal("fetch", fetchSpy);

@@ -1,7 +1,7 @@
 import { env as baseEnv } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { runTick } from "../../src/worker/collector";
-import { ensureAccountRow, recordGap } from "../../src/worker/db";
+import { ensureAccountRow, recordGap, startBackoff } from "../../src/worker/db";
 import type { Env } from "../../src/worker/env";
 import { IgError, type IgComment, type InstagramClient } from "../../src/worker/ig/client";
 import { FakeInstagramClient } from "../../src/worker/ig/fake";
@@ -563,11 +563,15 @@ describe("back-off", () => {
     const fake = new FakeInstagramClient(db, () => T);
     const client = Object.create(fake) as InstagramClient;
     client.recentMedia = async () => ({ data: [], raw: {}, usagePct: 1 });
+    let commentCalls = 0;
     client.mediaComments = async () => {
+      commentCalls++;
       throw new IgError("permission", "no comments permission", 10);
     };
     await runTick(envA, T, client);
+    expect(commentCalls).toBe(1);
     const a = await acct();
+    expect(a.fail_streak).toBe(0);
     expect(a.backoff_step).toBe(0);
     expect(a.backoff_until).toBeNull();
     expect(a.last_error).toBeNull();
@@ -614,5 +618,225 @@ describe("back-off", () => {
     const a = await acct();
     expect(a?.backoff_step ?? 0).toBe(0);
     expect(a?.backoff_until ?? null).toBeNull();
+  });
+});
+
+describe("back-off: hard and soft failures", () => {
+  const envA: Env = { ...(baseEnv as Env), DEMO_MODE: undefined, IG_ACCESS_TOKEN: "A" };
+  const T = NOW;
+  const acct = () => db.prepare("SELECT * FROM account").first<any>();
+  const permission = () => new IgError("permission", "blocked", 10);
+  const rateLimit = () => new IgError("rate_limit", "slow down", 4);
+  const notFound = () => new IgError("not_found", "does not exist or missing permissions", 100);
+  const other = () => new IgError("other", "weird", 1);
+  const tokenErr = () => new IgError("token", "Error validating access token", 190);
+  const METHODS = ["me", "recentMedia", "mediaInsights", "mediaComments", "accountViewsByFollowType"] as const;
+  type M = (typeof METHODS)[number];
+
+  /** Counts every client method; a method throws while it has an entry in `failures`. */
+  function spy() {
+    const fake = new FakeInstagramClient(db, () => T);
+    const client = Object.create(fake) as InstagramClient;
+    const calls = Object.fromEntries(METHODS.map((m) => [m, 0])) as Record<M, number>;
+    const failures: Partial<Record<M, () => Error>> = {};
+    for (const m of METHODS) {
+      (client as any)[m] = async (...a: any[]) => {
+        calls[m]++;
+        const f = failures[m];
+        if (f) throw f();
+        return (fake as any)[m](...a);
+      };
+    }
+    const total = () => METHODS.reduce((n, m) => n + calls[m], 0);
+    return { client, calls, failures, total };
+  }
+  const tracked = () => trackedPost("m1", T - 10 * MIN, T - 2 * MIN);
+
+  it("a blocking recent-posts failure stops the run after exactly one call", async () => {
+    await tracked();
+    const { client, calls, failures, total } = spy();
+    failures.recentMedia = permission;
+    await runTick(envA, T, client);
+    expect(total()).toBe(1);
+    expect(calls.recentMedia).toBe(1);
+    const a = await acct();
+    expect(a.backoff_step).toBe(1);
+    expect(a.backoff_until).toBe(T + 5 * MIN);
+  });
+
+  it("recent posts failing not_found is hard", async () => {
+    await tracked();
+    const { client, calls, failures } = spy();
+    failures.recentMedia = notFound;
+    await runTick(envA, T, client);
+    expect(calls.mediaInsights).toBe(0);
+    expect((await acct()).backoff_step).toBe(1);
+  });
+
+  for (const [name, kind] of [["permission", permission], ["rate_limit", rateLimit]] as const) {
+    it(`account views failing ${name} pauses, and the next run makes no call`, async () => {
+      await tracked();
+      const { client, failures, total } = spy();
+      failures.accountViewsByFollowType = kind;
+      await runTick(envA, T, client);
+      expect((await acct()).backoff_step).toBe(1);
+      const before = total();
+      await runTick(envA, T + MIN, client);
+      expect(total()).toBe(before);
+    });
+  }
+
+  it("the profile poll failing permission pauses", async () => {
+    await tracked();
+    const { client, failures, total } = spy();
+    failures.me = permission;
+    await runTick(envA, T, client);
+    expect((await acct()).backoff_step).toBe(1);
+    const before = total();
+    await runTick(envA, T + MIN, client);
+    expect(total()).toBe(before);
+  });
+
+  it("post insights failing permission is hard", async () => {
+    await tracked();
+    const { client, calls, failures } = spy();
+    failures.mediaInsights = permission;
+    await runTick(envA, T, client);
+    expect((await acct()).backoff_step).toBe(1);
+    expect(calls.mediaComments).toBe(0);
+    expect(calls.accountViewsByFollowType).toBe(0);
+  });
+
+  it("post insights failing other records a gap, does not pause and leaves the streak alone", async () => {
+    await tracked();
+    const { client, failures } = spy();
+    failures.mediaInsights = other;
+    await runTick(envA, T, client);
+    expect(await count("SELECT COUNT(*) n FROM capture_gap WHERE reason = 'error:other'")).toBe(1);
+    const a = await acct();
+    expect(a.backoff_step).toBe(0);
+    expect(a.backoff_until).toBeNull();
+    expect(a.fail_streak).toBe(0);
+  });
+
+  it("three soft failures in a row pause; the first two do not and still capture posts", async () => {
+    await tracked();
+    const { client, calls, failures } = spy();
+    failures.recentMedia = other;
+    for (const m of [0, 1]) {
+      const before = calls.mediaInsights;
+      await runTick(envA, T + m * MIN, client);
+      expect(calls.mediaInsights).toBeGreaterThan(before);
+      expect((await acct()).backoff_until).toBeNull();
+    }
+    await runTick(envA, T + 2 * MIN, client);
+    const a = await acct();
+    expect(a.fail_streak).toBe(3);
+    expect(a.backoff_step).toBe(1);
+    expect(a.backoff_until).toBe(T + 2 * MIN + 5 * MIN);
+    expect(a.last_error).toContain("weird");
+  });
+
+  it("a clean run between soft failures resets the streak", async () => {
+    await tracked();
+    const { client, failures } = spy();
+    const run = async (m: number, fail: boolean) => {
+      if (fail) failures.recentMedia = other;
+      else delete failures.recentMedia;
+      await runTick(envA, T + m * MIN, client);
+    };
+    await run(0, true);
+    await run(1, false);
+    expect((await acct()).fail_streak).toBe(0);
+    await run(2, true);
+    await run(3, true);
+    const a = await acct();
+    expect(a.fail_streak).toBe(2);
+    expect(a.backoff_until).toBeNull();
+  });
+
+  it("after a streak pause expires, one more soft failure pauses again at step 2", async () => {
+    await tracked();
+    const { client, failures } = spy();
+    failures.recentMedia = other;
+    for (const m of [0, 1, 2]) await runTick(envA, T + m * MIN, client);
+    const until = (await acct()).backoff_until;
+    await runTick(envA, until, client);
+    const a = await acct();
+    expect(a.backoff_step).toBe(2);
+    expect(a.backoff_until).toBe(until + 30 * MIN);
+  });
+
+  it("a clean run after a pause resets everything", async () => {
+    await tracked();
+    const { client, failures } = spy();
+    failures.recentMedia = other;
+    for (const m of [0, 1, 2]) await runTick(envA, T + m * MIN, client);
+    delete failures.recentMedia;
+    await runTick(envA, (await acct()).backoff_until, client);
+    const a = await acct();
+    expect(a.backoff_step).toBe(0);
+    expect(a.backoff_until).toBeNull();
+    expect(a.fail_streak).toBe(0);
+    expect(a.last_error).toBeNull();
+  });
+
+  it("the pause holds partway through the 30 and 60 minute windows", async () => {
+    await tracked();
+    const { client, failures, total } = spy();
+    failures.recentMedia = tokenErr;
+    await runTick(envA, T, client);
+    await runTick(envA, T + 5 * MIN, client);
+    let a = await acct();
+    expect(a.backoff_until).toBe(T + 35 * MIN);
+    let before = total();
+    for (const m of [15, 34]) await runTick(envA, T + m * MIN, client);
+    expect(total()).toBe(before);
+    await runTick(envA, T + 35 * MIN, client);
+    a = await acct();
+    expect(a.backoff_until).toBe(T + 95 * MIN);
+    before = total();
+    for (const m of [65, 94]) await runTick(envA, T + m * MIN, client);
+    expect(total()).toBe(before);
+  });
+
+  it("a new token that also fails starts again at step 1", async () => {
+    await tracked();
+    const { client, failures } = spy();
+    failures.recentMedia = tokenErr;
+    await runTick(envA, T, client);
+    await runTick(envA, T + 5 * MIN, client);
+    expect((await acct()).backoff_step).toBe(2);
+    const t = T + 6 * MIN;
+    await runTick({ ...envA, IG_ACCESS_TOKEN: "B" }, t, client);
+    const a = await acct();
+    expect(a.backoff_step).toBe(1);
+    expect(a.backoff_until).toBe(t + 5 * MIN);
+  });
+
+  it("a changed IG_USER_ID ends the pause at once", async () => {
+    await tracked();
+    const { client, failures, total } = spy();
+    failures.recentMedia = tokenErr;
+    await runTick(envA, T, client);
+    const before = total();
+    await runTick({ ...envA, IG_USER_ID: "999" }, T + MIN, client);
+    expect(total()).toBeGreaterThan(before);
+  });
+
+  it("the run that starts a pause returns the stored message", async () => {
+    await tracked();
+    const { client, failures } = spy();
+    failures.recentMedia = tokenErr;
+    const r = await runTick(envA, T, client);
+    const a = await acct();
+    expect(r.error).toBe(a.last_error);
+    expect(r.error!.endsWith("UTC.")).toBe(true);
+  });
+
+  it("overlapping startBackoff calls do not lose an increment", async () => {
+    await db.prepare("INSERT INTO account (id, created_at) VALUES (1, 0)").run();
+    await Promise.all([startBackoff(db, 1, T, "x"), startBackoff(db, 1, T, "y")]);
+    expect((await acct()).backoff_step).toBe(2);
   });
 });
