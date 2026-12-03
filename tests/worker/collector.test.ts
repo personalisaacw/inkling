@@ -674,20 +674,22 @@ describe("back-off", () => {
   });
 
   it("demo mode never backs off", async () => {
+    await knownAccount();
     const fake = new FakeInstagramClient(db, () => T);
     const client = Object.create(fake) as InstagramClient;
     let calls = 0;
-    client.me = async () => {
+    client.recentMedia = async () => {
       calls++;
       throw tokenErr();
     };
-    client.recentMedia = client.me as any;
     await runTick(env, T, client);
     await runTick(env, T + MIN, client);
     expect(calls).toBe(2);
     const a = await acct();
-    expect(a?.backoff_step ?? 0).toBe(0);
-    expect(a?.backoff_until ?? null).toBeNull();
+    expect(a).not.toBeNull();
+    expect(a.backoff_step).toBe(0);
+    expect(a.backoff_until).toBeNull();
+    expect(a.fail_streak).toBe(0);
   });
 });
 
@@ -786,7 +788,9 @@ describe("back-off: hard and soft failures", () => {
     expect(calls.mediaComments).toBeGreaterThan(0);
   });
 
-  const FINAL_AGE = 3610 * MIN;
+  // Final capture opens at age 3600 minutes. Failed attempts are 60 minutes apart, so the third fails at age 3720,
+  // exactly the end of the 120 minute grace: only the three-failure rule can complete the post.
+  const FINAL_AGE = 3600 * MIN;
   const status = async (id: string) =>
     (await db.prepare("SELECT status FROM media WHERE id = ?").bind(id).first<any>()).status;
 
@@ -799,6 +803,24 @@ describe("back-off: hard and soft failures", () => {
     const a = await acct();
     expect(a.backoff_step).toBe(0);
     expect(a.backoff_until).toBeNull();
+  });
+
+  it("a final-stage post failing permission is not completed after two failures inside the grace", async () => {
+    await trackedPost("old", T - FINAL_AGE, T - 3000 * MIN);
+    const { client, failures } = spy();
+    failures.mediaInsights = permission;
+    for (const m of [0, 60]) await runTick(envA, T + m * MIN, client);
+    expect(await count("SELECT COUNT(*) n FROM capture_gap WHERE media_id = 'old' AND reason = 'error:permission'")).toBe(2);
+    expect(await status("old")).toBe("tracking");
+  });
+
+  it("a final-stage post past the 2 hour grace is completed by its first failure (grace rule only)", async () => {
+    await trackedPost("old", T - 3721 * MIN, T - 3000 * MIN);
+    const { client, failures } = spy();
+    failures.mediaInsights = permission;
+    await runTick(envA, T, client);
+    expect(await count("SELECT COUNT(*) n FROM capture_gap WHERE media_id = 'old' AND reason = 'error:permission'")).toBe(1);
+    expect(await status("old")).toBe("complete");
   });
 
   it("a final-stage post failing rate_limit is recorded before the pause, and completes after three attempts", async () => {
@@ -986,6 +1008,18 @@ describe("back-off: hard and soft failures", () => {
     const a = await acct();
     expect(r.error).toBe(a.last_error);
     expect(r.error!.endsWith("UTC.")).toBe(true);
+  });
+
+  it("the stored pause message has exactly one full stop before 'Instagram calls are paused'", async () => {
+    await db.prepare("INSERT INTO account (id, created_at) VALUES (1, 0)").run();
+    const msg = async (reason: string) => {
+      await startBackoff(db, 1, T, reason);
+      return ((await acct()).last_error as string).replace(/ until .*/, "");
+    };
+    expect(await msg("weird")).toBe("weird. Instagram calls are paused");
+    expect(await msg("Already ends here.")).toBe("Already ends here. Instagram calls are paused");
+    expect(await msg("Stop!")).toBe("Stop! Instagram calls are paused");
+    expect(await msg("Why?")).toBe("Why? Instagram calls are paused");
   });
 
   it("overlapping startBackoff calls do not lose an increment", async () => {

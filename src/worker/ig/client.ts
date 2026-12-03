@@ -187,6 +187,17 @@ function requireTimestamp(v: unknown): number {
   return t;
 }
 
+/** IDs go into request paths, so only digits are accepted (account) or digits and underscores (media). */
+function checkAccountId(id: string): string {
+  if (!/^\d+$/.test(id)) throw new IgError('other', 'Unexpected Instagram account ID format');
+  return id;
+}
+
+function checkMediaId(id: string): string {
+  if (!/^[0-9_]+$/.test(id)) throw new IgError('other', 'Unexpected Instagram media ID format');
+  return id;
+}
+
 const numOrNull = (v: unknown): number | null => (typeof v === 'number' ? v : null);
 
 export class RealInstagramClient implements InstagramClient {
@@ -201,13 +212,13 @@ export class RealInstagramClient implements InstagramClient {
   ) {
     this.igUserId = opts.igUserId || null;
     this.viewsBreakdown = (VIEWS_BREAKDOWNS as readonly string[]).includes(opts.viewsBreakdown ?? '') ? opts.viewsBreakdown! : null;
-    this.preferredUserId = opts.preferredUserId || null;
+    this.preferredUserId = opts.preferredUserId?.trim() || null;
     this.fetchFn = opts.fetchFn ?? fetch;
   }
 
   /** The Instagram account ID: the one given at construction, else looked up once and remembered. */
   private async userId(): Promise<{ id: string; usagePct: number }> {
-    if (this.igUserId) return { id: this.igUserId, usagePct: 0 };
+    if (this.igUserId) return { id: checkAccountId(this.igUserId), usagePct: 0 };
     const { body, usagePct } = await this.get('/me/assigned_instagram_accounts', { fields: 'id,username' });
     const accounts = ((body.data ?? []) as any[]).filter((a) => a?.id != null).map((a) => String(a.id));
     if (accounts.length === 0) {
@@ -221,7 +232,7 @@ export class RealInstagramClient implements InstagramClient {
     if (id === undefined) {
       throw new IgError('other', 'Several Instagram accounts are assigned to this token. Set IG_USER_ID to the one to track.');
     }
-    this.igUserId = id;
+    this.igUserId = checkAccountId(id);
     return { id, usagePct };
   }
 
@@ -302,6 +313,7 @@ export class RealInstagramClient implements InstagramClient {
   }
 
   async mediaInsights(mediaId: string, productType: string): Promise<IgResult<IgMediaInsights>> {
+    checkMediaId(mediaId);
     let metrics = metricsFor(productType);
     let result: { body: any; usagePct: number } | null = null;
     for (let removed = 0; result === null; removed++) {
@@ -333,6 +345,7 @@ export class RealInstagramClient implements InstagramClient {
   }
 
   async mediaComments(mediaId: string): Promise<IgResult<IgComment[]>> {
+    checkMediaId(mediaId);
     const { body, usagePct } = await this.get(`/${mediaId}/comments`, {
       fields: 'id,text,username,like_count,timestamp',
       limit: '50',
