@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { GRAPH_BASE, IgError, RealInstagramClient, scrubSecrets } from "../../src/worker/ig/client";
 import insightsPartial from "../fixtures/insights-partial.json";
 import insightsFull from "../fixtures/insights-full.json";
@@ -26,6 +26,24 @@ function mockFetch(responses: { body: unknown; status?: number; headers?: Record
   }) as typeof fetch;
   return { fn, urls };
 }
+
+describe("RealInstagramClient default fetch", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("calls the global fetch unbound when no fetchFn is injected", async () => {
+    const urls: string[] = [];
+    vi.stubGlobal("fetch", function (this: unknown, input: RequestInfo | URL) {
+      if (this !== undefined && this !== globalThis) {
+        throw new TypeError("Illegal invocation: function called with incorrect `this` reference.");
+      }
+      urls.push(String(input));
+      return Promise.resolve(new Response(JSON.stringify(meFx), { status: 200, headers: { "content-type": "application/json" } }));
+    });
+    const c = new RealInstagramClient("TOK", { igUserId: "1789" });
+    await expect(c.me()).resolves.toBeDefined();
+    expect(urls).toHaveLength(1);
+  });
+});
 
 describe("RealInstagramClient", () => {
   it("parses partial insights", async () => {

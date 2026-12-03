@@ -78,6 +78,16 @@ function graph() {
   return { fn, state };
 }
 
+/** Behaves like the Workers built-in fetch: throws unless called unbound (this is undefined or globalThis). */
+function workersFetch(handler: typeof fetch): typeof fetch {
+  return function (this: unknown, input: RequestInfo | URL, init?: RequestInit) {
+    if (this !== undefined && this !== globalThis) {
+      throw new TypeError("Illegal invocation: function called with incorrect `this` reference.");
+    }
+    return handler(input, init);
+  } as typeof fetch;
+}
+
 beforeEach(async () => {
   for (const t of [
     "media_snapshot",
@@ -99,7 +109,7 @@ afterEach(() => {
 describe("runTick in real mode (mocked Graph API)", () => {
   it("looks the account up on the first run only, then uses the stored ig_user_id", async () => {
     const g = graph();
-    vi.stubGlobal("fetch", g.fn);
+    vi.stubGlobal("fetch", workersFetch(g.fn));
 
     const r1 = await runTick(env, NOW);
     expect(r1.error).toBeNull();
@@ -164,7 +174,7 @@ describe("runTick in real mode (mocked Graph API)", () => {
   it("remembers the breakdown name that worked, so the next account poll makes one request", async () => {
     const g = graph();
     g.state.badBreakdown = "follower_type";
-    vi.stubGlobal("fetch", g.fn);
+    vi.stubGlobal("fetch", workersFetch(g.fn));
 
     const r1 = await runTick(env, NOW);
     expect(r1.error).toBeNull();
@@ -188,7 +198,7 @@ describe("breakdown detection when one name is empty and the other errors", () =
       const g = graph();
       g.state.badBreakdown = bad;
       g.state.emptyBreakdown = empty;
-      vi.stubGlobal("fetch", g.fn);
+      vi.stubGlobal("fetch", workersFetch(g.fn));
       const r1 = await runTick(env, NOW);
       expect(r1.error).toBeNull();
       expect((await db.prepare("SELECT views_breakdown, fail_streak FROM account").first<any>())).toEqual({ views_breakdown: name, fail_streak: 0 });
@@ -250,7 +260,7 @@ describe("first-run and outage failures through the real client", () => {
     await db.prepare("INSERT INTO account (id, ig_user_id, username, created_at) VALUES (1, '1789', 'creator', 0)").run();
     const g = graph();
     g.state.mediaHtml502 = true;
-    vi.stubGlobal("fetch", g.fn);
+    vi.stubGlobal("fetch", workersFetch(g.fn));
     const r = await runTick(env, NOW);
     const a = await acct();
     expect(a.fail_streak).toBe(1);

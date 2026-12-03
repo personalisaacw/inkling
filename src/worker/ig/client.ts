@@ -214,7 +214,8 @@ export class RealInstagramClient implements InstagramClient {
     this.igUserId = opts.igUserId || null;
     this.viewsBreakdown = (VIEWS_BREAKDOWNS as readonly string[]).includes(opts.viewsBreakdown ?? '') ? opts.viewsBreakdown! : null;
     this.preferredUserId = opts.preferredUserId?.trim() || null;
-    this.fetchFn = opts.fetchFn ?? fetch;
+    // Call the global unbound: the Workers built-in throws "Illegal invocation" when called as a method.
+    this.fetchFn = opts.fetchFn ?? ((input, init) => fetch(input, init));
   }
 
   /** The Instagram account ID: the one given at construction, else looked up once and remembered. */
