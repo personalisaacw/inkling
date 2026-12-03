@@ -41,3 +41,8 @@ export function commentsIntervalMinutes(ageMin: number): 5 | 60 | null {
   if (ageMin < 3600) return 60;
   return null;
 }
+
+/** Minutes to wait after the `step`-th blocking error in a row: 5, then 30, then 60. */
+export function backoffMinutes(step: number): 5 | 30 | 60 {
+  return step <= 1 ? 5 : step === 2 ? 30 : 60;
+}

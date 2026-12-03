@@ -1,0 +1,2 @@
+ALTER TABLE account ADD COLUMN backoff_until INTEGER;
+ALTER TABLE account ADD COLUMN backoff_step INTEGER NOT NULL DEFAULT 0;

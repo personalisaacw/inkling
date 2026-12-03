@@ -7,6 +7,9 @@ import {
   profileIntervalMinutes,
 } from '../shared/schedule';
 import {
+  accountState,
+  adoptTokenHash,
+  clearBackoff,
   ensureAccountRow,
   errorGapCount,
   insertAccountSnapshots,
@@ -21,6 +24,7 @@ import {
   replaceComments,
   setCommentsError,
   setTickStatus,
+  startBackoff,
   trackingMedia,
   upsertAccount,
   upsertMedia,
@@ -28,7 +32,7 @@ import {
 import type { Env } from './env';
 import { IgError, RealInstagramClient, scrubSecrets, type IgProfile, type InstagramClient } from './ig/client';
 import { FakeInstagramClient } from './ig/fake';
-import { getAccessToken } from './token';
+import { getAccessToken, tokenHash } from './token';
 
 const MIN_MS = 60_000;
 const RATE_LIMIT_PCT = 75;
@@ -74,19 +78,50 @@ export async function runTick(env: Env, now: number, client?: InstagramClient): 
     report.error = report.error ? `${report.error}; ${msg}` : msg;
   };
 
+  const demo = env.DEMO_MODE === 'true';
+  const outcome: TickOutcome = { recentOk: false, recentBlockingError: null };
+  let accountId: number | null = null;
+  let abortReason: string | null = null;
+
   try {
-    // A row must exist before anything can fail, so the error always has somewhere to be stored.
-    if (env.DEMO_MODE !== 'true') await ensureAccountRow(db, now);
-    await tick(env, db, now, client, report, note);
+    if (!demo) {
+      // A row must exist before anything can fail, so the error always has somewhere to be stored.
+      accountId = await ensureAccountRow(db, now);
+      const state = await accountState(db);
+      const hash = env.IG_ACCESS_TOKEN ? await tokenHash(env.IG_ACCESS_TOKEN) : null;
+      if (hash !== null && hash !== state?.token_env_hash) {
+        await adoptTokenHash(db, accountId, hash);
+      } else if (state?.backoff_until != null && now < state.backoff_until) {
+        // Paused: no Instagram call, and last_tick_at / last_error stay as they are.
+        report.error = state.last_error;
+        return report;
+      }
+    }
+    await tick(env, db, now, client, report, note, outcome);
   } catch (e) {
-    note(errMsg(e));
+    abortReason = errMsg(e);
+    note(abortReason);
   }
+
+  const blockingReason = abortReason ?? outcome.recentBlockingError;
   try {
-    await setTickStatus(db, now, report.error);
+    if (!demo && accountId !== null && blockingReason !== null) {
+      await startBackoff(db, accountId, now, blockingReason);
+    } else {
+      if (!demo && accountId !== null && outcome.recentOk) await clearBackoff(db, accountId);
+      await setTickStatus(db, now, report.error);
+    }
   } catch (e) {
     note(errMsg(e));
   }
   return report;
+}
+
+/** What a tick learned about the recent-posts call, for the back-off decision in runTick. */
+interface TickOutcome {
+  recentOk: boolean;
+  /** Message of a recent-posts failure of kind permission or rate_limit, else null. */
+  recentBlockingError: string | null;
 }
 
 async function tick(
@@ -96,6 +131,7 @@ async function tick(
   injected: InstagramClient | undefined,
   report: TickReport,
   note: (m: string) => void,
+  outcome: TickOutcome,
 ): Promise<void> {
   const client = injected ?? (await makeClient(env, db, () => now));
 
@@ -132,8 +168,12 @@ async function tick(
       for (const m of recent.data) {
         if (await upsertMedia(db, accountId, m, now)) report.newMedia.push(m.id);
       }
+      outcome.recentOk = true;
     } catch (e) {
       if (isTokenError(e)) throw e;
+      if (e instanceof IgError && (e.kind === 'permission' || e.kind === 'rate_limit')) {
+        outcome.recentBlockingError = errMsg(e);
+      }
       note(errMsg(e));
     }
   }

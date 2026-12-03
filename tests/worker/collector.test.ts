@@ -398,7 +398,7 @@ describe("first-run errors", () => {
   it("the next successful run adopts the same row and clears the error", async () => {
     await runTick(prodEnv, NOW, failingMe(new Error("fetch failed")));
     const first = (await accounts())[0];
-    const r = await runTick(prodEnv, NOW + MIN, new FakeInstagramClient(db, () => NOW + MIN));
+    const r = await runTick(prodEnv, NOW + 5 * MIN, new FakeInstagramClient(db, () => NOW + 5 * MIN));
     expect(r.error).toBeNull();
     const rows = await accounts();
     expect(rows).toHaveLength(1);
@@ -431,5 +431,188 @@ describe("first-run errors", () => {
     };
     await runTick(prodEnv, NOW, client);
     expect(calls).toBe(1);
+  });
+});
+
+describe("back-off", () => {
+  const envA: Env = { ...(baseEnv as Env), DEMO_MODE: undefined, IG_ACCESS_TOKEN: "A" };
+  const envB: Env = { ...envA, IG_ACCESS_TOKEN: "B" };
+  const T = NOW;
+  const acct = () => db.prepare("SELECT * FROM account").first<any>();
+  const stamp = (t: number) => new Date(t).toISOString().slice(0, 16).replace("T", " ");
+
+  async function knownAccount() {
+    await db
+      .prepare("INSERT INTO account (id, ig_user_id, username, created_at) VALUES (1, 'u', 'u', 0)")
+      .run();
+  }
+
+  /** A client where every call is counted; recentMedia and me fail with `err` while `mode.fail` is true. */
+  function counting(err: () => Error) {
+    const fake = new FakeInstagramClient(db, () => T);
+    const client = Object.create(fake) as InstagramClient;
+    const state = { calls: 0, fail: true };
+    const wrap = <K extends "me" | "recentMedia">(k: K) => {
+      (client as any)[k] = async (...a: any[]) => {
+        state.calls++;
+        if (state.fail) throw err();
+        return (fake as any)[k](...a);
+      };
+    };
+    wrap("me");
+    wrap("recentMedia");
+    return { client, state };
+  }
+  const tokenErr = () => new IgError("token", "Error validating access token", 190);
+
+  it("a token error pauses for 5 minutes and paused runs touch nothing", async () => {
+    await knownAccount();
+    const { client, state } = counting(tokenErr);
+    await runTick(envA, T, client);
+    let a = await acct();
+    expect(a.backoff_step).toBe(1);
+    expect(a.backoff_until).toBe(T + 5 * MIN);
+    expect(a.last_error).toMatch(/Error validating access token/);
+    expect(a.last_error.endsWith(`Instagram calls are paused until ${stamp(T + 5 * MIN)} UTC.`)).toBe(true);
+    const calls = state.calls;
+    for (const m of [1, 2, 4]) {
+      const r = await runTick(envA, T + m * MIN, client);
+      expect(r.error).toBe(a.last_error);
+      expect(r.mediaCaptured).toEqual([]);
+    }
+    expect(state.calls).toBe(calls);
+    a = await acct();
+    expect(a.last_tick_at).toBe(T);
+  });
+
+  it("delays grow 5, 30, 60, 60 and a run at the deadline calls the client once", async () => {
+    await knownAccount();
+    const { client, state } = counting(tokenErr);
+    let t = T;
+    await runTick(envA, t, client);
+    const expected = [
+      [1, 5],
+      [2, 30],
+      [3, 60],
+      [4, 60],
+    ];
+    for (let i = 0; i < expected.length; i++) {
+      const [step, mins] = expected[i];
+      const a = await acct();
+      expect(a.backoff_step).toBe(step);
+      expect(a.backoff_until).toBe(t + mins * MIN);
+      const before = state.calls;
+      t = a.backoff_until;
+      await runTick(envA, t, client);
+      expect(state.calls - before).toBe(1);
+    }
+    expect((await acct()).backoff_step).toBe(5);
+    expect((await acct()).backoff_until).toBe(t + 60 * MIN);
+  });
+
+  it("a changed token ends the pause at once; success clears the back-off", async () => {
+    await knownAccount();
+    const { client, state } = counting(tokenErr);
+    await runTick(envA, T, client);
+    expect((await acct()).backoff_step).toBe(1);
+    state.fail = false;
+    const before = state.calls;
+    const r = await runTick(envB, T + MIN, client);
+    expect(state.calls).toBeGreaterThan(before);
+    expect(r.error).toBeNull();
+    const a = await acct();
+    expect(a.backoff_step).toBe(0);
+    expect(a.backoff_until).toBeNull();
+    expect(a.last_error).toBeNull();
+  });
+
+  it("a recent-posts failure of kind permission or rate_limit starts back-off", async () => {
+    for (const kind of ["permission", "rate_limit"] as const) {
+      await db.prepare("DELETE FROM account").run();
+      await knownAccount();
+      const fake = new FakeInstagramClient(db, () => T);
+      const client = Object.create(fake) as InstagramClient;
+      client.recentMedia = async () => {
+        throw new IgError(kind, "blocked", 10);
+      };
+      await runTick(envA, T, client);
+      const a = await acct();
+      expect(a.backoff_step).toBe(1);
+      expect(a.last_error).toContain("paused until");
+    }
+  });
+
+  it("a recent-posts failure of kind other does not start back-off", async () => {
+    await knownAccount();
+    const fake = new FakeInstagramClient(db, () => T);
+    const client = Object.create(fake) as InstagramClient;
+    client.recentMedia = async () => {
+      throw new IgError("other", "weird", 1);
+    };
+    const r = await runTick(envA, T, client);
+    expect(r.error).toContain("weird");
+    const a = await acct();
+    expect(a.backoff_step).toBe(0);
+    expect(a.backoff_until).toBeNull();
+    expect(a.last_error).toBe("weird");
+  });
+
+  it("a comments failure of kind permission never starts back-off", async () => {
+    await trackedPost("m1", T - 10 * MIN, T - 2 * MIN);
+    await db.prepare("UPDATE account SET ig_user_id = 'u', username = 'u' WHERE id = 1").run();
+    const fake = new FakeInstagramClient(db, () => T);
+    const client = Object.create(fake) as InstagramClient;
+    client.recentMedia = async () => ({ data: [], raw: {}, usagePct: 1 });
+    client.mediaComments = async () => {
+      throw new IgError("permission", "no comments permission", 10);
+    };
+    await runTick(envA, T, client);
+    const a = await acct();
+    expect(a.backoff_step).toBe(0);
+    expect(a.backoff_until).toBeNull();
+    expect(a.last_error).toBeNull();
+  });
+
+  it("a first run failing with a plain Error (outage) starts back-off", async () => {
+    const { client } = counting(() => new Error("fetch failed"));
+    await runTick(envA, T, client);
+    const a = await acct();
+    expect(a.ig_user_id).toBeNull();
+    expect(a.backoff_step).toBe(1);
+    expect(a.last_error).toContain("fetch failed");
+  });
+
+  it("success resets the count, so a later failure is step 1 again", async () => {
+    await knownAccount();
+    const { client, state } = counting(tokenErr);
+    await runTick(envA, T, client);
+    await runTick(envA, T + 5 * MIN, client);
+    expect((await acct()).backoff_step).toBe(2);
+    state.fail = false;
+    await runTick(envA, T + 35 * MIN, client);
+    expect((await acct()).backoff_step).toBe(0);
+    state.fail = true;
+    const t = T + 36 * MIN;
+    await runTick(envA, t, client);
+    const a = await acct();
+    expect(a.backoff_step).toBe(1);
+    expect(a.backoff_until).toBe(t + 5 * MIN);
+  });
+
+  it("demo mode never backs off", async () => {
+    const fake = new FakeInstagramClient(db, () => T);
+    const client = Object.create(fake) as InstagramClient;
+    let calls = 0;
+    client.me = async () => {
+      calls++;
+      throw tokenErr();
+    };
+    client.recentMedia = client.me as any;
+    await runTick(env, T, client);
+    await runTick(env, T + MIN, client);
+    expect(calls).toBe(2);
+    const a = await acct();
+    expect(a?.backoff_step ?? 0).toBe(0);
+    expect(a?.backoff_until ?? null).toBeNull();
   });
 });

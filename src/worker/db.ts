@@ -1,3 +1,4 @@
+import { backoffMinutes } from '../shared/schedule';
 import { scrubSecrets, type IgComment, type IgMedia, type IgMediaInsights, type IgProfile } from './ig/client';
 
 const MIN_MS = 60_000;
@@ -262,6 +263,49 @@ export async function setTickStatus(db: D1Database, at: number, error: string | 
   await db
     .prepare('UPDATE account SET last_tick_at = ?, last_error = ? WHERE id = (SELECT MIN(id) FROM account)')
     .bind(at, error === null ? null : scrubSecrets(error))
+    .run();
+}
+
+export interface AccountState {
+  id: number;
+  ig_user_id: string | null;
+  token_env_hash: string | null;
+  backoff_until: number | null;
+  backoff_step: number;
+  last_error: string | null;
+}
+
+export async function accountState(db: D1Database): Promise<AccountState | null> {
+  return db
+    .prepare(
+      'SELECT id, ig_user_id, token_env_hash, backoff_until, backoff_step, last_error FROM account ORDER BY id LIMIT 1',
+    )
+    .first<AccountState>();
+}
+
+const utcMinute = (ms: number) => new Date(ms).toISOString().slice(0, 16).replace('T', ' ');
+
+/** Counts one more blocking error: step + 1, pauses calls for backoffMinutes(step), and stores the message as last_error. */
+export async function startBackoff(db: D1Database, id: number, now: number, reason: string): Promise<void> {
+  const row = await db.prepare('SELECT backoff_step FROM account WHERE id = ?').bind(id).first<{ backoff_step: number }>();
+  const step = (row?.backoff_step ?? 0) + 1;
+  const until = now + backoffMinutes(step) * MIN_MS;
+  const message = scrubSecrets(`${reason} Instagram calls are paused until ${utcMinute(until)} UTC.`);
+  await db
+    .prepare('UPDATE account SET backoff_step = ?, backoff_until = ?, last_error = ?, last_tick_at = ? WHERE id = ?')
+    .bind(step, until, message, now, id)
+    .run();
+}
+
+export async function clearBackoff(db: D1Database, id: number): Promise<void> {
+  await db.prepare('UPDATE account SET backoff_step = 0, backoff_until = NULL WHERE id = ?').bind(id).run();
+}
+
+/** Remembers the hash of the token now in use and ends any pause (a new token deserves a fresh try). */
+export async function adoptTokenHash(db: D1Database, id: number, hash: string): Promise<void> {
+  await db
+    .prepare('UPDATE account SET token_env_hash = ?, backoff_step = 0, backoff_until = NULL WHERE id = ?')
+    .bind(hash, id)
     .run();
 }
 

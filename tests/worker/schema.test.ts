@@ -28,3 +28,12 @@ describe("schema", () => {
     expect(cols).toContain("comments_error");
   });
 });
+
+describe("schema: back-off", () => {
+  it("has the back-off columns on account", async () => {
+    const { results } = await env.DB.prepare("PRAGMA table_info(account)").all<{ name: string }>();
+    const cols = results.map((r) => r.name);
+    expect(cols).toContain("backoff_until");
+    expect(cols).toContain("backoff_step");
+  });
+});
