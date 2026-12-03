@@ -2,7 +2,7 @@
 // Run: `npm run probe`. Reads IG_ACCESS_TOKEN from the environment or .dev.vars.
 // Prints only formatReport output, usage header names with numbers, and progress text. Never the token.
 import { existsSync, readFileSync } from 'node:fs';
-import { metricsFor } from '../src/worker/ig/client';
+import { metricsFor, scrubSecrets } from '../src/worker/ig/client';
 import { parseDevVars } from './spike-lib';
 import { PROBE_BASE, formatReport, summarise, usageNumbers, type ProbeResult } from './probe-lib';
 
@@ -48,6 +48,7 @@ async function main() {
   const accounts = await call('accounts', '/me/assigned_instagram_accounts', { fields: 'id,username' });
   const id: string | undefined = accounts.ok ? accounts.body?.data?.[0]?.id : undefined;
   if (!id) {
+    if (accounts.ok) console.log('No Instagram account is assigned to this token.');
     console.log(formatReport(results));
     return;
   }
@@ -86,6 +87,6 @@ async function main() {
 }
 
 main().catch((e) => {
-  console.error(e instanceof Error ? e.message.replace(/access_token=[^&\s"']*/gi, 'access_token=[redacted]') : 'probe failed');
+  console.error(e instanceof Error ? scrubSecrets(e.message) : 'probe failed');
   process.exit(1);
 });
