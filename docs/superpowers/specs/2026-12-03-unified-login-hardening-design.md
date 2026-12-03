@@ -1,0 +1,91 @@
+# Unified login and collector hardening (design)
+
+Date: 2026-12-03. Status: awaiting approval. Classification: modify, no new UI (the existing status line shows the messages), architectural.
+
+## 1. Current state
+
+- The Instagram client (`src/worker/ig/client.ts`) is written for "Instagram API with Instagram Login": host `https://graph.instagram.com/v26.0`, an `IGAA…` token, paths under `/me`, profile field `user_id`, and a 60-day token refreshed through `refresh_access_token?grant_type=ig_refresh_token` and stored encrypted (`src/worker/token.ts`, `TOKEN_ENC_KEY`).
+- The owner's Meta app only offers "API setup with Unified login". Its token starts with `EAA` and is a system-user token for `https://graph.facebook.com`. The old host does not accept it. Instagram Login is not available to this app.
+- Confirmed live on 2026-12-03 with the owner's token: `GET https://graph.facebook.com/v27.0/me/assigned_instagram_accounts?fields=id,username` returns exactly one account (`{"data":[{"id":"…","username":"…"}]}`). So the token is valid, `instagram_basic` is granted, and the account ID lookup works.
+- Because of the mismatch, the deployed Worker failed its first call every minute from 2026-11-13 to 2026-12-03 (about 1,440 failing calls a day). The Meta app was restricted and later restored on appeal. The schedule is paused (`wrangler.jsonc` `crons: []`).
+- Two code gaps let that happen silently:
+  - With no account row yet, `setTickStatus` (`src/worker/db.ts`) has no row to store the error on, so the home page showed "No capture yet" and no error.
+  - There is no back-off. A token error aborts the run and the next run retries one minute later, forever.
+- What depends on the parts being changed: `src/worker/collector.ts` (`makeClient`, `maybeRefreshToken`, first-run `me()`), `src/worker/ig/fake.ts` (implements the same interface), `scripts/spike.ts` (uses `GRAPH_BASE` and raw `/me/insights`), `GET /api/health`, `POST /api/refresh`, `docs/SETUP.md`, and the tests `tests/worker/ig-client.test.ts`, `collector-real.test.ts`, `collector.test.ts`, `token.test.ts`, `ig-fake.test.ts`, with fixtures in `tests/fixtures/`.
+- Running `npm test` in a checkout whose `.dev.vars` holds a real `IG_ACCESS_TOKEN` fails 8 token tests, because the test runner loads the file. Work in a worktree without `.dev.vars`.
+
+## 2. Change list
+
+| Keep | Change | Add | Remove |
+|---|---|---|---|
+| Capture schedule, gap recording, rate-limit guard, comments isolation (a comments failure never fails a run), demo mode and the fake client's behaviour | Client host, version, paths, profile field and permission names (section 3) | Account ID lookup on first run, stored in `account.ig_user_id` (the column exists) | Token refresh: `refreshToken` on the client interface, `maybeRefreshToken`, and the encrypted stored-token path (`encryptToken`, `decryptToken`, reads of `token_enc`) |
+| Shapes of `GET /api/health`, `GET /api/posts`, `GET /api/posts/:id`, `POST /api/refresh` | `getAccessToken` returns the `IG_ACCESS_TOKEN` secret, or a clear error when it is missing | First-run errors are recorded and shown (section 4) | The need for `TOKEN_ENC_KEY` (the secret can stay set; it is ignored) |
+| Detection of a changed `IG_ACCESS_TOKEN` secret (`token_env_hash`) | `scripts/spike.ts` uses the new paths | Back-off after blocking errors (section 5) | |
+| Existing columns (`token_enc`, `token_expires_at`, `token_checked_at` stay in the schema, unused) | `docs/SETUP.md` section 3 and troubleshooting, for Unified login | A probe script, `npm run probe`, that checks every call once and never prints the token | |
+
+Every Keep row is covered by existing tests that must stay green, except tests of removed behaviour, which are deleted with it.
+
+## 3. Unified login mapping
+
+Base: `https://graph.facebook.com/v27.0`. Token passed as today.
+
+| Purpose | Old call | New call |
+|---|---|---|
+| Find the account | (none; `/me` was the account) | `GET /me/assigned_instagram_accounts?fields=id,username` |
+| Profile | `GET /me?fields=user_id,username,followers_count,follows_count,media_count` | `GET /{ig-user-id}?fields=id,username,followers_count,follows_count,media_count` |
+| Recent posts | `GET /me/media?fields=…&limit=N` | `GET /{ig-user-id}/media?fields=…&limit=N` (same fields) |
+| Post insights | `GET /{media-id}/insights?metric=…` | unchanged path |
+| Account views split | `GET /me/insights?metric=views&period=day&metric_type=total_value&breakdown=…&since&until` | `GET /{ig-user-id}/insights?…` (same parameters; try `follower_type` first, then `follow_type`) |
+| Comments | `GET /{media-id}/comments?fields=id,text,username,like_count,timestamp&limit=50` | unchanged path |
+| Token refresh | `GET graph.instagram.com/refresh_access_token` | none |
+
+Permissions in the Meta login configuration: `instagram_basic`, `instagram_manage_insights` (not in the default configuration; must be added), `instagram_manage_comments`.
+
+Account lookup rules:
+- Exactly one assigned account: use it.
+- None: error, kind `permission`, message `No Instagram account is assigned to this access token. Connect your professional account in the Meta app's Unified login setup.`
+- More than one: use the one whose ID equals the optional `IG_USER_ID` variable; if that is unset or matches none, error, kind `other`, message `Several Instagram accounts are assigned to this token. Set IG_USER_ID to the one to track.`
+- Once `account.ig_user_id` is stored, later runs use it and do not repeat the lookup.
+
+Not settled by Meta's pages, so the code stays tolerant and the probe reports what the live API does: the name of the views breakdown; the comment fields; per-type metric support; the rate-limit header names (both known names are already read).
+
+## 4. First-run errors
+
+At the start of every real (non-demo) run, if there is no account row, insert a placeholder (`ig_user_id` null). `upsertAccount` already adopts a placeholder. Any failure is then stored in `last_error` and returned by `/api/health`, and the home page shows it.
+
+## 5. Back-off
+
+- A **blocking error** is: the run aborted (a token error, or any failure before the account is known), or the recent-posts call failed with kind `permission` or `rate_limit`. A comments failure is never blocking.
+- After a blocking error, no Instagram call is made until a delay has passed: 5 minutes after the first, 30 after the second in a row, 60 after the third and later.
+- `last_error` reads `<reason> Instagram calls are paused until <YYYY-MM-DD HH:MM> UTC.`
+- While paused, a run (scheduled or from the Refresh button) makes no Instagram call, leaves `last_tick_at` and `last_error` as they are, and its report's `error` is the stored message.
+- The pause ends early when the `IG_ACCESS_TOKEN` secret changes (its hash differs from `token_env_hash`).
+- A run whose recent-posts call succeeds resets the count and clears the pause.
+- Demo mode never backs off.
+- Stored in two new `account` columns (migration `0005_backoff.sql`): `backoff_until INTEGER`, `backoff_step INTEGER NOT NULL DEFAULT 0`.
+
+Worst case with a permanently bad token: 1 call, then 1 after 5 minutes, 1 after 30, then 1 an hour: about 26 calls on the first day and 24 a day after, against 1,440 before.
+
+## 6. Out of scope
+
+- Reading the token's expiry from Meta (the health field `tokenExpiresAt` stays null).
+- Supporting Instagram Login alongside Unified login.
+- The post-detail later list in `docs/RESUME-AFTER-META-RESTRICTION.md`.
+
+## 7. Sources (Meta, read 2026-12-03)
+
+- https://developers.facebook.com/documentation/instagram-platform/overview
+- https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login
+- https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/get-started
+- https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/authentication
+- https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/permissions
+- https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/migration
+- https://developers.facebook.com/documentation/instagram-platform/api-reference/instagram-user/insights
+- https://developers.facebook.com/documentation/instagram-platform/reference/instagram-media/insights
+
+## 8. Owner steps (not code)
+
+1. In the Meta app's Unified login configuration, add `instagram_manage_insights` (and keep `instagram_basic`, `instagram_manage_comments`); prefer a non-expiring token if offered; regenerate the token.
+2. `npx wrangler secret put IG_ACCESS_TOKEN`; put the same token in the local `.dev.vars`.
+3. `npm run probe` and report what it prints (it never prints the token).
+4. After deploy: restore the schedule, verify, test (plan Task 6).
