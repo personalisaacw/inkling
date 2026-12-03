@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CSV_HEADER, csvRow, parseDevVars, parseArgs } from '../../scripts/spike-lib';
+import { CSV_HEADER, csvRow, nextSpikeState, parseDevVars, parseArgs, type SpikeState } from '../../scripts/spike-lib';
 
 describe('parseDevVars', () => {
   it('parses KEY=VALUE lines, ignoring comments, blanks and quotes', () => {
@@ -37,5 +37,52 @@ describe('parseArgs', () => {
   });
   it('rejects bad numbers', () => {
     expect(() => parseArgs(['--minutes', 'abc'])).toThrow();
+  });
+});
+
+describe('nextSpikeState', () => {
+  const fresh: SpikeState = { deadBreakdowns: [], errorSamples: 0 };
+  const ok = [
+    { call: 'follow_type', error: null },
+    { call: 'follower_type', error: null },
+    { call: 'media', error: null },
+  ] as const;
+
+  it('keeps going after a clean sample', () => {
+    expect(nextSpikeState(fresh, [...ok])).toEqual({ state: fresh, stop: null });
+  });
+
+  it('stops the whole run on the first token, permission or rate_limit error from any call', () => {
+    for (const kind of ['token', 'permission', 'rate_limit'] as const) {
+      for (const call of ['follow_type', 'follower_type', 'media'] as const) {
+        const r = nextSpikeState(fresh, [{ call, error: kind }]);
+        expect(r.stop).toContain(kind);
+        expect(r.stop).toContain(call);
+      }
+    }
+  });
+
+  it('stops calling a breakdown name after its first error of any kind, and keeps running', () => {
+    const r = nextSpikeState(fresh, [{ call: 'follower_type', error: 'unsupported_metric' }, { call: 'media', error: null }]);
+    expect(r.stop).toBeNull();
+    expect(r.state.deadBreakdowns).toEqual(['follower_type']);
+    const again = nextSpikeState(r.state, [{ call: 'follow_type', error: null }]);
+    expect(again.state.deadBreakdowns).toEqual(['follower_type']);
+  });
+
+  it('stops after three consecutive samples with any error, and a clean sample resets the count', () => {
+    const bad = [{ call: 'media', error: 'other' }] as const;
+    let r = nextSpikeState(fresh, [...bad]);
+    r = nextSpikeState(r.state, [...bad]);
+    expect(r.stop).toBeNull();
+    const reset = nextSpikeState(r.state, [...ok]);
+    expect(reset.state.errorSamples).toBe(0);
+    r = nextSpikeState(r.state, [...bad]);
+    expect(r.stop).toContain('3');
+  });
+
+  it('does not mutate the state it is given', () => {
+    nextSpikeState(fresh, [{ call: 'follow_type', error: 'other' }]);
+    expect(fresh).toEqual({ deadBreakdowns: [], errorSamples: 0 });
   });
 });
