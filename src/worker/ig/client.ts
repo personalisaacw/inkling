@@ -425,4 +425,5 @@ export class RealInstagramClient implements InstagramClient {
       if (isHard(err) || firstEmpty === null) throw err;
       return { ...empty(firstEmpty), data: { follower: null, nonFollower: null, breakdown: first } };
     }
-  }}
+  }
+}
