@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   accountAnchor,
   accountIntervalMinutes,
+  backoffMinutes,
   commentsIntervalMinutes,
   isDue,
   mediaIntervalMinutes,
@@ -62,5 +63,14 @@ describe('commentsIntervalMinutes', () => {
     expect(commentsIntervalMinutes(720)).toBe(60);
     expect(commentsIntervalMinutes(3599)).toBe(60);
     expect(commentsIntervalMinutes(3600)).toBeNull();
+  });
+});
+
+describe('backoffMinutes', () => {
+  it('is 5, then 30, then 60 from the third step on', () => {
+    expect(backoffMinutes(1)).toBe(5);
+    expect(backoffMinutes(2)).toBe(30);
+    expect(backoffMinutes(3)).toBe(60);
+    expect(backoffMinutes(9)).toBe(60);
   });
 });

@@ -1,7 +1,8 @@
 import { env as baseEnv } from "cloudflare:workers";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../../src/worker/api";
 import type { Env } from "../../src/worker/env";
+import { tokenHash } from "../../src/worker/token";
 import type { AccountOverview, HealthResponse, PostDetail, PostSummary, RefreshResponse } from "../../src/shared/api-types";
 
 const MIN = 60_000;
@@ -326,6 +327,26 @@ describe("refresh", () => {
     await db.prepare("UPDATE account SET last_tick_at = ?").bind(Date.now() - 16_000).run();
     const body = (await (await post()).json()) as RefreshResponse;
     expect(body.skipped).toBe(false);
+  });
+
+  describe("during a pause", () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    it("makes no Instagram call and returns the pause message", async () => {
+      const message = "Error validating access token Instagram calls are paused until 2099-01-01 00:00 UTC.";
+      await db
+        .prepare(
+          "INSERT INTO account (id, ig_user_id, username, created_at, last_tick_at, last_error, token_env_hash, backoff_step, backoff_until) VALUES (1, 'u', 'u', 0, ?, ?, ?, 1, ?)",
+        )
+        .bind(Date.now() - 60_000, message, await tokenHash("TOK"), Date.now() + 10 * MIN)
+        .run();
+      const fetchSpy = vi.fn(async () => new Response("{}"));
+      vi.stubGlobal("fetch", fetchSpy);
+      const res = await post({ ...prodEnv, IG_ACCESS_TOKEN: "TOK" });
+      const body = (await res.json()) as RefreshResponse;
+      expect(body).toMatchObject({ ok: true, skipped: false, newMedia: [], error: message });
+      expect(fetchSpy).not.toHaveBeenCalled();
+    });
   });
 
   it("refresh requires auth", async () => {
