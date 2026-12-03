@@ -1,7 +1,7 @@
 import { env as baseEnv } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { runTick } from "../../src/worker/collector";
-import { recordGap } from "../../src/worker/db";
+import { ensureAccountRow, recordGap } from "../../src/worker/db";
 import type { Env } from "../../src/worker/env";
 import { IgError, type IgComment, type InstagramClient } from "../../src/worker/ig/client";
 import { FakeInstagramClient } from "../../src/worker/ig/fake";
@@ -406,5 +406,30 @@ describe("first-run errors", () => {
     expect(rows[0].ig_user_id).not.toBeNull();
     expect(rows[0].last_error).toBeNull();
     expect(r.profileCaptured).toBe(true);
+  });
+
+  it("ensureAccountRow: concurrent calls on an empty table create one row", async () => {
+    const [a, b] = await Promise.all([ensureAccountRow(db, 1), ensureAccountRow(db, 2)]);
+    expect(a).toBe(b);
+    expect(await count("SELECT COUNT(*) n FROM account")).toBe(1);
+  });
+
+  it("ensureAccountRow: returns an existing real account and inserts nothing", async () => {
+    await db.prepare("INSERT INTO account (id, ig_user_id, username, created_at) VALUES (7, 'real', 'r', 0)").run();
+    expect(await ensureAccountRow(db, 5)).toBe(7);
+    expect(await count("SELECT COUNT(*) n FROM account")).toBe(1);
+  });
+
+  it("with a placeholder row present, one run calls me() exactly once", async () => {
+    await ensureAccountRow(db, NOW - MIN);
+    let calls = 0;
+    const fake = new FakeInstagramClient(db, () => NOW);
+    const client = Object.create(fake) as InstagramClient;
+    client.me = async () => {
+      calls++;
+      return fake.me();
+    };
+    await runTick(prodEnv, NOW, client);
+    expect(calls).toBe(1);
   });
 });
