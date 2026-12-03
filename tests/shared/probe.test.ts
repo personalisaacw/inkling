@@ -71,6 +71,14 @@ describe('summarise', () => {
     expect(summarise('profile', 200, { username: 'me', id: '1' }).detail).toBe('keys: id, username');
   });
 
+  it('does not throw when dimension_values is not an array', () => {
+    const r = summarise('account views', 200, {
+      data: [{ name: 'views', total_value: { breakdowns: [{ results: [{ dimension_values: 'FOLLOWER', value: 1 }, {}] }] } }],
+    });
+    expect(r.ok).toBe(true);
+    expect(r.detail).toBe('metrics: views; breakdown values: , ');
+  });
+
   it('flags a non-object body', () => {
     expect(summarise('x', 502, null)).toEqual({ name: 'x', ok: false, detail: 'non-JSON response (HTTP 502)' });
   });
@@ -95,8 +103,11 @@ describe('PROBE_BASE', () => {
 });
 
 describe('usageNumbers', () => {
-  it('keeps only numeric values with their key paths', () => {
-    expect(usageNumbers('{"call_count":3,"total_time":1,"note":"x"}')).toBe('call_count=3 total_time=1');
+  it('keeps only numeric values with their final key', () => {
+    expect(usageNumbers('{"call_count":3,"total_time":1,"note":"x"}')).toBe('call_count=3, total_time=1');
+    const keyed = usageNumbers('{"17841400000000000":[{"call_count":3,"total_time":2}]}');
+    expect(keyed).toBe('call_count=3, total_time=2');
+    expect(keyed).not.toContain('17841400000000000');
     expect(usageNumbers('not json')).toBe('(not JSON)');
   });
 });

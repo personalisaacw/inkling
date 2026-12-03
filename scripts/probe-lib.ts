@@ -27,7 +27,7 @@ export function summarise(name: string, status: number, body: unknown): ProbeRes
       let detail = `metrics: ${body.data.map((d: any) => d?.name).join(', ')}`;
       const results = first.total_value?.breakdowns?.[0]?.results;
       if (Array.isArray(results)) {
-        detail += `; breakdown values: ${results.map((r: any) => (r?.dimension_values ?? []).join('/')).join(', ')}`;
+        detail += `; breakdown values: ${results.map((r: any) => (Array.isArray(r?.dimension_values) ? r.dimension_values.join('/') : '')).join(', ')}`;
       }
       return { name, ok: true, detail };
     }
@@ -43,7 +43,7 @@ export function formatReport(results: ProbeResult[]): string {
   return lines.join('\n');
 }
 
-/** Numeric values (with their key paths) found in a usage header such as x-app-usage. Nothing else is kept. */
+/** Numeric values (with only their final key (paths can contain account IDs)) found in a usage header such as x-app-usage. Nothing else is kept. */
 export function usageNumbers(headerValue: string): string {
   let parsed: unknown;
   try {
@@ -52,11 +52,11 @@ export function usageNumbers(headerValue: string): string {
     return '(not JSON)';
   }
   const out: string[] = [];
-  const walk = (v: unknown, path: string) => {
-    if (typeof v === 'number') out.push(`${path}=${v}`);
-    else if (Array.isArray(v)) v.forEach((x, i) => walk(x, `${path}[${i}]`));
-    else if (isObject(v)) for (const [k, x] of Object.entries(v)) walk(x, path ? `${path}.${k}` : k);
+  const walk = (v: unknown, key: string) => {
+    if (typeof v === 'number') out.push(`${key}=${v}`);
+    else if (Array.isArray(v)) v.forEach((x) => walk(x, key));
+    else if (isObject(v)) for (const [k, x] of Object.entries(v)) walk(x, k);
   };
   walk(parsed, '');
-  return out.join(' ');
+  return out.join(', ');
 }
