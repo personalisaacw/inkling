@@ -1,15 +1,15 @@
 # Resume plan: after the Meta app restriction is lifted
 
-Written 2026-12-03. Do these in order. Do not re-enable the schedule (step 4) before steps 1 to 3 are done.
+Written 2026-12-03, updated the same day. The restriction has been lifted on appeal, and the code hardening (old step 1) is done. What remains is the owner steps below. Do them in order. Do not re-enable the schedule (step 6) before the earlier steps are done.
 
 ## What happened
 
-- The Meta app ("dance dashboard i") was restricted under Platform Term 7.e.i.2, a catch-all with no stated reason, about one to two weeks after it was created.
+- The Meta app ("dance dashboard i") was restricted under Platform Term 7.e.i.2, a catch-all with no stated reason, about one to two weeks after it was created. It has since been restored on appeal.
 - Findings on 2026-12-03 (read-only checks of the live deployment):
   - The Worker `ig-dashboard` was first deployed 2026-11-13 and ran its scheduled job every minute.
-  - The production D1 database has had its tables since 2026-11-13 and held **no account row, no posts and no captures**. The first call of every run (`/me`) failed, about 1,440 times a day for about three weeks.
+  - The production D1 database has had its tables since 2026-11-13 and held **no account row, no posts and no captures**. The first call of every run failed, about 1,440 times a day from 2026-11-13 to 2026-12-03.
   - When that first call fails there is no account row to store the error on, so the dashboard showed no error and retried every minute.
-  - The token in the local `.dev.vars` starts with `EAA` (a Facebook Login token). This app uses the Instagram API with Instagram Login (`graph.instagram.com`), whose tokens start with `IGAA`. If the same kind of token was set on the Worker, every request was rejected as an invalid token. The Worker's secret cannot be read back, so this is an inference.
+  - **Corrected cause:** the token (starts with `EAA`, Unified login) was the right kind for this app, which only offers "API setup with Unified login". The code was wrong: it targeted the Instagram Login host (`graph.instagram.com`) and `/me` paths, which do not accept that token, so every call failed with no visible error. An earlier version of this note blamed "the wrong type of token"; that was incorrect. A call to `/me/assigned_instagram_accounts` on `graph.facebook.com` with this token returned the account on 2026-12-03.
 - Likely cause of the restriction: a new development-mode app sending a failing request every minute, around the clock. This is an inference; Meta gave no detail.
 
 ## What was done on 2026-12-03
@@ -18,60 +18,74 @@ Written 2026-12-03. Do these in order. Do not re-enable the schedule (step 4) be
 - The Worker itself is still deployed (the dashboard pages load; there is no data).
 - The comments permission and a new token are on hold.
 
-## While the app is restricted
+## While the app was restricted (done: the appeal succeeded)
 
-- Submit the appeal (Developer Appeals page, or reply to the enforcement email from the app's Contact Email address). State that the app is a private, read-only dashboard for your own professional account with one user, that it was misconfigured with the wrong type of access token so its scheduled job sent a failing request about once a minute, and that the job has been stopped and the configuration corrected.
+- Submit the appeal (Developer Appeals page, or reply to the enforcement email from the app's Contact Email address). State that the app is a private, read-only dashboard for your own professional account with one user, that its code called the wrong API host so its scheduled job sent a failing request about once a minute, and that the job has been stopped and the code corrected.
 - Do not create a second app or developer account to work around the restriction.
 - Do not generate tokens, add permissions or re-enable the schedule.
 
 ## After the restriction is lifted
 
-### 1. Harden the code first (feature workflow, Path B: modify, no UI apart from one status line)
+### 1. Harden the code first: DONE
 
-Goal: the app can never again fail silently every minute.
+Done by the plan `docs/superpowers/plans/2026-12-03-unified-login-hardening.md` (spec: `docs/superpowers/specs/2026-12-03-unified-login-hardening-design.md`):
 
-| Change | Where | Test that proves it |
-|---|---|---|
-| Record the error when the first `/me` call fails, even though no account row exists yet (create a placeholder account row, or store the error elsewhere), so the home page shows "Capture error" with the reason | `src/worker/collector.ts`, `src/worker/db.ts`, `GET /api/health` | Collector test: first run with a client whose `me()` throws leaves a stored error that `/api/health` returns |
-| Back off on token errors: after a token error, do not call Instagram again until the token secret changes or a growing delay has passed (for example 5 min, 30 min, then hourly) | `src/worker/collector.ts`, `src/worker/token.ts` | Collector test: three ticks one minute apart after a token error make one Instagram call, not three; a changed token secret clears the back-off |
-| Reject a token of the wrong type before any network call: a token that does not start with `IGAA` is reported as "This is not an Instagram Login token" and no request is sent | `src/worker/token.ts` or `src/worker/ig/client.ts` | Unit test with an `EAA…` token: no fetch is made and the stored error names the problem |
-| Same back-off for a permission or "app restricted" style error on every call | `src/worker/collector.ts` | Collector test |
+- The client now uses Unified login: `https://graph.facebook.com/v27.0`, account found through `/me/assigned_instagram_accounts` (optional `IG_USER_ID` if several are assigned). No token refresh; the token is the `IG_ACCESS_TOKEN` secret and `TOKEN_ENC_KEY` is ignored.
+- Errors from the very first run are recorded and shown on the home page.
+- Back-off: after a token, permission or rate-limit error no Instagram call is made for 5, then 30, then 60 minutes (the message ends `Instagram calls are paused until <YYYY-MM-DD HH:MM> UTC.`). A new token secret resumes at the next run. This needs migration `0005_backoff.sql` (step 4 below).
+- `npm run probe` checks every call once and never prints the token.
 
-Also fold in the open items from the post-detail build if wanted: `snapshotAges` should skip snapshots with no view count (`src/web/routes/PostPage.tsx`); retake the two in-progress chart screenshots so the chart is in frame.
+The `IGAA` check from the earlier plan is not needed: the right token starts with `EAA`.
 
-Local test note: `npm test` in this checkout fails 8 token tests when `.dev.vars` contains a real `IG_ACCESS_TOKEN`, because the test runner loads it. Remove that line (or the file) before running tests.
+Local test note: the test runner loads `.dev.vars`. The token tests now pass their own environment, and most of the old failures are gone, but the safe habit is to run `npm test` without a real `IG_ACCESS_TOKEN` in `.dev.vars` (rename the file for the run).
 
-### 2. Generate the right token
+### 2. Generate the token (Unified login)
 
-- Meta developer dashboard, your app, Instagram product, **API setup with Instagram login** (section 3 of `docs/SETUP.md`).
-- Permissions: `instagram_business_basic`, `instagram_business_manage_insights`, and `instagram_business_manage_comments` (for Top comments).
-- Generate the token for your own Instagram account. **Check that it starts with `IGAA`.**
+- Meta developer dashboard, your app, Instagram product, **API setup with Unified login** (section 3 of `docs/SETUP.md`).
+- In the login configuration, add `instagram_manage_insights` (it is not in the default configuration). Keep `instagram_basic` and `instagram_manage_comments` (for Top comments).
+- Generate the token for your own Instagram account. It is shown once. It starts with `EAA`. If you can pick a non-expiring token, do; which options exist is unverified.
 - The old token's first characters appeared in a test log on 2026-12-02; treat it as exposed and do not reuse it.
 
-### 3. Set the token
+### 3. Check the token
 
 ```bash
-npx wrangler secret put IG_ACCESS_TOKEN    # paste the IGAA… token when prompted
+read -s IG_ACCESS_TOKEN && export IG_ACCESS_TOKEN
+npm run probe
+```
+
+Paste the token when it waits (nothing is shown). Expect `OK` lines and `N of M calls succeeded`. Fix any `FAIL` (see `docs/SETUP.md` section 8) before going on.
+
+### 4. Apply the migration and set the token
+
+```bash
+npm run db:migrate:remote      # applies 0005_backoff.sql
+npx wrangler secret put IG_ACCESS_TOKEN    # paste the EAA... token when prompted
 ```
 
 Replace or delete the `IG_ACCESS_TOKEN` line in the local `.dev.vars` too.
 
-### 4. Re-enable the schedule and deploy
+### 5. Deploy with the schedule still paused, then run once by hand
+
+- Leave `"crons": []` in `wrangler.jsonc`, then `npm run deploy`.
+- Open the live home page and press **Refresh** once. This makes a single capture run.
+- Expect "Capture healthy" and a recent last capture. If it shows an error or a "paused until" message, fix that before step 6.
+
+### 6. Re-enable the schedule and deploy
 
 - In `wrangler.jsonc` restore `"triggers": { "crons": ["* * * * *"] }` and remove the PAUSED comment.
-- `npm run db:migrate:remote` (a no-op if nothing is pending; `0004_comments.sql` was applied on 2026-12-02), then `npm run deploy`.
+- `npm run deploy`.
 
-### 5. Verify within five minutes
+### 7. Verify within five minutes
 
 - Home page status reads "Capture healthy" with a recent last capture.
 - `npx wrangler d1 execute ig-dashboard --remote --command "SELECT username, last_error FROM account"` returns one row with your username and no error.
 - `npx wrangler tail` shows a run each minute with no errors.
-- If any of these fail, pause the schedule again (set `crons` to `[]`, `npx wrangler triggers deploy`) before investigating, so failing calls do not pile up.
+- If any of these fail, pause the schedule again (set `crons` to `[]`, `npm run deploy` or `npx wrangler triggers deploy`) before investigating, so failing calls do not pile up.
 
-### 6. Try it before a real reel
+### 8. Try it before a real reel
 
 - **No Instagram at all:** `npm run demo` (fake data, "Simulate new post"). Port 8787 must be free, or run `npx wrangler dev --env demo --port 8799` after `npx vite build` and the demo migrate and seed steps in `package.json`.
-- **Real pipeline, low stakes:** post one throwaway reel or photo and open its page. Expect: the header time, the stats band with numbers, the 15m chart stage filling in minute by minute, then 1h. Percentages, the metric bars and "Most similar post" stay empty until the dashboard has captured earlier posts itself; history from before the dashboard started is not available.
+- **Real pipeline, low stakes (the final check):** post one throwaway reel or photo and open its page. Expect: the header time, the stats band with numbers, the 15m chart stage filling in minute by minute, then 1h. Percentages, the metric bars and "Most similar post" stay empty until the dashboard has captured earlier posts itself; history from before the dashboard started is not available.
 - Whether a "trial reel" (shown to non-followers only) appears through the API was not verified; check with one before relying on it.
 
 ## Still open from the post-detail build (later list)
