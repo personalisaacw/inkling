@@ -59,7 +59,7 @@ function withEndDot(series: ReturnType<typeof lineSeries>[], draw: boolean, colo
       ...hidden,
       markPoint: {
         silent: true,
-        animationDelay: 450,
+        animationDelay: 560,
         animationDuration: 300,
         animationEasing: 'elasticOut',
         symbol: 'circle',
