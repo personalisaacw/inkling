@@ -211,3 +211,18 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .roll-digit-in { animation: none; }
 }
+
+/* SegmentedControl pill (DESIGN.md Motion): slides on a spring; lifts while dragged. */
+.seg-pill {
+  transform: translateX(var(--seg-x, 0px)) scale(1);
+  transition: transform 420ms var(--spring, cubic-bezier(.22,1,.36,1));
+}
+.seg-pill-lifted {
+  transform: translateX(var(--seg-x, 0px)) scale(1.14);
+  box-shadow: var(--tile-shadow);
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .seg-pill, .seg-pill-lifted { transition: none; }
+  .seg-pill-lifted { transform: translateX(var(--seg-x, 0px)); }
+}

@@ -34,7 +34,12 @@ export function SegmentedControl<T extends string | number>({ label, options, va
   const btnRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const press = useRef<Press | null>(null);
   const [geo, setGeo] = useState<Geo | null>(null);
-  const [dragX, setDragX] = useState<number | null>(null); // pill centre while dragging, px from the group's left
+  const [dragX, setDragXState] = useState<number | null>(null); // pill centre while dragging, px from the group's left
+  const dragXRef = useRef<number | null>(null);
+  const setDragX = (x: number | null) => {
+    dragXRef.current = x;
+    setDragXState(x);
+  };
 
   const disabled = options.map((o) => !!o.disabled);
   const activeIdx = options.findIndex((o) => o.value === value);
@@ -45,7 +50,8 @@ export function SegmentedControl<T extends string | number>({ label, options, va
     setGeo({ lefts: btns.map((b) => b!.offsetLeft), widths: btns.map((b) => b!.offsetWidth) });
   }, [options.length]);
 
-  useLayoutEffect(measure, [measure, options.map((o) => String(o.label)).join('|')]);
+  const optionKey = options.map((o) => String(o.value)).join('|');
+  useLayoutEffect(measure, [measure, optionKey, options.length]);
   useEffect(() => {
     const el = groupRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
@@ -68,6 +74,7 @@ export function SegmentedControl<T extends string | number>({ label, options, va
   };
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (press.current) return;
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     const btn = (e.target as HTMLElement).closest('button');
     if (!btn || btn.disabled) return;
@@ -98,7 +105,7 @@ export function SegmentedControl<T extends string | number>({ label, options, va
     if (!p.dragging) return; // a plain tap: the button's click handles it
     const g = groupRef.current;
     if (g?.hasPointerCapture(p.id)) g.releasePointerCapture(p.id);
-    const x = dragX;
+    const x = dragXRef.current;
     setDragX(null);
     if (cancelled || x === null) return;
     const idx = nearestEnabled(centers, disabled, x);
@@ -106,11 +113,12 @@ export function SegmentedControl<T extends string | number>({ label, options, va
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    const fwd = e.key === 'ArrowRight' || e.key === 'ArrowDown';
+    if (!fwd && e.key !== 'ArrowLeft' && e.key !== 'ArrowUp') return;
     e.preventDefault();
     const focused = btnRefs.current.findIndex((b) => b === document.activeElement);
     const from = focused >= 0 ? focused : activeIdx;
-    const next = stepEnabled(disabled, from < 0 ? 0 : from, e.key === 'ArrowRight' ? 1 : -1);
+    const next = stepEnabled(disabled, from < 0 ? 0 : from, fwd ? 1 : -1);
     if (next === from) return;
     onChange(options[next].value);
     btnRefs.current[next]?.focus();
@@ -132,18 +140,19 @@ export function SegmentedControl<T extends string | number>({ label, options, va
       onPointerMove={onPointerMove}
       onPointerUp={(e) => endPress(e, false)}
       onPointerCancel={(e) => endPress(e, true)}
-      className={`relative inline-flex gap-1 rounded-control border border-line p-0.5 select-none ${className}`}
+      onLostPointerCapture={() => {
+        if (press.current) window.clearTimeout(press.current.timer);
+        press.current = null;
+        setDragX(null);
+      }}
+      className={`relative inline-flex gap-1 rounded-pill border border-line p-0.5 select-none ${className}`}
       style={{ touchAction: 'none' }}
     >
       {showPill && (
         <span
           aria-hidden="true"
-          className={`absolute left-0 top-0.5 bottom-0.5 rounded-control bg-ink pointer-events-none motion-reduce:transition-none ${dragging ? 'shadow-lg' : 'shadow-sm'}`}
-          style={{
-            width: geo!.widths[pillIdx],
-            transform: `translateX(${pillX}px) scale(${dragging ? 1.14 : 1})`,
-            transition: dragging ? 'none' : 'transform 420ms var(--spring, cubic-bezier(.22,1,.36,1))',
-          }}
+          className={`absolute left-0 top-0.5 bottom-0.5 rounded-pill bg-ink pointer-events-none ${dragging ? 'seg-pill-lifted' : 'seg-pill'}`}
+          style={{ width: geo!.widths[pillIdx], ['--seg-x' as string]: `${pillX}px` }}
         />
       )}
       {options.map((o, i) => {
@@ -161,7 +170,7 @@ export function SegmentedControl<T extends string | number>({ label, options, va
             disabled={o.disabled}
             aria-pressed={o.value === value}
             onClick={() => onChange(o.value)}
-            className={`relative z-10 min-h-11 min-w-11 px-2.5 rounded-control text-sm font-medium num transition-colors duration-150 ${fill} ${text} ${o.disabled ? 'opacity-40 cursor-not-allowed' : ''}`}
+            className={`relative z-10 min-h-11 min-w-11 px-2.5 rounded-pill text-sm font-medium num transition-colors duration-150 ${fill} ${text} ${o.disabled ? 'opacity-40 cursor-not-allowed' : ''}`}
           >
             {o.label}
           </button>
