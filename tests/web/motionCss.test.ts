@@ -31,6 +31,20 @@ describe('motion tokens', () => {
   });
 });
 
+describe('rulings', () => {
+  it('has no dead hover-lift rule or lift token', () => {
+    expect(styles).not.toContain('.tile.is-link:hover');
+    expect(styles).not.toContain('--tile-shadow-lift');
+  });
+  it('stops staggering after the first load', () => {
+    expect(styles).toMatch(/\.stagger\[data-staggered\] > \* \{ animation: none; \}/);
+  });
+  it('reduced motion removes the hold scale', () => {
+    const rm = styles.slice(styles.indexOf('@media (prefers-reduced-motion: reduce)'));
+    expect(rm).toMatch(/\.page-root\[data-pressing\] main \{ transform: none; \}/);
+  });
+});
+
 describe('reduced motion', () => {
   it('is one block in styles.css, none in switcher.css', () => {
     expect(styles.match(/@media \(prefers-reduced-motion: reduce\)/g)).toHaveLength(1);

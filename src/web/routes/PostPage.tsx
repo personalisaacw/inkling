@@ -18,6 +18,7 @@ import { StatusBadge } from '../components/StatusBadge';
 import { Thumb } from '../components/Thumb';
 import { viewsCurve } from '../../shared/compare';
 import { formatAbsolute, formatRelative } from '../format';
+import { armStagger } from '../motion';
 import { useSpotlight } from '../surface/useSpotlight';
 import { metricViews, readRange, readViewMode, savePref, type Range, type ViewMode } from '../postView';
 
@@ -138,7 +139,7 @@ function Detail({ data, now, view }: { data: PostDetail; now: number; view: View
     );
   }
   return (
-    <div className="stagger">
+    <div ref={armStagger} className="stagger">
       <Header post={post} now={now} asOf={view.asOf} toggle={<ViewToggle mode={view.mode} onChange={view.setMode} />} />
       {post.latest && view.mode === 'simple' ? (
         <StatsBand metrics={metrics} />

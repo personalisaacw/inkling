@@ -12,6 +12,30 @@ interface Props {
   height: number | string;
 }
 
+type Chart = ReturnType<typeof echarts.init>;
+
+/** After `delay` ms, steps every series' area opacity from 0 to its full value over `ms` (ease-out). Returns a cancel. */
+function fadeAreaIn(c: Chart, full: { areaStyle?: { opacity?: number } }[], delay: number, ms: number): () => void {
+  let raf = 0;
+  const timer = setTimeout(() => {
+    const t0 = performance.now();
+    const step = (now: number) => {
+      const k = Math.min(1, (now - t0) / ms);
+      const eased = 1 - (1 - k) ** 3;
+      c.setOption({
+        animation: false,
+        series: full.map((s) => ({ areaStyle: { ...s.areaStyle, opacity: (s.areaStyle?.opacity ?? 0) * eased } })),
+      });
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+  }, delay);
+  return () => {
+    clearTimeout(timer);
+    cancelAnimationFrame(raf);
+  };
+}
+
 /**
  * Thin ECharts wrapper: sizes to its container, rebuilds when data or colour scheme change.
  * Draw-in belongs to the chart instance: the gate is reset when the chart is created, so a remount
@@ -21,7 +45,7 @@ export function EChart({ build, label, height }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const chart = useRef<ReturnType<typeof echarts.init> | null>(null);
   const gate = useRef(new DrawGate());
-  const fade = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const cancelFade = useRef<() => void>(() => {});
   const scheme = useColorScheme();
 
   useEffect(() => {
@@ -33,7 +57,7 @@ export function EChart({ build, label, height }: Props) {
     ro.observe(el);
     return () => {
       ro.disconnect();
-      clearTimeout(fade.current);
+      cancelFade.current();
       c.dispose();
       chart.current = null;
     };
@@ -44,16 +68,15 @@ export function EChart({ build, label, height }: Props) {
   useEffect(() => {
     const c = chart.current;
     if (!c) return;
-    clearTimeout(fade.current);
+    cancelFade.current();
     const theme = readTheme();
     const draw = gate.current.take(prefersReducedMotion());
-    // While drawing, the area starts hidden (build sets opacity 0) and fades in once the line is half drawn.
+    // While drawing, the area starts hidden (build sets opacity 0) and fades in over 300ms once the
+    // line is half drawn. ECharts applies a style change instantly, so the fade is stepped here.
     c.setOption(build(theme, draw), { replaceMerge: ['series'] });
     if (draw) {
-      fade.current = setTimeout(() => {
-        const full = build(theme, false).series as { areaStyle?: unknown }[];
-        c.setOption({ animation: true, animationDurationUpdate: 300, series: full.map((s) => ({ areaStyle: s.areaStyle })) });
-      }, 300);
+      const full = build(theme, false).series as { areaStyle?: { opacity?: number } }[];
+      cancelFade.current = fadeAreaIn(c, full, 300, 300);
     }
   }, [build, scheme]);
 

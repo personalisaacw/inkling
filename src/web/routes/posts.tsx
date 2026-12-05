@@ -2,6 +2,7 @@ import { Link, createRoute } from '@tanstack/react-router';
 import { useRef, type CSSProperties } from 'react';
 import type { PostSummary } from '../../shared/api-types';
 import { useNow, usePosts } from '../api';
+import { armStagger } from '../motion';
 import { EmptyState } from '../components/EmptyState';
 import { RefreshButton } from '../components/RefreshButton';
 import { QueryError } from '../components/QueryError';
@@ -120,7 +121,7 @@ function PostsPage() {
           <span>Status</span>
           <span className="text-right">Gaps</span>
         </div>
-        <ul className="stagger list-none m-0 p-0">
+        <ul ref={armStagger} className="stagger list-none m-0 p-0">
           {posts.data.map((p, i) => (
             <Row key={p.id} p={p} now={now} ratio={ratios[i]} i={i} />
           ))}

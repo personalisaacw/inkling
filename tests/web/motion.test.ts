@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DrawGate } from '../../src/web/charts/drawGate';
-import { prefersReducedMotion } from '../../src/web/motion';
+import { STAGGER_MS, armStagger, prefersReducedMotion } from '../../src/web/motion';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -34,5 +35,49 @@ describe('DrawGate: the chart draws in on the first render and after a reset, ne
     const g = new DrawGate();
     expect(g.take(true)).toBe(false);
     expect(g.take(false)).toBe(false);
+  });
+});
+
+describe('draw-in wiring (source-level guards)', () => {
+  const read = (f: string) => readFileSync(new URL(`../../src/web/${f}`, import.meta.url), 'utf8');
+  const staged = read('components/charts/StagedChart.tsx');
+  const echart = read('components/charts/EChart.tsx');
+
+  it('StagedChart remounts the chart on stage change', () => {
+    expect(staged).toMatch(/<EChart\s+key=\{stage\}/);
+  });
+  it('StagedChart turns ECharts animation on only from the draw flag', () => {
+    expect(staged).toMatch(/\(t: ChartTheme, draw: boolean\)/);
+    expect(staged).toMatch(/animation: draw,/);
+    expect(staged).toMatch(/animationDurationUpdate: 0/);
+    expect(staged).not.toContain('useRef');
+  });
+  it('EChart resets the gate when the chart is created, inside the init effect', () => {
+    const init = echart.slice(echart.indexOf('echarts.init(el'), echart.indexOf('ro.disconnect()'));
+    expect(init).toContain('gate.current.reset()');
+  });
+  it('EChart takes the gate (with reduced motion) and passes the result to build', () => {
+    expect(echart).toMatch(/const draw = gate\.current\.take\(prefersReducedMotion\(\)\)/);
+    expect(echart).toMatch(/build\(theme, draw\)/);
+  });
+});
+
+describe('armStagger: the entrance plays on first load only', () => {
+  it('flags the container once, after the entrance, and ignores null and repeat calls', () => {
+    vi.useFakeTimers();
+    try {
+      const attrs = new Map<string, string>();
+      const el = { dataset: {} as Record<string, string>, setAttribute: (k: string, v: string) => void attrs.set(k, v) } as unknown as HTMLElement;
+      armStagger(null);
+      armStagger(el);
+      armStagger(el);
+      expect(attrs.has('data-staggered')).toBe(false);
+      vi.advanceTimersByTime(STAGGER_MS - 1);
+      expect(attrs.has('data-staggered')).toBe(false);
+      vi.advanceTimersByTime(1);
+      expect(attrs.get('data-staggered')).toBe('');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

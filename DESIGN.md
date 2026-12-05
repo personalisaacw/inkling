@@ -96,13 +96,13 @@ Shared rules: durations are 120ms (press), 200ms (hover), 300ms (numbers), 420ms
 | Motion | Spec |
 |---|---|
 | Rolling numbers | On data refresh, only digits that changed roll vertically like an odometer (each digit is a 0–9 column translated by −n em), 300ms `--ease-out`, top and bottom edges masked. NumberFlow-style. Not on first render. |
-| Staggered entrance | On first load of a screen only: blocks fade and rise 8px from `blur(4px)` to sharp, 40ms apart. Never on refresh. |
+| Staggered entrance | On first load of a screen only (the container gets `data-staggered` once the entrance has played, so rows that arrive by polling never animate): blocks fade and rise 8px from `blur(4px)` to sharp, 40ms apart. Never on refresh. |
 | Segmented control | Pill slides on a spring; hold 180ms or move 6px to lift it (scale 1.14) and drag it 1:1, then it springs to the nearest enabled option. See Components. |
 | Chart draw-in | On the first render of a chart and on stage change (not on data refresh): line draws left to right (600ms ease-out), area fades in after 0.3s, end dot pops (spring). ECharts `animation: true`, 600ms. The Home first-hour SVG chart uses a stroke-dashoffset draw. |
 | Shared-element view transition | Home hero or a posts-list row → Post detail (and back) via the View Transitions API (`document.startViewTransition`, the router's view-transition option). Morph only 3 elements that exist on both screens: thumbnail (`view-transition-name: th-<id>`), title (`tt-<id>`), views number (`vv-<id>`, into the Stats tile). The rest crossfades (60% of duration) and detail content rises 10px, staggered 80ms. 420ms ease-out. Back reverses. Names must be unique on the page. Reduced motion: crossfade only. Without browser support: no animation. |
-| Press and hover feedback | Buttons, and tiles that are links, scale to .97 on `:active` (120ms ease-out). Hover (200ms) lifts a tile one shadow step in depth mode (`--tile-shadow-lift`; the one place a shadow is transitioned). Posts-list rows that are links use the same press scale. |
+| Press and hover feedback | Buttons, and links that are whole rows or tiles (posts-list rows), scale to .97 on `:active` (120ms ease-out). Hover lift (one shadow step in depth mode) applies only to tiles that are entirely a link; there are none today, so it is not built. Under reduced motion the press scale is off. |
 | Spotlight | As specified in Surface styles (lerp 0.2/frame, fade 0.2 in / 0.07 out). |
-| Style switcher | Hold shrink .965 (450ms linear, the one linear exception: it reads as progress), zoom-out to gallery and back (500ms ease-out). Hint: 300ms fade and rise, auto-hides after 8s (pauses on hover or focus). Gallery: static mini Home tiles in each style. |
+| Style switcher | Hold shrink .965 (450ms linear, the one linear exception: it reads as progress; off under reduced motion, only the instant dim remains), zoom-out to gallery and back (500ms ease-out). Hint: 300ms fade and rise, auto-hides after 8s (pauses on hover or focus). Gallery: static mini Home tiles in each style. |
 | Tooltip | Hover delay 400ms, then a 200ms fade and 4px rise from scale .97. |
 | Skeleton shimmer | 1.3s linear loop while loading. |
 | Live ring | Expanding ring, 1.6s ease-out loop (replaces the old pulse). |

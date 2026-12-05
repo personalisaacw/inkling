@@ -32,8 +32,6 @@
   --action-ink: var(--paper);
   /* Soft-depth tile shadow (DESIGN.md surface styles) */
   --tile-shadow: 0 0 0 1px rgb(19 26 42 / 0.07), 0 1px 2px rgb(19 26 42 / 0.05), 0 10px 24px -10px rgb(19 26 42 / 0.14);
-  /* One shadow step up, for a hovered link tile in depth mode */
-  --tile-shadow-lift: 0 0 0 1px rgb(19 26 42 / 0.09), 0 2px 4px rgb(19 26 42 / 0.06), 0 16px 32px -10px rgb(19 26 42 / 0.2);
   /* Surface-style colours (glass and spotlight recipes in surface/surfaces.css) */
   --glass-edge: color-mix(in srgb, var(--ink) 6%, transparent);
   --glass-highlight: rgb(255 255 255 / 0.75);
@@ -59,7 +57,6 @@
     --warn: #FBBF24;
     --bad: #F87171;
     --tile-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07), inset 0 1px 0 rgb(255 255 255 / 0.07), 0 10px 24px -12px rgb(0 0 0 / 0.6);
-    --tile-shadow-lift: inset 0 0 0 1px rgb(255 255 255 / 0.1), inset 0 1px 0 rgb(255 255 255 / 0.1), 0 16px 32px -12px rgb(0 0 0 / 0.7);
     --glass-edge: rgb(255 255 255 / 0.1);
     --glass-highlight: rgb(255 255 255 / 0.12);
     --spot: var(--signal-text);
@@ -254,6 +251,8 @@ body {
   animation-delay: calc(var(--i, 0) * 40ms);
 }
 /* Screens whose blocks are not ours to tag (post detail): index by position. */
+/* After the first load (armStagger sets data-staggered) later children, e.g. polled rows, do not animate. */
+.stagger[data-staggered] > * { animation: none; }
 .stagger > :nth-child(2) { --i: 1; }
 .stagger > :nth-child(3) { --i: 2; }
 .stagger > :nth-child(4) { --i: 3; }
@@ -268,11 +267,8 @@ button:active:not(:disabled),
 .is-link:active {
   transform: scale(0.97);
 }
-.is-link { transition: transform var(--dur-press) var(--ease-out), box-shadow var(--dur-hover) var(--ease-out); }
-/* Depth mode only (the default): a link tile lifts one shadow step. */
-html:not([data-surface="glass"]):not([data-surface="spotlight"]) .tile.is-link:hover {
-  box-shadow: var(--tile-shadow-lift);
-}
+.is-link { transition: transform var(--dur-press) var(--ease-out); }
+/* Hover lift (one shadow step, depth mode) is for whole-link tiles only; there are none today, so no rule. */
 
 /* Home chart draw-in: the line draws left to right (stroke-dashoffset over pathLength=1). */
 @keyframes draw-in {
@@ -312,5 +308,6 @@ html:not([data-surface="glass"]):not([data-surface="spotlight"]) .tile.is-link:h
   button:active:not(:disabled), .is-link:active { transform: none; }
   /* Style switcher: the hold-scale switches instantly and the zoom is skipped (the page only dims). */
   .page-root main { transition: none; }
+  .page-root[data-pressing] main { transform: none; }
   .page-root[data-gallery="open"] main { transform: none; }
 }
