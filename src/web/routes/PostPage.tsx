@@ -18,7 +18,7 @@ import { StatusBadge } from '../components/StatusBadge';
 import { Thumb } from '../components/Thumb';
 import { viewsCurve } from '../../shared/compare';
 import { formatAbsolute, formatRelative } from '../format';
-import { armStagger } from '../motion';
+import { armStagger, vtName } from '../motion';
 import { useSpotlight } from '../surface/useSpotlight';
 import { metricViews, readRange, readViewMode, savePref, type Range, type ViewMode } from '../postView';
 
@@ -54,9 +54,12 @@ function Header({
 }) {
   return (
     <header className="flex items-start gap-4">
-      <Thumb url={post.thumbnailUrl} type={post.mediaProductType} size={56} />
+      <Thumb url={post.thumbnailUrl} type={post.mediaProductType} size={56} transitionName={vtName('th', post.id)} />
       <div className="min-w-0 flex-1">
-        <h1 className="text-xl font-semibold leading-snug line-clamp-2" title={post.caption ?? undefined}>
+        <h1
+          className="text-xl font-semibold leading-snug line-clamp-2"
+          style={{ viewTransitionName: vtName('tt', post.id) }}
+          title={post.caption ?? undefined}>
           {post.caption || 'No caption'}
         </h1>
         <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-2">
@@ -142,11 +145,12 @@ function Detail({ data, now, view }: { data: PostDetail; now: number; view: View
     <div ref={armStagger} className="stagger">
       <Header post={post} now={now} asOf={view.asOf} toggle={<ViewToggle mode={view.mode} onChange={view.setMode} />} />
       {post.latest && view.mode === 'simple' ? (
-        <StatsBand metrics={metrics} />
+        <StatsBand metrics={metrics} postId={post.id} />
       ) : null}
       {post.latest && view.mode === 'analytical' ? (
         <MetricGrid
           metrics={metrics}
+          postId={post.id}
           range={view.range}
           onRange={view.setRange}
         />

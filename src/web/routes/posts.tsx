@@ -2,7 +2,7 @@ import { Link, createRoute } from '@tanstack/react-router';
 import { useRef, type CSSProperties } from 'react';
 import type { PostSummary } from '../../shared/api-types';
 import { useNow, usePosts } from '../api';
-import { armStagger } from '../motion';
+import { armStagger, vtName } from '../motion';
 import { EmptyState } from '../components/EmptyState';
 import { RefreshButton } from '../components/RefreshButton';
 import { QueryError } from '../components/QueryError';
@@ -54,20 +54,20 @@ function Row({ p, now, ratio, i }: { p: PostSummary; now: number; ratio: number 
         params={{ id: p.id }}
         className={`is-link grid grid-cols-[48px_minmax(0,1fr)_auto] ${COLS} items-center gap-x-3 sm:gap-x-4 gap-y-1 px-4 py-3 text-ink no-underline`}
       >
-        <Thumb url={p.thumbnailUrl} type={p.mediaProductType} />
+        <Thumb url={p.thumbnailUrl} type={p.mediaProductType} transitionName={vtName('th', p.id)} />
         <div className="min-w-0">
-          <div className="truncate font-medium">{p.caption || 'No caption'}</div>
+          <div className="truncate font-medium" style={{ viewTransitionName: vtName('tt', p.id) }}>{p.caption || 'No caption'}</div>
           <div className="text-sm text-ink-2" title={formatAbsolute(p.postedAt)}>
             {formatRelative(p.postedAt, now)}
           </div>
         </div>
         {/* Mobile: views + status stacked at the right. */}
         <div className="sm:hidden text-right">
-          <div className="font-semibold"><Num value={p.latest?.views} /></div>
+          <div className="font-semibold" style={{ viewTransitionName: vtName('vv', p.id) }}><Num value={p.latest?.views} /></div>
           <div className="text-xs text-ink-3">views</div>
           <div className="text-xs"><VsUsual ratio={ratio} visibleLabel /></div>
         </div>
-        <div className="hidden sm:block text-right"><Num value={p.latest?.views} /></div>
+        <div className="hidden sm:block text-right" style={{ viewTransitionName: vtName('vv', p.id) }}><Num value={p.latest?.views} /></div>
         <div className="hidden sm:block text-right"><Num value={p.latest?.reach} /></div>
         <div className="hidden sm:block text-right text-sm"><VsUsual ratio={ratio} /></div>
         <div className="hidden sm:block"><StatusBadge kind="health" value={status} /></div>

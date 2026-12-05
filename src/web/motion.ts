@@ -3,6 +3,11 @@ export function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
+/** Shared-element names for the view transition into post detail: th (thumbnail), tt (title), vv (views). */
+export function vtName(kind: 'th' | 'tt' | 'vv', postId: string): string {
+  return `${kind}-${postId}`;
+}
+
 /** Longest entrance: 420ms plus up to 8 steps of 40ms, with a margin. */
 export const STAGGER_MS = 900;
 

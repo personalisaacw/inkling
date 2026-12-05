@@ -5,6 +5,7 @@ import { LiveRing } from '../components/LiveRing';
 import { MetricCard } from '../components/MetricCard';
 import { Skeleton } from '../components/Skeleton';
 import { StatusBadge } from '../components/StatusBadge';
+import { vtName } from '../motion';
 import { formatAbsolute, formatRelative } from '../format';
 import { FirstHourChart } from './FirstHourChart';
 import { heroModel } from './heroModel';
@@ -36,7 +37,11 @@ export function HeroTile({
           {model.heading}
         </h2>
       </div>
-      <p className="mt-3 text-lg font-medium leading-snug line-clamp-2" title={post.caption ?? undefined}>
+      <p
+        className="mt-3 text-lg font-medium leading-snug line-clamp-2"
+        style={{ viewTransitionName: vtName('tt', post.id) }}
+        title={post.caption ?? undefined}
+      >
         {post.caption || 'No caption'}
       </p>
       <p className="text-sm text-ink-2 mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -49,7 +54,7 @@ export function HeroTile({
       ) : (
         <>
           <div className="mt-6 flex flex-wrap items-end gap-x-4 gap-y-2">
-            <MetricCard label="Views" icon="views" value={post.latest.views} size="hero" />
+            <MetricCard label="Views" icon="views" value={post.latest.views} size="hero" transitionName={vtName('vv', post.id)} />
             {model.chip ? (
               <span
                 className={`mb-2 inline-flex items-center rounded-pill px-3 py-1 text-sm font-semibold ${CHIP[model.chip.tone]}`}

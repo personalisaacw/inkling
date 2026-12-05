@@ -47,10 +47,17 @@ export function usePosts() {
   return useQuery({ queryKey: ['posts'], queryFn: () => request<PostSummary[]>('/api/posts'), ...LIST });
 }
 
+/** The post-detail query, shared by the hook and the route loader that warms it before navigation. */
+export function postQuery(id: string) {
+  return {
+    queryKey: ['post', id] as const,
+    queryFn: () => request<PostDetail>(`/api/posts/${encodeURIComponent(id)}`),
+  };
+}
+
 export function usePost(id: string | undefined) {
   return useQuery({
-    queryKey: ['post', id],
-    queryFn: () => request<PostDetail>(`/api/posts/${encodeURIComponent(id!)}`),
+    ...postQuery(id ?? ''),
     enabled: id !== undefined,
     refetchInterval: (q) => detailRefetchInterval(q.state.data?.post.postedAt ?? null, Date.now()),
     // A missing post will not appear by asking again.
