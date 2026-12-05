@@ -1,0 +1,151 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import type { PostDetail, PostSummary } from '../../src/shared/api-types';
+import type { MinuteRow } from '../../src/shared/types';
+import { FirstHourChart } from '../../src/web/home/FirstHourChart';
+import { heroModel } from '../../src/web/home/heroModel';
+
+const MIN = 60_000;
+const NOW = 10_000_000_000;
+
+function post(ageMin: number, views: number | null = 100): PostSummary {
+  return {
+    id: 'p',
+    caption: null,
+    permalink: null,
+    thumbnailUrl: null,
+    mediaProductType: null,
+    postedAt: NOW - ageMin * MIN,
+    status: 'ok',
+    latest: views === null ? null : ({ views } as PostSummary['latest']),
+    captureCount: 1,
+    gapCount: 0,
+  };
+}
+
+function rows(n: number, split: boolean): MinuteRow[] {
+  return Array.from({ length: n }, (_, minute) => ({
+    minute,
+    dViews: 10,
+    dReach: 0,
+    dInteractions: 0,
+    dSharesSaves: 0,
+    estFollower: split ? 4 : null,
+    estNonFollower: split ? 6 : null,
+    quality: 'ok' as MinuteRow['quality'],
+  }));
+}
+
+function detail(
+  p: PostSummary,
+  opts: { prev?: number[]; split?: boolean; n?: number; curve?: number[] | null } = {},
+): PostDetail {
+  return {
+    post: p,
+    minute: rows(opts.n ?? 90, opts.split ?? true),
+    previous: (opts.prev ?? []).map((views, i) => ({
+      id: `q${i}`,
+      postedAt: 0,
+      values: { views } as PostDetail['previous'][number]['values'],
+    })),
+    usualCurve: opts.curve ?? null,
+  } as unknown as PostDetail;
+}
+
+describe('heroModel', () => {
+  it('waiting when there is no latest point', () => {
+    const p = post(5, null);
+    const m = heroModel(p, detail(p), NOW);
+    expect(m.waiting).toBe(true);
+    expect(m.chip).toBeNull();
+    expect(m.chart).toBeNull();
+  });
+
+  it('has no chip and no usual with fewer than 3 previous posts', () => {
+    const p = post(20);
+    const m = heroModel(p, detail(p, { prev: [100, 100] }), NOW);
+    expect(m.ratio).toBeNull();
+    expect(m.chip).toBeNull();
+    expect(m.chart?.usual).toBeNull();
+  });
+
+  it('chip for ratio 2.3 goes up', () => {
+    const p = post(20, 230);
+    const m = heroModel(p, detail(p, { prev: [100, 100, 100] }), NOW);
+    expect(m.chip).toEqual({ text: '↑ 2.3× your usual', tone: 'up' });
+  });
+
+  it('chip for ratio 0.8 goes down', () => {
+    const p = post(20, 80);
+    const m = heroModel(p, detail(p, { prev: [100, 100, 100] }), NOW);
+    expect(m.chip).toEqual({ text: '0.8× your usual', tone: 'down' });
+  });
+
+  it('ratio exactly 1.0 is tone up', () => {
+    const p = post(20, 100);
+    const m = heroModel(p, detail(p, { prev: [100, 100, 100] }), NOW);
+    expect(m.chip?.tone).toBe('up');
+  });
+
+  it('live at age 20', () => {
+    const p = post(20);
+    const m = heroModel(p, detail(p), NOW);
+    expect(m.live).toBe(true);
+    expect(m.heading).toBe('Live · 20 min');
+    expect(m.chart?.upto).toBe(20);
+    expect(m.chart?.now).toBe(20);
+    expect(m.chart?.total).toHaveLength(21);
+    expect(m.chart?.follower).toHaveLength(21);
+    expect(m.chart?.total[20]).toBe(21 * 10);
+    expect(m.chart?.follower[20]).toBe(21 * 4);
+  });
+
+  it('not live at age 300', () => {
+    const p = post(300);
+    const m = heroModel(p, detail(p), NOW);
+    expect(m.live).toBe(false);
+    expect(m.heading).toBe('Latest post');
+    expect(m.chart?.upto).toBe(60);
+    expect(m.chart?.now).toBeNull();
+    expect(m.chart?.total).toHaveLength(61);
+  });
+
+  it('falls back to total views without a follower split', () => {
+    const p = post(20);
+    const m = heroModel(p, detail(p, { split: false }), NOW);
+    expect(m.chart?.split).toBe(false);
+    expect(m.chart?.follower).toEqual([]);
+    expect(m.chart?.total[20]).toBe(210);
+  });
+
+  it('chart is null without detail', () => {
+    const m = heroModel(post(20), undefined, NOW);
+    expect(m.chart).toBeNull();
+    expect(m.waiting).toBe(false);
+  });
+});
+
+describe('FirstHourChart', () => {
+  it('renders an accessible svg with tokens and no hex', () => {
+    const p = post(20);
+    const m = heroModel(p, detail(p, { curve: Array.from({ length: 61 }, (_, i) => i * 12) }), NOW);
+    const html = renderToStaticMarkup(
+      createElement(FirstHourChart, { series: m.chart!, label: 'Views in the first hour: test' }),
+    );
+    expect(html).toContain('role="img"');
+    expect(html).toContain('aria-label="Views in the first hour: test"');
+    expect(html).toContain('var(--signal)');
+    expect(html).toContain('var(--series-follower)');
+    expect(html).toContain('stroke-dasharray');
+    expect(html).toContain('class="draw"');
+    expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+  });
+
+  it('shows the fallback caption when not split', () => {
+    const p = post(20);
+    const m = heroModel(p, detail(p, { split: false }), NOW);
+    const html = renderToStaticMarkup(createElement(FirstHourChart, { series: m.chart!, label: 'x' }));
+    expect(html).toContain('All views · follower split not available yet');
+  });
+});
