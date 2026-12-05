@@ -15,6 +15,15 @@ async function emptySpot(page: Page) {
   });
 }
 
+/** Hide posts simulated by earlier specs (the demo database is shared), so Home's newest post is a settled seeded one. */
+async function seededPostsOnly(page: Page) {
+  await page.route('**/api/posts', async (route) => {
+    const res = await route.fetch();
+    const posts = (await res.json()) as Array<{ postedAt: number }>;
+    await route.fulfill({ response: res, json: posts.filter((p) => Date.now() - p.postedAt > 2 * 3_600_000) });
+  });
+}
+
 async function openBreakoutPost(page: Page) {
   await page.goto('/posts');
   await page.getByRole('link', { name: /3 things I wish I knew before starting out/ }).last().click();
@@ -24,6 +33,7 @@ async function openBreakoutPost(page: Page) {
 for (const width of [1440, 768]) {
   test(`the Home chart line reaches minute 60 at rest (${width}px)`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
+    await seededPostsOnly(page);
     await page.goto('/');
     const chart = page.getByRole('img', { name: /first hour/i });
     await expect(chart).toBeVisible();
@@ -50,6 +60,7 @@ for (const width of [1440, 768]) {
 }
 
 test('the Home chart has a key that marks the split as estimated', async ({ page }) => {
+  await seededPostsOnly(page);
   await page.goto('/');
   const hero = page.locator('section[aria-labelledby="latest-heading"]');
   await expect(hero.getByText('Non-followers (est.)')).toBeVisible();
