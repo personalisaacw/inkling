@@ -38,7 +38,9 @@ function series(detail: PostDetail, upto: number, now: number | null): FirstHour
       const r = rows[i++];
       const fo = r.estFollower ?? 0;
       f += fo;
-      t += split ? fo + (r.estNonFollower ?? 0) : (r.dViews ?? 0);
+      // A row with no split at all still has real views: count them in total so it never undercounts.
+      const unsplit = r.estFollower === null && r.estNonFollower === null;
+      t += split && !unsplit ? fo + (r.estNonFollower ?? 0) : (r.dViews ?? 0);
     }
     total.push(t);
     if (split) follower.push(f);

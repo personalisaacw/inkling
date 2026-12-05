@@ -3,8 +3,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { PostDetail, PostSummary } from '../../src/shared/api-types';
 import type { MinuteRow } from '../../src/shared/types';
-import { FirstHourChart } from '../../src/web/home/FirstHourChart';
-import { heroModel } from '../../src/web/home/heroModel';
+import { readFileSync } from 'node:fs';
+import { FirstHourChart, chartGeometry } from '../../src/web/home/FirstHourChart';
+import { type FirstHourSeries, heroModel } from '../../src/web/home/heroModel';
 
 const MIN = 60_000;
 const NOW = 10_000_000_000;
@@ -147,5 +148,90 @@ describe('FirstHourChart', () => {
     const m = heroModel(p, detail(p, { split: false }), NOW);
     const html = renderToStaticMarkup(createElement(FirstHourChart, { series: m.chart!, label: 'x' }));
     expect(html).toContain('All views · follower split not available yet');
+  });
+});
+
+describe('heroModel totals', () => {
+  it('counts dViews of a row with no split when the post is otherwise split', () => {
+    const p = post(20);
+    const d = detail(p, { n: 3 });
+    d.minute[1] = { ...d.minute[1], estFollower: null, estNonFollower: null, dViews: 7 };
+    const m = heroModel(p, d, NOW);
+    expect(m.chart?.split).toBe(true);
+    expect(m.chart?.total.slice(0, 3)).toEqual([10, 17, 27]);
+    expect(m.chart?.follower.slice(0, 3)).toEqual([4, 4, 8]);
+  });
+
+  it('sorts rows and carries values forward over missing minutes', () => {
+    const p = post(10);
+    const d = detail(p, { n: 0 });
+    d.minute = [
+      { ...rows(1, true)[0], minute: 5 },
+      { ...rows(1, true)[0], minute: 2 },
+    ];
+    const m = heroModel(p, d, NOW);
+    expect(m.chart?.total).toEqual([0, 0, 10, 10, 10, 20, 20, 20, 20, 20, 20]);
+    expect(m.chart?.follower).toEqual([0, 0, 4, 4, 4, 8, 8, 8, 8, 8, 8]);
+  });
+});
+
+function ser(over: Partial<FirstHourSeries>): FirstHourSeries {
+  return { upto: 20, split: true, follower: [], total: [], usual: null, now: 20, ...over };
+}
+
+describe('chartGeometry', () => {
+  const total = Array.from({ length: 21 }, (_, i) => i * 10);
+  const follower = Array.from({ length: 21 }, (_, i) => i * 4);
+
+  it('keeps the follower edge at or below the total edge', () => {
+    const g = chartGeometry(ser({ total, follower }), 600, 200);
+    g.followerPts.forEach(([, fy], i) => expect(fy).toBeGreaterThanOrEqual(g.totalPts[i][1]));
+  });
+
+  it('closes the non-follower area along the follower edge', () => {
+    const g = chartGeometry(ser({ total, follower }), 600, 200);
+    const back = g.followerPts
+      .slice()
+      .reverse()
+      .map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`)
+      .join(' L');
+    expect(g.upperArea.endsWith(`L${back} Z`)).toBe(true);
+    expect(g.upperArea.startsWith(g.totalLine)).toBe(true);
+  });
+
+  it('puts the now line at x(now) and the marker on the total edge', () => {
+    const g = chartGeometry(ser({ total, follower }), 600, 200);
+    expect(g.nowX).toBe(g.x(20));
+    expect(g.nowY).toBe(g.totalPts[20][1]);
+    expect(chartGeometry(ser({ total, follower, now: null })).nowX).toBeNull();
+  });
+
+  it('has no NaN at age 0 or with an all-zero series', () => {
+    const z = [0, 0, 0, 0, 0, 0];
+    const cases = [
+      ser({ upto: 0, now: 0, total: [0], follower: [0] }),
+      ser({ upto: 5, now: 5, total: z, follower: z, usual: [0, 0, 0] }),
+      ser({ upto: 5, now: 5, split: false, total: z, follower: [] }),
+    ];
+    for (const s of cases) {
+      const g = chartGeometry(s, 600, 200);
+      expect(JSON.stringify(g)).not.toContain('NaN');
+      expect(g.upperArea).not.toContain('NaN');
+      const html = renderToStaticMarkup(createElement(FirstHourChart, { series: s, label: 'x' }));
+      expect(html).not.toContain('NaN');
+    }
+  });
+
+  it('renders the now marker without foreignObject', () => {
+    const html = renderToStaticMarkup(createElement(FirstHourChart, { series: ser({ total, follower }), label: 'x' }));
+    expect(html).not.toContain('foreignObject');
+    expect(html).toContain('now-ring');
+  });
+
+  it('stops the now ring under reduced motion', () => {
+    const css = readFileSync('src/web/styles.css', 'utf8');
+    expect(css).toContain('.now-ring');
+    const rm = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)', css.indexOf('.now-ring {')));
+    expect(rm.slice(0, 120)).toMatch(/\.now-ring \{ animation: none; opacity: 0; \}/);
   });
 });

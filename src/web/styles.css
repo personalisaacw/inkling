@@ -130,6 +130,16 @@ body {
   .live-ring::after { animation: none; opacity: 0; }
 }
 
+/* SVG-native "now" marker for the first-hour chart (circles in a zero-size overlay svg, constant px size). */
+.now-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: live-ring 1.6s ease-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .now-ring { animation: none; opacity: 0; }
+}
+
 /* Metrics: tight display numbers; units go back to normal tracking (DESIGN.md Type). */
 .metric {
   font-weight: 700;
