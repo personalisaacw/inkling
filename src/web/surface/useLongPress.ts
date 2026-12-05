@@ -16,6 +16,9 @@ export function useLongPress<T extends HTMLElement>(onFire: () => void): RefObje
     if (!root) return;
     let timer = 0;
     let start: { x: number; y: number; t: number; id: number } | null = null;
+    // True from a pending press until shortly after release, so touch devices don't open their context menu mid-hold.
+    let guarding = false;
+    let guardTimer = 0;
 
     const cancel = () => {
       window.clearTimeout(timer);
@@ -25,6 +28,8 @@ export function useLongPress<T extends HTMLElement>(onFire: () => void): RefObje
     const down = (e: PointerEvent) => {
       if (!e.isPrimary || e.button !== 0 || !(e.target instanceof Element) || !isPressTarget(e.target)) return;
       cancel();
+      guarding = true;
+      window.clearTimeout(guardTimer);
       start = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
       root.dataset.pressing = 'true';
       timer = window.setTimeout(() => {
@@ -40,16 +45,26 @@ export function useLongPress<T extends HTMLElement>(onFire: () => void): RefObje
     };
     const end = (e: PointerEvent) => {
       if (start && e.pointerId === start.id) cancel();
+      if (guarding) {
+        window.clearTimeout(guardTimer);
+        guardTimer = window.setTimeout(() => (guarding = false), 400);
+      }
+    };
+    const menu = (e: Event) => {
+      if (guarding || start) e.preventDefault();
     };
 
     root.addEventListener('pointerdown', down);
+    root.addEventListener('contextmenu', menu);
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', end);
     window.addEventListener('pointercancel', end);
     window.addEventListener('scroll', cancel, { capture: true, passive: true });
     return () => {
       cancel();
+      window.clearTimeout(guardTimer);
       root.removeEventListener('pointerdown', down);
+      root.removeEventListener('contextmenu', menu);
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', end);
       window.removeEventListener('pointercancel', end);
