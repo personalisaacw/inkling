@@ -11,13 +11,16 @@ interface Props {
   icon?: IconName;
   hint?: ReactNode;
   size?: 'sm' | 'md' | 'hero';
+  /** view-transition-name on the value, so the figure morphs into post detail. */
+  transitionName?: string;
 }
 
-export function MetricCard({ label, value, icon, hint, size = 'md' }: Props) {
+export function MetricCard({ label, value, icon, hint, size = 'md', transitionName }: Props) {
   const text = typeof value === 'string' ? value : formatCompact(value);
   const tip = typeof value === 'number' ? formatExact(value) : value === null ? 'No data' : undefined;
   const valueEl = (
     <div
+      style={transitionName ? { viewTransitionName: transitionName } : undefined}
       className={`metric mt-1 w-fit max-w-full ${size === 'hero' ? 'text-[length:var(--text-hero)]' : size === 'sm' ? 'text-[1.5rem]' : 'text-[length:var(--text-metric)]'}`}
     >
       {size === 'hero' && typeof value !== 'string' ? <RollingNumber value={value} /> : text}

@@ -1,11 +1,12 @@
 import { formatExact } from '../../format';
+import { vtName } from '../../motion';
 import { METRIC_LABEL, bandSize, type MetricView } from '../../postView';
 import { Delta } from './Delta';
 
 const DESKTOP_SIZE = { lg: 'lg:text-[2rem]', md: 'lg:text-[1.5rem]', sm: 'lg:text-[1.125rem]' } as const;
 
 /** The Simple view: one light tile, one row per metric below lg, one row of columns from lg. */
-export function StatsBand({ metrics }: { metrics: MetricView[] }) {
+export function StatsBand({ metrics, postId }: { metrics: MetricView[]; postId?: string }) {
   const values = metrics.map((m) => formatExact(m.value));
   const sizeClass = DESKTOP_SIZE[bandSize(values)];
   return (
@@ -28,6 +29,7 @@ export function StatsBand({ metrics }: { metrics: MetricView[] }) {
               {m.cmp ? <Delta deltaPct={m.cmp.deltaPct} n={m.cmp.n} /> : null}
             </span>
             <span
+              style={postId && m.key === 'views' ? { viewTransitionName: vtName('vv', postId) } : undefined}
               className={`num min-w-[68px] shrink-0 pl-3 text-right text-[1.0625rem] font-semibold lg:order-1 lg:min-w-0 lg:pl-0 lg:text-left lg:leading-[1.05] ${sizeClass}`}
             >
               {value}

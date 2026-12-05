@@ -1,4 +1,5 @@
 import { formatExact } from '../../format';
+import { vtName } from '../../motion';
 import { GRID_LABEL, type MetricView, type Range } from '../../postView';
 import { SegmentedControl } from '../SegmentedControl';
 import { Delta } from './Delta';
@@ -86,7 +87,17 @@ function RangeSwitch({ range, onRange }: { range: Range; onRange: (r: Range) => 
   return <SegmentedControl<Range> label="Compare with" options={RANGE_OPTIONS} value={range} onChange={onRange} className="mt-4" />;
 }
 
-export function MetricGrid({ metrics, range, onRange }: { metrics: MetricView[]; range: Range; onRange: (r: Range) => void }) {
+export function MetricGrid({
+  metrics,
+  range,
+  onRange,
+  postId,
+}: {
+  metrics: MetricView[];
+  range: Range;
+  onRange: (r: Range) => void;
+  postId?: string;
+}) {
   const total = metrics.length;
   const lastRow = (i: number, cols: number) => i >= total - (total % cols || cols);
   // Six metrics fill two rows of three at lg; any other count uses four columns.
@@ -108,7 +119,11 @@ export function MetricGrid({ metrics, range, onRange }: { metrics: MetricView[];
                 <span className="label whitespace-nowrap overflow-hidden text-ellipsis">{GRID_LABEL[m.key]}</span>
                 {m.cmp ? <Delta deltaPct={m.cmp.deltaPct} n={m.cmp.n} /> : null}
               </div>
-              <div className="num mt-0.5 text-[1.375rem] font-semibold leading-[1.15] lg:text-[1.75rem]">{formatExact(m.value)}</div>
+              <div
+                style={postId && m.key === 'views' ? { viewTransitionName: vtName('vv', postId) } : undefined}
+                className="num mt-0.5 w-fit text-[1.375rem] font-semibold leading-[1.15] lg:text-[1.75rem]"
+              >
+                {formatExact(m.value)}</div>
               <div className="text-xs text-ink-2">
                 {m.cmp ? (
                   <>
