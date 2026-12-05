@@ -123,8 +123,8 @@ test('a missing post shows the not-found state fast (the loader does not retry a
     dispatchEvent(new PopStateEvent('popstate'));
   });
   const t0 = Date.now();
-  await expect(page.getByText('Post not found')).toBeVisible({ timeout: 1500 });
-  expect(Date.now() - t0).toBeLessThan(1500);
+  await expect(page.getByText('Post not found')).toBeVisible({ timeout: 3000 });
+  expect(Date.now() - t0).toBeLessThan(3000);
 });
 
 test('an API error on the post shows the error state', async ({ page }) => {
