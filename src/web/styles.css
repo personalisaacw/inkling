@@ -179,3 +179,24 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .tooltip { animation: tooltip-fade 120ms linear both; }
 }
+
+/* Skeleton (DESIGN.md Components): grey blocks with a slow shimmer; the one place linear easing is allowed. */
+@keyframes skeleton-shimmer {
+  from { background-position: 150% 0; }
+  to { background-position: -50% 0; }
+}
+.skeleton {
+  border-radius: 8px;
+  background-color: color-mix(in srgb, var(--line) 60%, transparent);
+  background-image: linear-gradient(
+    100deg,
+    transparent 30%,
+    color-mix(in srgb, var(--surface) 70%, transparent) 50%,
+    transparent 70%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.3s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; background-image: none; }
+}
