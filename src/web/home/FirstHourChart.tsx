@@ -1,102 +1,157 @@
-import { LiveRing } from '../components/LiveRing';
 import type { FirstHourSeries } from './heroModel';
 
 const W = 600;
 const H = 200;
 const PAD = { l: 8, r: 12, t: 14, b: 8 };
 
-/** Small SVG first-hour chart. Stacked: followers below, non-followers on top, so the top edge is total views. */
-export function FirstHourChart({ series, label }: { series: FirstHourSeries; label: string }) {
+export interface ChartGeometry {
+  x: (minute: number) => number;
+  y: (value: number) => number;
+  base: number;
+  /** [x, y] per minute, SVG coordinates (y grows downward). */
+  totalPts: [number, number][];
+  followerPts: [number, number][];
+  usualPts: [number, number][] | null;
+  totalLine: string;
+  followerLine: string;
+  /** Non-follower band: along the total edge, back along the follower edge (or the baseline when not split). */
+  upperArea: string;
+  lowerArea: string | null;
+  nowX: number | null;
+  /** The marker sits on the total edge at now. */
+  nowY: number | null;
+}
+
+const f1 = (n: number) => n.toFixed(1);
+const toPath = (pts: [number, number][]) => `M${pts.map(([px, py]) => `${f1(px)} ${f1(py)}`).join(' L')}`;
+
+/** Pure layout of the chart in SVG user units. Stacked: the total edge is follower + non-follower. */
+export function chartGeometry(series: FirstHourSeries, width = W, height = H): ChartGeometry {
   const { upto, split, follower, total, usual, now } = series;
   const top = Math.max(1, ...total, ...(usual ?? []));
-  const x = (m: number) => PAD.l + (m / 60) * (W - PAD.l - PAD.r);
-  const y = (v: number) => H - PAD.b - (v / top) * (H - PAD.t - PAD.b);
-  const pts = (vs: number[]) => vs.map((v, m) => `${x(m).toFixed(1)} ${y(v).toFixed(1)}`);
-  const line = (vs: number[]) => `M${pts(vs).join(' L')}`;
+  const x = (m: number) => PAD.l + (m / 60) * (width - PAD.l - PAD.r);
+  const y = (v: number) => height - PAD.b - (v / top) * (height - PAD.t - PAD.b);
+  const pair = (vs: number[]): [number, number][] => vs.map((v, m) => [x(m), y(v)]);
   const base = y(0);
-  const lastX = x(upto);
-  const corner = `${lastX.toFixed(1)} ${base.toFixed(1)} L${x(0).toFixed(1)} ${base.toFixed(1)}`;
+  const totalPts = pair(total);
+  const followerPts = split ? pair(follower) : [];
+  const corner = `${f1(x(upto))} ${f1(base)} L${f1(x(0))} ${f1(base)}`;
+  const totalLine = toPath(totalPts);
+  const back = split
+    ? [...followerPts]
+        .reverse()
+        .map(([px, py]) => `${f1(px)} ${f1(py)}`)
+        .join(' L')
+    : corner;
+  return {
+    x,
+    y,
+    base,
+    totalPts,
+    followerPts,
+    usualPts: usual ? pair(usual) : null,
+    totalLine,
+    followerLine: split ? toPath(followerPts) : '',
+    upperArea: `${totalLine} L${back} Z`,
+    lowerArea: split ? `${toPath(followerPts)} L${corner} Z` : null,
+    nowX: now === null ? null : x(now),
+    nowY: now === null ? null : y(total[Math.min(now, total.length - 1)] ?? 0),
+  };
+}
 
-  const totalLine = line(total);
-  // Non-follower band: along the total edge, back along the follower edge (or the baseline when not split).
-  const upperArea = `${totalLine} L${split ? pts(follower).reverse().join(' L') : corner} Z`;
-  const lowerArea = split ? `${line(follower)} L${corner} Z` : null;
-  const nowY = y(total[total.length - 1] ?? 0);
-
+/**
+ * Small SVG first-hour chart. Stacked: followers below, non-followers on top, so the top edge is total views.
+ * The "now" marker lives in a zero-size overlay svg placed by percentage, so its circles keep a constant
+ * on-screen size however the chart's viewBox scales.
+ */
+export function FirstHourChart({ series, label }: { series: FirstHourSeries; label: string }) {
+  const g = chartGeometry(series);
+  const { split } = series;
   return (
     <div className="first-hour">
-      <svg
-        role="img"
-        aria-label={label}
-        viewBox={`0 0 ${W} ${H}`}
-        className="block h-auto w-full"
-        style={{ overflow: 'visible' }}
-      >
-        <line
-          x1={x(0)}
-          x2={x(60)}
-          y1={base}
-          y2={base}
-          stroke="var(--line)"
-          strokeWidth={1}
-          vectorEffect="non-scaling-stroke"
-        />
-        {lowerArea && (
-          <path d={lowerArea} stroke="none" style={{ fill: 'color-mix(in srgb, var(--series-follower) 18%, transparent)' }} />
-        )}
-        <path d={upperArea} stroke="none" style={{ fill: 'color-mix(in srgb, var(--signal) 14%, transparent)' }} />
-        {usual && (
-          <path
-            d={line(usual)}
-            fill="none"
-            stroke="var(--ink-3)"
-            strokeWidth={1.5}
-            strokeDasharray="5 4"
+      <div className="relative">
+        <svg
+          role="img"
+          aria-label={label}
+          viewBox={`0 0 ${W} ${H}`}
+          className="block h-auto w-full"
+          style={{ overflow: 'visible' }}
+        >
+          <line
+            x1={g.x(0)}
+            x2={g.x(60)}
+            y1={g.base}
+            y2={g.base}
+            stroke="var(--line)"
+            strokeWidth={1}
             vectorEffect="non-scaling-stroke"
           />
-        )}
-        {split && (
+          {g.lowerArea && (
+            <path
+              d={g.lowerArea}
+              stroke="none"
+              style={{ fill: 'color-mix(in srgb, var(--series-follower) 18%, transparent)' }}
+            />
+          )}
+          <path d={g.upperArea} stroke="none" style={{ fill: 'color-mix(in srgb, var(--signal) 14%, transparent)' }} />
+          {g.usualPts && (
+            <path
+              d={toPath(g.usualPts)}
+              fill="none"
+              stroke="var(--ink-3)"
+              strokeWidth={1.5}
+              strokeDasharray="5 4"
+              vectorEffect="non-scaling-stroke"
+            />
+          )}
+          {split && (
+            <path
+              className="draw"
+              d={g.followerLine}
+              fill="none"
+              stroke="var(--series-follower)"
+              strokeWidth={2.2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              vectorEffect="non-scaling-stroke"
+            />
+          )}
           <path
             className="draw"
-            d={line(follower)}
+            d={g.totalLine}
             fill="none"
-            stroke="var(--series-follower)"
-            strokeWidth={2.2}
+            stroke="var(--signal)"
+            strokeWidth={2.6}
             strokeLinecap="round"
             strokeLinejoin="round"
             vectorEffect="non-scaling-stroke"
           />
-        )}
-        <path
-          className="draw"
-          d={totalLine}
-          fill="none"
-          stroke="var(--signal)"
-          strokeWidth={2.6}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          vectorEffect="non-scaling-stroke"
-        />
-        {now !== null && (
-          <>
+          {g.nowX !== null && (
             <line
-              x1={x(now)}
-              x2={x(now)}
+              x1={g.nowX}
+              x2={g.nowX}
               y1={PAD.t - 6}
-              y2={base}
+              y2={g.base}
               stroke="currentColor"
               strokeWidth={1}
               strokeDasharray="3 4"
               vectorEffect="non-scaling-stroke"
             />
-            <foreignObject x={x(now) - 12} y={nowY - 12} width={24} height={24}>
-              <span className="flex h-6 w-6 items-center justify-center">
-                <LiveRing />
-              </span>
-            </foreignObject>
-          </>
+          )}
+        </svg>
+        {g.nowX !== null && g.nowY !== null && (
+          <svg
+            aria-hidden="true"
+            width={0}
+            height={0}
+            className="pointer-events-none absolute"
+            style={{ left: `${(g.nowX / W) * 100}%`, top: `${(g.nowY / H) * 100}%`, overflow: 'visible' }}
+          >
+            <circle className="now-ring" cx={0} cy={0} r={4} fill="var(--signal)" />
+            <circle cx={0} cy={0} r={4} fill="var(--signal)" stroke="var(--paper)" strokeWidth={2} />
+          </svg>
         )}
-      </svg>
+      </div>
       <div className="mt-1 flex justify-between text-xs text-ink-3" aria-hidden="true">
         <span>0</span>
         <span>30 min</span>
