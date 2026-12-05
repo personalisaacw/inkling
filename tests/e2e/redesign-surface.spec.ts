@@ -188,3 +188,71 @@ test('switching away from spotlight clears the light and applies live', async ({
     .poll(() => page.locator('.tile').evaluateAll((els) => els.map((e) => (e as HTMLElement).style.getPropertyValue('--edge'))))
     .toEqual(Array(n).fill(''));
 });
+
+test('touch hold: selection and context menu are suppressed only around a press', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await expect(page.locator('.tile').first()).toBeVisible();
+  const ctxMenu = () =>
+    page.evaluate(() => {
+      const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+      document.querySelector('main')!.dispatchEvent(e);
+      return e.defaultPrevented;
+    });
+  const sel = () => page.evaluate(() => getComputedStyle(document.querySelector('main')!).userSelect);
+  // Idle: normal behaviour.
+  expect(await ctxMenu()).toBe(false);
+  expect(await sel()).not.toBe('none');
+  // Pending press: no selection, context menu prevented.
+  const spot = (await emptySpot(page))!;
+  await page.mouse.move(spot.x, spot.y);
+  await page.mouse.down();
+  await page.waitForTimeout(150);
+  expect(await sel()).toBe('none');
+  expect(await ctxMenu()).toBe(true);
+  // After the hold fired (still pressed): still prevented.
+  await page.waitForTimeout(450);
+  await expect(page.getByRole('dialog', { name: 'Surface style' })).toBeVisible();
+  expect(await ctxMenu()).toBe(true);
+  await page.mouse.up();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Surface style' })).toHaveCount(0);
+  await page.waitForTimeout(500);
+  // Released: back to normal.
+  expect(await ctxMenu()).toBe(false);
+  expect(await sel()).not.toBe('none');
+});
+
+test('hint: live region is mounted empty first, pauses on hover, focus moves on dismiss', async ({ page }) => {
+  await page.addInitScript(() => {
+    // Record whether a status node ever existed without text before the tip text arrived.
+    const w = window as unknown as { __emptyStatus?: boolean };
+    const wasEmpty = new WeakSet<Element>();
+    new MutationObserver(() => {
+      for (const el of document.querySelectorAll('[role=status]')) {
+        if (!el.textContent) wasEmpty.add(el);
+        else if (el.textContent.includes('press and hold') && wasEmpty.has(el)) w.__emptyStatus = true;
+      }
+    }).observe(document, { childList: true, subtree: true, characterData: true });
+  });
+  await page.goto('/');
+  const hint = page.getByRole('status').filter({ hasText: 'press and hold the background' });
+  await expect(hint).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { __emptyStatus?: boolean }).__emptyStatus)).toBe(true);
+  // Hovering holds the timer: still there after the 8s window.
+  await hint.hover();
+  await page.waitForTimeout(8600);
+  await expect(hint).toBeVisible();
+  // Leaving resumes it.
+  await page.mouse.move(700, 300);
+  await expect(hint).toHaveCount(0, { timeout: 10000 });
+  // Dismiss with focus on the button sends focus to main, not body.
+  await page.evaluate(() => localStorage.removeItem('gd-surface-hint'));
+  await page.reload();
+  const again = page.getByRole('status').filter({ hasText: 'press and hold the background' });
+  await expect(again).toBeVisible();
+  await again.getByRole('button', { name: 'Dismiss' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(again).toHaveCount(0);
+  expect(await page.evaluate(() => document.activeElement?.tagName)).toBe('MAIN');
+});

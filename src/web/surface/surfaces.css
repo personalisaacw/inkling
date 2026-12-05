@@ -2,13 +2,16 @@
    Soft depth is the base .tile recipe in styles.css. data-surface on <html> switches the other two. */
 
 /* ---------- Frosted glass ---------- */
-html[data-surface="glass"] {
+html[data-surface="glass"],
+[data-surface-preview="glass"] {
   --glass-fill: 67%; /* raised from the first-pass 50% so text passes 4.5:1 over a worst-case thumbnail (DESIGN.md) */
 }
 @media (prefers-color-scheme: dark) {
-  html[data-surface="glass"] { --glass-fill: 72%; }
+  html[data-surface="glass"],
+  [data-surface-preview="glass"] { --glass-fill: 72%; }
 }
-html[data-surface="glass"] .tile {
+html[data-surface="glass"] .tile,
+[data-surface-preview="glass"] .sp-tile {
   background: color-mix(in srgb, var(--surface) var(--glass-fill), transparent);
   -webkit-backdrop-filter: blur(24px) saturate(170%);
   backdrop-filter: blur(24px) saturate(170%);
@@ -18,7 +21,8 @@ html[data-surface="glass"] .tile {
     0 8px 24px -12px var(--glass-drop);
 }
 @media (prefers-color-scheme: dark) {
-  html[data-surface="glass"] .tile {
+  html[data-surface="glass"] .tile,
+[data-surface-preview="glass"] .sp-tile {
     box-shadow:
       inset 0 0 0 1px var(--glass-edge),
       inset 0 1px 0 var(--glass-highlight);
@@ -26,7 +30,8 @@ html[data-surface="glass"] .tile {
 }
 /* Reduced transparency or more contrast: solid soft-depth surface. More contrast adds a 1px line. */
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  html[data-surface="glass"] .tile {
+  html[data-surface="glass"] .tile,
+[data-surface-preview="glass"] .sp-tile {
     background: var(--surface);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
@@ -35,7 +40,8 @@ html[data-surface="glass"] .tile {
   html[data-surface="glass"] .glass-backdrop { display: none; }
 }
 @media (prefers-contrast: more) {
-  html[data-surface="glass"] .tile {
+  html[data-surface="glass"] .tile,
+[data-surface-preview="glass"] .sp-tile {
     box-shadow: var(--tile-shadow), 0 0 0 1px var(--line);
   }
 }
@@ -118,7 +124,8 @@ html[data-surface="glass"] body { overflow-x: clip; }
 }
 
 /* ---------- Spotlight (static recipe; the pointer engine sets --lx --ly --edge --fill) ---------- */
-html[data-surface="spotlight"] .tile {
+html[data-surface="spotlight"] .tile,
+[data-surface-preview="spotlight"] .sp-tile {
   --lx: 50%;
   --ly: 0%;
   --edge: 0;
@@ -128,12 +135,14 @@ html[data-surface="spotlight"] .tile {
   box-shadow: 0 0 0 1px var(--spot-ring);
 }
 @media (prefers-color-scheme: dark) {
-  html[data-surface="spotlight"] .tile {
+  html[data-surface="spotlight"] .tile,
+  [data-surface-preview="spotlight"] .sp-tile {
     box-shadow: inset 0 0 0 1px var(--spot-ring);
   }
 }
 /* Edge: a 1.5px ring painted by a radial gradient that follows the light. */
-html[data-surface="spotlight"] .tile::before {
+html[data-surface="spotlight"] .tile::before,
+[data-surface-preview="spotlight"] .sp-tile::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -147,7 +156,8 @@ html[data-surface="spotlight"] .tile::before {
   pointer-events: none;
 }
 /* Wash: inner glow under the content (z-index -1 inside the tile's own stacking context). */
-html[data-surface="spotlight"] .tile::after {
+html[data-surface="spotlight"] .tile::after,
+[data-surface-preview="spotlight"] .sp-tile::after {
   content: "";
   position: absolute;
   inset: 0;
