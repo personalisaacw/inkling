@@ -1,6 +1,6 @@
 import type { PostDetail, PostSummary } from '../../shared/api-types';
 import { viewsCurve } from '../../shared/compare';
-import { usualRatio } from '../../shared/usual';
+import { formatUsual, usualRatio } from '../../shared/usual';
 import { LIVE_WINDOW_MS } from '../refresh';
 
 export interface FirstHourSeries {
@@ -57,12 +57,12 @@ export function heroModel(post: PostSummary, detail: PostDetail | undefined, now
   const age = Math.max(0, Math.floor((now - post.postedAt) / 60_000));
   const waiting = post.latest === null;
   const ratio = usualRatio(post.latest?.views, detail?.previous.map((p) => p.values.views) ?? []);
-  const chip =
-    ratio === null
-      ? null
-      : ratio >= 1
-        ? { text: `↑ ${ratio.toFixed(1)}× your usual`, tone: 'up' as const }
-        : { text: `${ratio.toFixed(1)}× your usual`, tone: 'down' as const };
+  const u = ratio === null ? null : formatUsual(ratio);
+  const chip = u
+    ? u.atOrAbove
+      ? { text: `↑ ${u.text} your usual`, tone: 'up' as const }
+      : { text: `${u.text} your usual`, tone: 'down' as const }
+    : null;
   const upto = live ? Math.min(age, 60) : 60;
   return {
     live,

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { PostDetail, PostSummary } from '../../src/shared/api-types';
 import type { MinuteRow } from '../../src/shared/types';
 import { readFileSync } from 'node:fs';
-import { FirstHourChart, chartGeometry } from '../../src/web/home/FirstHourChart';
+import { FirstHourChart, chartGeometry, chartTop } from '../../src/web/home/FirstHourChart';
 import { type FirstHourSeries, heroModel } from '../../src/web/home/heroModel';
 
 const MIN = 60_000;
@@ -141,7 +141,19 @@ describe('FirstHourChart', () => {
     expect(html).toContain('var(--series-follower)');
     expect(html).toContain('stroke-dasharray');
     expect(html).toContain('class="draw"');
+    // No dasharray on the data lines: a stretched svg measures dashes in screen space and stops short of minute 60.
+    expect(html).not.toMatch(/class="draw"[^>]*stroke-dasharray/);
+    expect(html).not.toContain('pathLength');
     expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+  });
+
+  it('has a key naming every series, marked estimated, and names them in the accessible label', () => {
+    const p = post(20);
+    const m = heroModel(p, detail(p, { curve: Array.from({ length: 61 }, (_, i) => i * 12) }), NOW);
+    const html = renderToStaticMarkup(createElement(FirstHourChart, { series: m.chart!, label: 'x' }));
+    expect(html).toContain('Non-followers (est.)');
+    expect(html).toContain('Followers (est.)');
+    expect(html).toContain('Your usual');
   });
 
   it('shows the fallback caption when not split', () => {
@@ -260,5 +272,31 @@ describe('chartGeometry', () => {
     expect(css).toContain('.now-ring');
     const rm = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
     expect(rm).toMatch(/\.now-ring \{ animation: none; opacity: 0; \}/);
+  });
+});
+
+describe('chartTop', () => {
+  const usual = Array.from({ length: 61 }, (_, i) => i * 12);
+  const total = Array.from({ length: 61 }, (_, i) => i * 10);
+  it('live at minute 5 scales to max(views so far, usual now) x 1.2', () => {
+    expect(chartTop(ser({ upto: 5, now: 5, total: total.slice(0, 6), usual }))).toBeCloseTo(60 * 1.2, 6);
+    expect(chartTop(ser({ upto: 5, now: 5, total: [0, 10, 20, 30, 40, 100], usual }))).toBeCloseTo(120, 6);
+  });
+  it('at the end of the hour (not live) uses the full-hour max', () => {
+    expect(chartTop(ser({ upto: 60, now: null, total, usual }))).toBe(720);
+    expect(chartTop(ser({ upto: 60, now: null, total, usual: null }))).toBe(600);
+  });
+  it('is at least 1 when everything is zero', () => {
+    expect(chartTop(ser({ upto: 5, now: 5, total: [0, 0, 0, 0, 0, 0], usual: [0, 0, 0, 0, 0, 0] }))).toBe(1);
+    expect(chartTop(ser({ upto: 0, now: 0, total: [0], usual: null }))).toBe(1);
+    expect(chartTop(ser({ upto: 60, now: null, total: [0, 0], usual: null }))).toBe(1);
+  });
+});
+
+describe('hero chip rounding', () => {
+  it('reads a ratio of 0.96 the same as the Posts column (1.0x, tone up)', () => {
+    const p = post(20, 96);
+    const m = heroModel(p, detail(p, { prev: [100, 100, 100] }), NOW);
+    expect(m.chip).toEqual({ text: '↑ 1.0× your usual', tone: 'up' });
   });
 });
