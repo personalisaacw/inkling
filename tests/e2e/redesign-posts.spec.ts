@@ -25,8 +25,10 @@ test.describe('at 390', () => {
   test('visible row text labels the figure as vs usual', async ({ page }) => {
     await page.goto('/posts');
     await expect(page.locator('main ul > li').first()).toBeVisible();
-    const rows = await page.locator('main ul > li a').allInnerTexts();
-    expect(rows.some((t) => /\d+\.\d×\s*vs usual/.test(t.replace(/\n/g, ' ')))).toBe(true);
+    // The sighted label is the aria-hidden span; the sr-only text would satisfy an innerText match on its own.
+    const label = page.locator('main ul > li a [aria-hidden="true"]').filter({ hasText: 'vs usual' });
+    await expect(label.first()).toBeVisible();
+    expect(await label.count()).toBeGreaterThanOrEqual(8);
     // Exactly one accessible " vs usual" per row.
     const counts = await page.locator('main ul > li a').evaluateAll((as) =>
       as.map(
