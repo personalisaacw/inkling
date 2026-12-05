@@ -14,6 +14,13 @@ interface Props {
 
 type Chart = ReturnType<typeof echarts.init>;
 
+/**
+ * The area fades in once the line has finished drawing. Any setOption while the line's clip animation runs
+ * disturbs it (`animation: false` stops it dead; plain updates slow it), so the fade must wait for the 600ms draw.
+ * The fade steps leave `animation` alone so the end-dot pop (560ms + 300ms) keeps running.
+ */
+const FADE_DELAY_MS = 620;
+
 /** After `delay` ms, steps every series' area opacity from 0 to its full value over `ms` (ease-out). Returns a cancel. */
 function fadeAreaIn(c: Chart, full: { areaStyle?: { opacity?: number } }[], delay: number, ms: number): () => void {
   let raf = 0;
@@ -23,7 +30,6 @@ function fadeAreaIn(c: Chart, full: { areaStyle?: { opacity?: number } }[], dela
       const k = Math.min(1, (now - t0) / ms);
       const eased = 1 - (1 - k) ** 3;
       c.setOption({
-        animation: false,
         series: full.map((s) => ({ areaStyle: { ...s.areaStyle, opacity: (s.areaStyle?.opacity ?? 0) * eased } })),
       });
       if (k < 1) raf = requestAnimationFrame(step);
@@ -53,7 +59,15 @@ export function EChart({ build, label, height }: Props) {
     const c = echarts.init(el, undefined, { renderer: 'canvas' });
     chart.current = c;
     gate.current.reset();
-    const ro = new ResizeObserver(() => c.resize());
+    // The observer fires once as soon as it starts observing; resizing then would stop the draw-in,
+    // so only resize when the size really changed.
+    let size = `${el.clientWidth}x${el.clientHeight}`;
+    const ro = new ResizeObserver(() => {
+      const now = `${el.clientWidth}x${el.clientHeight}`;
+      if (now === size) return;
+      size = now;
+      c.resize();
+    });
     ro.observe(el);
     return () => {
       ro.disconnect();
@@ -76,7 +90,7 @@ export function EChart({ build, label, height }: Props) {
     c.setOption(build(theme, draw), { replaceMerge: ['series'] });
     if (draw) {
       const full = build(theme, false).series as { areaStyle?: { opacity?: number } }[];
-      cancelFade.current = fadeAreaIn(c, full, 300, 300);
+      cancelFade.current = fadeAreaIn(c, full, FADE_DELAY_MS, 300);
     }
   }, [build, scheme]);
 

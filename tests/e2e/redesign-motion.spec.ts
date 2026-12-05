@@ -75,6 +75,54 @@ test('stagger plays on first load only: a row added later does not animate', asy
   expect(name).toBe('none');
 });
 
+test('motion on: the post chart line draws in progressively on a stage change', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1500 });
+  await page.goto('/posts');
+  await page.locator('main ul > li a').last().click();
+  const group = page.getByRole('region', { name: 'Views chart' }).getByRole('group', { name: 'Time window' });
+  await group.waitFor();
+  await page.waitForTimeout(1500);
+  // From the click, record the right-most column holding opaque line-colour pixels (teal) every frame.
+  await page.evaluate(() => {
+    const w = window as unknown as { __ext: [number, number][] };
+    w.__ext = [];
+    const btn = [...document.querySelectorAll('button')].find((b) => b.textContent === '12h')!;
+    btn.addEventListener(
+      'click',
+      () => {
+        const t0 = performance.now();
+        const tick = () => {
+          const c = document.querySelector<HTMLCanvasElement>('[aria-label^="Views over"] canvas');
+          if (c) {
+            const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+            let ext = -1;
+            for (let x = c.width - 1; x >= 0 && ext < 0; x--)
+              for (let y = 0; y < c.height; y++) {
+                const o = (y * c.width + x) * 4;
+                if (d[o + 3] > 200 && d[o] < 80 && d[o + 1] > 100 && d[o + 2] > 90) {
+                  ext = x;
+                  break;
+                }
+              }
+            w.__ext.push([performance.now() - t0, ext]);
+          }
+          if (performance.now() - t0 < 1000) requestAnimationFrame(tick);
+        };
+        tick();
+      },
+      { capture: true },
+    );
+  });
+  await group.getByRole('button', { name: '12h' }).click();
+  await page.waitForTimeout(1300);
+  const s = await page.evaluate(() => (window as unknown as { __ext: [number, number][] }).__ext);
+  const at = (ms: number) => s.reduce((best, p) => (Math.abs(p[0] - ms) < Math.abs(best[0] - ms) ? p : best))[1];
+  const [a, b, end] = [at(250), at(350), at(950)];
+  expect(a).toBeGreaterThan(0);
+  expect(b).toBeGreaterThan(a);
+  expect(b).toBeLessThan(end - 50);
+});
+
 test('motion on: a pressed button scales, and the Home chart line draws in', async ({ page }) => {
   await liveHome(page);
   const draws = await page.locator('.draw').evaluateAll((els) =>

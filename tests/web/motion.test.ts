@@ -56,6 +56,14 @@ describe('draw-in wiring (source-level guards)', () => {
     const init = echart.slice(echart.indexOf('echarts.init(el'), echart.indexOf('ro.disconnect()'));
     expect(init).toContain('gate.current.reset()');
   });
+  it('nothing touches the chart while the line draws: no resize on the observer\'s first call, no animation:false, fade after the draw', () => {
+    // ResizeObserver fires once on observe(); an unconditional c.resize() there ends the draw-in at once.
+    expect(echart).not.toMatch(/new ResizeObserver\(\(\) => c\.resize\(\)\)/);
+    expect(echart).toMatch(/if \(now === size\) return;/);
+    // setOption with animation:false stops the running clip animation; updates before 600ms slow it.
+    expect(echart).not.toMatch(/^\s*animation: false,/m);
+    expect(Number(echart.match(/FADE_DELAY_MS = (\d+)/)![1])).toBeGreaterThanOrEqual(600);
+  });
   it('EChart takes the gate (with reduced motion) and passes the result to build', () => {
     expect(echart).toMatch(/const draw = gate\.current\.take\(prefersReducedMotion\(\)\)/);
     expect(echart).toMatch(/build\(theme, draw\)/);

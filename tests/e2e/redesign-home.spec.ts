@@ -21,6 +21,8 @@ test('home is a bento on desktop', async ({ page }) => {
   const first = page.locator('[data-tile="support"]').first();
   await expect(hero).toBeVisible();
   await expect(first).toBeVisible();
+  // Measure after the entrance stagger has finished (tiles are mid-rise before that).
+  await expect(page.locator('.stagger[data-staggered]')).toBeAttached();
   const h = (await hero.boundingBox())!;
   const s = (await first.boundingBox())!;
   expect(h.width).toBeGreaterThan(1.8 * s.width);
@@ -32,6 +34,8 @@ test('home stacks on mobile', async ({ page }) => {
   await page.goto('/');
   const hero = page.locator('section[aria-labelledby="latest-heading"]');
   await expect(hero).toBeVisible();
+  // Measure after the entrance stagger has finished (tiles are mid-rise before that).
+  await expect(page.locator('.stagger[data-staggered]')).toBeAttached();
   const h = (await hero.boundingBox())!;
   const tiles = page.locator('[data-tile="support"]');
   await expect(tiles.first()).toBeVisible();
