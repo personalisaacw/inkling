@@ -6,11 +6,11 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  type FocusEvent,
-  type MouseEvent,
   type ReactElement,
   type ReactNode,
+  type Ref,
 } from 'react';
+import { createPortal } from 'react-dom';
 
 const HOVER_DELAY_MS = 400;
 const GAP = 8;
@@ -19,7 +19,7 @@ const NATIVELY_FOCUSABLE = new Set(['a', 'button', 'input', 'select', 'textarea'
 interface Props {
   content: ReactNode;
   children: ReactElement<Record<string, unknown>>;
-  /** Adds tabIndex=0 to a non-focusable child. Use false inside links. */
+  /** Adds tabIndex=0 to a non-focusable child and describes it with the tooltip. Use false inside links. */
   focusable?: boolean;
 }
 
@@ -33,22 +33,32 @@ export function Tooltip({ content, children, focusable = true }: Props) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
 
-  const clear = () => clearTimeout(timer.current);
+  const props = children.props;
+  const childRef = props.ref as Ref<HTMLElement> | undefined;
+  const mergedRef = useCallback(
+    (el: HTMLElement | null) => {
+      anchorRef.current = el;
+      if (typeof childRef === 'function') childRef(el);
+      else if (childRef) (childRef as { current: HTMLElement | null }).current = el;
+    },
+    [childRef],
+  );
+
   const hide = useCallback(() => {
     clearTimeout(timer.current);
     setOpen(false);
     setPos(null);
   }, []);
   const showSoon = () => {
-    clear();
+    clearTimeout(timer.current);
     timer.current = setTimeout(() => setOpen(true), HOVER_DELAY_MS);
   };
   const showNow = () => {
-    clear();
+    clearTimeout(timer.current);
     setOpen(true);
   };
 
-  useEffect(() => clear, []);
+  useEffect(() => () => clearTimeout(timer.current), []);
 
   // Dismiss on Esc from anywhere while open (hover has no focus to listen on).
   useEffect(() => {
@@ -72,43 +82,41 @@ export function Tooltip({ content, children, focusable = true }: Props) {
     setPos({ left, top });
   }, [open]);
 
-  const props = children.props;
-  const chain = (name: string, fn: (e: never) => void) => (e: never) => {
+  const chain = (name: string, fn: () => void) => (e: never) => {
     (props[name] as Handler | undefined)?.(e);
-    fn(e);
+    fn();
   };
   const type = typeof children.type === 'string' ? children.type : '';
   const addTabIndex = focusable && props.tabIndex === undefined && !NATIVELY_FOCUSABLE.has(type);
+  const describedBy = focusable && open ? [props['aria-describedby'], id].filter(Boolean).join(' ') : undefined;
 
   const child = cloneElement(children, {
-    ref: (el: HTMLElement | null) => {
-      anchorRef.current = el;
-      const r = (children as unknown as { ref?: unknown }).ref;
-      if (typeof r === 'function') r(el);
-      else if (r && typeof r === 'object') (r as { current: unknown }).current = el;
-    },
-    'aria-describedby': id,
+    ref: mergedRef,
+    ...(describedBy ? { 'aria-describedby': describedBy } : {}),
     ...(addTabIndex ? { tabIndex: 0 } : {}),
-    onMouseEnter: chain('onMouseEnter', (_e: MouseEvent) => showSoon()),
-    onMouseLeave: chain('onMouseLeave', (_e: MouseEvent) => hide()),
-    onFocus: chain('onFocus', (_e: FocusEvent) => showNow()),
-    onBlur: chain('onBlur', (_e: FocusEvent) => hide()),
+    onMouseEnter: chain('onMouseEnter', showSoon),
+    onMouseLeave: chain('onMouseLeave', hide),
+    onFocus: chain('onFocus', showNow),
+    onBlur: chain('onBlur', hide),
   });
 
   return (
     <>
       {child}
-      {open ? (
-        <span
-          ref={tipRef}
-          id={id}
-          role="tooltip"
-          className="tooltip"
-          style={pos ? { left: pos.left, top: pos.top } : { left: 0, top: 0, visibility: 'hidden' }}
-        >
-          {content}
-        </span>
-      ) : null}
+      {open
+        ? createPortal(
+            <span
+              ref={tipRef}
+              id={id}
+              role="tooltip"
+              className="tooltip"
+              style={pos ? { left: pos.left, top: pos.top } : { left: 0, top: 0, visibility: 'hidden' }}
+            >
+              {content}
+            </span>,
+            document.body,
+          )
+        : null}
     </>
   );
 }
