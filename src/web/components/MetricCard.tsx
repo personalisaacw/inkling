@@ -17,7 +17,7 @@ export function MetricCard({ label, value, icon, hint, size = 'md' }: Props) {
   const tip = typeof value === 'number' ? formatExact(value) : value === null ? 'No data' : undefined;
   const valueEl = (
     <div
-      className={`metric mt-1 w-fit max-w-full${size === 'hero' ? 'text-[length:var(--text-hero)]' : size === 'sm' ? 'text-[1.5rem]' : 'text-[length:var(--text-metric)]'}`}
+      className={`metric mt-1 w-fit max-w-full ${size === 'hero' ? 'text-[length:var(--text-hero)]' : size === 'sm' ? 'text-[1.5rem]' : 'text-[length:var(--text-metric)]'}`}
     >
       {text}
     </div>
