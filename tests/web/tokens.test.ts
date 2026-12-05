@@ -56,8 +56,7 @@ describe("colour tokens", () => {
   }
 
   it("contains none of the removed magenta and band tokens", () => {
-    // live-pulse is asserted absent in Task 5, when .live-dot is replaced.
-    for (const s of ["--accent", "--band", "#c13584", "#f06ba8"]) {
+    for (const s of ["--accent", "--band", "#c13584", "#f06ba8", "live-pulse", "live-dot"]) {
       expect(lc(css)).not.toContain(s);
     }
   });
