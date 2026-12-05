@@ -148,3 +148,71 @@ test('a throwing localStorage still yields the depth surface and no page error',
   await expect(page.locator('html')).toHaveAttribute('data-surface', 'depth');
   expect(errors).toEqual([]);
 });
+
+test('the vs-usual explanation is visible text, not hover-only', async ({ page }) => {
+  await page.goto('/posts');
+  const note = page.locator('#vs-usual-note');
+  await expect(note).toBeVisible();
+  await expect(note).toContainText('15 posts before it');
+});
+
+test.describe('at 390', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+  test('the mobile row keeps the figure on the meta line so the title keeps its width', async ({ page }) => {
+    await page.goto('/posts');
+    const row = page.locator('main ul > li a').first();
+    await expect(row).toBeVisible();
+    const right = row.locator('div.sm\\:hidden.text-right');
+    await expect(right).not.toContainText('vs usual');
+    const meta = row.locator('div.sm\\:hidden.col-start-2');
+    await expect(meta).toContainText('vs usual');
+    const title = (await row.locator('.truncate').boundingBox())!;
+    expect(title.width).toBeGreaterThan(190);
+  });
+});
+
+test('an unknown route shows the styled not-found state with a link home', async ({ page }) => {
+  await page.goto('/no/such/page');
+  await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+  await page.getByRole('link', { name: 'Back to Home' }).click();
+  await expect(page.getByRole('heading', { name: /^Live|Latest post/ })).toBeVisible();
+});
+
+test('the hero number has one accessible name, not digit by digit', async ({ page }) => {
+  await page.goto('/');
+  const hero = page.locator('section[aria-labelledby="latest-heading"]');
+  const num = hero.locator('.rolling-number');
+  await expect(num).toBeVisible();
+  const name = await num.getAttribute('aria-label');
+  expect(name).toMatch(/\d/);
+  expect(await num.evaluate((e) => e.textContent)).toBe(name);
+  expect(await num.locator('[aria-hidden="true"]').count()).toBeGreaterThan(0);
+});
+
+test('the Refresh button keeps a visible edge on glass', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('gd-surface', 'glass'));
+  await page.goto('/posts');
+  const btn = page.getByRole('button', { name: 'Refresh' });
+  await expect(btn).toBeVisible();
+  const [border, line] = await btn.evaluate((e) => [
+    getComputedStyle(e).borderTopColor,
+    getComputedStyle(document.documentElement).getPropertyValue('--line'),
+  ]);
+  expect(border).not.toBe(line.trim());
+  expect(border).not.toBe('rgba(0, 0, 0, 0)');
+});
+
+test('the gallery dims and blurs the page behind it', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.tile').first()).toBeVisible();
+  const spot = (await emptySpot(page))!;
+  await page.mouse.move(spot.x, spot.y);
+  await page.mouse.down();
+  await page.waitForTimeout(700);
+  await page.mouse.up();
+  await expect(page.getByRole('dialog', { name: 'Surface style' })).toBeVisible();
+  await page.waitForTimeout(700);
+  const m = await page.locator('main').evaluate((e) => ({ f: getComputedStyle(e).filter, o: Number(getComputedStyle(e).opacity) }));
+  expect(m.f).toContain('blur');
+  expect(m.o).toBeLessThan(0.4);
+});
