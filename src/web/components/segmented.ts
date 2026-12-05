@@ -24,6 +24,16 @@ export function nearestEnabled(centers: number[], disabled: boolean[], x: number
 export const HOLD_MS = 180;
 export const DRAG_PX = 6;
 
+/** Capture the pointer, returning false when the browser refuses (the pointer was already released or cancelled). */
+export function tryCapture(el: { setPointerCapture(id: number): void }, id: number): boolean {
+  try {
+    el.setPointerCapture(id);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** A press becomes a drag after a hold or a small move. */
 export function startsDrag(elapsedMs: number, dx: number): boolean {
   return elapsedMs >= HOLD_MS || Math.abs(dx) >= DRAG_PX;

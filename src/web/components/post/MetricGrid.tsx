@@ -1,5 +1,6 @@
 import { formatExact } from '../../format';
 import { GRID_LABEL, type MetricView, type Range } from '../../postView';
+import { SegmentedControl } from '../SegmentedControl';
 import { Delta } from './Delta';
 
 const W = 160;
@@ -76,25 +77,13 @@ function CellChart({ m }: { m: MetricView }) {
   );
 }
 
+const RANGE_OPTIONS: { value: Range; label: string }[] = [
+  { value: 5, label: 'Last 5 posts' },
+  { value: 15, label: 'Last 15 posts' },
+];
+
 function RangeSwitch({ range, onRange }: { range: Range; onRange: (r: Range) => void }) {
-  const btn = (r: Range, text: string) => (
-    <button
-      type="button"
-      aria-pressed={range === r}
-      onClick={() => onRange(r)}
-      className={`min-h-11 px-3.5 rounded-[6px] text-[0.8125rem] font-medium cursor-pointer ${
-        range === r ? 'bg-ink text-paper' : 'text-ink-2 hover:text-ink'
-      }`}
-    >
-      {text}
-    </button>
-  );
-  return (
-    <div role="group" aria-label="Compare with" className="mt-4 inline-flex p-0.5 border border-line rounded-control bg-surface">
-      {btn(5, 'Last 5 posts')}
-      {btn(15, 'Last 15 posts')}
-    </div>
-  );
+  return <SegmentedControl<Range> label="Compare with" options={RANGE_OPTIONS} value={range} onChange={onRange} className="mt-4" />;
 }
 
 export function MetricGrid({ metrics, range, onRange }: { metrics: MetricView[]; range: Range; onRange: (r: Range) => void }) {
@@ -105,7 +94,7 @@ export function MetricGrid({ metrics, range, onRange }: { metrics: MetricView[];
   return (
     <section aria-label="Metrics compared">
       <RangeSwitch range={range} onRange={onRange} />
-      <div className={`mt-2 grid grid-cols-2 ${lg === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-4'} bg-surface border border-line rounded-tile overflow-hidden`}>
+      <div className={`mt-2 grid grid-cols-2 ${lg === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-4'} tile overflow-hidden`}>
         {metrics.map((m, i) => {
           const edge = [
             (i + 1) % 2 === 0 ? 'border-r-0' : 'border-r',

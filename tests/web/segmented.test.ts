@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { nearestEnabled, startsDrag, stepEnabled } from '../../src/web/components/segmented';
+import { nearestEnabled, startsDrag, stepEnabled, tryCapture } from '../../src/web/components/segmented';
 import { SegmentedControl } from '../../src/web/components/SegmentedControl';
 
 describe('stepEnabled', () => {
@@ -22,6 +22,22 @@ describe('startsDrag', () => {
     expect(startsDrag(179, 5)).toBe(false);
     expect(startsDrag(180, 0)).toBe(true);
     expect(startsDrag(0, -6)).toBe(true);
+  });
+});
+
+describe('tryCapture', () => {
+  it('returns true when the pointer is captured', () => {
+    const seen: number[] = [];
+    expect(tryCapture({ setPointerCapture: (id) => void seen.push(id) }, 7)).toBe(true);
+    expect(seen).toEqual([7]);
+  });
+  it('returns false instead of throwing for a released pointer', () => {
+    const dead = {
+      setPointerCapture() {
+        throw new Error('No active pointer');
+      },
+    };
+    expect(tryCapture(dead, 7)).toBe(false);
   });
 });
 
