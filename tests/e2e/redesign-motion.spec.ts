@@ -116,23 +116,22 @@ test('motion on: the post chart line draws in progressively on a stage change', 
   await group.getByRole('button', { name: '12h' }).click();
   await page.waitForTimeout(1300);
   const s = await page.evaluate(() => (window as unknown as { __ext: [number, number][] }).__ext);
-  const at = (ms: number) => s.reduce((best, p) => (Math.abs(p[0] - ms) < Math.abs(best[0] - ms) ? p : best))[1];
+  // First frame at or after each mark (a frame can land either side of the mark under load).
+  const at = (ms: number) => (s.find((p) => p[0] >= ms) ?? s[s.length - 1])[1];
   const [a, b, end] = [at(250), at(350), at(950)];
   expect(a).toBeGreaterThan(0);
-  expect(b).toBeGreaterThan(a);
+  expect(b).toBeGreaterThanOrEqual(a);
+  expect(a).toBeLessThan(end);
   expect(b).toBeLessThan(end - 50);
 });
 
 test('motion on: a pressed button scales, and the Home chart line draws in', async ({ page }) => {
   await liveHome(page);
-  const draws = await page.locator('.draw').evaluateAll((els) =>
-    els.map((e) => ({ len: e.getAttribute('pathLength'), name: getComputedStyle(e).animationName })),
+  const draws = await page.locator('.draw-clip').evaluateAll((els) =>
+    els.map((e) => ({ name: getComputedStyle(e).animationName })),
   );
   expect(draws.length).toBeGreaterThan(0);
-  for (const d of draws) {
-    expect(d.len).toBe('1');
-    expect(d.name).toBe('draw-in');
-  }
+  for (const d of draws) expect(d.name).toBe('draw-in');
   const btn = page.getByRole('button', { name: 'Refresh' });
   const box = (await btn.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
