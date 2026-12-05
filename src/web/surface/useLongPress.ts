@@ -19,6 +19,19 @@ export function useLongPress<T extends HTMLElement>(onFire: () => void): RefObje
     // True from a pending press until shortly after release, so touch devices don't open their context menu mid-hold.
     let guarding = false;
     let guardTimer = 0;
+    // The long-press fired and the finger is still down. On lift the browser synthesises a click at the finger's
+    // position, which would land on whatever the gallery put there (its backdrop or a preview). Swallow that one click.
+    let fired = false;
+    let swallowTimer = 0;
+    const swallow = (e: Event) => {
+      e.stopPropagation();
+      e.preventDefault();
+      stopSwallowing();
+    };
+    const stopSwallowing = () => {
+      window.clearTimeout(swallowTimer);
+      window.removeEventListener('click', swallow, true);
+    };
 
     const cancel = () => {
       window.clearTimeout(timer);
@@ -28,6 +41,8 @@ export function useLongPress<T extends HTMLElement>(onFire: () => void): RefObje
     const down = (e: PointerEvent) => {
       if (!e.isPrimary || e.button !== 0 || !(e.target instanceof Element) || !isPressTarget(e.target)) return;
       cancel();
+      stopSwallowing();
+      fired = false;
       guarding = true;
       window.clearTimeout(guardTimer);
       start = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
@@ -35,6 +50,7 @@ export function useLongPress<T extends HTMLElement>(onFire: () => void): RefObje
       timer = window.setTimeout(() => {
         if (!start) return;
         cancel();
+        fired = true;
         fire.current();
       }, HOLD_MS);
     };
@@ -45,6 +61,11 @@ export function useLongPress<T extends HTMLElement>(onFire: () => void): RefObje
     };
     const end = (e: PointerEvent) => {
       if (start && e.pointerId === start.id) cancel();
+      if (fired) {
+        fired = false;
+        window.addEventListener('click', swallow, true);
+        swallowTimer = window.setTimeout(stopSwallowing, 400);
+      }
       if (guarding) {
         window.clearTimeout(guardTimer);
         guardTimer = window.setTimeout(() => (guarding = false), 400);
@@ -63,6 +84,7 @@ export function useLongPress<T extends HTMLElement>(onFire: () => void): RefObje
     return () => {
       cancel();
       window.clearTimeout(guardTimer);
+      stopSwallowing();
       root.removeEventListener('pointerdown', down);
       root.removeEventListener('contextmenu', menu);
       window.removeEventListener('pointermove', move);

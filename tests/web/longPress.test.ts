@@ -52,7 +52,9 @@ describe('isPressTarget', () => {
       '[role=dialog]',
       '[contenteditable]',
       'canvas',
-      'svg[role=img]',
+      'svg',
+      'summary',
+      '[tabindex]:not([tabindex="-1"])',
     ])
       expect(parts).toContain(part);
   });

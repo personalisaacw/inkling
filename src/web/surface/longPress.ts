@@ -9,7 +9,7 @@ export function pressState(elapsedMs: number, dist: number): 'pending' | 'fire' 
 }
 
 const INTERACTIVE =
-  'a, button, input, select, textarea, label, [role=button], [role=group], [role=radio], [role=dialog], [contenteditable], canvas, svg[role=img]';
+  'a, button, input, select, textarea, label, [role=button], [role=group], [role=radio], [role=dialog], [contenteditable], canvas, svg, summary, [tabindex]:not([tabindex="-1"])';
 
 /** True when a press starting on this element may become a long-press (nothing interactive in the way). */
 export function isPressTarget(el: Element): boolean {
