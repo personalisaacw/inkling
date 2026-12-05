@@ -1,7 +1,7 @@
 import { Link, Outlet, createRootRoute } from '@tanstack/react-router';
 
 const navClass =
-  'inline-flex items-center min-h-11 px-1 text-sm font-medium text-ink-2 border-b-2 border-transparent hover:text-ink data-[status=active]:text-ink data-[status=active]:border-accent';
+  'inline-flex items-center min-h-11 px-1 text-sm font-medium text-ink-2 border-b-2 border-transparent hover:text-ink data-[status=active]:text-ink data-[status=active]:border-signal';
 
 function Shell() {
   return (

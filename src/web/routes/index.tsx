@@ -33,7 +33,7 @@ function LivePost({ post, now, live }: { post: PostSummary; now: number; live: b
   const t = detail.data?.traction;
   const age = Math.max(0, Math.floor((now - post.postedAt) / 60_000));
   return (
-    <section aria-labelledby="latest-heading" className="bg-surface border border-line rounded-panel p-5 sm:p-8">
+    <section aria-labelledby="latest-heading" className="bg-surface border border-line rounded-tile p-5 sm:p-8">
       <div className="flex items-center gap-2">
         {live ? <span className="live-dot" aria-hidden /> : null}
         <h2 id="latest-heading" className="label !text-ink-2">
@@ -87,7 +87,7 @@ function LivePost({ post, now, live }: { post: PostSummary; now: number; live: b
         <Link
           to="/posts/$id"
           params={{ id: post.id }}
-          className="inline-flex items-center min-h-11 text-sm font-semibold text-accent"
+          className="inline-flex items-center min-h-11 text-sm font-semibold text-signal-text"
         >
           Open post →
         </Link>

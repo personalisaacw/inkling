@@ -7,23 +7,28 @@ References: Linear's restraint in lists (and its 2026 "structure should be felt,
 Research and working demos behind these decisions (2026-12-04): two throwaway reference pages built during the look-and-feel research. They were not committed; the decisions are captured here.
 
 ## Colour (CSS custom properties; light | dark via prefers-color-scheme)
+Ink and teal, as roles. The values live in `src/web/styles.css`, mapped in `@theme` as `--color-<name>`. Teal (`--signal`) is **for now**: it is the single swap point if the signal colour changes.
+
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `--color-paper` | #fbf7f9 | #121111 | page background |
-| `--color-surface` | #ffffff | #1b1819 | panels |
-| `--color-ink` | #1c191a | #f4edf0 | primary text |
-| `--color-ink-2` | #585254 | #b6acb0 | secondary text |
-| `--color-ink-3` | #6c6266 | #91858a | labels (>= 4.5:1 on paper) |
-| `--color-line` | #e9e0e4 | #2c282a | hairlines |
-| `--color-accent` | #c13584 | #f06ba8 | the one accent, a single flat magenta (never a gradient): live, primary action, sparkline |
-| `--color-accent-soft` | #fbeaf3 | #2a1420 | accent tint background |
-| `--color-good` | #15803d | #4ade80 | healthy / complete |
-| `--color-warn` | #a16207 | #facc15 | gaps / tracking |
-| `--color-bad` | #b91c1c | #f87171 | error |
+| `--color-paper` | #F5F7FA | #0B101B | page background |
+| `--color-surface` | #FFFFFF | #141B29 | tiles and panels |
+| `--color-ink` | #131A2A | #EEF2F8 | text, the mark's line |
+| `--color-ink-2` | #4A5468 | #AAB4C5 | secondary text; "healthy" status |
+| `--color-ink-3` | #636D82 | #8390A5 | labels, "your usual" line |
+| `--color-line` | #E2E7EE | #253046 | hairlines |
+| `--color-signal` | #0A8478 | #2DD4BF | taking off, now, live, non-follower series, the drop, focus ring |
+| `--color-signal-soft` | #DDF3F0 | #0E2F2E | signal tint background |
+| `--color-signal-text` | #08675E | #5EEAD4 | text on signal-soft; links |
+| `--color-series-follower` | #828DA2 | #6E7B94 | follower series |
+| `--color-series-nonfollower` | var(--signal) | var(--signal) | non-follower series |
+| `--color-good` | var(--ink-2) | var(--ink-2) | healthy is quiet |
+| `--color-warn` | #B45309 | #FBBF24 | gaps, tracking |
+| `--color-bad` | #B91C1C | #F87171 | errors |
+| `--color-action` | var(--ink) | var(--ink) | primary button fill |
+| `--color-action-ink` | var(--paper) | var(--paper) | primary button text |
 
-Status colours are reserved for status and always paired with a text label.
-
-Rule: if the accent hue changes, the neutrals (paper, surface, ink, line, band) move with it, keeping the same lightness and strength.
+Roles: signal for links, live state and charts; action for buttons. `--accent`, `--accent-soft` and the dark stats band (`--band*`) are gone. Status colours are reserved for status and always paired with a text label.
 
 ## Type
 System UI stack, no webfont (offline PWA, no layout shift). Numbers use `tabular-nums`.

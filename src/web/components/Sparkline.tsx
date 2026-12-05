@@ -5,7 +5,7 @@ interface Props {
   label: string;
 }
 
-/** Tiny inline trend line: 2px accent stroke, end marker, no axes. */
+/** Tiny inline trend line: 2px signal stroke, end marker, no axes. */
 export function Sparkline({ points, width = 160, height = 44, label }: Props) {
   if (points.length < 2) {
     return <span className="text-sm text-ink-3">Collecting data</span>;
@@ -21,8 +21,8 @@ export function Sparkline({ points, width = 160, height = 44, label }: Props) {
   const last = points[points.length - 1];
   return (
     <svg role="img" aria-label={label} viewBox={`0 0 ${width} ${height}`} width={width} height={height} className="shrink-0">
-      <path d={d} fill="none" stroke="var(--accent)" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx={x(last.t)} cy={y(last.count)} r={3.5} fill="var(--accent)" stroke="var(--paper)" strokeWidth={2} />
+      <path d={d} fill="none" stroke="var(--signal)" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx={x(last.t)} cy={y(last.count)} r={3.5} fill="var(--signal)" stroke="var(--paper)" strokeWidth={2} />
     </svg>
   );
 }

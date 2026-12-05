@@ -1,5 +1,6 @@
 /// <reference types="node" />
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const css = readFileSync("src/web/styles.css", "utf8");
@@ -9,36 +10,31 @@ const split = css.indexOf(marker);
 const light = css.slice(0, split);
 const dark = css.slice(split);
 
-// Tokens whose light and dark values differ (spec section 3.6).
+// Tokens whose light and dark values differ (spec section 5.2). Compared case-insensitively.
 const differing: Record<string, [string, string]> = {
-  accent: ["#c13584", "#f06ba8"],
-  "accent-soft": ["#fbeaf3", "#2a1420"],
-  "series-nonfollower": ["#c13584", "#f06ba8"],
-  "series-follower": ["#d98abb", "#8e4a6e"],
-  band: ["#1c191a", "#252123"],
-  "band-line": ["#352f31", "#3b3638"],
-  // Neutral hue retune (spec section 3.7)
-  paper: ["#fbf7f9", "#121111"],
-  surface: ["#ffffff", "#1b1819"],
-  ink: ["#1c191a", "#f4edf0"],
-  "ink-2": ["#585254", "#b6acb0"],
-  "ink-3": ["#6c6266", "#91858a"],
-  line: ["#e9e0e4", "#2c282a"],
+  paper: ["#F5F7FA", "#0B101B"],
+  surface: ["#FFFFFF", "#141B29"],
+  ink: ["#131A2A", "#EEF2F8"],
+  "ink-2": ["#4A5468", "#AAB4C5"],
+  "ink-3": ["#636D82", "#8390A5"],
+  line: ["#E2E7EE", "#253046"],
+  signal: ["#0A8478", "#2DD4BF"],
+  "signal-soft": ["#DDF3F0", "#0E2F2E"],
+  "signal-text": ["#08675E", "#5EEAD4"],
+  "series-follower": ["#828DA2", "#6E7B94"],
+  warn: ["#B45309", "#FBBF24"],
+  bad: ["#B91C1C", "#F87171"],
 };
-
-// Old grey values from spec section 3.7; none may remain in styles.css.
-const oldGreys = [
-  "#faf8f5", "#1c1917", "#57534e", "#6b645d", "#e7e2da", "#121110", "#1a1917",
-  "#f2efea", "#b4aea6", "#8f887f", "#2b2926", "#24221f", "#34302c", "#3a3733",
-];
 
 // Tokens identical in both modes, declared once in :root.
 const same: Record<string, string> = {
-  "band-ink": "#f4edf0",
-  "band-ink-2": "#b6acb0",
-  "band-good": "#4ade80",
-  "band-bad": "#f87171",
+  "series-nonfollower": "var(--signal)",
+  good: "var(--ink-2)",
+  action: "var(--ink)",
+  "action-ink": "var(--paper)",
 };
+
+const lc = (s: string) => s.toLowerCase();
 
 describe("colour tokens", () => {
   it("has a dark media block", () => {
@@ -47,8 +43,8 @@ describe("colour tokens", () => {
 
   for (const [name, [l, d]] of Object.entries(differing)) {
     it(`--${name} has light and dark values`, () => {
-      expect(light).toContain(`--${name}: ${l};`);
-      expect(dark).toContain(`--${name}: ${d};`);
+      expect(lc(light)).toContain(lc(`--${name}: ${l};`));
+      expect(lc(dark)).toContain(lc(`--${name}: ${d};`));
     });
   }
 
@@ -59,17 +55,46 @@ describe("colour tokens", () => {
     });
   }
 
-  it("keeps light --surface white", () => {
-    expect(light).toContain("--surface: #ffffff;");
-  });
-
-  it("has no old yellow-brown grey values left", () => {
-    for (const v of oldGreys) expect(css.toLowerCase()).not.toContain(v);
-  });
-
-  it("maps the band tokens in @theme", () => {
-    for (const n of ["band", "band-ink", "band-ink-2", "band-line", "band-good", "band-bad"]) {
-      expect(css).toContain(`--color-${n}: var(--${n});`);
+  it("contains none of the removed magenta and band tokens", () => {
+    // live-pulse is asserted absent in Task 5, when .live-dot is replaced.
+    for (const s of ["--accent", "--band", "#c13584", "#f06ba8"]) {
+      expect(lc(css)).not.toContain(s);
     }
   });
+
+  it("maps every token in @theme", () => {
+    const names = [...Object.keys(differing), ...Object.keys(same)];
+    for (const n of names) expect(css).toContain(`--color-${n}: var(--${n});`);
+  });
+
+  it("defines the radii", () => {
+    expect(css).toContain("--radius-tile: 16px;");
+    expect(css).toContain("--radius-control: 10px;");
+    expect(css).toContain("--radius-pill: 999px;");
+    expect(css).not.toContain("--radius-panel");
+  });
+
+  it("defines the metric and tile classes", () => {
+    expect(css).toContain(".metric {");
+    expect(css).toContain("letter-spacing: -0.045em");
+    expect(css).toContain(".metric-unit {");
+    expect(css).toContain(".tile {");
+  });
+});
+
+function walk(dir: string): string[] {
+  return readdirSync(dir).flatMap((f) => {
+    const p = join(dir, f);
+    if (statSync(p).isDirectory()) return walk(p);
+    return /\.tsx?$/.test(p) ? [p] : [];
+  });
+}
+
+describe("no colour literals in src/web", () => {
+  const literal = /(?<![\w&])#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})\b|\brgba?\(|\bhsla?\(/i;
+  for (const file of walk("src/web")) {
+    it(file, () => {
+      expect(readFileSync(file, "utf8")).not.toMatch(literal);
+    });
+  }
 });

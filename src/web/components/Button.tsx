@@ -7,7 +7,7 @@ interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
 export function Button({ variant = 'secondary', className = '', ...rest }: Props) {
   const style =
     variant === 'primary'
-      ? 'bg-accent text-paper border-transparent'
+      ? 'bg-action text-action-ink border-transparent'
       : 'bg-transparent text-ink border-line hover:border-ink-3';
   return (
     <button

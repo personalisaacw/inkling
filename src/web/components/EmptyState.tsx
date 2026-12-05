@@ -11,7 +11,7 @@ export function EmptyState({ title, children, action, tone = 'default' }: Props)
   return (
     <div
       role={tone === 'error' ? 'alert' : undefined}
-      className="border border-dashed border-ink-3/50 rounded-panel px-5 py-8 max-w-xl"
+      className="border border-dashed border-ink-3/50 rounded-tile px-5 py-8 max-w-xl"
     >
       <h2 className={`text-xl font-semibold ${tone === 'error' ? 'text-bad' : ''}`}>{title}</h2>
       {children ? <p className="text-ink-2 mt-2">{children}</p> : null}

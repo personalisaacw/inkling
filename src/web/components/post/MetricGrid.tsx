@@ -55,7 +55,7 @@ function CellChart({ m }: { m: MetricView }) {
                 width={bw}
                 height={h.toFixed(1)}
                 rx={n > 5 ? 1 : 2}
-                fill={mine ? 'var(--accent)' : 'var(--ink-3)'}
+                fill={mine ? 'var(--signal)' : 'var(--ink-3)'}
                 opacity={mine ? 1 : 0.38}
               />
             );
@@ -105,7 +105,7 @@ export function MetricGrid({ metrics, range, onRange }: { metrics: MetricView[];
   return (
     <section aria-label="Metrics compared">
       <RangeSwitch range={range} onRange={onRange} />
-      <div className={`mt-2 grid grid-cols-2 ${lg === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-4'} bg-surface border border-line rounded-panel overflow-hidden`}>
+      <div className={`mt-2 grid grid-cols-2 ${lg === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-4'} bg-surface border border-line rounded-tile overflow-hidden`}>
         {metrics.map((m, i) => {
           const edge = [
             (i + 1) % 2 === 0 ? 'border-r-0' : 'border-r',

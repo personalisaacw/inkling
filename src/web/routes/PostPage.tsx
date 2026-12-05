@@ -193,7 +193,7 @@ export default function PostPage() {
       <EmptyState
         title="Post not found"
         action={
-          <Link to="/posts" className="inline-flex items-center min-h-11 font-medium text-accent underline underline-offset-2">
+          <Link to="/posts" className="inline-flex items-center min-h-11 font-medium text-signal-text underline underline-offset-2">
             Back to Posts
           </Link>
         }

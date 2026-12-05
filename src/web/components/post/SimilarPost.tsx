@@ -28,9 +28,9 @@ function CurveChart({ other, mine }: { other: number[]; mine: number[] }) {
       >
         <polyline points={points(other, max)} fill="none" stroke="var(--color-ink-3)" strokeWidth="1.5" strokeDasharray="4 4" />
         {mine.length > 1 ? (
-          <polyline points={points(mine, max)} fill="none" stroke="var(--color-accent)" strokeWidth="2" />
+          <polyline points={points(mine, max)} fill="none" stroke="var(--signal)" strokeWidth="2" />
         ) : null}
-        {end >= 0 ? <circle cx={(end / MINUTES) * W} cy={endY} r="3.5" fill="var(--color-accent)" /> : null}
+        {end >= 0 ? <circle cx={(end / MINUTES) * W} cy={endY} r="3.5" fill="var(--signal)" /> : null}
       </svg>
       <div aria-hidden className="mt-1 flex justify-between text-label text-ink-3">
         <span>0 min</span>
@@ -42,7 +42,7 @@ function CurveChart({ other, mine }: { other: number[]; mine: number[] }) {
 
 export function SimilarPostPanel({ similar, mine }: { similar: SimilarPost | null; mine: number[] }) {
   return (
-    <section aria-label="Most similar post" className="bg-surface border border-line rounded-panel p-4 sm:p-5 min-w-0">
+    <section aria-label="Most similar post" className="bg-surface border border-line rounded-tile p-4 sm:p-5 min-w-0">
       <h2 className="text-base font-semibold">Most similar post</h2>
       {similar ? (
         <>
