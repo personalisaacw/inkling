@@ -258,7 +258,7 @@ describe('chartGeometry', () => {
   it('stops the now ring under reduced motion', () => {
     const css = readFileSync('src/web/styles.css', 'utf8');
     expect(css).toContain('.now-ring');
-    const rm = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)', css.indexOf('.now-ring {')));
-    expect(rm.slice(0, 120)).toMatch(/\.now-ring \{ animation: none; opacity: 0; \}/);
+    const rm = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
+    expect(rm).toMatch(/\.now-ring \{ animation: none; opacity: 0; \}/);
   });
 });

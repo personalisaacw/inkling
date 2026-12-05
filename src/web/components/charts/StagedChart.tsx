@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import type { PostDetail } from '../../../shared/api-types';
 import { STAGES, STAGE_ORDER, autoStage, reachedStages, stagePoints, stepLabel, type Stage, type StagePoint } from '../../chartStages';
 import type { ChartTheme } from '../../charts/theme';
@@ -44,6 +44,34 @@ function seriesFor(name: string, color: string, opacity: number, t: ChartTheme, 
   return out;
 }
 
+/**
+ * Chart draw-in extras (DESIGN.md Motion). While drawing: the area starts hidden (EChart fades it in at
+ * 0.3s) and the last point of the last series pops on a spring-like easing once the line gets there.
+ */
+function withEndDot(series: ReturnType<typeof lineSeries>[], draw: boolean, color: string) {
+  if (!draw) return series;
+  const last = series.length - 1;
+  return series.map((s, i) => {
+    const hidden = { ...s, areaStyle: { ...s.areaStyle, opacity: 0 } };
+    const end = [...s.data].reverse().find((d) => d[1] !== null);
+    if (i !== last || !end) return hidden;
+    return {
+      ...hidden,
+      markPoint: {
+        silent: true,
+        animationDelay: 450,
+        animationDuration: 300,
+        animationEasing: 'elasticOut',
+        symbol: 'circle',
+        symbolSize: 5,
+        itemStyle: { color },
+        label: { show: false },
+        data: [{ coord: end }],
+      },
+    };
+  });
+}
+
 export function StagedChart({ data, ageMin, snapshotAges }: Props) {
   const [picked, setPicked] = useState<Stage | null>(null);
   const reached = reachedStages(ageMin);
@@ -52,22 +80,17 @@ export function StagedChart({ data, ageMin, snapshotAges }: Props) {
   // Whole minutes, capped at the last stage window: the chart is not rebuilt on every clock tick.
   const ageKey = Math.min(Math.floor(ageMin), 3600);
   const points = useMemo(() => stagePoints(stage, data, ageKey, snapshotAges), [stage, data, ageKey, snapshotAges]);
-  // The chart draws in on its first render and when the stage changes, not when data refreshes.
-  const drawnStage = useRef<Stage | null>(null);
   const byX = useMemo(() => new Map(points.map((p) => [p.x, p])), [points]);
 
   const build = useCallback(
-    (t: ChartTheme): EChartsOption => {
+    (t: ChartTheme, draw: boolean): EChartsOption => {
       const key = (c: string) => `<span style="display:inline-block;width:14px;height:2px;background:${c};vertical-align:middle;margin-right:8px"></span>`;
       const line = (c: string, label: string, v: string) =>
         `<div style="display:flex;justify-content:space-between;gap:20px;margin-top:3px"><span style="color:${t.ink2}">${key(c)}${label}</span><b style="color:${t.ink};font-variant-numeric:tabular-nums">${v}</b></div>`;
       const small = (color: string, text: string) => `<div style="margin-top:6px;color:${color};max-width:220px;white-space:normal">${text}</div>`;
       const max = points.every((p) => !p.total) ? 8 : undefined;
-      const reduce = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const animate = drawnStage.current !== stage && !reduce;
-      drawnStage.current = stage;
       return {
-        animation: animate,
+        animation: draw,
         animationDuration: 600,
         animationEasing: 'cubicOut',
         animationDurationUpdate: 0,
@@ -114,12 +137,16 @@ export function StagedChart({ data, ageMin, snapshotAges }: Props) {
           },
         },
         yAxis: { type: 'value', min: 0, max, show: false },
-        series: cfg.split
-          ? [
-              ...seriesFor('Followers (est.)', t.follower, 0.28, t, points, (p) => p.follower),
-              ...seriesFor('Non-followers (est.)', t.nonFollower, 0.2, t, points, (p) => p.nonFollower),
-            ]
-          : seriesFor('Views', t.nonFollower, 0.2, t, points, (p) => p.total),
+        series: withEndDot(
+          cfg.split
+            ? [
+                ...seriesFor('Followers (est.)', t.follower, 0.28, t, points, (p) => p.follower),
+                ...seriesFor('Non-followers (est.)', t.nonFollower, 0.2, t, points, (p) => p.nonFollower),
+              ]
+            : seriesFor('Views', t.nonFollower, 0.2, t, points, (p) => p.total),
+          draw,
+          t.nonFollower,
+        ),
       };
     },
     [points, byX, stage, cfg],
@@ -160,6 +187,7 @@ export function StagedChart({ data, ageMin, snapshotAges }: Props) {
         <div className="mt-2 relative flex-1 min-h-[180px] lg:min-h-[240px]">
           <div className="absolute inset-0">
             <EChart
+              key={stage}
               build={build}
               height="100%"
               label={`Views over the ${WINDOW_TEXT[stage]}${split ? ', split into estimated followers and non-followers' : ''}. ${Math.round(total).toLocaleString('en-US')} views in the steps shown.`}

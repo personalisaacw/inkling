@@ -89,12 +89,13 @@ export function FirstHourChart({ series, label }: { series: FirstHourSeries; lab
           />
           {g.lowerArea && (
             <path
+              className="draw-area"
               d={g.lowerArea}
               stroke="none"
               style={{ fill: 'color-mix(in srgb, var(--series-follower) 18%, transparent)' }}
             />
           )}
-          <path d={g.upperArea} stroke="none" style={{ fill: 'color-mix(in srgb, var(--signal) 14%, transparent)' }} />
+          <path className="draw-area" d={g.upperArea} stroke="none" style={{ fill: 'color-mix(in srgb, var(--signal) 14%, transparent)' }} />
           {g.usualPts && (
             <path
               d={toPath(g.usualPts)}
@@ -108,6 +109,7 @@ export function FirstHourChart({ series, label }: { series: FirstHourSeries; lab
           {split && (
             <path
               className="draw"
+              pathLength={1}
               d={g.followerLine}
               fill="none"
               stroke="var(--series-follower)"
@@ -119,6 +121,7 @@ export function FirstHourChart({ series, label }: { series: FirstHourSeries; lab
           )}
           <path
             className="draw"
+            pathLength={1}
             d={g.totalLine}
             fill="none"
             stroke="var(--signal)"
@@ -149,7 +152,7 @@ export function FirstHourChart({ series, label }: { series: FirstHourSeries; lab
             style={{ left: `${(g.nowX / W) * 100}%`, top: `${(g.nowY / H) * 100}%`, overflow: 'visible' }}
           >
             <circle className="now-ring" cx={0} cy={0} r={4} fill="var(--signal)" />
-            <circle cx={0} cy={0} r={4} fill="var(--signal)" stroke="var(--paper)" strokeWidth={2} />
+            <circle className="draw-dot" cx={0} cy={0} r={4} fill="var(--signal)" stroke="var(--paper)" strokeWidth={2} />
           </svg>
         )}
       </div>

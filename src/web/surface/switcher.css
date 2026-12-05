@@ -3,9 +3,10 @@
 /* ---------- Page: hold shrink and gallery zoom (main content only, so the fixed tab bar stays put) ---------- */
 .page-root main {
   transform-origin: 50% 0;
+  /* Linear on purpose: the hold shrink reads as progress (the one exception to "never linear"). */
   transition:
-    transform 450ms var(--ease-out, cubic-bezier(.22,1,.36,1)),
-    opacity 450ms var(--ease-out, cubic-bezier(.22,1,.36,1));
+    transform 450ms linear,
+    opacity 450ms linear;
 }
 .page-root[data-pressing] main {
   transform: scale(0.965);
@@ -22,11 +23,7 @@
   transform: scale(0.66);
   opacity: 0.5;
   transition-duration: 500ms;
-}
-/* Reduced motion: the hold-scale switches instantly and the zoom is skipped (the page only dims). */
-@media (prefers-reduced-motion: reduce) {
-  .page-root main { transition: none; }
-  .page-root[data-gallery="open"] main { transform: none; }
+  transition-timing-function: var(--ease-out);
 }
 
 /* ---------- Gallery ---------- */
@@ -56,11 +53,7 @@
   width: 100%;
   max-width: 64rem;
   margin: auto;
-  animation: sw-in 500ms var(--ease-out, cubic-bezier(.22,1,.36,1)) both;
-}
-@media (prefers-reduced-motion: reduce) {
-  .sw-dialog { animation: sw-fade 120ms linear both; }
-  .sw-content { animation: none; }
+  animation: sw-in 500ms var(--ease-out) both;
 }
 .sw-title {
   margin: 0;
@@ -193,7 +186,7 @@
   font-size: 0.8125rem;
   line-height: 1.35;
   box-shadow: var(--tile-shadow);
-  animation: hint-in 300ms var(--ease-out, cubic-bezier(.22,1,.36,1)) both;
+  animation: hint-in var(--dur-number) var(--ease-out) both;
 }
 .surface-hint button {
   flex: none;
@@ -213,7 +206,4 @@
 .surface-hint button:focus-visible { outline: 2px solid var(--paper); outline-offset: 2px; }
 @media (min-width: 640px) {
   .surface-hint { right: auto; bottom: 1rem; left: 1rem; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .surface-hint { animation: none; }
 }

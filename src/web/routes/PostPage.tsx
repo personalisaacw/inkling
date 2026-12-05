@@ -138,7 +138,7 @@ function Detail({ data, now, view }: { data: PostDetail; now: number; view: View
     );
   }
   return (
-    <>
+    <div className="stagger">
       <Header post={post} now={now} asOf={view.asOf} toggle={<ViewToggle mode={view.mode} onChange={view.setMode} />} />
       {post.latest && view.mode === 'simple' ? (
         <StatsBand metrics={metrics} />
@@ -165,7 +165,7 @@ function Detail({ data, now, view }: { data: PostDetail; now: number; view: View
         </h2>
         <Gaps gaps={data.gaps} now={now} />
       </section>
-    </>
+    </div>
   );
 }
 

@@ -1,5 +1,5 @@
 import { Link, createRoute } from '@tanstack/react-router';
-import { useRef } from 'react';
+import { useRef, type CSSProperties } from 'react';
 import type { PostSummary } from '../../shared/api-types';
 import { useNow, usePosts } from '../api';
 import { EmptyState } from '../components/EmptyState';
@@ -44,14 +44,14 @@ function VsUsual({ ratio, visibleLabel = false }: { ratio: number | null; visibl
   );
 }
 
-function Row({ p, now, ratio }: { p: PostSummary; now: number; ratio: number | null }) {
+function Row({ p, now, ratio, i }: { p: PostSummary; now: number; ratio: number | null; i: number }) {
   const status = postStatus(p, now);
   return (
-    <li className="border-b border-line last:border-b-0">
+    <li className="border-b border-line last:border-b-0" style={{ '--i': Math.min(i, 8) } as CSSProperties}>
       <Link
         to="/posts/$id"
         params={{ id: p.id }}
-        className={`grid grid-cols-[48px_minmax(0,1fr)_auto] ${COLS} items-center gap-x-3 sm:gap-x-4 gap-y-1 px-4 py-3 text-ink no-underline`}
+        className={`is-link grid grid-cols-[48px_minmax(0,1fr)_auto] ${COLS} items-center gap-x-3 sm:gap-x-4 gap-y-1 px-4 py-3 text-ink no-underline`}
       >
         <Thumb url={p.thumbnailUrl} type={p.mediaProductType} />
         <div className="min-w-0">
@@ -120,9 +120,9 @@ function PostsPage() {
           <span>Status</span>
           <span className="text-right">Gaps</span>
         </div>
-        <ul className="list-none m-0 p-0">
+        <ul className="stagger list-none m-0 p-0">
           {posts.data.map((p, i) => (
-            <Row key={p.id} p={p} now={now} ratio={ratios[i]} />
+            <Row key={p.id} p={p} now={now} ratio={ratios[i]} i={i} />
           ))}
         </ul>
       </div>
