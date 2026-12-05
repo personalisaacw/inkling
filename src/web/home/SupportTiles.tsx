@@ -79,7 +79,6 @@ export function FollowersTile({
     data.followers.length >= 2 ? data.followers[data.followers.length - 1].count - data.followers[0].count : null;
   return (
     <div data-tile="support" className={`${BASE} ${className}`.trim()}>
-      <div className="label !text-ink-2 mb-1">Account{data.username ? ` · @${data.username}` : ''}</div>
       <div className="flex items-end justify-between gap-4">
         <MetricCard
           label="Followers"

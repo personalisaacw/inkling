@@ -43,3 +43,10 @@ test('home stacks on mobile', async ({ page }) => {
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
+
+test('home shows "Chart unavailable" when the post detail fails', async ({ page }) => {
+  await page.route('**/api/posts/*', (route) => route.fulfill({ status: 500, json: { error: 'boom' } }));
+  await page.goto('/');
+  await expect(page.getByText('Chart unavailable')).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('[data-tile="support"]').first()).toContainText('–');
+});

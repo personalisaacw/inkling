@@ -45,6 +45,7 @@ function detail(
   return {
     post: p,
     minute: rows(opts.n ?? 90, opts.split ?? true),
+    points: Array.from({ length: opts.n ?? 90 }, (_, m) => ({ t: p.postedAt + m * MIN, views: (m + 1) * 10 })),
     previous: (opts.prev ?? []).map((views, i) => ({
       id: `q${i}`,
       postedAt: 0,
@@ -99,7 +100,7 @@ describe('heroModel', () => {
     expect(m.chart?.total).toHaveLength(21);
     expect(m.chart?.follower).toHaveLength(21);
     expect(m.chart?.total[20]).toBe(21 * 10);
-    expect(m.chart?.follower[20]).toBe(21 * 4);
+    expect(m.chart?.follower[20]).toBeCloseTo(21 * 4, 6);
   });
 
   it('not live at age 300', () => {
@@ -152,26 +153,52 @@ describe('FirstHourChart', () => {
 });
 
 describe('heroModel totals', () => {
-  it('counts dViews of a row with no split when the post is otherwise split', () => {
+  it('ignores rows with no split when scaling the follower band', () => {
     const p = post(20);
     const d = detail(p, { n: 3 });
     d.minute[1] = { ...d.minute[1], estFollower: null, estNonFollower: null, dViews: 7 };
     const m = heroModel(p, d, NOW);
     expect(m.chart?.split).toBe(true);
-    expect(m.chart?.total.slice(0, 3)).toEqual([10, 17, 27]);
-    expect(m.chart?.follower.slice(0, 3)).toEqual([4, 4, 8]);
+    expect(m.chart?.total.slice(0, 3)).toEqual([10, 20, 30]);
+    m.chart?.follower.slice(0, 3).forEach((f, i) => expect(f).toBeCloseTo(m.chart!.total[i] * 0.4, 6));
   });
 
-  it('sorts rows and carries values forward over missing minutes', () => {
+  it('sorts rows, carries views forward over missing minutes and starts at 0 before the first point', () => {
     const p = post(10);
     const d = detail(p, { n: 0 });
     d.minute = [
       { ...rows(1, true)[0], minute: 5 },
       { ...rows(1, true)[0], minute: 2 },
     ];
+    d.points = [{ t: p.postedAt + 2 * MIN, views: 50 }] as PostDetail['points'];
     const m = heroModel(p, d, NOW);
-    expect(m.chart?.total).toEqual([0, 0, 10, 10, 10, 20, 20, 20, 20, 20, 20]);
-    expect(m.chart?.follower).toEqual([0, 0, 4, 4, 4, 8, 8, 8, 8, 8, 8]);
+    expect(m.chart?.total).toEqual([0, 0, 50, 50, 50, 50, 50, 50, 50, 50, 50]);
+    expect(m.chart?.follower[1]).toBe(0);
+    expect(m.chart?.follower[5]).toBeCloseTo(20, 6);
+  });
+
+  it('keeps the follower band at or below the total even when estimates disagree with views', () => {
+    const p = post(20, 441);
+    const d = detail(p, { n: 21 });
+    d.minute = d.minute.map((r) => ({ ...r, estFollower: 1, estNonFollower: 2 }));
+    d.points = [{ t: p.postedAt + 15 * MIN, views: 441 }] as PostDetail['points'];
+    const c = heroModel(p, d, NOW).chart!;
+    expect(c.total[20]).toBe(441);
+    c.follower.forEach((f, i) => expect(f).toBeLessThanOrEqual(c.total[i] + 1e-9));
+  });
+
+  it('chart total at upto equals the latest views and agrees in direction with the chip', () => {
+    const p = post(20, 441);
+    const d = detail(p, { prev: [200, 220, 240], n: 21, curve: Array.from({ length: 61 }, (_, i) => i * 11) });
+    d.points = [
+      { t: p.postedAt + 1 * MIN, views: 97 },
+      { t: p.postedAt + 20 * MIN, views: 441 },
+    ] as PostDetail['points'];
+    const m = heroModel(p, d, NOW);
+    const c = m.chart!;
+    expect(c.total[c.upto]).toBe(441);
+    expect(m.chip?.tone).toBe('up');
+    expect(c.total[c.upto]).toBeGreaterThan(c.usual![c.upto]);
   });
 });
 

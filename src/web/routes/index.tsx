@@ -74,6 +74,7 @@ function HomePage() {
           <HeroTile
             post={newest}
             detail={detail.data}
+            detailError={detail.isError}
             now={now}
             className="col-span-2 lg:col-span-8 lg:row-span-4 lg:self-stretch"
           />
