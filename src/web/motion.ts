@@ -19,5 +19,21 @@ export const STAGGER_MS = 900;
 export function armStagger(el: HTMLElement | null): void {
   if (!el || el.dataset.staggerArmed) return;
   el.dataset.staggerArmed = '1';
+  // Mounted inside a view transition: blocks that hold a shared element skip the entrance (see styles.css).
+  // The mark stays on the container, so the entrance does not restart when the transition ends.
+  if (typeof document !== 'undefined' && document.documentElement.hasAttribute('data-vt')) el.setAttribute('data-vt-arrival', '');
   setTimeout(() => el.setAttribute('data-staggered', ''), STAGGER_MS);
+}
+
+/** Marks <html data-vt> while a view transition runs, so entrances that would fight the morph can tell. */
+export function trackViewTransitions(): void {
+  if (typeof document === 'undefined' || !document.startViewTransition) return;
+  const orig = document.startViewTransition.bind(document);
+  const root = document.documentElement;
+  document.startViewTransition = ((arg?: Parameters<typeof orig>[0]) => {
+    root.setAttribute('data-vt', '');
+    const t = orig(arg);
+    void t.finished.finally(() => root.removeAttribute('data-vt'));
+    return t;
+  }) as typeof document.startViewTransition;
 }

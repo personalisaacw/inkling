@@ -30,7 +30,7 @@ export function HeroTile({
 }) {
   const model = heroModel(post, detail, now);
   return (
-    <section aria-labelledby="latest-heading" className={`tile flex flex-col p-5 sm:p-8 ${className}`.trim()}>
+    <section aria-labelledby="latest-heading" data-shared className={`tile flex flex-col p-5 sm:p-8 ${className}`.trim()}>
       <div className="flex items-center gap-2">
         {model.live ? <LiveRing /> : null}
         <h2 id="latest-heading" className="label !text-ink-2">

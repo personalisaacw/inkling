@@ -259,9 +259,10 @@ body {
 .stagger > :nth-child(5) { --i: 4; }
 .stagger > :nth-child(n + 6) { --i: 5; }
 
-/* Blocks that hold a shared element (view-transition-name) do not stagger in: a fading ancestor would make the
-   morph target faint while it travels. Posts-list rows keep their stagger (every row carries names). */
-.stagger > :not(li):has([style*="view-transition-name"]) { animation: none; }
+/* Blocks that hold a shared element ([data-shared]) skip the entrance when their screen mounts inside a view
+   transition (armStagger marks the container data-vt-arrival): a fading ancestor would make the morph target
+   faint while it travels. A direct load, with no morph, keeps the full stagger. */
+.stagger[data-vt-arrival] > [data-shared] { animation: none; }
 
 /* Press and hover feedback (DESIGN.md Motion). */
 @layer base {

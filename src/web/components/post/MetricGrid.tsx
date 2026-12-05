@@ -103,7 +103,7 @@ export function MetricGrid({
   // Six metrics fill two rows of three at lg; any other count uses four columns.
   const lg = total === 6 ? 3 : 4;
   return (
-    <section aria-label="Metrics compared">
+    <section aria-label="Metrics compared" data-shared>
       <RangeSwitch range={range} onRange={onRange} />
       <div className={`mt-2 grid grid-cols-2 ${lg === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-4'} tile overflow-hidden`}>
         {metrics.map((m, i) => {

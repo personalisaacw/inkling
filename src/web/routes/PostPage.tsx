@@ -53,7 +53,7 @@ function Header({
   toggle?: React.ReactNode;
 }) {
   return (
-    <header className="flex items-start gap-4">
+    <header data-shared className="flex items-start gap-4">
       <Thumb url={post.thumbnailUrl} type={post.mediaProductType} size={56} transitionName={vtName('th', post.id)} />
       <div className="min-w-0 flex-1">
         <h1

@@ -94,6 +94,66 @@ test('navigation runs a view transition, the first load does not', async ({ page
   expect(await count()).toBeGreaterThan(0);
 });
 
+const animName = (page: Page, sel: string) =>
+  page.locator(sel).first().evaluate((e) => getComputedStyle(e).animationName);
+
+test('a direct load of post detail still staggers the header block', async ({ page }) => {
+  await page.goto('/posts');
+  const href = await page.locator('main ul > li a').first().getAttribute('href');
+  await page.goto(href!);
+  await expect(page.getByRole('region', { name: 'Stats' })).toBeVisible();
+  expect(await animName(page, 'main header')).not.toBe('none');
+});
+
+test('arriving by view transition, the shared-element blocks skip the entrance', async ({ page }) => {
+  await page.goto('/posts');
+  await expect(page.locator('main ul > li a').first()).toBeVisible();
+  await page.locator('main ul > li a').first().click();
+  await expect(page.getByRole('region', { name: 'Stats' })).toBeVisible();
+  expect(await animName(page, 'main header')).toBe('none');
+  // Other blocks of the same screen still stagger.
+  expect(await animName(page, '[aria-label="Stats"] + *')).not.toBe('none');
+});
+
+test('a missing post shows the not-found state fast (the loader does not retry a 404)', async ({ page }) => {
+  await page.goto('/posts');
+  await expect(page.locator('main ul > li a').first()).toBeVisible();
+  await page.evaluate(() => {
+    history.pushState({}, '', '/posts/does-not-exist-xyz');
+    dispatchEvent(new PopStateEvent('popstate'));
+  });
+  const t0 = Date.now();
+  await expect(page.getByText('Post not found')).toBeVisible({ timeout: 1500 });
+  expect(Date.now() - t0).toBeLessThan(1500);
+});
+
+test('an API error on the post shows the error state', async ({ page }) => {
+  await page.route('**/api/posts/*', (route) => route.fulfill({ status: 500, body: 'boom' }));
+  await page.goto('/posts');
+  await expect(page.locator('main ul > li a').first()).toBeVisible();
+  await page.evaluate(() => {
+    history.pushState({}, '', '/posts/some-post');
+    dispatchEvent(new PopStateEvent('popstate'));
+  });
+  await expect(page.getByText("Can't load your data")).toBeVisible({ timeout: 6000 });
+});
+
+test('a post already cached does not wait on the network to open', async ({ page }) => {
+  await page.goto('/posts');
+  await page.locator('main ul > li a').first().click();
+  await expect(page.getByRole('region', { name: 'Stats' })).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('main ul > li a').first()).toBeVisible();
+  await page.route('**/api/posts/*', async (route) => {
+    await new Promise((r) => setTimeout(r, 3000));
+    await route.continue();
+  });
+  const t0 = Date.now();
+  await page.locator('main ul > li a').first().click();
+  await expect(page.getByRole('region', { name: 'Stats' })).toBeVisible({ timeout: 2000 });
+  expect(Date.now() - t0).toBeLessThan(1500);
+});
+
 test.describe('reduced motion', () => {
   test.use({ reducedMotion: 'reduce' });
   test('navigation is instant: no view transition', async ({ page }) => {
