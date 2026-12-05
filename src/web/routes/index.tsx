@@ -3,6 +3,7 @@ import type { AccountOverview, HealthResponse, PostSummary } from '../../shared/
 import { useAccountOverview, useHealth, useNow, usePost, usePosts, useSimulatePost } from '../api';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
+import { LiveRing } from '../components/LiveRing';
 import { MetricCard } from '../components/MetricCard';
 import { RefreshButton } from '../components/RefreshButton';
 import { QueryError } from '../components/QueryError';
@@ -35,7 +36,7 @@ function LivePost({ post, now, live }: { post: PostSummary; now: number; live: b
   return (
     <section aria-labelledby="latest-heading" className="bg-surface border border-line rounded-tile p-5 sm:p-8">
       <div className="flex items-center gap-2">
-        {live ? <span className="live-dot" aria-hidden /> : null}
+        {live ? <LiveRing /> : null}
         <h2 id="latest-heading" className="label !text-ink-2">
           {live ? `Live · ${age} min since posting` : 'Latest post'}
         </h2>
@@ -53,7 +54,7 @@ function LivePost({ post, now, live }: { post: PostSummary; now: number; live: b
       ) : (
         <>
           <div className="mt-6">
-            <MetricCard label="Views" value={post.latest.views} size="hero" />
+            <MetricCard label="Views" icon="views" value={post.latest.views} size="hero" />
           </div>
           <div className="mt-6 grid grid-cols-2 gap-x-6 gap-y-5 pt-5 border-t border-line">
             {live ? (
@@ -63,7 +64,7 @@ function LivePost({ post, now, live }: { post: PostSummary; now: number; live: b
                 hint="views / min"
               />
             ) : (
-              <MetricCard label="Reach" value={post.latest.reach} />
+              <MetricCard label="Reach" icon="reach" value={post.latest.reach} />
             )}
             {live ? (
               <MetricCard
@@ -72,7 +73,7 @@ function LivePost({ post, now, live }: { post: PostSummary; now: number; live: b
                 hint="Estimated follower split"
               />
             ) : (
-              <MetricCard label="Interactions" value={post.latest.totalInteractions} />
+              <MetricCard label="Interactions" icon="interactions" value={post.latest.totalInteractions} />
             )}
           </div>
         </>
@@ -111,6 +112,7 @@ function AccountPanel({ data, now }: { data: AccountOverview; now: number }) {
       <div className="mt-3 flex items-end justify-between gap-4">
         <MetricCard
           label="Followers"
+          icon="followers"
           value={data.latestFollowers}
           hint={growth === null ? undefined : `${growth >= 0 ? '+' : '−'}${formatCompact(Math.abs(growth))} over 30 days`}
         />
@@ -131,7 +133,7 @@ function AccountPanel({ data, now }: { data: AccountOverview; now: number }) {
             </div>
             <div className="mt-4 grid grid-cols-2 gap-6">
               <div className="border-l-[3px] border-series-follower pl-3">
-                <MetricCard label="Followers" value={f} />
+                <MetricCard label="Followers" icon="followers" value={f} />
               </div>
               <div className="border-l-[3px] border-series-nonfollower pl-3">
                 <MetricCard label="Non-followers" value={nf} />
