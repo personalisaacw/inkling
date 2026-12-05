@@ -2,8 +2,14 @@
    Soft depth is the base .tile recipe in styles.css. data-surface on <html> switches the other two. */
 
 /* ---------- Frosted glass ---------- */
+html[data-surface="glass"] {
+  --glass-fill: 67%; /* raised from the first-pass 50% so text passes 4.5:1 over a worst-case thumbnail (DESIGN.md) */
+}
+@media (prefers-color-scheme: dark) {
+  html[data-surface="glass"] { --glass-fill: 72%; }
+}
 html[data-surface="glass"] .tile {
-  background: color-mix(in srgb, var(--surface) 50%, transparent);
+  background: color-mix(in srgb, var(--surface) var(--glass-fill), transparent);
   -webkit-backdrop-filter: blur(24px) saturate(170%);
   backdrop-filter: blur(24px) saturate(170%);
   box-shadow:
@@ -31,6 +37,41 @@ html[data-surface="glass"] .tile {
 @media (prefers-contrast: more) {
   html[data-surface="glass"] .tile {
     box-shadow: var(--tile-shadow), 0 0 0 1px var(--line);
+  }
+}
+
+/* ---------- Glass controls layer: header and (phone) tab bar, content scrolls beneath ---------- */
+html[data-surface="glass"] .controls-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+}
+/* The glass is a pseudo-element: a backdrop-filter on the header itself would become the containing block of the fixed tab bar. */
+html[data-surface="glass"] .controls-header::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline: calc(50% - 50vw); /* full viewport width */
+  z-index: -1;
+  background: color-mix(in srgb, var(--surface) var(--glass-fill), transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  backdrop-filter: blur(24px) saturate(170%);
+}
+/* 100vw includes a classic scrollbar; clip so the full-bleed band never adds a horizontal scrollbar. */
+html[data-surface="glass"] body { overflow-x: clip; }
+@media (max-width: 639.98px) {
+  html[data-surface="glass"] .controls-nav {
+    background: color-mix(in srgb, var(--surface) var(--glass-fill), transparent);
+    -webkit-backdrop-filter: blur(24px) saturate(170%);
+    backdrop-filter: blur(24px) saturate(170%);
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  html[data-surface="glass"] .controls-header::before,
+  html[data-surface="glass"] .controls-nav {
+    background: var(--surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 }
 
@@ -68,9 +109,9 @@ html[data-surface="glass"] .tile {
   );
 }
 @media (prefers-color-scheme: dark) {
-  .glass-backdrop { --veil: 35%; }
+  .glass-backdrop { --veil: 55%; }
   .glass-backdrop img { filter: blur(60px) saturate(140%) brightness(0.7); }
-  /* var(--ink) is near-white in dark, which would put light text on a light field: start from paper instead. */
+  /* Dark: paper to teal, not ink to teal. var(--ink) is near-white in dark, which would put light text on a light field. */
   .glass-backdrop.backdrop-fallback {
     background: linear-gradient(135deg, var(--paper), color-mix(in srgb, var(--signal) 40%, var(--paper)));
   }
