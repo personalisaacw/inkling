@@ -1,5 +1,5 @@
 import { Link, getRouteApi } from '@tanstack/react-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PostDetail } from '../../shared/api-types';
 import { ApiError, useNow, usePost } from '../api';
 import { gapReasonText, isWaiting, postStatus } from '../charts/quality';
@@ -18,6 +18,7 @@ import { StatusBadge } from '../components/StatusBadge';
 import { Thumb } from '../components/Thumb';
 import { viewsCurve } from '../../shared/compare';
 import { formatAbsolute, formatRelative } from '../format';
+import { useSpotlight } from '../surface/useSpotlight';
 import { metricViews, readRange, readViewMode, savePref, type Range, type ViewMode } from '../postView';
 
 const MIN_MS = 60_000;
@@ -169,6 +170,8 @@ function Detail({ data, now, view }: { data: PostDetail; now: number; view: View
 }
 
 export default function PostPage() {
+  const rootRef = useRef<HTMLElement>(null);
+  useSpotlight(rootRef);
   const { id } = route.useParams();
   const detail = usePost(id);
   const now = useNow();
@@ -210,7 +213,7 @@ export default function PostPage() {
     body = <Detail data={detail.data} now={now} view={{ asOf, mode, range, setMode, setRange }} />;
   }
   return (
-    <section>
+    <section ref={rootRef}>
       <div className="flex items-center justify-between gap-3">
         <BackLink />
         <RefreshButton className="justify-end" />
