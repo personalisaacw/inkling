@@ -2,3 +2,17 @@
 export function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
+
+/** Longest entrance: 420ms plus up to 8 steps of 40ms, with a margin. */
+export const STAGGER_MS = 900;
+
+/**
+ * Ref callback for a `.stagger` container: once the entrance has had time to play, flags it
+ * `data-staggered` so children that arrive later (polling) never animate. Safe to call on every
+ * render and under StrictMode: it arms each element once.
+ */
+export function armStagger(el: HTMLElement | null): void {
+  if (!el || el.dataset.staggerArmed) return;
+  el.dataset.staggerArmed = '1';
+  setTimeout(() => el.setAttribute('data-staggered', ''), STAGGER_MS);
+}

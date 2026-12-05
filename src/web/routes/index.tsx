@@ -11,6 +11,7 @@ import { StatusBadge } from '../components/StatusBadge';
 import { formatAbsolute, formatRelative } from '../format';
 import { HeroTile } from '../home/HeroTile';
 import { AudienceTile, CaptureTile, FollowersTile, NonFollowerTile } from '../home/SupportTiles';
+import { armStagger } from '../motion';
 import { LIVE_WINDOW_MS } from '../refresh';
 import { useSpotlight } from '../surface/useSpotlight';
 import { rootRoute } from './root';
@@ -74,7 +75,12 @@ function HomePage() {
       </div>
       {simulate.isError ? <p className="text-bad text-sm mb-4">{simulate.error.message}</p> : null}
       {newest ? (
-        <div ref={gridRef} className="stagger grid grid-cols-2 gap-4 lg:grid-cols-12 lg:gap-5 lg:items-start">
+        <div
+          ref={(el) => {
+            gridRef.current = el;
+            armStagger(el);
+          }}
+          className="stagger grid grid-cols-2 gap-4 lg:grid-cols-12 lg:gap-5 lg:items-start">
           <HeroTile
             post={newest}
             detail={detail.data}

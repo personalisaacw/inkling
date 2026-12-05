@@ -25,6 +25,15 @@ test.describe('reduced motion: nothing animates', () => {
     });
   }
 
+  test('the hold scale is off (no transform), only the dim remains', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('.page-root main')).toBeVisible();
+    await page.evaluate(() => document.querySelector('.page-root')!.setAttribute('data-pressing', ''));
+    const s = await page.locator('.page-root main').evaluate((e) => ({ t: getComputedStyle(e).transform, o: getComputedStyle(e).opacity }));
+    expect(s.t).toBe('none');
+    expect(Number(s.o)).toBeLessThan(1);
+  });
+
   test('posts and post detail', async ({ page }) => {
     await liveHome(page);
     await page.goto('/posts');
@@ -44,6 +53,26 @@ test('motion on: tiles stagger', async ({ page }) => {
   await expect(kids.nth(1)).toBeVisible();
   const delays = await kids.evaluateAll((els) => els.slice(0, 2).map((e) => getComputedStyle(e).animationDelay));
   expect(delays[0]).not.toBe(delays[1]);
+});
+
+test('motion on: the hold scale applies', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.page-root main')).toBeVisible();
+  await page.evaluate(() => document.querySelector('.page-root')!.setAttribute('data-pressing', ''));
+  await page.waitForTimeout(600);
+  expect(await page.locator('.page-root main').evaluate((e) => getComputedStyle(e).transform)).toMatch(/matrix\(0\.965/);
+});
+
+test('stagger plays on first load only: a row added later does not animate', async ({ page }) => {
+  await page.goto('/posts');
+  const ul = page.locator('main ul.stagger');
+  await expect(ul).toHaveAttribute('data-staggered', '', { timeout: 5000 });
+  const name = await ul.evaluate((el) => {
+    const li = el.querySelector('li')!.cloneNode(true) as HTMLElement;
+    el.appendChild(li);
+    return getComputedStyle(li).animationName;
+  });
+  expect(name).toBe('none');
 });
 
 test('motion on: a pressed button scales, and the Home chart line draws in', async ({ page }) => {
