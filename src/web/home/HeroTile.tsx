@@ -1,0 +1,80 @@
+import { Link } from '@tanstack/react-router';
+import type { PostDetail, PostSummary } from '../../shared/api-types';
+import { postStatus } from '../charts/quality';
+import { LiveRing } from '../components/LiveRing';
+import { MetricCard } from '../components/MetricCard';
+import { Skeleton } from '../components/Skeleton';
+import { StatusBadge } from '../components/StatusBadge';
+import { formatAbsolute, formatRelative } from '../format';
+import { FirstHourChart } from './FirstHourChart';
+import { heroModel } from './heroModel';
+
+const CHIP: Record<'up' | 'down', string> = {
+  up: 'bg-signal-soft text-signal-text',
+  down: 'bg-line text-ink-2',
+};
+
+export function HeroTile({
+  post,
+  detail,
+  now,
+  className = '',
+}: {
+  post: PostSummary;
+  detail: PostDetail | undefined;
+  now: number;
+  className?: string;
+}) {
+  const model = heroModel(post, detail, now);
+  return (
+    <section aria-labelledby="latest-heading" className={`tile flex flex-col p-5 sm:p-8 ${className}`.trim()}>
+      <div className="flex items-center gap-2">
+        {model.live ? <LiveRing /> : null}
+        <h2 id="latest-heading" className="label !text-ink-2">
+          {model.heading}
+        </h2>
+      </div>
+      <p className="mt-3 text-lg font-medium leading-snug line-clamp-2" title={post.caption ?? undefined}>
+        {post.caption || 'No caption'}
+      </p>
+      <p className="text-sm text-ink-2 mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
+        <span title={formatAbsolute(post.postedAt)}>Posted {formatRelative(post.postedAt, now)}</span>
+        <StatusBadge kind="health" value={postStatus(post, now)} />
+      </p>
+
+      {model.waiting || post.latest === null ? (
+        <p className="mt-6 text-ink-2">Waiting for first capture. The first numbers arrive within a minute.</p>
+      ) : (
+        <>
+          <div className="mt-6 flex flex-wrap items-end gap-x-4 gap-y-2">
+            <MetricCard label="Views" icon="views" value={post.latest.views} size="hero" />
+            {model.chip ? (
+              <span
+                className={`mb-2 inline-flex items-center rounded-pill px-3 py-1 text-sm font-semibold ${CHIP[model.chip.tone]}`}
+              >
+                {model.chip.text}
+              </span>
+            ) : null}
+          </div>
+          <div className="mt-6 flex-1 min-h-0">
+            {model.chart ? (
+              <FirstHourChart series={model.chart} label="Views in the first hour, cumulative" />
+            ) : (
+              <Skeleton className="h-40 w-full" />
+            )}
+          </div>
+        </>
+      )}
+
+      <div className="mt-6 flex justify-end">
+        <Link
+          to="/posts/$id"
+          params={{ id: post.id }}
+          className="inline-flex items-center min-h-11 text-sm font-semibold text-signal-text"
+        >
+          Open post →
+        </Link>
+      </div>
+    </section>
+  );
+}

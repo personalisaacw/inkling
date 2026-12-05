@@ -11,16 +11,17 @@ export function HomeSkeleton() {
         <Skeleton className="h-4 w-48" />
         <Skeleton className="h-11 w-28" />
       </div>
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-14 items-start">
-        <div className="flex flex-col gap-4">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-12 lg:gap-5 lg:items-start">
+        <div className="tile col-span-2 lg:col-span-8 lg:row-span-4 lg:self-stretch p-5 sm:p-8 flex flex-col gap-4">
+          <Skeleton className="h-4 w-32" />
           <Skeleton className="h-6 w-2/3" />
           <Skeleton className="h-24 w-48 max-w-full" />
-          <Skeleton className="h-40 w-full" />
+          <Skeleton className="h-48 w-full" />
         </div>
-        <div className="grid gap-4">
-          <Skeleton className="h-32 w-full" />
-          <Skeleton className="h-32 w-full" />
-        </div>
+        <Skeleton className="h-32 lg:col-span-4" />
+        <Skeleton className="h-28 lg:col-span-4" />
+        <Skeleton className="col-span-2 h-36 lg:col-span-4" />
+        <Skeleton className="col-span-2 h-48 lg:col-span-4" />
       </div>
     </div>
   );

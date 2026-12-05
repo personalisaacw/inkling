@@ -1,0 +1,45 @@
+import { expect, test } from '@playwright/test';
+
+test('home shows the your-usual chip and first-hour chart after Simulate', async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Simulate new post' }).click();
+  await expect(page.getByRole('heading', { name: /^Live/ })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('img', { name: /first hour/i })).toBeVisible();
+  // The CI demo server has no scheduler (the cron is only in `npm run demo`), so fire the second capture by hand.
+  // The first capture is at age 0 with no views to compare, so the chip needs this one.
+  await page.waitForTimeout(61_000);
+  await page.request.post('/api/demo/tick');
+  await page.reload();
+  await expect(page.getByText(/× your usual/)).toBeVisible({ timeout: 30_000 });
+});
+
+test('home is a bento on desktop', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  const hero = page.locator('section[aria-labelledby="latest-heading"]');
+  const first = page.locator('[data-tile="support"]').first();
+  await expect(hero).toBeVisible();
+  await expect(first).toBeVisible();
+  const h = (await hero.boundingBox())!;
+  const s = (await first.boundingBox())!;
+  expect(h.width).toBeGreaterThan(1.8 * s.width);
+  expect(Math.abs(h.y - s.y)).toBeLessThan(1);
+});
+
+test('home stacks on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const hero = page.locator('section[aria-labelledby="latest-heading"]');
+  await expect(hero).toBeVisible();
+  const h = (await hero.boundingBox())!;
+  const tiles = page.locator('[data-tile="support"]');
+  await expect(tiles.first()).toBeVisible();
+  const n = await tiles.count();
+  expect(n).toBeGreaterThanOrEqual(4);
+  for (let i = 0; i < n; i++) {
+    const b = (await tiles.nth(i).boundingBox())!;
+    expect(h.y).toBeLessThan(b.y);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
