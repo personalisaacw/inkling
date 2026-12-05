@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -21,6 +22,20 @@ describe('startsDrag', () => {
     expect(startsDrag(179, 5)).toBe(false);
     expect(startsDrag(180, 0)).toBe(true);
     expect(startsDrag(0, -6)).toBe(true);
+  });
+});
+
+describe('SegmentedControl motion', () => {
+  const css = readFileSync('src/web/styles.css', 'utf8');
+  const src = readFileSync('src/web/components/SegmentedControl.tsx', 'utf8');
+  it('turns the pill transition off under reduced motion', () => {
+    const block = css.slice(css.indexOf('.seg-pill {'));
+    expect(block).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{[^}]*\.seg-pill[^}]*transition: none/);
+  });
+  it('keeps the transition out of inline styles and uses the recipe shadow', () => {
+    expect(src).not.toContain('transition:');
+    expect(src).not.toMatch(/shadow-(sm|lg)/);
+    expect(css).toContain('box-shadow: var(--tile-shadow)');
   });
 });
 
