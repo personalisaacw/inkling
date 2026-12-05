@@ -7,7 +7,7 @@ import { indexRoute } from './routes/index';
 import { postRoute } from './routes/post';
 import { postsRoute } from './routes/posts';
 import { rootRoute } from './routes/root';
-import { prefersReducedMotion } from './motion';
+import { prefersReducedMotion, trackViewTransitions } from './motion';
 import { queryClient } from './queryClient';
 import './styles.css';
 
@@ -16,9 +16,10 @@ const routeTree = rootRoute.addChildren([indexRoute, postsRoute, postRoute]);
 // resolved: a transition on the initial load has nothing to morph from and would block the pointer for 420ms.
 const router = createRouter({ routeTree });
 if (!prefersReducedMotion()) {
+  trackViewTransitions();
   const off = router.subscribe('onResolved', () => {
     off();
-    router.update({ ...router.options, defaultViewTransition: true });
+    router.update({ defaultViewTransition: true });
   });
 }
 

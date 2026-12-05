@@ -52,6 +52,9 @@ export function postQuery(id: string) {
   return {
     queryKey: ['post', id] as const,
     queryFn: () => request<PostDetail>(`/api/posts/${encodeURIComponent(id)}`),
+    // A missing post will not appear by asking again, and a lapsed session needs a sign-in, not a retry.
+    retry: (count: number, err: Error) =>
+      !(err instanceof SessionExpiredError) && !(err instanceof ApiError && err.status === 404) && count < 1,
   };
 }
 
@@ -60,9 +63,6 @@ export function usePost(id: string | undefined) {
     ...postQuery(id ?? ''),
     enabled: id !== undefined,
     refetchInterval: (q) => detailRefetchInterval(q.state.data?.post.postedAt ?? null, Date.now()),
-    // A missing post will not appear by asking again.
-    retry: (count, err) =>
-      !(err instanceof SessionExpiredError) && !(err instanceof ApiError && err.status === 404) && count < 1,
   });
 }
 
