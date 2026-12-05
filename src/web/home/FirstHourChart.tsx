@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import type { FirstHourSeries } from './heroModel';
 
 const W = 600;
@@ -22,13 +23,25 @@ export interface ChartGeometry {
   nowY: number | null;
 }
 
+/**
+ * Top of the y-axis. Live (now set): the larger of views so far and the usual curve at this minute, plus 20%
+ * headroom, so a young post fills the plot instead of sitting at the floor of an hour-sized axis. Once the hour is
+ * complete, the full-hour maximum. Never below 1.
+ */
+export function chartTop(series: FirstHourSeries): number {
+  const { total, usual, now } = series;
+  if (now === null) return Math.max(1, ...total, ...(usual ?? []));
+  const m = Math.min(now, total.length - 1);
+  return Math.max(1, Math.max(total[m] ?? 0, usual?.[Math.min(now, (usual?.length ?? 1) - 1)] ?? 0) * 1.2);
+}
+
 const f1 = (n: number) => n.toFixed(1);
 const toPath = (pts: [number, number][]) => `M${pts.map(([px, py]) => `${f1(px)} ${f1(py)}`).join(' L')}`;
 
 /** Pure layout of the chart in SVG user units. Stacked: the total edge is follower + non-follower. */
 export function chartGeometry(series: FirstHourSeries, width = W, height = H): ChartGeometry {
   const { upto, split, follower, total, usual, now } = series;
-  const top = Math.max(1, ...total, ...(usual ?? []));
+  const top = chartTop(series);
   const x = (m: number) => PAD.l + (m / 60) * (width - PAD.l - PAD.r);
   const y = (v: number) => height - PAD.b - (v / top) * (height - PAD.t - PAD.b);
   const pair = (vs: number[]): [number, number][] => vs.map((v, m) => [x(m), y(v)]);
@@ -66,6 +79,9 @@ export function chartGeometry(series: FirstHourSeries, width = W, height = H): C
  */
 export function FirstHourChart({ series, label }: { series: FirstHourSeries; label: string }) {
   const g = chartGeometry(series);
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const plotClip = `fh-plot-${uid}`;
+  const drawClip = `fh-draw-${uid}`;
   const { split } = series;
   return (
     <div className="first-hour flex h-full flex-col">
@@ -78,6 +94,16 @@ export function FirstHourChart({ series, label }: { series: FirstHourSeries; lab
           className="block h-auto w-full lg:absolute lg:inset-0 lg:h-full"
           style={{ overflow: 'visible' }}
         >
+          <defs>
+            {/* Everything is clipped to the plot, so a line past the live axis top is cut, not drawn outside. */}
+            <clipPath id={plotClip}>
+              <rect x={0} y={0} width={W} height={H} />
+            </clipPath>
+            {/* The draw-in reveals the lines left to right by scaling this rect; at rest it covers the plot. */}
+            <clipPath id={drawClip}>
+              <rect className="draw-clip" x={0} y={-4} width={W} height={H + 8} />
+            </clipPath>
+          </defs>
           <line
             x1={g.x(0)}
             x2={g.x(60)}
@@ -87,6 +113,7 @@ export function FirstHourChart({ series, label }: { series: FirstHourSeries; lab
             strokeWidth={1}
             vectorEffect="non-scaling-stroke"
           />
+          <g clipPath={`url(#${plotClip})`}>
           {g.lowerArea && (
             <path
               className="draw-area"
@@ -106,10 +133,10 @@ export function FirstHourChart({ series, label }: { series: FirstHourSeries; lab
               vectorEffect="non-scaling-stroke"
             />
           )}
+          <g clipPath={`url(#${drawClip})`}>
           {split && (
             <path
               className="draw"
-              pathLength={1}
               d={g.followerLine}
               fill="none"
               stroke="var(--series-follower)"
@@ -121,7 +148,6 @@ export function FirstHourChart({ series, label }: { series: FirstHourSeries; lab
           )}
           <path
             className="draw"
-            pathLength={1}
             d={g.totalLine}
             fill="none"
             stroke="var(--signal)"
@@ -130,6 +156,7 @@ export function FirstHourChart({ series, label }: { series: FirstHourSeries; lab
             strokeLinejoin="round"
             vectorEffect="non-scaling-stroke"
           />
+          </g>
           {g.nowX !== null && (
             <line
               x1={g.nowX}
@@ -142,6 +169,7 @@ export function FirstHourChart({ series, label }: { series: FirstHourSeries; lab
               vectorEffect="non-scaling-stroke"
             />
           )}
+          </g>
         </svg>
         {g.nowX !== null && g.nowY !== null && (
           <svg
@@ -161,7 +189,25 @@ export function FirstHourChart({ series, label }: { series: FirstHourSeries; lab
         <span>30 min</span>
         <span>60 min</span>
       </div>
+      <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-2" aria-hidden="true">
+        {split && <LegendItem color="var(--signal)" text="Non-followers (est.)" />}
+        {split && <LegendItem color="var(--series-follower)" text="Followers (est.)" />}
+        {!split && <LegendItem color="var(--signal)" text="All views" />}
+        {series.usual && <LegendItem color="var(--ink-3)" text="Your usual" dashed />}
+      </ul>
       {!split && <p className="mt-1 text-xs text-ink-3">All views · follower split not available yet</p>}
     </div>
+  );
+}
+
+function LegendItem({ color, text, dashed = false }: { color: string; text: string; dashed?: boolean }) {
+  return (
+    <li className="inline-flex items-center gap-1.5">
+      <span
+        className="inline-block w-4"
+        style={{ borderTop: `2px ${dashed ? 'dashed' : 'solid'} ${color}` }}
+      />
+      {text}
+    </li>
   );
 }

@@ -275,13 +275,14 @@ button:active:not(:disabled),
 .is-link { transition: transform var(--dur-press) var(--ease-out); }
 /* Hover lift (one shadow step, depth mode) is for whole-link tiles only; there are none today, so no rule. */
 
-/* Home chart draw-in: the line draws left to right (stroke-dashoffset over pathLength=1). */
+/* Home chart draw-in: a clip rect over the lines grows left to right. No dasharray, so the resting lines always
+   reach minute 60 whatever the svg's stretched scale. */
 @keyframes draw-in {
-  from { stroke-dashoffset: 1; }
-  to { stroke-dashoffset: 0; }
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
 }
-.draw {
-  stroke-dasharray: 1;
+.draw-clip {
+  transform-origin: 0 0;
   animation: draw-in var(--dur-draw) var(--ease-out) backwards;
 }
 @keyframes area-fade {
@@ -308,7 +309,7 @@ button:active:not(:disabled),
 /* Reduced motion (DESIGN.md Motion): the one block that turns every animation off. Only colour and
    opacity changes of 150ms or less remain (the tooltip and gallery fade). */
 @media (prefers-reduced-motion: reduce) {
-  .stagger > *, .draw, .draw-area, .draw-dot, .roll-digit-in, .skeleton, .surface-hint, .sw-content { animation: none; }
+  .stagger > *, .draw-clip, .draw-area, .draw-dot, .roll-digit-in, .skeleton, .surface-hint, .sw-content { animation: none; }
   .skeleton { background-image: none; }
   .live-ring::after, .now-ring { animation: none; opacity: 0; }
   .tooltip { animation: tooltip-fade 120ms linear both; }

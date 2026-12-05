@@ -8,12 +8,21 @@ import { StatusBadge } from '../components/StatusBadge';
 import { vtName } from '../motion';
 import { formatAbsolute, formatRelative } from '../format';
 import { FirstHourChart } from './FirstHourChart';
-import { heroModel } from './heroModel';
+import { type FirstHourSeries, heroModel } from './heroModel';
 
 const CHIP: Record<'up' | 'down', string> = {
   up: 'bg-signal-soft text-signal-text',
   down: 'bg-line text-ink-2',
 };
+
+/** Accessible name of the chart: names every series it draws, and says the follower split is an estimate. */
+function chartLabel(chart: FirstHourSeries): string {
+  const series = [
+    chart.split ? 'non-followers (estimated), followers (estimated)' : 'all views',
+    ...(chart.usual ? ['your usual'] : []),
+  ];
+  return `Views in the first hour, cumulative: ${series.join(', ')}`;
+}
 
 export function HeroTile({
   post,
@@ -65,7 +74,7 @@ export function HeroTile({
           </div>
           <div className="mt-6 flex min-h-0 flex-1 flex-col">
             {model.chart ? (
-              <FirstHourChart series={model.chart} label="Views in the first hour, cumulative" />
+              <FirstHourChart series={model.chart} label={chartLabel(model.chart)} />
             ) : detailError ? (
               <p className="text-sm text-ink-2">Chart unavailable</p>
             ) : (
