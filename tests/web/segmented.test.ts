@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { nearestEnabled, startsDrag, stepEnabled } from '../../src/web/components/segmented';
+import { SegmentedControl } from '../../src/web/components/SegmentedControl';
+
+describe('stepEnabled', () => {
+  it('skips disabled options', () => expect(stepEnabled([false, true, false], 0, 1)).toBe(2));
+  it('stays put when nothing enabled ahead', () => expect(stepEnabled([false, true, true], 0, 1)).toBe(0));
+  it('clamps at the start', () => expect(stepEnabled([false, false], 0, -1)).toBe(0));
+});
+
+describe('nearestEnabled', () => {
+  it('ignores disabled and ties go low', () =>
+    expect(nearestEnabled([10, 30, 50], [false, true, false], 29)).toBe(0));
+  it('picks the closest', () => expect(nearestEnabled([10, 30, 50], [false, false, false], 41)).toBe(2));
+});
+
+describe('startsDrag', () => {
+  it('needs time or distance', () => {
+    expect(startsDrag(179, 5)).toBe(false);
+    expect(startsDrag(180, 0)).toBe(true);
+    expect(startsDrag(0, -6)).toBe(true);
+  });
+});
+
+describe('SegmentedControl markup', () => {
+  it('renders a labelled group with one pressed button', () => {
+    const html = renderToStaticMarkup(
+      createElement(SegmentedControl<string>, {
+        label: 'Time window',
+        options: [
+          { value: '15m', label: '15m' },
+          { value: '1h', label: '1h', disabled: true },
+        ],
+        value: '15m',
+        onChange: () => {},
+      }),
+    );
+    expect(html).toContain('role="group"');
+    expect(html).toContain('aria-label="Time window"');
+    expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
+    expect(html).toMatch(/<button[^>]*disabled/);
+  });
+});
