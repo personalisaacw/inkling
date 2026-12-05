@@ -37,3 +37,9 @@ export function finalUsualRatios(posts: PostSummary[], now: number): (number | n
     );
   });
 }
+
+/** Printed form of a ratio, and whether it reads as at-or-above usual. Tone follows the rounded number so colour never contradicts the text. */
+export function formatUsual(ratio: number): { text: string; atOrAbove: boolean } {
+  const rounded = Number(ratio.toFixed(1));
+  return { text: `${rounded.toFixed(1)}×`, atOrAbove: rounded >= 1 };
+}
