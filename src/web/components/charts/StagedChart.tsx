@@ -119,7 +119,7 @@ export function StagedChart({ data, ageMin, snapshotAges }: Props) {
   const total = points.reduce((s, p) => s + p.total, 0);
   const split = cfg.split;
   return (
-    <section aria-label="Views chart" className="bg-surface border border-line rounded-panel p-4 sm:p-5 min-w-0 flex flex-col">
+    <section aria-label="Views chart" className="bg-surface border border-line rounded-tile p-4 sm:p-5 min-w-0 flex flex-col">
       <h2 className="text-base font-semibold">{split ? 'Follower vs non-follower' : 'Views'}</h2>
       <div className="mt-1 flex flex-col items-start gap-y-1 sm:flex-row sm:items-center sm:justify-between sm:gap-x-4">
         <ul className="list-none m-0 p-0 flex gap-x-4 text-sm text-ink-2">

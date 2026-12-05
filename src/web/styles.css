@@ -2,47 +2,43 @@
 
 /* Tokens: see DESIGN.md. Light by default, dark via prefers-color-scheme. */
 :root {
-  --paper: #fbf7f9;
-  --surface: #ffffff;
-  --ink: #1c191a;
-  --ink-2: #585254;
-  --ink-3: #6c6266;
-  --line: #e9e0e4;
-  --accent: #c13584;
-  --accent-soft: #fbeaf3;
-  --good: #15803d;
-  --warn: #a16207;
-  --bad: #b91c1c;
-  /* Chart series (validated with the dataviz validator, see DESIGN.md) */
-  --series-follower: #d98abb;
-  --series-nonfollower: #c13584;
-  /* Stats band: the single dark surface (see DESIGN.md) */
-  --band: #1c191a;
-  --band-ink: #f4edf0;
-  --band-ink-2: #b6acb0;
-  --band-line: #352f31;
-  --band-good: #4ade80;
-  --band-bad: #f87171;
+  --paper: #F5F7FA;
+  --surface: #FFFFFF;
+  --ink: #131A2A;
+  --ink-2: #4A5468;
+  --ink-3: #636D82;
+  --line: #E2E7EE;
+  /* Signal: "taking off, now, live, the drop". Teal is for now; this is the swap point. */
+  --signal: #0A8478;
+  --signal-soft: #DDF3F0;
+  --signal-text: #08675E;
+  --series-follower: #828DA2;
+  --series-nonfollower: var(--signal);
+  --good: var(--ink-2);
+  --warn: #B45309;
+  --bad: #B91C1C;
+  --action: var(--ink);
+  --action-ink: var(--paper);
+  /* Soft-depth tile shadow (DESIGN.md surface styles) */
+  --tile-shadow: 0 0 0 1px rgb(19 26 42 / 0.07), 0 1px 2px rgb(19 26 42 / 0.05), 0 10px 24px -10px rgb(19 26 42 / 0.14);
   color-scheme: light dark;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #121111;
-    --surface: #1b1819;
-    --ink: #f4edf0;
-    --ink-2: #b6acb0;
-    --ink-3: #91858a;
-    --line: #2c282a;
-    --accent: #f06ba8;
-    --accent-soft: #2a1420;
-    --good: #4ade80;
-    --warn: #facc15;
-    --bad: #f87171;
-    --series-follower: #8e4a6e;
-    --series-nonfollower: #f06ba8;
-    --band: #252123;
-    --band-line: #3b3638;
+    --paper: #0B101B;
+    --surface: #141B29;
+    --ink: #EEF2F8;
+    --ink-2: #AAB4C5;
+    --ink-3: #8390A5;
+    --line: #253046;
+    --signal: #2DD4BF;
+    --signal-soft: #0E2F2E;
+    --signal-text: #5EEAD4;
+    --series-follower: #6E7B94;
+    --warn: #FBBF24;
+    --bad: #F87171;
+    --tile-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07), inset 0 1px 0 rgb(255 255 255 / 0.07), 0 10px 24px -12px rgb(0 0 0 / 0.6);
   }
 }
 
@@ -53,22 +49,20 @@
   --color-ink-2: var(--ink-2);
   --color-ink-3: var(--ink-3);
   --color-line: var(--line);
-  --color-accent: var(--accent);
-  --color-accent-soft: var(--accent-soft);
+  --color-signal: var(--signal);
+  --color-signal-soft: var(--signal-soft);
+  --color-signal-text: var(--signal-text);
+  --color-series-follower: var(--series-follower);
+  --color-series-nonfollower: var(--series-nonfollower);
   --color-good: var(--good);
   --color-warn: var(--warn);
   --color-bad: var(--bad);
-  --color-series-follower: var(--series-follower);
-  --color-series-nonfollower: var(--series-nonfollower);
-  --color-band: var(--band);
-  --color-band-ink: var(--band-ink);
-  --color-band-ink-2: var(--band-ink-2);
-  --color-band-line: var(--band-line);
-  --color-band-good: var(--band-good);
-  --color-band-bad: var(--band-bad);
+  --color-action: var(--action);
+  --color-action-ink: var(--action-ink);
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --radius-control: 8px;
-  --radius-panel: 12px;
+  --radius-control: 10px;
+  --radius-tile: 16px;
+  --radius-pill: 999px;
   --text-label: 0.75rem;
   --text-metric: 2rem;
   --text-hero: 3.25rem;
@@ -99,22 +93,44 @@ body {
   font-weight: 500;
 }
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--signal);
   outline-offset: 2px;
   border-radius: 4px;
 }
 
 @keyframes live-pulse {
-  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 50%, transparent); }
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--signal) 50%, transparent); }
   100% { box-shadow: 0 0 0 8px transparent; }
 }
 .live-dot {
   width: 8px;
   height: 8px;
   border-radius: 9999px;
-  background: var(--accent);
+  background: var(--signal);
   animation: live-pulse 1.6s ease-out infinite;
 }
 @media (prefers-reduced-motion: reduce) {
   .live-dot { animation: none; }
+}
+
+/* Metrics: tight display numbers; units go back to normal tracking (DESIGN.md Type). */
+.metric {
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+  line-height: 1.02;
+}
+.metric-unit {
+  font-size: 0.45em;
+  font-weight: 500;
+  letter-spacing: normal;
+  color: var(--ink-3);
+}
+
+/* Base tile: soft-depth surface. Other surface styles are added later. */
+.tile {
+  background: var(--surface);
+  border-radius: var(--radius-tile);
+  box-shadow: var(--tile-shadow);
 }

@@ -37,7 +37,7 @@ export function TractionPanel({ traction: t }: { traction: Traction }) {
   const late = t.sharesSavesPer100Late;
   const trend = early !== null && late !== null ? `${dec(early)} early, ${dec(late)} late` : null;
   return (
-    <section className="bg-surface border border-line rounded-panel p-4 sm:p-5 min-w-0">
+    <section className="bg-surface border border-line rounded-tile p-4 sm:p-5 min-w-0">
       <h2 className="text-base font-semibold">Traction</h2>
       <p className="text-sm text-ink-2 mt-0.5 mb-4">How the first hour is going</p>
       <dl className="m-0">

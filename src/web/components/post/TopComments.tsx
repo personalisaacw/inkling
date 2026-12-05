@@ -12,7 +12,7 @@ function Heart() {
 export function TopCommentsPanel({ comments, now }: { comments: PostDetail['comments']; now: number }) {
   const items = comments.items.slice(0, 3);
   return (
-    <section aria-label="Top comments" className="bg-surface border border-line rounded-panel p-4 sm:p-5 min-w-0">
+    <section aria-label="Top comments" className="bg-surface border border-line rounded-tile p-4 sm:p-5 min-w-0">
       <h2 className="text-base font-semibold">Top comments</h2>
       {items.length > 0 ? (
         <ul className="list-none m-0 mt-2 p-0">

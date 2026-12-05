@@ -16,7 +16,7 @@ export function MetricCard({ label, value, hint, size = 'md' }: Props) {
     <div className="min-w-0">
       <div className="label">{label}</div>
       <div
-        className={`num font-semibold leading-[1.05] mt-1 ${size === 'hero' ? 'text-[length:var(--text-hero)]' : size === 'sm' ? 'text-[1.5rem]' : 'text-[length:var(--text-metric)]'}`}
+        className={`metric mt-1 ${size === 'hero' ? 'text-[length:var(--text-hero)]' : size === 'sm' ? 'text-[1.5rem]' : 'text-[length:var(--text-metric)]'}`}
         title={title}
       >
         {text}
