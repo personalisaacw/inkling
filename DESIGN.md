@@ -1,4 +1,4 @@
-# Design system: Gram Dash
+# Design system: Inkling
 
 Direction: a quiet instrument panel. Rose-neutral paper (neutrals share the accent's hue at very low strength), near-black ink, **one accent (flat Instagram magenta)** used only for "live / look here" and the single primary action. Numbers are the heroes: large, tabular, tightly set. Hierarchy comes from size and weight. No decoration without a job. The user picks one of three **surface styles** (Soft depth by default, Frosted glass, Spotlight); everything else stays the same across them. Motion is allowed only where it explains a change of state (see Motion).
 
