@@ -10,20 +10,20 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: "autoUpdate",
-      includeAssets: ["icons/apple-touch-icon.png", "icons/favicon.svg"],
+      includeAssets: ["icons/apple-touch-icon.png", "icons/favicon.svg", "icons/icon-maskable-512.png"],
       manifest: {
-        name: "Gram Dash",
-        short_name: "Gram Dash",
-        description: "Private Instagram creator analytics",
+        name: "Inkling",
+        short_name: "Inkling",
+        description: "Know in the first hour whether a post is taking off.",
         display: "standalone",
         start_url: "/",
         scope: "/",
-        background_color: "#faf8f5",
-        theme_color: "#faf8f5",
+        background_color: "#F5F7FA",
+        theme_color: "#F5F7FA",
         icons: [
           { src: "icons/icon-192.png", sizes: "192x192", type: "image/png" },
           { src: "icons/icon-512.png", sizes: "512x512", type: "image/png" },
-          { src: "icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+          { src: "icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
         ],
       },
       workbox: {
