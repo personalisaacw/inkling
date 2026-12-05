@@ -1,4 +1,5 @@
 import { createRoute } from '@tanstack/react-router';
+import { useRef } from 'react';
 import type { HealthResponse } from '../../shared/api-types';
 import { useAccountOverview, useHealth, useNow, usePost, usePosts, useSimulatePost } from '../api';
 import { Button } from '../components/Button';
@@ -11,6 +12,7 @@ import { formatAbsolute, formatRelative } from '../format';
 import { HeroTile } from '../home/HeroTile';
 import { AudienceTile, CaptureTile, FollowersTile, NonFollowerTile } from '../home/SupportTiles';
 import { LIVE_WINDOW_MS } from '../refresh';
+import { useSpotlight } from '../surface/useSpotlight';
 import { rootRoute } from './root';
 
 
@@ -30,6 +32,8 @@ function HealthStrip({ health, now }: { health: HealthResponse | undefined; now:
 
 function HomePage() {
   const health = useHealth();
+  const gridRef = useRef<HTMLDivElement>(null);
+  useSpotlight(gridRef);
   const posts = usePosts();
   const overview = useAccountOverview();
   const simulate = useSimulatePost();
@@ -70,7 +74,7 @@ function HomePage() {
       </div>
       {simulate.isError ? <p className="text-bad text-sm mb-4">{simulate.error.message}</p> : null}
       {newest ? (
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-12 lg:gap-5 lg:items-start">
+        <div ref={gridRef} className="grid grid-cols-2 gap-4 lg:grid-cols-12 lg:gap-5 lg:items-start">
           <HeroTile
             post={newest}
             detail={detail.data}

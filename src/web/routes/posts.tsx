@@ -1,4 +1,5 @@
 import { Link, createRoute } from '@tanstack/react-router';
+import { useRef } from 'react';
 import type { PostSummary } from '../../shared/api-types';
 import { useNow, usePosts } from '../api';
 import { EmptyState } from '../components/EmptyState';
@@ -11,6 +12,7 @@ import { Thumb } from '../components/Thumb';
 import { Tooltip } from '../components/Tooltip';
 import { finalUsualRatios, formatUsual } from '../../shared/usual';
 import { formatAbsolute, formatCompact, formatExact, formatRelative } from '../format';
+import { useSpotlight } from '../surface/useSpotlight';
 import { rootRoute } from './root';
 
 function Num({ value }: { value: number | null | undefined }) {
@@ -83,6 +85,8 @@ function Row({ p, now, ratio }: { p: PostSummary; now: number; ratio: number | n
 }
 
 function PostsPage() {
+  const rootRef = useRef<HTMLElement>(null);
+  useSpotlight(rootRef);
   const posts = usePosts();
   const now = useNow();
   if (posts.isError && !posts.data) {
@@ -98,7 +102,7 @@ function PostsPage() {
   }
   const ratios = finalUsualRatios(posts.data, now);
   return (
-    <section>
+    <section ref={rootRef}>
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 mb-4">
         <h1 className="text-xl font-semibold">Posts</h1>
         <RefreshButton />
