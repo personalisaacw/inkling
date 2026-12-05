@@ -13,6 +13,7 @@ import { TopCommentsPanel } from '../components/post/TopComments';
 import { ViewToggle } from '../components/post/ViewToggle';
 import { RefreshButton } from '../components/RefreshButton';
 import { QueryError } from '../components/QueryError';
+import { PostSkeleton } from '../components/Skeleton';
 import { StatusBadge } from '../components/StatusBadge';
 import { Thumb } from '../components/Thumb';
 import { viewsCurve } from '../../shared/compare';
@@ -204,7 +205,7 @@ export default function PostPage() {
       <QueryError error={detail.error} onRetry={() => detail.refetch()} retrying={detail.isFetching} />
     );
   } else if (!detail.data) {
-    body = <p className="text-ink-2">Loading post…</p>;
+    body = <PostSkeleton />;
   } else {
     body = <Detail data={detail.data} now={now} view={{ asOf, mode, range, setMode, setRange }} />;
   }

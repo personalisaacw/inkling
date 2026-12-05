@@ -7,6 +7,7 @@ import { LiveRing } from '../components/LiveRing';
 import { MetricCard } from '../components/MetricCard';
 import { RefreshButton } from '../components/RefreshButton';
 import { QueryError } from '../components/QueryError';
+import { HomeSkeleton } from '../components/Skeleton';
 import { Sparkline } from '../components/Sparkline';
 import { postStatus } from '../charts/quality';
 import { StatusBadge } from '../components/StatusBadge';
@@ -171,7 +172,7 @@ function HomePage() {
       />
     );
   }
-  if (!posts.data) return <p className="text-ink-2">Loading…</p>;
+  if (!posts.data) return <HomeSkeleton />;
 
   const demoAction = health.data?.demo ? (
     <Button variant="primary" onClick={() => simulate.mutate()} disabled={simulate.isPending}>

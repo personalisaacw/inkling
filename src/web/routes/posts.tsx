@@ -4,6 +4,7 @@ import { useNow, usePosts } from '../api';
 import { EmptyState } from '../components/EmptyState';
 import { RefreshButton } from '../components/RefreshButton';
 import { QueryError } from '../components/QueryError';
+import { PostsSkeleton } from '../components/Skeleton';
 import { postStatus } from '../charts/quality';
 import { StatusBadge } from '../components/StatusBadge';
 import { Thumb } from '../components/Thumb';
@@ -63,7 +64,7 @@ function PostsPage() {
   if (posts.isError && !posts.data) {
     return <QueryError error={posts.error} onRetry={() => posts.refetch()} retrying={posts.isFetching} />;
   }
-  if (!posts.data) return <p className="text-ink-2">Loading posts…</p>;
+  if (!posts.data) return <PostsSkeleton />;
   if (posts.data.length === 0) {
     return (
       <EmptyState title="No posts yet">
