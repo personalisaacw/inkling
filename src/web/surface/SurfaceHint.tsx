@@ -28,8 +28,12 @@ export function SurfaceHint({ suppressed = false }: { suppressed?: boolean }) {
   const [paused, setPaused] = useState(false);
   const box = useRef<HTMLDivElement>(null);
 
+  // Added a beat after mount, not in the mount's own commit: a live region that already holds text when it
+  // appears is not announced. (When other renders were in flight the gap used to come for free.)
   useEffect(() => {
-    if (!seen()) setVisible(true);
+    if (seen()) return;
+    const t = window.setTimeout(() => setVisible(true), 300);
+    return () => window.clearTimeout(t);
   }, []);
 
   const dismiss = () => {
