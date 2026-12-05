@@ -200,3 +200,14 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .skeleton { animation: none; background-image: none; }
 }
+
+/* RollingNumber (DESIGN.md Motion): changed digits rise into place; transform and opacity only. */
+.roll-digit { display: inline-block; font-variant-numeric: tabular-nums; }
+@keyframes roll-digit-in {
+  from { transform: translateY(0.5em); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.roll-digit-in { animation: roll-digit-in 300ms var(--ease-out, cubic-bezier(.22,1,.36,1)) both; }
+@media (prefers-reduced-motion: reduce) {
+  .roll-digit-in { animation: none; }
+}
