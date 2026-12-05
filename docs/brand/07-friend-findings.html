@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Friend test findings</title>
+<style>
+:root{
+  --bg:#f7f6f8;--card:#fff;--ink:#1d1a20;--mute:#6b6470;--line:#e6e2e9;
+  --tt:#0f766e;--tt-bg:#d9f2ee;--ud:#b45309;--ud-bg:#fbe8d4;--ik:#6d28d9;--ik-bg:#ebe1fb;
+  --neg:#b42318;--pos:#067647;
+}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
+main{max-width:1120px;margin:0 auto;padding:32px 20px 64px}
+h1{font-size:28px;letter-spacing:-.02em;margin:0 0 4px}
+h2{font-size:18px;margin:40px 0 4px;letter-spacing:-.01em}
+.sub{color:var(--mute);margin:0 0 12px;max-width:70ch}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
+.pill{display:inline-block;padding:1px 9px;border-radius:999px;font-size:12.5px;font-weight:600;white-space:nowrap}
+.tt{color:var(--tt);background:var(--tt-bg)} .ud{color:var(--ud);background:var(--ud-bg)} .ik{color:var(--ik);background:var(--ik-bg)}
+.none{color:var(--mute);background:#eee}
+/* flow */
+.flow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.f{border:1px solid var(--line);border-radius:12px;padding:12px;text-align:center;background:var(--card);min-width:0}
+.f b{display:block;font-size:13px;color:var(--mute);margin-bottom:6px}
+.f .arrow{color:var(--mute);font-size:13px;margin:6px 0}
+.f small{display:block;color:var(--mute);font-size:12px;margin-top:4px}
+.tally{display:flex;gap:16px;flex-wrap:wrap;margin-top:14px;font-size:14px}
+.tally span{font-variant-numeric:tabular-nums}
+/* matrix */
+.scroll{overflow-x:auto;border-radius:16px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;min-width:820px;font-size:13.5px}
+th,td{border-bottom:1px solid var(--line);padding:9px 10px;vertical-align:top;text-align:left}
+thead th{position:sticky;top:0;background:#faf9fb;font-size:12.5px;color:var(--mute);font-weight:600}
+th.f6{width:11%;text-align:center}
+td.c{text-align:center;padding:6px}
+td.c i{display:inline-block;min-width:26px;height:22px;line-height:22px;border-radius:6px;font-style:normal;font-size:12px;font-weight:700}
+tr.grp td{background:#faf9fb;font-weight:700;font-size:12.5px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.cnt{font-variant-numeric:tabular-nums;color:var(--mute);text-align:center}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:8px 0 10px}
+/* evidence */
+.names{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.names h3{margin:0 0 10px;font-size:20px;letter-spacing:-.02em}
+.names h4{margin:14px 0 6px;font-size:12.5px;text-transform:uppercase;letter-spacing:.05em}
+.names h4.p{color:var(--pos)} .names h4.n{color:var(--neg)} .names h4.c{color:var(--mute)}
+.q{border-left:3px solid var(--line);padding:4px 0 4px 10px;margin:6px 0;font-size:14px}
+.q b{font-size:12px;color:var(--mute);font-weight:700;margin-right:4px}
+.q em{color:var(--mute);font-size:12.5px;display:block}
+.tt-card{border-top:4px solid var(--tt)} .ud-card{border-top:4px solid var(--ud)} .ik-card{border-top:4px solid var(--ik)}
+.tens{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.tens .card h3{margin:0 0 6px;font-size:15px}
+.tens .card p{margin:0;color:#3d3742;font-size:14px}
+ul.lim{margin:0;padding-left:18px;color:#3d3742}
+@media (max-width:860px){
+  .flow{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .names,.tens{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:480px){ .flow{grid-template-columns:repeat(2,minmax(0,1fr))} h1{font-size:24px} }
+</style>
+</head>
+<body>
+<main>
+<h1>Friend test: what people said, and why</h1>
+<p class="sub">Six friends, two per name heard cold. Only their reasons are shown; exclamations and reactions are left out. This page doesn't pick a name.</p>
+
+<h2>1. The journey: what each friend heard cold, then picked</h2>
+<p class="sub">Read each column top to bottom.</p>
+<div class="flow">
+  <div class="f"><b>Friend A</b><span class="pill ud">Updraft</span><div class="arrow">↓ picked</div><span class="pill ik">Inkling</span></div>
+  <div class="f"><b>Friend B</b><span class="pill ud">Updraft</span><div class="arrow">↓ picked</div><span class="pill ik">Inkling</span></div>
+  <div class="f"><b>Friend C</b><span class="pill tt">Telltale</span><div class="arrow">↓ picked</div><span class="pill ud">Updraft</span></div>
+  <div class="f"><b>Friend D</b><span class="pill tt">Telltale</span><div class="arrow">↓ picked</div><span class="pill ud">Updraft</span></div>
+  <div class="f"><b>Friend E</b><span class="pill ik">Inkling</span><div class="arrow">↓ picked</div><span class="pill ik">Inkling</span></div>
+  <div class="f"><b>Friend F</b><span class="pill ik">Inkling</span><div class="arrow">↓ picked</div><span class="pill none">none</span></div>
+</div>
+<div class="tally">
+  <span><span class="pill ik">Inkling</span> picked by 3</span>
+  <span><span class="pill ud">Updraft</span> picked by 2</span>
+  <span><span class="pill tt">Telltale</span> picked by 0</span>
+  <span>Cold guesses close to the real purpose: <b>0 of 6</b></span>
+  <span>Picked a name other than the one heard cold: <b>4 of 5</b></span>
+</div>
+
+<h2>2. The evidence matrix</h2>
+<p class="sub">One row per reason, one column per friend. A coloured cell means that friend gave this reason about that name. Rows with several filled cells are the repeated reasons. This is the "rainbow spreadsheet" layout used in UX research.</p>
+<div class="legend"><span><span class="pill tt">T</span> Telltale</span><span><span class="pill ud">U</span> Updraft</span><span><span class="pill ik">I</span> Inkling</span><span>On a phone, the table scrolls sideways.</span></div>
+<div class="scroll"><table>
+<thead><tr><th>Reason</th><th class="f6">A</th><th class="f6">B</th><th class="f6">C</th><th class="f6">D</th><th class="f6">E</th><th class="f6">F</th><th class="cnt">#</th></tr></thead>
+<tbody>
+<tr class="grp"><td colspan="8">Reads as a different product (cold)</td></tr>
+<tr><td>Something else entirely: sneaker, essay drafting, boost tool, story/notes app, social network, game, conversation-listening AI</td><td class="c"><i class="ud">U</i></td><td class="c"><i class="ud">U</i></td><td class="c"><i class="tt">T</i></td><td class="c"><i class="tt">T</i></td><td class="c"></td><td class="c"><i class="ik">I</i></td><td class="cnt">5</td></tr>
+<tr><td>No meaning came to mind at all</td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"><i class="ik">I</i></td><td class="c"></td><td class="cnt">1</td></tr>
+<tr class="grp"><td colspan="8">Already taken in their heads</td></tr>
+<tr><td>Video game: Telltale Games, Undertale, "story → game"</td><td class="c"><i class="tt">T</i></td><td class="c"><i class="tt">T</i></td><td class="c"></td><td class="c"><i class="tt">T</i></td><td class="c"></td><td class="c"></td><td class="cnt">3</td></tr>
+<tr><td>Game ability: Jett's updraft in Valorant</td><td class="c"></td><td class="c"><i class="ud">U</i></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="cnt">1</td></tr>
+<tr><td>Sneaker brand ("Nike type")</td><td class="c"><i class="ud">U</i></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="cnt">1</td></tr>
+<tr><td>An existing AI model called Inkling (self-reported bias, unverified)</td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"><i class="ik">I</i></td><td class="c"></td><td class="cnt">1</td></tr>
+<tr class="grp"><td colspan="8">Sound and length</td></tr>
+<tr><td>Too long, too many syllables</td><td class="c"><i class="tt">T</i></td><td class="c"></td><td class="c"></td><td class="c"><i class="tt">T</i></td><td class="c"></td><td class="c"></td><td class="cnt">2</td></tr>
+<tr><td>Rolls off the tongue, sounds nice</td><td class="c"><i class="ik">I</i></td><td class="c"></td><td class="c"></td><td class="c"><i class="ud">U</i></td><td class="c"><i class="ik">I</i></td><td class="c"></td><td class="cnt">3</td></tr>
+<tr><td>Sounds generic ("slop")</td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"><i class="tt">T</i> <i class="ud">U</i></td><td class="c"></td><td class="cnt">1</td></tr>
+<tr class="grp"><td colspan="8">Emotional tone</td></tr>
+<tr><td>Ominous, negative: lying, the stress of finding something out</td><td class="c"></td><td class="c"></td><td class="c"><i class="tt">T</i></td><td class="c"><i class="tt">T</i></td><td class="c"></td><td class="c"></td><td class="cnt">2</td></tr>
+<tr><td>Too cute ("a baby chicken's name")</td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"><i class="ik">I</i></td><td class="c"></td><td class="c"></td><td class="cnt">1</td></tr>
+<tr><td>Unique; "most aura"</td><td class="c"></td><td class="c"><i class="ik">I</i></td><td class="c"></td><td class="c"></td><td class="c"><i class="ik">I</i></td><td class="c"></td><td class="cnt">2</td></tr>
+<tr class="grp"><td colspan="8">Meaning, after the reveal</td></tr>
+<tr><td>Fits: a hint, having a feeling, being told something</td><td class="c"><i class="ik">I</i></td><td class="c"><i class="ik">I</i></td><td class="c"></td><td class="c"></td><td class="c"><i class="ik">I</i></td><td class="c"></td><td class="cnt">3</td></tr>
+<tr><td>Fits: wind pushing up, so you see your reel's updraft</td><td class="c"></td><td class="c"></td><td class="c"><i class="ud">U</i></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="cnt">1</td></tr>
+<tr><td>Fits: relates to the app (no reason given)</td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"><i class="tt">T</i></td><td class="c"></td><td class="c"></td><td class="cnt">1</td></tr>
+<tr><td>A stretch, or not the first connection to the purpose</td><td class="c"></td><td class="c"><i class="ud">U</i></td><td class="c"><i class="tt">T</i></td><td class="c"></td><td class="c"></td><td class="c"><i class="ik">I</i></td><td class="cnt">3</td></tr>
+<tr><td>"Draft" means not posted yet, so it sounds like a pre-post optimiser</td><td class="c"><i class="ud">U</i></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="cnt">1</td></tr>
+<tr><td>"Draft" means Instagram drafts, which counts in its favour</td><td class="c"></td><td class="c"></td><td class="c"><i class="ud">U</i></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="cnt">1</td></tr>
+<tr><td>Sounds like it acts on the post (boosts it), not like it measures it</td><td class="c"></td><td class="c"><i class="ud">U</i></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="cnt">1</td></tr>
+<tr><td>Their reasoning assumes the app predicts ("gonna go viral", "educated guesses")</td><td class="c"><i class="ik">I</i></td><td class="c"><i class="ud">U</i></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"><i class="ik">I</i></td><td class="cnt">3</td></tr>
+</tbody></table></div>
+
+<h2>3. Evidence by name</h2>
+<p class="sub">Reasons in friends' own words, trimmed to the reasoning.</p>
+<div class="names">
+  <div class="card tt-card">
+    <h3>Telltale</h3>
+    <h4 class="c">Cold reading</h4>
+    <div class="q"><b>C</b>"It says a story of some sort… something you tell someone and it makes a story and notes it, and the something is more secretive."</div>
+    <div class="q"><b>D</b>"'Tell' reminds me of telling someone something → socials… 'tale' is like story → game… or Undertale."</div>
+    <h4 class="p">For</h4>
+    <div class="q"><b>D</b>"Yeah, it does [relate to the app]."</div>
+    <h4 class="n">Against</h4>
+    <div class="q"><b>A</b>"Too many syllables and feels like a story app."</div>
+    <div class="q"><b>B</b>"Reminds me of the video game company."</div>
+    <div class="q"><b>C</b>"There could be more fitting names, telltale feels more like ominous."<em>Looked up the definition first, so this answer is partly aided.</em></div>
+    <div class="q"><b>D</b>"Sounds long… the app you described is so small, I want to associate it with a shorter name." Would use just "Tell".</div>
+    <div class="q"><b>D</b>"Feels a little more negative… I associate it with lying, or the stress of finding out something."</div>
+  </div>
+  <div class="card ud-card">
+    <h3>Updraft</h3>
+    <h4 class="c">Cold reading</h4>
+    <div class="q"><b>A</b>A sneaker brand, "Nike type vibe"; or drafting something, like artwork or an essay.</div>
+    <div class="q"><b>B</b>"Like Jett… maybe it boosts something."</div>
+    <h4 class="p">For</h4>
+    <div class="q"><b>C</b>"Isn't IG drafts a thing, or a reel concept called a draft, and an updraft is like a wind pushing up, so you see the updraft of your reel."</div>
+    <div class="q"><b>D</b>"Rolls off the tongue."</div>
+    <div class="q"><b>B</b>"A solid name."</div>
+    <h4 class="n">Against</h4>
+    <div class="q"><b>A</b>"Draft" means "not been posted yet", so it sounds like "something to optimise your draft before you've posted". Wants "something that sounds statistical".</div>
+    <div class="q"><b>B</b>Sounds like "a tool that boosts your reel instead of showing you if a reel will take off… boost in the more literal sense than an analysis tool."</div>
+    <div class="q"><b>E</b>"Telltale and updraft sound like slop."</div>
+  </div>
+  <div class="card ik-card">
+    <h3>Inkling</h3>
+    <h4 class="c">Cold reading</h4>
+    <div class="q"><b>E</b>"Nothing jumped out at me immediately for what it does." Spelled it correctly.<em>Their first voice note isn't transcribed.</em></div>
+    <div class="q"><b>F</b>From "having an inkling": "context clues or suggestions or small suspicions of a conversation… an app with AI for situations where you don't have the full idea."</div>
+    <h4 class="p">For</h4>
+    <div class="q"><b>A</b>"If the idea is to project how well your post is going to do based on the first hour… you have an 'inkling' if it's going to go viral." Rolls off the tongue.</div>
+    <div class="q"><b>B</b>"Most unique… feeling that you're being told something, or you have a feeling about something and the app helps you."</div>
+    <div class="q"><b>E</b>"Inkling just means hint, so it's pretty fitting… has the most aura, it just sounds nice."<em>Self-disclosed bias: knows an AI model with this name.</em></div>
+    <div class="q"><b>F</b>"A good name for people that want an insight of their own posts… pretty good."</div>
+    <h4 class="n">Against</h4>
+    <div class="q"><b>D</b>"Sounds too cutesy… like the name of a baby chicken."</div>
+    <div class="q"><b>F</b>"Not sure that would be my first thought… a bit of a stretch. It wouldn't have been my initial connection between the name and its purpose."</div>
+  </div>
+</div>
+
+<h2>4. Tensions to weigh</h2>
+<div class="tens">
+  <div class="card"><h3>Factual vs predictive</h3><p>The app compares your non-follower and follower views against your own average; it doesn't forecast. Inkling's strongest support (A, B) comes from reading it as a prediction. Updraft's strongest objection (B) is that it sounds like the app does something to the post.</p></div>
+  <div class="card"><h3>One word, opposite readings</h3><p>"Draft" was a reason against Updraft for A (not posted yet) and a reason for it for C (Instagram drafts plus rising air).</p></div>
+  <div class="card"><h3>The reveal wording varied</h3><p>E was told the app says if a reel "will take off", which sounds predictive. Most others heard "is taking off". B was also told "purely factual".</p></div>
+  <div class="card"><h3>Your own reading rules (step 5b)</h3><p>Cold guesses and next-day recall matter most. A negative repeated by two people counts heavily. "Picked of three" is the weakest signal. Next-day recall hasn't been collected yet.</p></div>
+</div>
+
+<h2>5. Limits of this data</h2>
+<div class="card"><ul class="lim">
+  <li>Six people, two cold reactions per name. This shows the reasons people give, not how common they are.</li>
+  <li>The test ran over text, not voice, so the spell test barely ran (one friend, spelled correctly).</li>
+  <li>Some answers were aided: C looked up a definition, B was told "purely factual", and E disclosed a prior association.</li>
+  <li>F didn't pick one of the three.</li>
+</ul></div>
+</main>
+</body>
+</html>
