@@ -20,7 +20,11 @@ export function MetricCard({ label, value, icon, hint, size = 'md', transitionNa
   const tip = typeof value === 'number' ? formatExact(value) : value === null ? 'No data' : undefined;
   const valueEl = (
     <div
-      style={transitionName ? { viewTransitionName: transitionName } : undefined}
+      style={{
+        ...(transitionName ? { viewTransitionName: transitionName } : {}),
+        // Words ("No gaps") are not figures: the tight display tracking only suits digits.
+        ...(typeof value === 'string' && /[a-z]/i.test(value) ? { letterSpacing: 'normal' } : {}),
+      }}
       className={`metric mt-1 w-fit max-w-full ${size === 'hero' ? 'text-[length:var(--text-hero)]' : size === 'sm' ? 'text-[1.5rem]' : 'text-[length:var(--text-metric)]'}`}
     >
       {size === 'hero' && typeof value !== 'string' ? <RollingNumber value={value} /> : text}

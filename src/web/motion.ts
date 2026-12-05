@@ -33,7 +33,8 @@ export function trackViewTransitions(): void {
   document.startViewTransition = ((arg?: Parameters<typeof orig>[0]) => {
     root.setAttribute('data-vt', '');
     const t = orig(arg);
-    void t.finished.finally(() => root.removeAttribute('data-vt'));
+    const clear = () => root.removeAttribute('data-vt');
+    void t.finished.then(clear, clear);
     return t;
   }) as typeof document.startViewTransition;
 }

@@ -46,6 +46,12 @@ html[data-surface="glass"] .tile,
   }
 }
 
+/* A secondary button has only a hairline; over glass and the blurred backdrop that vanishes, so give it a visible edge. */
+html[data-surface="glass"] .btn-secondary {
+  border-color: var(--ink-3);
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
+}
+
 /* ---------- Glass controls layer: header and (phone) tab bar, content scrolls beneath ---------- */
 html[data-surface="glass"] .controls-header {
   position: sticky;

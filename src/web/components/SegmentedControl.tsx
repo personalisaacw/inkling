@@ -154,7 +154,7 @@ export function SegmentedControl<T extends string | number>({ label, options, va
         setDragX(null);
       }}
       className={`relative inline-flex gap-1 rounded-pill border border-line p-0.5 select-none ${className}`}
-      style={{ touchAction: 'none' }}
+      style={{ touchAction: 'pan-y' }}
     >
       {showPill && (
         <span
