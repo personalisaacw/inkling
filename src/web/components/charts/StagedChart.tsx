@@ -1,8 +1,9 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import type { PostDetail } from '../../../shared/api-types';
 import { STAGES, STAGE_ORDER, autoStage, reachedStages, stagePoints, stepLabel, type Stage, type StagePoint } from '../../chartStages';
 import type { ChartTheme } from '../../charts/theme';
 import { type EChartsOption } from '../../charts/echarts';
+import { SegmentedControl } from '../SegmentedControl';
 import { EChart } from './EChart';
 
 interface Props {
@@ -51,6 +52,8 @@ export function StagedChart({ data, ageMin, snapshotAges }: Props) {
   // Whole minutes, capped at the last stage window: the chart is not rebuilt on every clock tick.
   const ageKey = Math.min(Math.floor(ageMin), 3600);
   const points = useMemo(() => stagePoints(stage, data, ageKey, snapshotAges), [stage, data, ageKey, snapshotAges]);
+  // The chart draws in on its first render and when the stage changes, not when data refreshes.
+  const drawnStage = useRef<Stage | null>(null);
   const byX = useMemo(() => new Map(points.map((p) => [p.x, p])), [points]);
 
   const build = useCallback(
@@ -60,8 +63,14 @@ export function StagedChart({ data, ageMin, snapshotAges }: Props) {
         `<div style="display:flex;justify-content:space-between;gap:20px;margin-top:3px"><span style="color:${t.ink2}">${key(c)}${label}</span><b style="color:${t.ink};font-variant-numeric:tabular-nums">${v}</b></div>`;
       const small = (color: string, text: string) => `<div style="margin-top:6px;color:${color};max-width:220px;white-space:normal">${text}</div>`;
       const max = points.every((p) => !p.total) ? 8 : undefined;
+      const reduce = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const animate = drawnStage.current !== stage && !reduce;
+      drawnStage.current = stage;
       return {
-        animation: false,
+        animation: animate,
+        animationDuration: 600,
+        animationEasing: 'cubicOut',
+        animationDurationUpdate: 0,
         textStyle: { fontFamily: t.font },
         grid: { left: 8, right: 12, top: 12, bottom: 0, containLabel: true },
         tooltip: {
@@ -119,7 +128,7 @@ export function StagedChart({ data, ageMin, snapshotAges }: Props) {
   const total = points.reduce((s, p) => s + p.total, 0);
   const split = cfg.split;
   return (
-    <section aria-label="Views chart" className="bg-surface border border-line rounded-tile p-4 sm:p-5 min-w-0 flex flex-col">
+    <section aria-label="Views chart" className="tile p-4 sm:p-5 min-w-0 flex flex-col">
       <h2 className="text-base font-semibold">{split ? 'Follower vs non-follower' : 'Views'}</h2>
       <div className="mt-1 flex flex-col items-start gap-y-1 sm:flex-row sm:items-center sm:justify-between sm:gap-x-4">
         <ul className="list-none m-0 p-0 flex gap-x-4 text-sm text-ink-2">
@@ -138,24 +147,12 @@ export function StagedChart({ data, ageMin, snapshotAges }: Props) {
             </li>
           )}
         </ul>
-        <div role="group" aria-label="Time window" className="flex gap-1">
-          {STAGE_ORDER.map((s) => {
-            const on = s === stage;
-            const ok = reached.includes(s);
-            return (
-              <button
-                key={s}
-                type="button"
-                disabled={!ok}
-                aria-pressed={on}
-                onClick={() => setPicked(s)}
-                className={`min-h-11 min-w-11 px-2.5 rounded-control text-sm font-medium num border border-line ${on ? 'bg-ink text-paper border-ink' : 'text-ink-2 hover:text-ink'} ${ok ? '' : 'opacity-40 cursor-not-allowed'}`}
-              >
-                {s}
-              </button>
-            );
-          })}
-        </div>
+        <SegmentedControl<Stage>
+          label="Time window"
+          options={STAGE_ORDER.map((s) => ({ value: s, label: s, disabled: !reached.includes(s) }))}
+          value={stage}
+          onChange={setPicked}
+        />
       </div>
       {points.length === 0 ? (
         <p className="text-sm text-ink-2 mt-3">Just started: the chart fills in as views come in.</p>
@@ -174,7 +171,7 @@ export function StagedChart({ data, ageMin, snapshotAges }: Props) {
       {points.length > 0 ? (
         <details className="text-sm">
           <summary className="cursor-pointer min-h-11 inline-flex items-center text-ink-2 hover:text-ink">Show as table</summary>
-          <div className="overflow-x-auto max-h-72 overflow-y-auto border border-line rounded-control">
+          <div className="overflow-x-auto max-h-72 overflow-y-auto border-t border-line">
             <table className="w-full text-sm num">
               <thead className="sticky top-0 bg-surface">
                 <tr className="label text-left">

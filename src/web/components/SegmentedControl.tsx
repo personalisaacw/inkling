@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
-import { HOLD_MS, nearestEnabled, startsDrag, stepEnabled } from './segmented';
+import { HOLD_MS, nearestEnabled, startsDrag, stepEnabled, tryCapture } from './segmented';
 
 interface Option<T> {
   value: T;
@@ -62,14 +62,22 @@ export function SegmentedControl<T extends string | number>({ label, options, va
 
   const centers = geo ? geo.lefts.map((l, i) => l + geo.widths[i] / 2) : [];
 
-  const clampCenter = (x: number) => (centers.length ? Math.min(Math.max(x, centers[0]), centers[centers.length - 1]) : x);
+  // The dragged pill stays within the enabled options, so it never sits over a disabled one.
+  const clampCenter = (x: number) => {
+    const live = centers.filter((_, i) => !disabled[i]);
+    return live.length ? Math.min(Math.max(x, live[0]), live[live.length - 1]) : x;
+  };
 
   const beginDrag = (e: { clientX: number }, p: Press) => {
     const g = groupRef.current;
     if (!g || !geo) return;
-    p.dragging = true;
     window.clearTimeout(p.timer);
-    g.setPointerCapture(p.id);
+    // A press released outside the group can reach here with a dead pointer: drop it instead of leaving it stuck.
+    if (!tryCapture(g, p.id)) {
+      if (press.current === p) press.current = null;
+      return;
+    }
+    p.dragging = true;
     setDragX(clampCenter(e.clientX - g.getBoundingClientRect().left));
   };
 

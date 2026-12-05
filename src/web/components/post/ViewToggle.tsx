@@ -9,12 +9,12 @@ export function ViewToggle({ mode, onChange }: { mode: ViewMode; onChange: (m: V
       title="Analytical view"
       aria-pressed={pressed}
       onClick={() => onChange(pressed ? 'simple' : 'analytical')}
-      className={`ml-auto shrink-0 size-11 grid place-items-center rounded-control border cursor-pointer ${
-        pressed ? 'bg-ink text-paper border-ink' : 'bg-surface text-ink-2 border-line hover:border-ink-3'
+      className={`ml-auto shrink-0 size-11 grid place-items-center rounded-pill cursor-pointer transition-colors duration-150 ${
+        pressed ? 'bg-ink text-paper' : 'tile text-ink-2 hover:text-ink'
       }`}
     >
-      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
-        <path d="M4 16V10M10 16V4M16 16v-8" />
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
+        <path d="M3 13V8.5M8 13V3M13 13V6" />
       </svg>
     </button>
   );

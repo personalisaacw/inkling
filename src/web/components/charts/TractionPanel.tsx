@@ -40,7 +40,7 @@ export function TractionPanel({ traction: t }: { traction: Traction }) {
   const late = t.sharesSavesPer100Late;
   const trend = early !== null && late !== null ? `${dec(early)} early, ${dec(late)} late` : null;
   return (
-    <section className="bg-surface border border-line rounded-tile p-4 sm:p-5 min-w-0">
+    <section className="tile p-4 sm:p-5 min-w-0">
       <h2 className="text-base font-semibold">Traction</h2>
       <p className="text-sm text-ink-2 mt-0.5 mb-4">How the first hour is going</p>
       <dl className="m-0">
@@ -109,7 +109,7 @@ function StripItem({ label, value, unit, whyMissing }: { label: string; value: s
 /** Compact 3-metric verdict shown above the hour-1 chart below 1024px; the full panel follows the chart. */
 export function TractionStrip({ traction: t }: { traction: Traction }) {
   return (
-    <section aria-label="Traction summary" className="lg:hidden mt-4 py-4 border-b border-line">
+    <section aria-label="Traction summary" className="lg:hidden mt-4 tile p-4">
       <dl className="m-0 grid grid-cols-3 gap-x-4">
         <StripItem
           label="Velocity"

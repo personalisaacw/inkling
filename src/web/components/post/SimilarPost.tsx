@@ -42,7 +42,7 @@ function CurveChart({ other, mine }: { other: number[]; mine: number[] }) {
 
 export function SimilarPostPanel({ similar, mine }: { similar: SimilarPost | null; mine: number[] }) {
   return (
-    <section aria-label="Most similar post" className="bg-surface border border-line rounded-tile p-4 sm:p-5 min-w-0">
+    <section aria-label="Most similar post" className="tile p-4 sm:p-5 min-w-0">
       <h2 className="text-base font-semibold">Most similar post</h2>
       {similar ? (
         <>

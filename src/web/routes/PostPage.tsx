@@ -158,7 +158,7 @@ function Detail({ data, now, view }: { data: PostDetail; now: number; view: View
         <SimilarPostPanel similar={data.similar} mine={mine} />
         <TopCommentsPanel comments={data.comments} now={now} />
       </div>
-      <section className="mt-6" aria-labelledby="gaps-heading">
+      <section className="mt-4 lg:mt-6 tile p-4 sm:p-5" aria-labelledby="gaps-heading">
         <h2 id="gaps-heading" className="label mb-1">
           Capture gaps
         </h2>

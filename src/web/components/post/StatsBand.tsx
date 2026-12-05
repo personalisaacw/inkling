@@ -11,7 +11,7 @@ export function StatsBand({ metrics }: { metrics: MetricView[] }) {
   return (
     <section
       aria-label="Stats"
-      className="mt-4 bg-surface text-ink border border-line rounded-tile px-[18px] py-1.5 lg:grid lg:px-2 lg:pt-[22px] lg:pb-5"
+      className="mt-4 tile text-ink px-[18px] py-1.5 lg:grid lg:px-2 lg:pt-[22px] lg:pb-5"
       style={{ gridTemplateColumns: `repeat(${metrics.length}, minmax(0, 1fr))` }}
     >
       {metrics.map((m, i) => {
