@@ -51,6 +51,8 @@ export interface PostDetail {
   /** Up to 15 earlier posts, newest first. */
   previous: PreviousPost[];
   similar: SimilarPost | null;
+  /** Mean cumulative views at minutes 0..60 across the earlier posts; null with fewer than 3 or no snapshots. */
+  usualCurve: number[] | null;
   comments: { items: TopComment[]; error: 'permission' | 'other' | null; fetchedAt: number | null };
 }
 
