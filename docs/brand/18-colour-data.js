@@ -1,0 +1,77 @@
+// Colour audit (2026-12-04) and directions for 18-colour-directions.html.
+// Audit hexes: brand pages, site CSS and Brandfetch; "est" = lower confidence.
+window.AUDIT = [
+ {name:'Instagram and creator analytics (same purpose)', note:'Loud, multi-colour marketing palettes. Three hue families dominate: Instagram pink/violet, hot orange-red, and SaaS blue.', items:[
+  {n:'Instagram',c:['#FCCC63','#FBAD50','#BC2A8D','#8A3AB9'],est:1},
+  {n:'Metricool',c:['#2D1A29','#E7FF56','#F87FDD','#FB5124']},
+  {n:'Later',c:['#FE3F00','#5124C1','#CB8AFF','#F8F2EA']},
+  {n:'Iconosquare',c:['#FF5B49','#783AFB','#18181B']},
+  {n:'Sprout Social',c:['#006B40','#59CB59','#205BC3']},
+  {n:'Hootsuite',c:['#FF4C46','#012B3A']},
+  {n:'Buffer',c:['#B0EC9C','#2C4BFF','#FBFAF9']},
+  {n:'Dash Hudson',c:['#177EF7','#CF0C5C','#AE61F2']},
+  {n:'Emplifi',c:['#000066','#FF5A1F','#DED6CA'],est:1},
+  {n:'Social Blade',c:['#B3382C','#314158'],est:1},
+  {n:'HypeAuditor',c:['#FF6436','#FFBF0F']},
+  {n:'Not Just Analytics',c:['#F40F67','#9548BF']},
+  {n:'Minter.io',c:['#2585E5','#2B2D31']},
+  {n:'Plann',c:['#04446B','#81C4EE','#E8CC69']},
+  {n:'Flick',c:['#3174E0','#281473']},
+  {n:'Modash',c:['#4353FF','#141414','#F7F7F7']},
+  {n:'Tailwind',c:['#3052AB','#FFE14F']},
+  {n:'Meta Business Suite',c:['#0866FF','#1C1E21']},
+ ]},
+ {name:'Calm, indie analytics (the feel we want)', note:'Neutral surfaces (charcoal, off-white, near-black) and exactly one accent. The odd one out, PostHog, is playful on purpose.', items:[
+  {n:'Fathom',c:['#333740','#A299FF']},
+  {n:'Plausible',c:['#4B38D8','#161E2E']},
+  {n:'Simple Analytics',c:['#FF4F64','#2A373A']},
+  {n:'Umami',c:['#171717','#3080FF']},
+  {n:'PostHog',c:['#F54E00','#1D4AFF','#DC9300','#EEEFE9']},
+  {n:'Pirsch',c:['#6ECE9D','#F8F5ED']},
+  {n:'Linear',c:['#08090A','#5E6AD2'],est:1},
+  {n:'Vercel',c:['#000000','#0070F3']},
+ ]},
+ {name:'Live data (the "alive" job)', note:'Dark or neutral chrome; one saturated colour reserved for the signal itself.', items:[
+  {n:'Robinhood',c:['#CCFF00','#110E08']},
+  {n:'Strava',c:['#FC5200','#000000']},
+  {n:'Grafana',c:['#FF671D','#FBE136'],est:1},
+ ]},
+];
+window.FINDINGS = [
+ '<b>Crowded: blue</b> (#0070F3–#4353FF). Eight products sit here; it reads as generic SaaS.',
+ '<b>Crowded: Instagram pink, magenta and violet.</b> Not Just Analytics, Iconosquare, Later, Metricool, Dash Hudson and Instagram itself.',
+ '<b>Crowded: hot orange and red-orange</b> (#FC5200–#FF6436). Later, HypeAuditor, Hootsuite, Iconosquare, PostHog, Strava.',
+ '<b>Open: teal and aqua, deep green, amber and ochre, and chartreuse</b> (only Robinhood, plus Metricool as a minor colour).',
+ '<b>The calm group\'s pattern:</b> neutrals plus exactly one accent. The <b>live group\'s pattern:</b> quiet chrome, one saturated colour for the signal.',
+ '<b>Warm off-white backgrounds</b> (#F8F2EA, #F8F5ED, #FBFAF9) are now common; calm, but no longer distinctive.',
+];
+
+// Shared choice across all directions (from the brief, item 5): capture health is quiet when fine.
+// "Healthy" uses ink 2, so the only coloured status is something going wrong.
+window.DIRS = [
+ {key:'A', name:'In the family', rel:'Related to Instagram',
+  why:'Follows the category: one flat colour from Instagram\'s own pink-red, on warm neutrals. Friends will place it next to Instagram instantly. The audit shows this is the most crowded corner (Not Just Analytics, Iconosquare, Later all live here), so it says "Instagram tool" more than "Inkling".',
+  light:{paper:'#FBF8F7',surface:'#FFFFFF',ink:'#1D1718',ink2:'#5A5052',ink3:'#6E6366',line:'#ECE4E3',signal:'#D92B66',signalSoft:'#FCE7EE',signalText:'#A3144A',partner:'#928387',good:'#5A5052',warn:'#B45309',bad:'#B91C1C',glassCard:'rgba(255,255,255,.2)'},
+  dark:{paper:'#141012',surface:'#1E191B',ink:'#F6EEF0',ink2:'#BFB3B6',ink3:'#978A8E',line:'#2F282A',signal:'#FF5C8A',signalSoft:'#3A1724',signalText:'#FF8AAB',partner:'#74676B',good:'#BFB3B6',warn:'#FBBF24',bad:'#F87171',glassCard:'rgba(24,18,20,.42)'},
+  pros:['Instantly reads as "for Instagram"','Warm and energetic: very "alive"'],
+  cons:['The most crowded hue in the category','Says "Instagram tool", not "Inkling"','Pink-red signal sits close to red errors']},
+ {key:'B', name:'Ink and teal', rel:'Calm instrument',
+  why:'Follows the calm-analytics pattern (neutrals plus one accent) in an open hue. The neutrals are ink blue-black, a nod to the name; the one colour is a clear teal, used only for "taking off", "now" and non-followers. Nobody in the creator category owns teal.',
+  light:{paper:'#F5F7FA',surface:'#FFFFFF',ink:'#131A2A',ink2:'#4A5468',ink3:'#636D82',line:'#E2E7EE',signal:'#0A8478',signalSoft:'#DDF3F0',signalText:'#08675E',partner:'#828DA2',good:'#4A5468',warn:'#B45309',bad:'#B91C1C',glassCard:'rgba(255,255,255,.2)'},
+  dark:{paper:'#0B101B',surface:'#141B29',ink:'#EEF2F8',ink2:'#AAB4C5',ink3:'#8390A5',line:'#253046',signal:'#2DD4BF',signalSoft:'#0E2F2E',signalText:'#5EEAD4',partner:'#6E7B94',good:'#AAB4C5',warn:'#FBBF24',bad:'#F87171',glassCard:'rgba(12,16,27,.42)'},
+  pros:['Open hue: owns its own space','Calmest and most "precise"','Ink neutrals tie to the name'],
+  cons:['Cool: least "alive" of the four','No visual link to Instagram','Teal can read as "success/healthy"']},
+ {key:'C', name:'Live signal', rel:'Live-data pattern',
+  why:'Follows the live-data pattern (Robinhood, Strava): near-black chrome and one electric chartreuse that only lights up for the signal. Designed dark-first; in light mode the chartreuse is deepened to olive for lines, and kept bright only as a fill behind ink text.',
+  light:{paper:'#F6F6F3',surface:'#FFFFFF',ink:'#111110',ink2:'#4F4F49',ink3:'#68685F',line:'#E4E4DE',signal:'#5E8F00',signalSoft:'#E4FF7A',signalText:'#1E2A00',partner:'#8A8A81',good:'#4F4F49',warn:'#B45309',bad:'#B91C1C',glassCard:'rgba(255,255,255,.2)',signalText2:'#4A7200'},
+  dark:{paper:'#0A0A09',surface:'#161614',ink:'#F4F4EF',ink2:'#B3B3AA',ink3:'#8C8C84',line:'#2A2A27',signal:'#C8F031',signalSoft:'#C8F031',signalText:'#111110',partner:'#7A7A72',good:'#B3B3AA',warn:'#FBBF24',bad:'#F87171',glassCard:'rgba(10,10,9,.45)'},
+  iconTile:'#C8F031', iconInk:'#111110',
+  pros:['Most "alive": the signal glows','Open in the category (only Robinhood owns it in finance)','Unmistakable on a home screen'],
+  cons:['Light mode is a compromise (olive lines)','Energetic: risks "growth-hack" if overused','Close to Robinhood\'s look']},
+ {key:'D', name:'Golden hour', rel:'Its own warmth',
+  why:'Takes the open amber/ochre space and the creator term for the first hour after posting ("golden hour"). Warm like Instagram without borrowing its colours. Amber is usually the warning colour, so warnings here use ink with an icon and label instead.',
+  light:{paper:'#F8F7F4',surface:'#FFFFFF',ink:'#1A1712',ink2:'#57524A',ink3:'#6C665C',line:'#E8E4DC',signal:'#B86A00',signalSoft:'#FCEFD9',signalText:'#7E4800',partner:'#8D867C',good:'#57524A',warn:'#57524A',bad:'#B91C1C',glassCard:'rgba(255,255,255,.2)'},
+  dark:{paper:'#12100C',surface:'#1C1915',ink:'#F5F1EA',ink2:'#BDB5A8',ink3:'#948B7D',line:'#2E2A23',signal:'#FFB224',signalSoft:'#3A2A0C',signalText:'#FFC85C',partner:'#7F776B',good:'#BDB5A8',warn:'#BDB5A8',bad:'#F87171',glassCard:'rgba(18,16,12,.42)'},
+  pros:['Warm and "alive" without copying Instagram','Ties to the "first hour" meaning','Open hue in the category'],
+  cons:['Amber is the usual warning colour','Light-mode amber needs to be deep to pass contrast','Can feel autumnal or muted in light mode']},
+];

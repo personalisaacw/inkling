@@ -1,8 +1,10 @@
 # Design system: Gram Dash
 
-Direction: a quiet instrument panel. Rose-neutral paper (neutrals share the accent's hue at very low strength), near-black ink, **one accent (flat Instagram magenta)** used only for "live / look here" and the single primary action. Numbers are the heroes: large, tabular, tightly set. Hierarchy comes from size and weight, not boxes. No decoration without a job.
+Direction: a quiet instrument panel. Rose-neutral paper (neutrals share the accent's hue at very low strength), near-black ink, **one accent (flat Instagram magenta)** used only for "live / look here" and the single primary action. Numbers are the heroes: large, tabular, tightly set. Hierarchy comes from size and weight. No decoration without a job. The user picks one of three **surface styles** (Soft depth by default, Frosted glass, Spotlight); everything else stays the same across them. Motion is allowed only where it explains a change of state (see Motion).
 
-References (proposed, none supplied): Linear's restraint in lists, Apple Stocks / Health single-number summaries, Plausible Analytics' density.
+References: Linear's restraint in lists (and its 2026 "structure should be felt, not seen" refresh), Apple Stocks / Health single-number summaries, Apple bento tiles, Plausible Analytics' density. Surfaces: Vercel / Stripe (soft depth), Apple Liquid Glass and Apple Music's artwork-coloured backgrounds (glass), Microsoft Fluent "Reveal" (spotlight). Gestures: the iOS Lock Screen gallery (style switcher) and the iOS 26 tab bar selection bubble (hold-and-slide).
+
+Research and working demos behind these decisions (2026-12-04): two throwaway reference pages built during the look-and-feel research. They were not committed; the decisions are captured here.
 
 ## Colour (CSS custom properties; light | dark via prefers-color-scheme)
 | Token | Light | Dark | Use |
@@ -25,13 +27,40 @@ Rule: if the accent hue changes, the neutrals (paper, surface, ink, line, band) 
 
 ## Type
 System UI stack, no webfont (offline PWA, no layout shift). Numbers use `tabular-nums`.
-Scale (rem): 0.75 label (uppercase, tracking .06em) / 0.875 small / 1 body / 1.25 title / 2 metric / 3.25 hero metric. Weights 400, 500, 650. Line-height 1.45 text, 1.05 metrics.
+Scale (rem): 0.75 label (uppercase, tracking .06em) / 0.875 small / 1 body / 1.25 title / 2 metric / 3.25 hero metric. Weights 400, 500, 650, 700. Line-height 1.45 text, 1.05 metrics.
+**Metrics (tight display):** every metric and hero number is weight 700, `letter-spacing: -0.045em`, `tabular-nums`, line-height 1.02. Units and suffixes next to a number ("/min", "%" labels) go back to normal tracking and about 0.45em of the number's size, in ink-3.
 
 ## Spacing and shape
-4px base: 4, 8, 12, 16, 24, 32, 48. Gutter 16 mobile / 32 desktop. Max width 72rem. Radius 8 (controls, thumbnails), 12 (panels). No shadows; separation by hairline and surface tone. Touch targets >= 44px.
+4px base: 4, 8, 12, 16, 24, 32, 48. Gutter 16 mobile / 32 desktop. Max width 72rem. Radius 8 (controls, thumbnails), 12 (panels), 16 (bento tiles), 999 (segmented control and its pill). Touch targets >= 44px. Elevation comes only from the surface style recipes below; no other shadows.
+
+## Surface styles (user setting)
+Three styles change how panels and tiles separate from the page. Layout, type, colour tokens and motion are the same in all three. The choice is stored per device in local storage (`gd-surface`: `depth` | `glass` | `spot`); the default is `depth`.
+
+| Style | Light | Dark |
+|---|---|---|
+| **Soft depth** (default) | surface #fff; `box-shadow: 0 0 0 1px rgb(28 25 26/.07), 0 1px 2px rgb(28 25 26/.05), 0 10px 24px -10px rgb(28 25 26/.14)` (7% ring + two low, wide shadows) | surface #1b1819; `inset 0 0 0 1px rgb(255 255 255/.07), inset 0 1px 0 rgb(255 255 255/.07), 0 10px 24px -12px rgb(0 0 0/.6)` (inner light edge + top highlight) |
+| **Frosted glass** | fill `rgb(255 255 255/.5)`; `backdrop-filter: blur(24px) saturate(170%)`; ring `0 0 0 1px rgb(28 25 26/.06)`; top highlight `inset 0 1px 0 rgb(255 255 255/.75)`; `0 8px 24px -12px rgb(28 25 26/.2)` | fill `rgb(24 21 22/.5)` (a dark tint, never white); ring `inset 0 0 0 1px rgb(255 255 255/.1)`; top highlight `inset 0 1px 0 rgb(255 255 255/.12)` |
+| **Spotlight** | surface #fff, resting ring 8% ink; edge glow `--glow-edge: rgb(193 53 132)` (accent), inner wash `--glow-fill: rgb(193 53 132/.09)` | surface #171415, resting ring `inset 0 0 0 1px rgb(255 255 255/.07)`; edge glow `rgb(255 190 222)` (pale pink), wash `rgb(240 107 168/.16)` |
+
+**Glass backdrop (ambient colour from the latest post).** Glass only works with something behind it. The page background in the glass style is a soft wash of 3 colours sampled from the latest post's thumbnail: 3 large radial blobs, `filter: blur(30px)`, opacity .75 in light. In dark mode it drops to opacity .55 and `brightness(.7)`, a little desaturated. It may drift slowly (18s alternate, off under reduced motion). If there's no thumbnail, use the paper colour with a faint accent tint. This is the only place colours from outside the token table may appear, because they are content colours, not UI colours. They never touch text, numbers, buttons, status or charts.
+**Glass rules.** The tab bar and header are always the glass "controls layer", with content scrolling beneath them (Apple's rule). Text on glass must still pass 4.5:1. Under `prefers-reduced-transparency: reduce` (and a manual "Reduce transparency" option if added), glass becomes the solid soft-depth surface. Under `prefers-contrast: more`, add a solid 1px `--color-line` outline. Glass is never stacked on glass.
+
+**Spotlight behaviour (proximity light, after Fluent "Reveal").** One shared light per grid, not one per tile:
+- One `pointermove` listener on the grid container updates every tile. For each tile the cursor position is converted to tile-local coordinates (from `getBoundingClientRect`), even when the cursor is outside that tile, and written to `--lx` / `--ly`.
+- Edge strength `--edge` = `max(0, 1 − d/110px) ^ 1.4`, where `d` is the cursor's distance to the tile's rectangle (0 inside). So nearby edges brighten before the cursor reaches them. Only the tile under the cursor gets the inner wash (`--fill` 0 → 1).
+- Edge: a `::before` 1.5px ring (`mask-composite: exclude`) painted with `radial-gradient(190px circle at var(--lx) var(--ly), var(--glow-edge), transparent 65%)` at `opacity: var(--edge)`. Wash: an `::after` with `radial-gradient(220px circle …, var(--glow-fill), transparent 75%)` at `opacity: var(--fill)`.
+- Smoothing, in one `requestAnimationFrame` loop that stops when settled: position lerps 20% of the remaining distance per frame (settles in about 150ms); strength lerps at 0.2/frame rising (about 100ms) and 0.07/frame falling (about 400ms), so fading out is slower than fading in. When a tile's strength is near 0, its position snaps to the cursor so the light never sweeps in from a stale spot.
+- Leaving the grid sets every target to 0 (they fade out). Touch: the light follows the finger while pressed and fades on release, which doubles as press feedback. Reduced motion: no lerp, positions and strengths are set directly.
+
+**Switching styles (iOS Lock Screen pattern).** Press and hold an empty area of the page (not a tile or control) for 450ms. While holding, the page scales to .965 and dims slightly; moving more than 8px cancels, so scrolling never triggers it. The page then zooms out (scale .66, fade) into a horizontal scroll-snap gallery of three live previews of the user's own Home screen, one per style, centred on the current one, which is outlined. Swipe or arrow, tap to apply, and it zooms back in (500ms ease-out). Escape closes. Because the gesture is hidden, it is never the only way in: a **Style…** item in the menu opens the same gallery, and a one-time hint ("Hold anywhere to change style") shows on first visit for about 4.5s.
 
 ## Components
-- `MetricCard`: label, value (compact; exact in title), optional hint. Used as groups divided by hairlines, never a grid of boxed tiles.
+- Home layout (bento): one hero tile ("is this post taking off?": live state, minutes, views, delta vs last 5) spanning two rows, plus smaller tiles of unequal sizes (velocity, non-follower share, follower split as a wide tile). Tiles use the active surface style. On phone: hero full width, then a 2-up row, then wide tiles. The tiles must never be equal-sized repeats.
+- `MetricCard`: label, value (compact; exact in title), optional hint. Inside a panel, groups are divided by hairlines; on Home they sit in bento tiles. Never a row of identical boxed tiles.
+- Icons: 16px line icons (Lucide style, 1.75px stroke, round caps), `--color-ink-2`, only beside metric labels (likes, shares, saves, views…) and inside icon buttons. No icon chips (tinted squares), no duotone, no filled or bold sets, and the accent is never spent on an icon.
+- Tooltip: replaces native `title` tooltips on numbers (e.g. exact value "7,214 views"). Ink background, 12px text, radius 7; appears in 150ms (opacity) and rises 4px from scale .97 (200ms ease-out).
+- Skeleton: while loading, grey blocks in the shape of the real content (so nothing jumps when data arrives) with a slow shimmer (1.3s linear). Spinners only inside buttons.
+- Live indicator: the accent dot plus an expanding ring (scale 1 → 3, fading out, 1.8s ease-out, infinite). It replaces the old pulse and stops under reduced motion.
 - `StatusBadge`: dot + text; quality (ok, baseline_missing, no_account_data, gap, overlap) and health (ok, error, demo).
 - `EmptyState`: title + one explanatory sentence + optional action.
 - `Sparkline`: inline SVG, 2px accent line, end-point marker, no axes.
@@ -39,14 +68,32 @@ Scale (rem): 0.75 label (uppercase, tracking .06em) / 0.875 small / 1 body / 1.2
 - Stats band layout: one row per metric below `lg` (label left, percent vs your last 5 posts, then the number; the label truncates, the number never shrinks or overlaps the percent), one row of equal columns from `lg` (number, label, percent). Percents always carry an arrow and screen-reader text. One number size for the whole band.
 - Metric grid (Analytical view): a single hairline-divided panel, 2 columns on phone and tablet, 4 from `lg`. Each cell: label, percent, number, "avg of last N", this post's trend line, then one bar per earlier post with this post last (accent) and a dashed average line. A cell with no earlier posts shows "No earlier posts to compare" and no bars.
 - View toggle: one 44px icon button at the top right of the post header that switches Simple (band) and Analytical (grid); `aria-pressed`, remembered in local storage.
-- Range switch: segmented control "Last 5 posts / Last 15 posts" above the grid; 44px targets, active segment is the ink fill. Remembered in local storage.
+- Range switch: segmented control "Last 5 posts / Last 15 posts" above the grid; 44px targets, active segment is the ink fill. Remembered in local storage. Built on `SegmentedControl` below.
+- `SegmentedControl` (used by the Range switch, the chart's Time window switch, and the bottom tab bar): one pill marks the active option and slides between options (transform, 500ms spring). **Hold-and-slide**, after the iOS 26 tab bar: a tap selects as usual. Press and hold for 180ms, or move more than 6px while pressed, and the pill lifts (scale 1.14, deeper shadow), follows the finger 1:1 without snapping, and the label under it lights up. On release it springs to the nearest option and selects it. Ending the drag where it started changes nothing, and `pointercancel` returns to the previous selection. `touch-action: none` on the control, pointer capture during the drag. Arrow keys move the selection, with `role="tablist"` / `aria-selected` and a roving tabindex. Disabled options (stages not reached yet) are skipped. Every option keeps a 44px target.
 - Staged chart: one panel with a title, a legend row and the "Time window" switch (15m, 1h, 12h, 60h; stages not reached yet are disabled). Below `sm` the legend and the switch sit on two rows so the header height does not change between stages. "Show as table" sits directly under the time axis.
 
 ## Motion
-One pulse on the live dot (off under prefers-reduced-motion). Nothing else.
+Motion explains a change: a number updated, a view opened, a control moved. It is never decoration. Only the list below is allowed; anything else needs adding here first.
+
+Shared rules: 150–500ms. Curves: `--ease-out: cubic-bezier(.22,1,.36,1)` for most things; `--spring` (a `linear()` spring with a small overshoot) for things that move into place, such as the pill and digits. Never linear easing, except shimmer and progress. Animate only `transform`, `opacity` and `filter`. Everything listed turns off (or becomes an instant change or crossfade) under `prefers-reduced-motion: reduce`.
+
+| Motion | Spec |
+|---|---|
+| Rolling numbers | On data refresh, only digits that changed roll vertically like an odometer (each digit is a 0–9 column translated by −n em), spring 0.9s, top and bottom edges masked. NumberFlow-style. Not on first render. |
+| Staggered entrance | On first load of a screen only: blocks fade up 10px from `blur(4px)` to sharp, 600ms ease-out, 60ms apart. Never on refresh. |
+| Segmented control | Pill slides 500ms spring; hold-and-slide as described in Components. |
+| Chart draw-in | On first render of a chart: line draws left to right (1.2s ease-out), area fades in after 0.3s, end dot pops (spring). ECharts' own animation settings. Not on refresh or stage switch. |
+| Shared-element view transition | Posts → Post detail (and back) via the View Transitions API (`document.startViewTransition`, the router's view-transition option). Morph only 3 elements that exist on both screens: thumbnail (`view-transition-name: th-<id>`), title (`tt-<id>`), views number (`vv-<id>`, into the stats band). The rest crossfades (60% of duration) and detail content rises 10px, staggered 80ms. 420ms ease-out. Back reverses. Names must be unique on the page. Reduced motion: crossfade only. Without browser support: no animation. |
+| Press and hover feedback | Buttons scale to .96 on `:active` (200ms ease-out); hover adds a 4px soft ring in the accent at 15% (primary) or ink at 6% (others). |
+| Spotlight | As specified in Surface styles (lerp 0.2/frame, fade 0.2 in / 0.07 out). |
+| Style switcher | Hold shrink .965 (450ms linear), zoom-out to gallery and back (500ms ease-out). |
+| Tooltip | 150ms fade, 4px rise from scale .97. |
+| Skeleton shimmer | 1.3s linear loop while loading. |
+| Live ring | Expanding ring, 1.8s ease-out loop (replaces the old pulse). |
+| Glass backdrop drift | 18s alternate, slow scale/translate of the ambient wash. |
 
 ## Never do
-No gradient anywhere (the accent is one flat magenta). No gradient text. No emoji as icons. No row of identical stat cards. No centred hero. No second accent colour. No shadows for elevation. No colour-only status. No cards inside cards. No lorem ipsum.
+No gradient on text, numbers, buttons, status, charts or panels. The only allowed gradients are the glass style's ambient backdrop and the spotlight glow, as specified in Surface styles. No emoji as icons. No row of identical stat cards. No centred hero. No second accent colour in the UI (ambient backdrop colours are content, not UI). No shadows except the surface-style recipes. No glass on glass, and no glass behind body text without the contrast check. No colour-only status. No cards inside cards. No icon chips or duotone icons. No motion outside the Motion table. No hover-only information (the spotlight is decoration; nothing depends on it). No lorem ipsum.
 
 ## Charts (ECharts, canvas)
 Colours come from CSS variables so dark mode follows `prefers-color-scheme`. Two series tokens, validated with the dataviz validator (CVD and normal-vision pass). Exception to the 3:1 rule: `--series-follower` is about 2.6:1 on white, because it is the secondary series and is always named in the legend; `--series-nonfollower` keeps 3:1:
