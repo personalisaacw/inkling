@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { formatCompact, formatExact } from '../format';
 import { Icon, type IconName } from './Icon';
+import { RollingNumber } from './RollingNumber';
 import { Tooltip } from './Tooltip';
 
 interface Props {
@@ -19,7 +20,7 @@ export function MetricCard({ label, value, icon, hint, size = 'md' }: Props) {
     <div
       className={`metric mt-1 w-fit max-w-full ${size === 'hero' ? 'text-[length:var(--text-hero)]' : size === 'sm' ? 'text-[1.5rem]' : 'text-[length:var(--text-metric)]'}`}
     >
-      {text}
+      {size === 'hero' && typeof value !== 'string' ? <RollingNumber value={value} /> : text}
     </div>
   );
   return (
