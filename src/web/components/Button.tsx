@@ -8,7 +8,7 @@ export function Button({ variant = 'secondary', className = '', ...rest }: Props
   const style =
     variant === 'primary'
       ? 'bg-action text-action-ink border-transparent'
-      : 'bg-transparent text-ink border-line hover:border-ink-3';
+      : 'btn-secondary bg-transparent text-ink border-line hover:border-ink-3';
   return (
     <button
       {...rest}

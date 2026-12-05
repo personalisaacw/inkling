@@ -43,8 +43,8 @@ export function useHealth() {
   return useQuery({ queryKey: ['health'], queryFn: () => request<HealthResponse>('/api/health'), ...LIST });
 }
 
-export function usePosts() {
-  return useQuery({ queryKey: ['posts'], queryFn: () => request<PostSummary[]>('/api/posts'), ...LIST });
+export function usePosts({ enabled = true }: { enabled?: boolean } = {}) {
+  return useQuery({ queryKey: ['posts'], queryFn: () => request<PostSummary[]>('/api/posts'), ...LIST, enabled });
 }
 
 /** The post-detail query, shared by the hook and the route loader that warms it before navigation. */

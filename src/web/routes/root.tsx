@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { Link, Outlet, createRootRoute } from '@tanstack/react-router';
+import { EmptyState } from '../components/EmptyState';
 import { Icon } from '../components/Icon';
 import { Mark } from '../components/brand/Mark';
 import { usePosts } from '../api';
 import { GlassBackdrop } from '../surface/GlassBackdrop';
 import { SurfaceGallery } from '../surface/SurfaceGallery';
 import { SurfaceHint } from '../surface/SurfaceHint';
+import { useSurface } from '../surface/surface';
 import { useLongPress } from '../surface/useLongPress';
 import { HeaderMenu } from '../components/HeaderMenu';
 
@@ -15,7 +17,9 @@ const navClass =
   'sm:flex-none sm:flex-row sm:inline-flex sm:gap-0 sm:min-h-11 sm:px-1 sm:text-sm sm:border-t-0 sm:border-b-2';
 
 function Shell() {
-  const posts = usePosts();
+  // The Shell only needs the list for the glass backdrop, so it does not poll it for the other styles.
+  const [surface] = useSurface();
+  const posts = usePosts({ enabled: surface === 'glass' });
   const [gallery, setGallery] = useState(false);
   const pageRef = useLongPress<HTMLDivElement>(() => setGallery(true));
   return (
@@ -62,4 +66,19 @@ function Shell() {
   );
 }
 
-export const rootRoute = createRootRoute({ component: Shell });
+function NotFound() {
+  return (
+    <EmptyState
+      title="Page not found"
+      action={
+        <Link to="/" className="inline-flex items-center min-h-11 font-medium text-signal-text underline underline-offset-2">
+          Back to Home
+        </Link>
+      }
+    >
+      There is nothing at this address.
+    </EmptyState>
+  );
+}
+
+export const rootRoute = createRootRoute({ component: Shell, notFoundComponent: NotFound });

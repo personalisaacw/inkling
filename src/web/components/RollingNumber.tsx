@@ -21,13 +21,13 @@ export function RollingNumber({ value, format = formatCompact, className }: Prop
   const before = track.current.prev === null ? null : [...track.current.prev];
   const chars = [...text];
   return (
-    <span className={`rolling-number${className ? ` ${className}` : ''}`}>
+    <span role="img" aria-label={text} className={`rolling-number${className ? ` ${className}` : ''}`}>
       {chars.map((ch, i) => {
         const fromRight = chars.length - 1 - i;
         const was = before?.[before.length - 1 - fromRight];
         const changed = before !== null && was !== ch && /\d/.test(ch);
         return (
-          <span key={`${fromRight}:${ch}`} className={changed ? 'roll-digit roll-digit-in' : 'roll-digit'}>
+          <span key={`${fromRight}:${ch}`} aria-hidden="true" className={changed ? 'roll-digit roll-digit-in' : 'roll-digit'}>
             {ch}
           </span>
         );

@@ -1,5 +1,6 @@
 import { createRoute, lazyRouteComponent } from '@tanstack/react-router';
 import { postQuery } from '../api';
+import { prefersReducedMotion } from '../motion';
 import { queryClient } from '../queryClient';
 import { rootRoute } from './root';
 
@@ -14,6 +15,8 @@ export const WARM_CAP_MS = 800;
 function warmPost(id: string): Promise<void> | void {
   const q = postQuery(id);
   if (queryClient.getQueryData(q.queryKey) !== undefined) return;
+  // No view transition to wait for (unsupported, or reduced motion skips it): just swap the page in.
+  if (typeof document === 'undefined' || !document.startViewTransition || prefersReducedMotion()) return;
   const cap = new Promise<void>((resolve) => setTimeout(resolve, WARM_CAP_MS));
   return Promise.race([queryClient.prefetchQuery(q), cap]);
 }
