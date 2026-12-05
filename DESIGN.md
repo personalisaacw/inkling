@@ -17,7 +17,7 @@ Ink and teal, as roles. The values live in `src/web/styles.css`, mapped in `@the
 | `--color-ink-2` | #4A5468 | #AAB4C5 | secondary text; "healthy" status |
 | `--color-ink-3` | #636D82 | #8390A5 | labels, "your usual" line |
 | `--color-line` | #E2E7EE | #253046 | hairlines |
-| `--color-signal` | #0A8478 | #2DD4BF | taking off, now, live, non-follower series, the drop, focus ring |
+| `--color-signal` | #0A8478 | #2DD4BF | taking off, now, live, non-follower series, the drop, focus ring (UI parts only, never body text or links) |
 | `--color-signal-soft` | #DDF3F0 | #0E2F2E | signal tint background |
 | `--color-signal-text` | #08675E | #5EEAD4 | text on signal-soft; links |
 | `--color-series-follower` | #828DA2 | #6E7B94 | follower series |
@@ -28,7 +28,7 @@ Ink and teal, as roles. The values live in `src/web/styles.css`, mapped in `@the
 | `--color-action` | var(--ink) | var(--ink) | primary button fill |
 | `--color-action-ink` | var(--paper) | var(--paper) | primary button text |
 
-Roles: signal for links, live state and charts; action for buttons. The earlier single-colour tokens and the dark stats-surface tokens are gone. Status colours are reserved for status and always paired with a text label.
+Roles: signal for live state and charts; `--signal-text` for links and text on signal-soft (text needs 4.5:1, and `--signal` #0A8478 on paper is below that); action for buttons. The earlier single-colour tokens and the dark stats-surface tokens are gone. Status colours are reserved for status and always paired with a text label.
 
 ## Type
 System UI stack, no webfont (offline PWA, no layout shift). Numbers use `tabular-nums`.
@@ -39,7 +39,7 @@ Scale (rem): 0.75 label (uppercase, tracking .06em) / 0.875 small / 1 body / 1.2
 4px base: 4, 8, 12, 16, 24, 32, 48. Gutter 16 mobile / 32 desktop. Max width 72rem. Radius 8 (controls, thumbnails), 12 (panels), 16 (bento tiles), 999 (segmented control and its pill). Touch targets >= 44px. Elevation comes only from the surface style recipes below; no other shadows.
 
 ## Surface styles (user setting)
-Three styles change how panels and tiles separate from the page. Layout, type, colour tokens and motion are the same in all three. The choice is stored per device in local storage (`gd-surface`: `depth` | `glass` | `spot`); the default is `depth`.
+Three styles change how panels and tiles separate from the page. Layout, type, colour tokens and motion are the same in all three. The choice is stored per device in local storage (`gd-surface`: `depth` | `glass` | `spotlight`, applied as `data-surface` on `<html>`); the default is `depth`.
 
 | Style | Light | Dark |
 |---|---|---|
@@ -53,11 +53,11 @@ Three styles change how panels and tiles separate from the page. Layout, type, c
 **Spotlight behaviour (proximity light, after Fluent "Reveal").** One shared light per grid, not one per tile:
 - One `pointermove` listener on the grid container updates every tile. For each tile the cursor position is converted to tile-local coordinates (from `getBoundingClientRect`), even when the cursor is outside that tile, and written to `--lx` / `--ly`.
 - Edge strength `--edge` = `max(0, 1 − d/110px) ^ 1.4`, where `d` is the cursor's distance to the tile's rectangle (0 inside). So nearby edges brighten before the cursor reaches them. Only the tile under the cursor gets the inner wash (`--fill` 0 → 1).
-- Edge: a `::before` 1.5px ring (`mask-composite: exclude`) painted with `radial-gradient(190px circle at var(--lx) var(--ly), var(--spot), transparent 65%)` at `opacity: var(--edge)`. Wash: an `::after` with `radial-gradient(220px circle …, color-mix(in srgb, var(--spot) 9%, transparent), transparent 75%)` at `opacity: var(--fill)`.
+- Edge: a `::before` 1.5px ring (`mask-composite: exclude`) painted with `radial-gradient(190px circle at var(--lx) var(--ly), var(--spot), transparent 65%)` at `opacity: var(--edge)`. Wash: an `::after` with `radial-gradient(220px circle …, var(--spot-wash), transparent 75%)`, where `--spot-wash` is `color-mix(in srgb, var(--spot) 9%, transparent)` in light and 16% in dark at `opacity: var(--fill)`.
 - Smoothing, in one `requestAnimationFrame` loop that stops when settled: position lerps 20% of the remaining distance per frame (settles in about 150ms); strength lerps at 0.2/frame rising (about 100ms) and 0.07/frame falling (about 400ms), so fading out is slower than fading in. When a tile's strength is near 0, its position snaps to the cursor so the light never sweeps in from a stale spot.
-- Leaving the grid sets every target to 0 (they fade out). Touch: the light follows the finger while pressed and fades on release, which doubles as press feedback. Reduced motion: no lerp, positions and strengths are set directly.
+- Leaving the grid sets every target to 0 (they fade out). Touch devices and reduced motion get a static edge (no following, no lerp).
 
-**Switching styles (iOS Lock Screen pattern).** Press and hold an empty area of the page (not a tile or control) for 450ms. While holding, the page scales to .965 and dims slightly; moving more than 8px cancels, so scrolling never triggers it. The page then zooms out (scale .66, fade) into a horizontal scroll-snap gallery of three live previews of the user's own Home screen, one per style, centred on the current one, which is outlined. Swipe or arrow, tap to apply, and it zooms back in (500ms ease-out). Escape closes. Because the gesture is hidden, it is never the only way in: a **Style…** item in the menu opens the same gallery, and a one-time hint ("Hold anywhere to change style") shows on first visit for about 4.5s.
+**Switching styles (iOS Lock Screen pattern).** Long-press the page background or a tile (not an interactive element) for 450ms. While holding, the page scales to .965 and dims slightly; moving more than 8px cancels, so scrolling never triggers it. The page then zooms out (scale .66, fade) into a horizontal scroll-snap gallery of three live previews of the user's own Home screen, one per style, centred on the current one, which is outlined. Swipe or arrow, tap to apply, and it zooms back in (500ms ease-out). Escape closes. Because the gesture is hidden, it is never the only way in: a **Style…** item in the menu opens the same gallery, and a one-time hint ("Hold anywhere to change style") shows on first visit for about 4.5s.
 
 ## Components
 - Home layout (bento): one hero tile ("is this post taking off?": live state, minutes, views, delta vs last 5) spanning two rows, plus smaller tiles of unequal sizes (velocity, non-follower share, follower split as a wide tile). Tiles use the active surface style. On phone: hero full width, then a 2-up row, then wide tiles. The tiles must never be equal-sized repeats.
@@ -75,7 +75,7 @@ Three styles change how panels and tiles separate from the page. Layout, type, c
 - Metric grid (Analytical view): a single hairline-divided panel, 2 columns on phone and tablet, 4 from `lg`. Each cell: label, percent, number, "avg of last N", this post's trend line, then one bar per earlier post with this post last (signal) and a dashed average line. A cell with no earlier posts shows "No earlier posts to compare" and no bars.
 - View toggle: one 44px icon button at the top right of the post header that switches Simple (stats tile) and Analytical (grid); `aria-pressed`, remembered in local storage.
 - Range switch: segmented control "Last 5 posts / Last 15 posts" above the grid; 44px targets, active segment is the ink fill. Remembered in local storage. Built on `SegmentedControl` below.
-- `SegmentedControl` (used by the Range switch, the chart's Time window switch, and the bottom tab bar): one pill marks the active option and slides between options (transform, spring). **Hold-and-slide**, after the iOS 26 tab bar: a tap selects as usual. Press and hold for 180ms, or move more than 6px while pressed, and the pill lifts (scale 1.14, deeper shadow), follows the finger 1:1 without snapping, and the label under it lights up. On release it springs to the nearest option and selects it. Ending the drag where it started changes nothing, and `pointercancel` returns to the previous selection. `touch-action: none` on the control, pointer capture during the drag. Arrow keys move the selection, with `role="tablist"` / `aria-selected` and a roving tabindex. Disabled options (stages not reached yet) are skipped. Every option keeps a 44px target.
+- `SegmentedControl` (used by the Range switch and the chart's Time window and Compare-with switches; the tab bar is not one, it is the Primary `nav`): one pill marks the active option and slides between options (transform, spring). **Hold-and-slide**, after the iOS 26 tab bar: a tap selects as usual. Press and hold for 180ms, or move more than 6px while pressed, and the pill lifts (scale 1.14, deeper shadow), follows the finger 1:1 without snapping, and the label under it lights up. On release it springs to the nearest option and selects it. Ending the drag where it started changes nothing, and `pointercancel` returns to the previous selection. `touch-action: none` on the control, pointer capture during the drag. Arrow keys move and select. It renders `role="group"` with `aria-label` and `<button aria-pressed>` children (the e2e contract). Disabled options (stages not reached yet) are skipped. Every option keeps a 44px target.
 - Staged chart: one panel with a title, a legend row and the "Time window" switch (15m, 1h, 12h, 60h; stages not reached yet are disabled). Below `sm` the legend and the switch sit on two rows so the header height does not change between stages. "Show as table" sits directly under the time axis.
 
 ## Brand
@@ -96,12 +96,12 @@ Shared rules: durations are 120ms (press), 200ms (hover), 300ms (numbers), 420ms
 | Rolling numbers | On data refresh, only digits that changed roll vertically like an odometer (each digit is a 0–9 column translated by −n em), 300ms `--ease-out`, top and bottom edges masked. NumberFlow-style. Not on first render. |
 | Staggered entrance | On first load of a screen only: blocks fade and rise 8px from `blur(4px)` to sharp, 40ms apart. Never on refresh. |
 | Segmented control | Pill slides on a spring; hold 180ms or move 6px to lift it (scale 1.14) and drag it 1:1, then it springs to the nearest enabled option. See Components. |
-| Chart draw-in | On first render of a chart: line draws left to right (600ms ease-out), area fades in after 0.3s, end dot pops (spring). ECharts' own animation settings. Not on refresh or stage switch. |
-| Shared-element view transition | Posts → Post detail (and back) via the View Transitions API (`document.startViewTransition`, the router's view-transition option). Morph only 3 elements that exist on both screens: thumbnail (`view-transition-name: th-<id>`), title (`tt-<id>`), views number (`vv-<id>`, into the Stats tile). The rest crossfades (60% of duration) and detail content rises 10px, staggered 80ms. 420ms ease-out. Back reverses. Names must be unique on the page. Reduced motion: crossfade only. Without browser support: no animation. |
-| Press and hover feedback | Buttons, and tiles that are links, scale to .97 on `:active` (120ms ease-out). Hover (200ms) lifts a tile one shadow step in depth mode, and adds a 4px soft ring in ink at 6% on buttons. |
+| Chart draw-in | On the first render of a chart and on stage change (not on data refresh): line draws left to right (600ms ease-out), area fades in after 0.3s, end dot pops (spring). ECharts `animation: true`, 600ms. The Home first-hour SVG chart uses a stroke-dashoffset draw. |
+| Shared-element view transition | Home hero or a posts-list row → Post detail (and back) via the View Transitions API (`document.startViewTransition`, the router's view-transition option). Morph only 3 elements that exist on both screens: thumbnail (`view-transition-name: th-<id>`), title (`tt-<id>`), views number (`vv-<id>`, into the Stats tile). The rest crossfades (60% of duration) and detail content rises 10px, staggered 80ms. 420ms ease-out. Back reverses. Names must be unique on the page. Reduced motion: crossfade only. Without browser support: no animation. |
+| Press and hover feedback | Buttons, and tiles that are links, scale to .97 on `:active` (120ms ease-out). Hover (200ms) lifts a tile one shadow step in depth mode. |
 | Spotlight | As specified in Surface styles (lerp 0.2/frame, fade 0.2 in / 0.07 out). |
 | Style switcher | Hold shrink .965 (450ms linear), zoom-out to gallery and back (500ms ease-out). |
-| Tooltip | Hover delay 400ms, then a 150ms fade and 4px rise from scale .97. |
+| Tooltip | Hover delay 400ms, then a 200ms fade and 4px rise from scale .97. |
 | Skeleton shimmer | 1.3s linear loop while loading. |
 | Live ring | Expanding ring, 1.6s ease-out loop (replaces the old pulse). |
 
