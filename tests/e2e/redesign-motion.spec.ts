@@ -127,6 +127,7 @@ test('motion on: the post chart line draws in progressively on a stage change', 
 
 test('motion on: a pressed button scales, and the Home chart line draws in', async ({ page }) => {
   await liveHome(page);
+  await expect(page.locator('.draw-clip').first()).toBeAttached({ timeout: 30_000 });
   const draws = await page.locator('.draw-clip').evaluateAll((els) =>
     els.map((e) => ({ name: getComputedStyle(e).animationName })),
   );
