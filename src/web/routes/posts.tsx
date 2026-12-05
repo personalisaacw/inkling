@@ -9,6 +9,7 @@ import { postStatus } from '../charts/quality';
 import { StatusBadge } from '../components/StatusBadge';
 import { Thumb } from '../components/Thumb';
 import { Tooltip } from '../components/Tooltip';
+import { finalUsualRatios } from '../../shared/usual';
 import { formatAbsolute, formatCompact, formatExact, formatRelative } from '../format';
 import { rootRoute } from './root';
 
@@ -20,14 +21,33 @@ function Num({ value }: { value: number | null | undefined }) {
   );
 }
 
-function Row({ p, now }: { p: PostSummary; now: number }) {
+const VS_USUAL_HINT =
+  'Final views compared with the average of the 15 posts before it. Shown once a post is 2 days old.';
+const COLS = 'sm:grid-cols-[48px_minmax(0,1fr)_5rem_5rem_5rem_7rem_4.5rem]';
+
+/** The figure alone sits in [data-vs-usual]; the hidden label gives link readers its meaning. */
+function VsUsual({ ratio }: { ratio: number | null }) {
+  const tone = ratio !== null && ratio >= 1 ? 'text-signal-text' : 'text-ink-2';
+  return (
+    <Tooltip content={VS_USUAL_HINT} focusable={false}>
+      <span className="num">
+        <span data-vs-usual className={ratio === null ? 'text-ink-3' : tone}>
+          {ratio === null ? '–' : `${ratio.toFixed(1)}×`}
+        </span>
+        <span className="sr-only"> vs usual{ratio === null ? ', not available yet' : ''}</span>
+      </span>
+    </Tooltip>
+  );
+}
+
+function Row({ p, now, ratio }: { p: PostSummary; now: number; ratio: number | null }) {
   const status = postStatus(p, now);
   return (
-    <li className="border-b border-line">
+    <li className="border-b border-line last:border-b-0">
       <Link
         to="/posts/$id"
         params={{ id: p.id }}
-        className="grid grid-cols-[48px_minmax(0,1fr)_auto] sm:grid-cols-[48px_minmax(0,1fr)_5.5rem_5.5rem_8rem_5rem] items-center gap-x-3 sm:gap-x-5 gap-y-1 py-3 text-ink no-underline hover:bg-surface"
+        className={`grid grid-cols-[48px_minmax(0,1fr)_auto] ${COLS} items-center gap-x-3 sm:gap-x-4 gap-y-1 px-4 py-3 text-ink no-underline`}
       >
         <Thumb url={p.thumbnailUrl} type={p.mediaProductType} />
         <div className="min-w-0">
@@ -40,9 +60,11 @@ function Row({ p, now }: { p: PostSummary; now: number }) {
         <div className="sm:hidden text-right">
           <div className="font-semibold"><Num value={p.latest?.views} /></div>
           <div className="text-xs text-ink-3">views</div>
+          <div className="text-xs"><VsUsual ratio={ratio} /></div>
         </div>
         <div className="hidden sm:block text-right"><Num value={p.latest?.views} /></div>
         <div className="hidden sm:block text-right"><Num value={p.latest?.reach} /></div>
+        <div className="hidden sm:block text-right text-sm"><VsUsual ratio={ratio} /></div>
         <div className="hidden sm:block"><StatusBadge kind="health" value={status} /></div>
         <div className="hidden sm:block text-right text-sm num">
           {p.gapCount === 0 ? <span className="text-ink-3">No gaps</span> : <StatusBadge kind="quality" value="gap" label={`${p.gapCount} gap${p.gapCount === 1 ? '' : 's'}`} />}
@@ -72,28 +94,32 @@ function PostsPage() {
       </EmptyState>
     );
   }
+  const ratios = finalUsualRatios(posts.data, now);
   return (
     <section>
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 mb-4">
         <h1 className="text-xl font-semibold">Posts</h1>
         <RefreshButton />
       </div>
-      <div
-        aria-hidden
-        className="hidden sm:grid grid-cols-[48px_minmax(0,1fr)_5.5rem_5.5rem_8rem_5rem] gap-x-5 pb-2 border-b border-line label"
-      >
-        <span />
-        <span>Post</span>
-        <span className="text-right">Views</span>
-        <span className="text-right">Reach</span>
-        <span>Status</span>
-        <span className="text-right">Gaps</span>
+      <div className="tile overflow-hidden">
+        <div
+          aria-hidden
+          className={`hidden sm:grid ${COLS} gap-x-4 px-4 py-2 border-b border-line label`}
+        >
+          <span />
+          <span>Post</span>
+          <span className="text-right">Views</span>
+          <span className="text-right">Reach</span>
+          <span className="text-right">vs usual</span>
+          <span>Status</span>
+          <span className="text-right">Gaps</span>
+        </div>
+        <ul className="list-none m-0 p-0">
+          {posts.data.map((p, i) => (
+            <Row key={p.id} p={p} now={now} ratio={ratios[i]} />
+          ))}
+        </ul>
       </div>
-      <ul className="list-none m-0 p-0">
-        {posts.data.map((p) => (
-          <Row key={p.id} p={p} now={now} />
-        ))}
-      </ul>
     </section>
   );
 }
