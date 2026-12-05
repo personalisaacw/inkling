@@ -6,7 +6,8 @@
   /* Linear on purpose: the hold shrink reads as progress (the one exception to "never linear"). */
   transition:
     transform 450ms linear,
-    opacity 450ms linear;
+    opacity 450ms linear,
+    filter 450ms linear;
 }
 .page-root[data-pressing] main {
   transform: scale(0.965);
@@ -21,7 +22,9 @@
 }
 .page-root[data-gallery="open"] main {
   transform: scale(0.66);
-  opacity: 0.5;
+  /* Dimmed and blurred so the page's own text cannot compete with the preview labels in front of it. */
+  opacity: 0.32;
+  filter: blur(5px);
   transition-duration: 500ms;
   transition-timing-function: var(--ease-out);
 }
@@ -42,7 +45,7 @@
   display: flex;
   overflow-y: auto;
   padding: 1rem;
-  background: color-mix(in srgb, var(--paper) 74%, transparent);
+  background: color-mix(in srgb, var(--paper) 82%, transparent);
   animation: sw-fade 200ms linear both;
 }
 .sw-content {

@@ -65,7 +65,6 @@ function Row({ p, now, ratio, i }: { p: PostSummary; now: number; ratio: number 
         <div className="sm:hidden text-right">
           <div className="font-semibold" style={{ viewTransitionName: vtName('vv', p.id) }}><Num value={p.latest?.views} /></div>
           <div className="text-xs text-ink-3">views</div>
-          <div className="text-xs"><VsUsual ratio={ratio} visibleLabel /></div>
         </div>
         <div className="hidden sm:block text-right" style={{ viewTransitionName: vtName('vv', p.id) }}><Num value={p.latest?.views} /></div>
         <div className="hidden sm:block text-right"><Num value={p.latest?.reach} /></div>
@@ -77,6 +76,7 @@ function Row({ p, now, ratio, i }: { p: PostSummary; now: number; ratio: number 
         {/* Mobile secondary line spans the text column. */}
         <div className="sm:hidden col-start-2 col-span-2 flex items-center gap-3 text-sm text-ink-2">
           <span>Reach <Num value={p.latest?.reach} /></span>
+          <span className="text-xs"><VsUsual ratio={ratio} visibleLabel /></span>
           <StatusBadge kind="health" value={status} />
           {p.gapCount > 0 ? <StatusBadge kind="quality" value="gap" label={`${p.gapCount} gap${p.gapCount === 1 ? '' : 's'}`} /> : null}
         </div>
@@ -127,6 +127,9 @@ function PostsPage() {
           ))}
         </ul>
       </div>
+      <p id="vs-usual-note" className="mt-3 text-sm text-ink-2">
+        <span className="font-medium">vs usual:</span> {VS_USUAL_HINT}
+      </p>
     </section>
   );
 }
