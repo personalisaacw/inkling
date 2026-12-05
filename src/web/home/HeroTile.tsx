@@ -17,11 +17,13 @@ const CHIP: Record<'up' | 'down', string> = {
 export function HeroTile({
   post,
   detail,
+  detailError = false,
   now,
   className = '',
 }: {
   post: PostSummary;
   detail: PostDetail | undefined;
+  detailError?: boolean;
   now: number;
   className?: string;
 }) {
@@ -39,7 +41,7 @@ export function HeroTile({
       </p>
       <p className="text-sm text-ink-2 mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
         <span title={formatAbsolute(post.postedAt)}>Posted {formatRelative(post.postedAt, now)}</span>
-        <StatusBadge kind="health" value={postStatus(post, now)} />
+        {model.live ? null : <StatusBadge kind="health" value={postStatus(post, now)} />}
       </p>
 
       {model.waiting || post.latest === null ? (
@@ -56,9 +58,11 @@ export function HeroTile({
               </span>
             ) : null}
           </div>
-          <div className="mt-6 flex-1 min-h-0">
+          <div className="mt-6 flex min-h-0 flex-1 flex-col">
             {model.chart ? (
               <FirstHourChart series={model.chart} label="Views in the first hour, cumulative" />
+            ) : detailError ? (
+              <p className="text-sm text-ink-2">Chart unavailable</p>
             ) : (
               <Skeleton className="h-40 w-full" />
             )}

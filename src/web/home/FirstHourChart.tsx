@@ -68,13 +68,14 @@ export function FirstHourChart({ series, label }: { series: FirstHourSeries; lab
   const g = chartGeometry(series);
   const { split } = series;
   return (
-    <div className="first-hour">
-      <div className="relative">
+    <div className="first-hour flex h-full flex-col">
+      <div className="relative lg:min-h-48 lg:flex-1">
         <svg
           role="img"
           aria-label={label}
           viewBox={`0 0 ${W} ${H}`}
-          className="block h-auto w-full"
+          preserveAspectRatio="none"
+          className="block h-auto w-full lg:absolute lg:inset-0 lg:h-full"
           style={{ overflow: 'visible' }}
         >
           <line
