@@ -1,0 +1,122 @@
+/* Surface styles (DESIGN.md "Surface styles"). Only var() and color-mix() of tokens; colours live in styles.css.
+   Soft depth is the base .tile recipe in styles.css. data-surface on <html> switches the other two. */
+
+/* ---------- Frosted glass ---------- */
+html[data-surface="glass"] .tile {
+  background: color-mix(in srgb, var(--surface) 50%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  backdrop-filter: blur(24px) saturate(170%);
+  box-shadow:
+    0 0 0 1px var(--glass-edge),
+    inset 0 1px 0 var(--glass-highlight),
+    0 8px 24px -12px var(--glass-drop);
+}
+@media (prefers-color-scheme: dark) {
+  html[data-surface="glass"] .tile {
+    box-shadow:
+      inset 0 0 0 1px var(--glass-edge),
+      inset 0 1px 0 var(--glass-highlight);
+  }
+}
+/* Reduced transparency or more contrast: solid soft-depth surface. More contrast adds a 1px line. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  html[data-surface="glass"] .tile {
+    background: var(--surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: var(--tile-shadow);
+  }
+  html[data-surface="glass"] .glass-backdrop { display: none; }
+}
+@media (prefers-contrast: more) {
+  html[data-surface="glass"] .tile {
+    box-shadow: var(--tile-shadow), 0 0 0 1px var(--line);
+  }
+}
+
+/* ---------- Glass backdrop ---------- */
+.glass-backdrop {
+  --veil: 55%;
+  position: fixed;
+  inset: 0;
+  z-index: -1; /* behind content; the tab bar (z-40) and tooltip (z-50) stay above */
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--paper);
+}
+.glass-backdrop img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(60px) saturate(140%);
+  transform: scale(1.2);
+}
+.glass-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--paper) var(--veil), transparent);
+}
+/* Ink-to-teal blend, held light enough that ink text on the 50% tile still passes 4.5:1 (DESIGN.md "Glass rules"). */
+.glass-backdrop.backdrop-fallback {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--ink) 18%, var(--paper)),
+    color-mix(in srgb, var(--signal) 30%, var(--paper))
+  );
+}
+@media (prefers-color-scheme: dark) {
+  .glass-backdrop { --veil: 35%; }
+  .glass-backdrop img { filter: blur(60px) saturate(140%) brightness(0.7); }
+  /* var(--ink) is near-white in dark, which would put light text on a light field: start from paper instead. */
+  .glass-backdrop.backdrop-fallback {
+    background: linear-gradient(135deg, var(--paper), color-mix(in srgb, var(--signal) 40%, var(--paper)));
+  }
+}
+
+/* ---------- Spotlight (static recipe; the pointer engine sets --lx --ly --edge --fill) ---------- */
+html[data-surface="spotlight"] .tile {
+  --lx: 50%;
+  --ly: 0%;
+  --edge: 0;
+  --fill: 0;
+  position: relative;
+  isolation: isolate;
+  box-shadow: 0 0 0 1px var(--spot-ring);
+}
+@media (prefers-color-scheme: dark) {
+  html[data-surface="spotlight"] .tile {
+    box-shadow: inset 0 0 0 1px var(--spot-ring);
+  }
+}
+/* Edge: a 1.5px ring painted by a radial gradient that follows the light. */
+html[data-surface="spotlight"] .tile::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: radial-gradient(190px circle at var(--lx) var(--ly), var(--spot), transparent 65%);
+  -webkit-mask: linear-gradient(var(--ink) 0 0) content-box, linear-gradient(var(--ink) 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(var(--ink) 0 0) content-box exclude, linear-gradient(var(--ink) 0 0);
+  opacity: var(--edge);
+  pointer-events: none;
+}
+/* Wash: inner glow under the content (z-index -1 inside the tile's own stacking context). */
+html[data-surface="spotlight"] .tile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: radial-gradient(220px circle at var(--lx) var(--ly), var(--spot-wash), transparent 75%);
+  opacity: var(--fill);
+  pointer-events: none;
+}
+/* Touch and reduced motion: a static edge, no following. */
+@media (hover: none), (prefers-reduced-motion: reduce) {
+  html[data-surface="spotlight"] .tile { --edge: 0.55; }
+}

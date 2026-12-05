@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./surface/surfaces.css";
 
 /* Tokens: see DESIGN.md. Light by default, dark via prefers-color-scheme. */
 :root {
@@ -22,6 +23,13 @@
   --action-ink: var(--paper);
   /* Soft-depth tile shadow (DESIGN.md surface styles) */
   --tile-shadow: 0 0 0 1px rgb(19 26 42 / 0.07), 0 1px 2px rgb(19 26 42 / 0.05), 0 10px 24px -10px rgb(19 26 42 / 0.14);
+  /* Surface-style colours (glass and spotlight recipes in surface/surfaces.css) */
+  --glass-edge: color-mix(in srgb, var(--ink) 6%, transparent);
+  --glass-highlight: rgb(255 255 255 / 0.75);
+  --glass-drop: color-mix(in srgb, var(--ink) 20%, transparent);
+  --spot: var(--signal);
+  --spot-wash: color-mix(in srgb, var(--spot) 9%, transparent);
+  --spot-ring: color-mix(in srgb, var(--ink) 8%, transparent);
   color-scheme: light dark;
 }
 
@@ -40,6 +48,11 @@
     --warn: #FBBF24;
     --bad: #F87171;
     --tile-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07), inset 0 1px 0 rgb(255 255 255 / 0.07), 0 10px 24px -12px rgb(0 0 0 / 0.6);
+    --glass-edge: rgb(255 255 255 / 0.1);
+    --glass-highlight: rgb(255 255 255 / 0.12);
+    --spot: var(--signal-text);
+    --spot-wash: color-mix(in srgb, var(--spot) 16%, transparent);
+    --spot-ring: rgb(255 255 255 / 0.07);
   }
 }
 
