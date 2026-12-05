@@ -11,6 +11,17 @@
     <link rel="icon" type="image/svg+xml" href="/icons/favicon.svg" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <title>Inkling</title>
+    <script>
+      // Surface style before first paint. Same rules as readSurface() in src/web/surface/surface.ts.
+      (function () {
+        var s = 'depth';
+        try {
+          var v = localStorage.getItem('gd-surface');
+          if (v === 'depth' || v === 'glass' || v === 'spotlight') s = v;
+        } catch (e) {}
+        document.documentElement.setAttribute('data-surface', s);
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
