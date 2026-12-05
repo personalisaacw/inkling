@@ -218,6 +218,37 @@ describe("post detail comparison", () => {
     expect(d.similar!.curve.length).toBe(61);
   });
 
+  it("usualCurve is the mean first-hour curve of earlier posts", async () => {
+    const at = (i: number) => base + i * 1000 * MIN;
+    await addPost("A", at(0));
+    await addPost("B", at(1));
+    await addPost("C", at(2));
+    await addPost("T", at(3));
+    await addSnap("A", at(0), 10, 100);
+    await addSnap("A", at(0), 60, 400);
+    await addSnap("B", at(1), 10, 200);
+    await addSnap("B", at(1), 60, 700);
+    await addSnap("C", at(2), 10, 300);
+    await addSnap("C", at(2), 60, 1000);
+    await addSnap("T", at(3), 10, 50);
+    const d = await detail("T");
+    expect(d.usualCurve).not.toBeNull();
+    expect(d.usualCurve!.length).toBe(61);
+    expect(d.usualCurve![10]).toBeCloseTo(200);
+    expect(d.usualCurve![60]).toBeCloseTo(700);
+  });
+
+  it("usualCurve is null with fewer than 3 earlier posts", async () => {
+    const at = (i: number) => base + i * 1000 * MIN;
+    await addPost("A", at(0));
+    await addPost("B", at(1));
+    await addPost("T", at(2));
+    await addSnap("A", at(0), 10, 100);
+    await addSnap("B", at(1), 10, 200);
+    await addSnap("T", at(2), 10, 50);
+    expect((await detail("T")).usualCurve).toBeNull();
+  });
+
   it("has no similar post when the target is too young", async () => {
     await addPost("X", base);
     await addPost("T", base + 1000 * MIN);

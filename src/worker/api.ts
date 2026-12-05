@@ -9,6 +9,7 @@ import type {
   RefreshResponse,
 } from '../shared/api-types';
 import { mostSimilar, viewsCurve, type MetricValues } from '../shared/compare';
+import { meanCurve } from '../shared/usual';
 import { bucketSeries, computeBaseline, minuteSeries, traction } from '../shared/metrics';
 import type { AccountPoint, MediaPoint } from '../shared/types';
 import { accessAuth, type AccessAuthOptions } from './auth';
@@ -200,6 +201,7 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
     const compareAgeMin = latest ? (latest.captured_at - m.posted_at) / MIN_MS : null;
     let previous: PreviousPost[] = [];
     let similar: SimilarPost | null = null;
+    let usualCurve: number[] | null = null;
     if (compareAgeMin !== null) {
       const { results: prevRows } = await db
         .prepare(PREV_AT_AGE_SQL)
@@ -237,6 +239,10 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
           const e = byPost.get(p.id);
           return e ? [{ id: p.id, curve: viewsCurve(e.pts, e.row.posted_at, n) }] : [];
         });
+        usualCurve = meanCurve(previous.flatMap((p) => {
+          const pe = byPost.get(p.id);
+          return pe ? [viewsCurve(pe.pts, pe.row.posted_at, 60)] : [];
+        }));
         const best = mostSimilar(targetCurve, candidates);
         const e = best ? byPost.get(best.id) : undefined;
         if (best && e) {
@@ -269,6 +275,7 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
       compareAgeMin,
       previous,
       similar,
+      usualCurve,
       comments: {
         items: commentRows.map((c) => ({ username: c.username, text: c.text, likeCount: c.like_count, at: c.commented_at })),
         error: m.comments_error === 'permission' || m.comments_error === 'other' ? m.comments_error : null,
