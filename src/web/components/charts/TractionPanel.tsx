@@ -1,6 +1,7 @@
 import { BREAKOUT_MULTIPLIER } from '../../../shared/metrics';
 import type { Traction } from '../../../shared/types';
 import { formatPercent } from '../../format';
+import { Tooltip } from '../Tooltip';
 
 const dec = (n: number, d = 1) => (Math.round(n * 10 ** d) / 10 ** d).toLocaleString('en-US', { maximumFractionDigits: d });
 
@@ -19,9 +20,11 @@ function Row({ label, value, unit, whyMissing, help }: RowProps) {
       <dt className="label">{label}</dt>
       <dd className="m-0 mt-1 flex items-baseline gap-2">
         {value === null ? (
-          <span className="num text-xl font-semibold text-ink-3" title={whyMissing}>
-            —<span className="sr-only"> {whyMissing}</span>
-          </span>
+          <Tooltip content={whyMissing}>
+            <span className="num text-xl font-semibold text-ink-3">
+              —<span className="sr-only"> {whyMissing}</span>
+            </span>
+          </Tooltip>
         ) : (
           <span className="num text-xl font-semibold">{value}</span>
         )}
@@ -89,9 +92,11 @@ function StripItem({ label, value, unit, whyMissing }: { label: string; value: s
       <dt className="label">{label}</dt>
       <dd className="m-0 mt-1">
         {value === null ? (
-          <span className="num text-lg font-semibold text-ink-3" title={whyMissing}>
-            —<span className="sr-only"> {whyMissing}</span>
-          </span>
+          <Tooltip content={whyMissing}>
+            <span className="num text-lg font-semibold text-ink-3">
+              —<span className="sr-only"> {whyMissing}</span>
+            </span>
+          </Tooltip>
         ) : (
           <span className="num text-lg font-semibold">{value}</span>
         )}

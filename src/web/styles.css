@@ -151,3 +151,31 @@ body {
   border-radius: var(--radius-tile);
   box-shadow: var(--tile-shadow);
 }
+
+/* Tooltip (DESIGN.md Components): ink fill, 12px text, radius 7; 200ms fade and 4px rise. */
+@keyframes tooltip-in {
+  from { opacity: 0; transform: translateY(4px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes tooltip-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.tooltip {
+  position: fixed;
+  z-index: 50;
+  max-width: min(18rem, calc(100vw - 16px));
+  padding: 6px 10px;
+  border-radius: 7px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 12px;
+  line-height: 1.4;
+  font-weight: 500;
+  pointer-events: none;
+  overflow-wrap: anywhere;
+  animation: tooltip-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tooltip { animation: tooltip-fade 120ms linear both; }
+}

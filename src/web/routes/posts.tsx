@@ -7,14 +7,15 @@ import { QueryError } from '../components/QueryError';
 import { postStatus } from '../charts/quality';
 import { StatusBadge } from '../components/StatusBadge';
 import { Thumb } from '../components/Thumb';
+import { Tooltip } from '../components/Tooltip';
 import { formatAbsolute, formatCompact, formatExact, formatRelative } from '../format';
 import { rootRoute } from './root';
 
 function Num({ value }: { value: number | null | undefined }) {
   return (
-    <span className="num" title={formatExact(value)}>
-      {formatCompact(value)}
-    </span>
+    <Tooltip content={formatExact(value)} focusable={false}>
+      <span className="num">{formatCompact(value)}</span>
+    </Tooltip>
   );
 }
 
