@@ -74,7 +74,7 @@ function HomePage() {
       </div>
       {simulate.isError ? <p className="text-bad text-sm mb-4">{simulate.error.message}</p> : null}
       {newest ? (
-        <div ref={gridRef} className="grid grid-cols-2 gap-4 lg:grid-cols-12 lg:gap-5 lg:items-start">
+        <div ref={gridRef} className="stagger grid grid-cols-2 gap-4 lg:grid-cols-12 lg:gap-5 lg:items-start">
           <HeroTile
             post={newest}
             detail={detail.data}

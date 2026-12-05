@@ -5,6 +5,14 @@
 /* Tokens: see DESIGN.md. Light by default, dark via prefers-color-scheme. */
 :root {
   --tabbar-h: 3.5rem;
+  /* Motion tokens (DESIGN.md "Motion"). --spring is a damped spring (zeta .7) with a ~4.5% overshoot. */
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --spring: linear(0, 0.062, 0.204, 0.376, 0.548, 0.699, 0.821, 0.913, 0.976, 1.016, 1.037, 1.045, 1.045, 1.04, 1.032, 1.024, 1.017, 1.011, 1.006, 1.002, 1, 0.999, 0.998, 0.998, 0.998, 0.998, 1);
+  --dur-press: 120ms;
+  --dur-hover: 200ms;
+  --dur-number: 300ms;
+  --dur-view: 420ms;
+  --dur-draw: 600ms;
   --paper: #F5F7FA;
   --surface: #FFFFFF;
   --ink: #131A2A;
@@ -24,6 +32,8 @@
   --action-ink: var(--paper);
   /* Soft-depth tile shadow (DESIGN.md surface styles) */
   --tile-shadow: 0 0 0 1px rgb(19 26 42 / 0.07), 0 1px 2px rgb(19 26 42 / 0.05), 0 10px 24px -10px rgb(19 26 42 / 0.14);
+  /* One shadow step up, for a hovered link tile in depth mode */
+  --tile-shadow-lift: 0 0 0 1px rgb(19 26 42 / 0.09), 0 2px 4px rgb(19 26 42 / 0.06), 0 16px 32px -10px rgb(19 26 42 / 0.2);
   /* Surface-style colours (glass and spotlight recipes in surface/surfaces.css) */
   --glass-edge: color-mix(in srgb, var(--ink) 6%, transparent);
   --glass-highlight: rgb(255 255 255 / 0.75);
@@ -49,6 +59,7 @@
     --warn: #FBBF24;
     --bad: #F87171;
     --tile-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07), inset 0 1px 0 rgb(255 255 255 / 0.07), 0 10px 24px -12px rgb(0 0 0 / 0.6);
+    --tile-shadow-lift: inset 0 0 0 1px rgb(255 255 255 / 0.1), inset 0 1px 0 rgb(255 255 255 / 0.1), 0 16px 32px -12px rgb(0 0 0 / 0.7);
     --glass-edge: rgb(255 255 255 / 0.1);
     --glass-highlight: rgb(255 255 255 / 0.12);
     --spot: var(--signal-text);
@@ -140,18 +151,12 @@ body {
   background: var(--signal);
   animation: live-ring 1.6s ease-out infinite;
 }
-@media (prefers-reduced-motion: reduce) {
-  .live-ring::after { animation: none; opacity: 0; }
-}
 
 /* SVG-native "now" marker for the first-hour chart (circles in a zero-size overlay svg, constant px size). */
 .now-ring {
   transform-box: fill-box;
   transform-origin: center;
   animation: live-ring 1.6s ease-out infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .now-ring { animation: none; opacity: 0; }
 }
 
 /* Metrics: tight display numbers; units go back to normal tracking (DESIGN.md Type). */
@@ -198,10 +203,7 @@ body {
   font-weight: 500;
   pointer-events: none;
   overflow-wrap: anywhere;
-  animation: tooltip-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-@media (prefers-reduced-motion: reduce) {
-  .tooltip { animation: tooltip-fade 120ms linear both; }
+  animation: tooltip-in var(--dur-hover) var(--ease-out) both;
 }
 
 /* Skeleton (DESIGN.md Components): grey blocks with a slow shimmer; the one place linear easing is allowed. */
@@ -221,9 +223,6 @@ body {
   background-size: 200% 100%;
   animation: skeleton-shimmer 1.3s linear infinite;
 }
-@media (prefers-reduced-motion: reduce) {
-  .skeleton { animation: none; background-image: none; }
-}
 
 /* RollingNumber (DESIGN.md Motion): changed digits rise into place; transform and opacity only. */
 .roll-digit { display: inline-block; font-variant-numeric: tabular-nums; }
@@ -231,22 +230,87 @@ body {
   from { transform: translateY(0.5em); opacity: 0; }
   to { transform: none; opacity: 1; }
 }
-.roll-digit-in { animation: roll-digit-in 300ms var(--ease-out, cubic-bezier(.22,1,.36,1)) both; }
-@media (prefers-reduced-motion: reduce) {
-  .roll-digit-in { animation: none; }
-}
+.roll-digit-in { animation: roll-digit-in var(--dur-number) var(--ease-out) both; }
 
 /* SegmentedControl pill (DESIGN.md Motion): slides on a spring; lifts while dragged. */
 .seg-pill {
   transform: translateX(var(--seg-x, 0px)) scale(1);
-  transition: transform 420ms var(--spring, cubic-bezier(.22,1,.36,1));
+  transition: transform var(--dur-view) var(--spring);
 }
 .seg-pill-lifted {
   transform: translateX(var(--seg-x, 0px)) scale(1.14);
   box-shadow: var(--tile-shadow);
   transition: none;
 }
+
+/* Staggered entrance: on mount only (a CSS animation runs once per element mount, never on refresh).
+   Children set --i; `backwards` fill so the finished element keeps no transform and press/hover still work. */
+@keyframes stagger-in {
+  from { opacity: 0; transform: translateY(8px); filter: blur(4px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+.stagger > * {
+  animation: stagger-in var(--dur-view) var(--ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
+/* Screens whose blocks are not ours to tag (post detail): index by position. */
+.stagger > :nth-child(2) { --i: 1; }
+.stagger > :nth-child(3) { --i: 2; }
+.stagger > :nth-child(4) { --i: 3; }
+.stagger > :nth-child(5) { --i: 4; }
+.stagger > :nth-child(n + 6) { --i: 5; }
+
+/* Press and hover feedback (DESIGN.md Motion). */
+@layer base {
+  button { transition: transform var(--dur-press) var(--ease-out); }
+}
+button:active:not(:disabled),
+.is-link:active {
+  transform: scale(0.97);
+}
+.is-link { transition: transform var(--dur-press) var(--ease-out), box-shadow var(--dur-hover) var(--ease-out); }
+/* Depth mode only (the default): a link tile lifts one shadow step. */
+html:not([data-surface="glass"]):not([data-surface="spotlight"]) .tile.is-link:hover {
+  box-shadow: var(--tile-shadow-lift);
+}
+
+/* Home chart draw-in: the line draws left to right (stroke-dashoffset over pathLength=1). */
+@keyframes draw-in {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+.draw {
+  stroke-dasharray: 1;
+  animation: draw-in var(--dur-draw) var(--ease-out) backwards;
+}
+@keyframes area-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.draw-area { animation: area-fade 300ms var(--ease-out) calc(var(--dur-draw) / 2) backwards; }
+@keyframes dot-pop {
+  from { transform: scale(0); }
+  to { transform: scale(1); }
+}
+.draw-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: dot-pop 300ms var(--spring) var(--dur-draw) backwards;
+}
+
+/* Reduced motion (DESIGN.md Motion): the one block that turns every animation off. Only colour and
+   opacity changes of 150ms or less remain (the tooltip and gallery fade). */
 @media (prefers-reduced-motion: reduce) {
-  .seg-pill, .seg-pill-lifted { transition: none; }
+  .stagger > *, .draw, .draw-area, .draw-dot, .roll-digit-in, .skeleton, .surface-hint, .sw-content { animation: none; }
+  .skeleton { background-image: none; }
+  .live-ring::after, .now-ring { animation: none; opacity: 0; }
+  .tooltip { animation: tooltip-fade 120ms linear both; }
+  .sw-dialog { animation: sw-fade 120ms linear both; }
+  .seg-pill, .seg-pill-lifted, .is-link { transition: none; }
   .seg-pill-lifted { transform: translateX(var(--seg-x, 0px)); }
+  button { transition: none; }
+  button:active:not(:disabled), .is-link:active { transform: none; }
+  /* Style switcher: the hold-scale switches instantly and the zoom is skipped (the page only dims). */
+  .page-root main { transition: none; }
+  .page-root[data-gallery="open"] main { transform: none; }
 }

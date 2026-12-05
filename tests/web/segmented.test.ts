@@ -45,8 +45,8 @@ describe('SegmentedControl motion', () => {
   const css = readFileSync('src/web/styles.css', 'utf8');
   const src = readFileSync('src/web/components/SegmentedControl.tsx', 'utf8');
   it('turns the pill transition off under reduced motion', () => {
-    const block = css.slice(css.indexOf('.seg-pill {'));
-    expect(block).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{[^}]*\.seg-pill[^}]*transition: none/);
+    const block = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
+    expect(block).toMatch(/\.seg-pill, \.seg-pill-lifted[^{]*\{ transition: none; \}/);
   });
   it('keeps the transition out of inline styles and uses the recipe shadow', () => {
     expect(src).not.toContain('transition:');
