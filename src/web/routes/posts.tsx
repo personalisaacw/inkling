@@ -9,7 +9,7 @@ import { postStatus } from '../charts/quality';
 import { StatusBadge } from '../components/StatusBadge';
 import { Thumb } from '../components/Thumb';
 import { Tooltip } from '../components/Tooltip';
-import { finalUsualRatios } from '../../shared/usual';
+import { finalUsualRatios, formatUsual } from '../../shared/usual';
 import { formatAbsolute, formatCompact, formatExact, formatRelative } from '../format';
 import { rootRoute } from './root';
 
@@ -26,14 +26,16 @@ const VS_USUAL_HINT =
 const COLS = 'sm:grid-cols-[48px_minmax(0,1fr)_5rem_5rem_5rem_7rem_4.5rem]';
 
 /** The figure alone sits in [data-vs-usual]; the hidden label gives link readers its meaning. */
-function VsUsual({ ratio }: { ratio: number | null }) {
-  const tone = ratio !== null && ratio >= 1 ? 'text-signal-text' : 'text-ink-2';
+function VsUsual({ ratio, visibleLabel = false }: { ratio: number | null; visibleLabel?: boolean }) {
+  const u = ratio === null ? null : formatUsual(ratio);
+  const tone = u === null ? 'text-ink-3' : u.atOrAbove ? 'text-signal-text' : 'text-ink-2';
   return (
     <Tooltip content={VS_USUAL_HINT} focusable={false}>
       <span className="num">
-        <span data-vs-usual className={ratio === null ? 'text-ink-3' : tone}>
-          {ratio === null ? '–' : `${ratio.toFixed(1)}×`}
+        <span data-vs-usual className={tone}>
+          {u === null ? '–' : u.text}
         </span>
+        {visibleLabel ? <span aria-hidden="true" className="text-ink-3"> vs usual</span> : null}
         <span className="sr-only"> vs usual{ratio === null ? ', not available yet' : ''}</span>
       </span>
     </Tooltip>
@@ -60,7 +62,7 @@ function Row({ p, now, ratio }: { p: PostSummary; now: number; ratio: number | n
         <div className="sm:hidden text-right">
           <div className="font-semibold"><Num value={p.latest?.views} /></div>
           <div className="text-xs text-ink-3">views</div>
-          <div className="text-xs"><VsUsual ratio={ratio} /></div>
+          <div className="text-xs"><VsUsual ratio={ratio} visibleLabel /></div>
         </div>
         <div className="hidden sm:block text-right"><Num value={p.latest?.views} /></div>
         <div className="hidden sm:block text-right"><Num value={p.latest?.reach} /></div>

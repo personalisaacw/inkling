@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FINAL_AGE_MS, finalUsualRatios, meanCurve, usualRatio } from '../../src/shared/usual';
+import { FINAL_AGE_MS, finalUsualRatios, meanCurve, formatUsual, usualRatio } from '../../src/shared/usual';
 import type { PostSummary } from '../../src/shared/api-types';
 
 describe('usualRatio', () => {
@@ -51,5 +51,13 @@ describe('finalUsualRatios', () => {
     expect(r[1]).toBeCloseTo(2);
     expect(r[3]).toBeNull();
     expect(r[4]).toBeNull();
+  });
+});
+
+describe('formatUsual', () => {
+  it('takes the tone from the rounded value', () => {
+    expect(formatUsual(0.96)).toEqual({ text: '1.0×', atOrAbove: true });
+    expect(formatUsual(0.94)).toEqual({ text: '0.9×', atOrAbove: false });
+    expect(formatUsual(1.234)).toEqual({ text: '1.2×', atOrAbove: true });
   });
 });
