@@ -105,6 +105,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -149,6 +150,9 @@ describe("runTick in real mode (mocked Graph API)", () => {
     expect(gaps.results.filter((x) => x.reason.startsWith("error:"))).toEqual([]);
     expect((await db.prepare("SELECT last_error FROM account").first<any>()).last_error).toBeNull();
 
+    // The API passes Date.now() to the split rules; pin it so "none" does not decay into "unavailable".
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
     const app = createApp();
     const list = (await (await app.request("/api/posts", {}, env)).json()) as PostSummary[];
     expect(list.map((p) => p.id)).toEqual(["1002", "1001"]);
@@ -167,7 +171,7 @@ describe("runTick in real mode (mocked Graph API)", () => {
     expect(feed.post.latest?.follows).toBe(100);
     // minute 2: the account window is now the Pacific day, not the post time, so the API has no baseline.
     // TODO(Task 7): the API owns the new split semantics; this only tracks the collector's new window.
-    // No Meta update after the post and the API clock (Date.now) is before the post: still waiting, so "none".
+    // No Meta update after the post and the pinned clock is at NOW (minutes after the post): still waiting, so "none".
     expect(feed.minute[2]).toMatchObject({ dViews: 50, quality: "ok", split: "none" });
     // minute 3: the follow-type call returned no results, so there is no estimate
     expect(feed.minute[3]).toMatchObject({ dViews: 50, quality: "ok", split: "none" });
