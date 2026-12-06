@@ -2,6 +2,7 @@ import { env as baseEnv } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../../src/worker/api";
 import type { Env } from "../../src/worker/env";
+import { pacificMidnight } from "../../src/shared/schedule";
 import { tokenHash } from "../../src/worker/token";
 import type { AccountOverview, HealthResponse, PostDetail, PostSummary, RefreshResponse } from "../../src/shared/api-types";
 
@@ -270,10 +271,11 @@ describe("account overview", () => {
     await prof(now - 40 * 86_400_000, 1);
     await prof(now - 2 * 86_400_000, 100);
     await prof(now - MIN, 110);
+    const win = pacificMidnight(now);
     const ins = (t: number, label: string, v: number) =>
       db
-        .prepare("INSERT INTO account_snapshot VALUES (1, ?, ?, 777, ?, 'views', ?, ?, '{}')")
-        .bind(t, Math.floor(t / MIN), t, label, v)
+        .prepare("INSERT INTO account_snapshot VALUES (1, ?, ?, ?, ?, 'views', ?, ?, '{}')")
+        .bind(t, Math.floor(t / MIN), win, t, label, v)
         .run();
     await ins(now - MIN, "FOLLOWER", 5);
     await ins(now - MIN, "NON_FOLLOWER", 7);
@@ -282,7 +284,7 @@ describe("account overview", () => {
     expect(o.followers.map((f) => f.count)).toEqual([100, 110]);
     expect(o.latestFollowers).toBe(110);
     expect(o.mediaCount).toBe(9);
-    expect(o.recentViews).toEqual({ follower: 5, nonFollower: 7, windowSince: 777 });
+    expect(o.recentViews).toEqual({ follower: 5, nonFollower: 7, windowSince: win });
   });
 
   it("empty account", async () => {
