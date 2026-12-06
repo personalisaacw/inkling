@@ -259,7 +259,26 @@ describe("post detail comparison", () => {
   });
 });
 
+const PIN = 1_800_050_000_000; // a few hours into a Pacific day
+async function insAcct(t: number, win: number, f: number | null, nf: number | null) {
+  for (const [label, v] of [["FOLLOWER", f], ["NON_FOLLOWER", nf]] as const) {
+    await db
+      .prepare("INSERT INTO account_snapshot VALUES (1, ?, ?, ?, ?, 'views', ?, ?, '{}')")
+      .bind(t, Math.floor(t / MIN), win, t, label, v)
+      .run();
+  }
+}
+
 describe("account overview", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(PIN);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const overview = async () => (await (await get("/api/account/overview")).json()) as AccountOverview;
+
   it("assembles followers and recent views", async () => {
     const now = Date.now();
     await db.prepare("INSERT INTO account (id, ig_user_id, username, created_at) VALUES (1,'u','creator',0)").run();
@@ -272,19 +291,39 @@ describe("account overview", () => {
     await prof(now - 2 * 86_400_000, 100);
     await prof(now - MIN, 110);
     const win = pacificMidnight(now);
-    const ins = (t: number, label: string, v: number) =>
-      db
-        .prepare("INSERT INTO account_snapshot VALUES (1, ?, ?, ?, ?, 'views', ?, ?, '{}')")
-        .bind(t, Math.floor(t / MIN), win, t, label, v)
-        .run();
-    await ins(now - MIN, "FOLLOWER", 5);
-    await ins(now - MIN, "NON_FOLLOWER", 7);
-    const o = (await (await get("/api/account/overview")).json()) as AccountOverview;
+    await insAcct(now - MIN, win, 5, 7);
+    const o = await overview();
     expect(o.username).toBe("creator");
     expect(o.followers.map((f) => f.count)).toEqual([100, 110]);
     expect(o.latestFollowers).toBe(110);
     expect(o.mediaCount).toBe(9);
-    expect(o.recentViews).toEqual({ follower: 5, nonFollower: 7, windowSince: win });
+    expect(o.recentViews).toEqual({ follower: 5, nonFollower: 7, windowSince: win, asOf: now - MIN });
+  });
+
+  it("asOf is the first observation of the newest values", async () => {
+    await db.prepare("INSERT INTO account (id, ig_user_id, username, created_at) VALUES (1,'u','creator',0)").run();
+    const win = pacificMidnight(PIN);
+    await insAcct(PIN - 30 * MIN, win, 4, 6);
+    await insAcct(PIN - 20 * MIN, win, 5, 7);
+    await insAcct(PIN - 10 * MIN, win, 5, 7); // unchanged
+    await insAcct(PIN - MIN, win, 5, 7); // unchanged
+    expect((await overview()).recentViews).toEqual({ follower: 5, nonFollower: 7, windowSince: win, asOf: PIN - 20 * MIN });
+  });
+
+  it("is null when the current window only has NULL snapshots", async () => {
+    await db.prepare("INSERT INTO account (id, ig_user_id, username, created_at) VALUES (1,'u','creator',0)").run();
+    const win = pacificMidnight(PIN);
+    await insAcct(PIN - MIN, win, null, null);
+    expect((await overview()).recentViews).toBeNull();
+  });
+
+  it("does not return the previous window's values", async () => {
+    await db.prepare("INSERT INTO account (id, ig_user_id, username, created_at) VALUES (1,'u','creator',0)").run();
+    const win = pacificMidnight(PIN);
+    const prevWin = pacificMidnight(win - 1);
+    await insAcct(win - 30 * MIN, prevWin, 50, 70);
+    await insAcct(PIN - MIN, win, null, null);
+    expect((await overview()).recentViews).toBeNull();
   });
 
   it("empty account", async () => {
@@ -432,5 +471,43 @@ describe("post detail comments", () => {
   it("is empty for a post never fetched", async () => {
     await addPost("p", Date.now() - 10 * MIN);
     expect((await detail("p")).comments).toEqual({ items: [], error: null, fetchedAt: null });
+  });
+});
+
+describe("post detail Meta updates", () => {
+  const P = pacificMidnight(PIN) + 5 * 60 * MIN;
+  const win = pacificMidnight(P);
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(P + 105 * MIN);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  async function seed() {
+    await addPost("U", P);
+    for (const [age, v] of [[54, 10], [55, 20], [56, 30]] as const) await addSnap("U", P, age, v);
+    await insAcct(P + 10 * MIN, win, 100, 100);
+    await insAcct(P + 40 * MIN, win, 110, 110);
+    await insAcct(P + 70 * MIN, win, 120, 150); // lands after minute 59, covers [P+40, P+70)
+    await insAcct(P + 100 * MIN, win, 130, 160); // covers [P+70, P+100): outside minutes 0-59
+  }
+  const detail = async () => (await (await get("/api/posts/U")).json()) as PostDetail;
+
+  it("reads snapshots up to 120 minutes after the post, so a late batch makes minute 55 measured", async () => {
+    await seed();
+    const d = await detail();
+    expect(d.minute[55]).toMatchObject({ split: "measured", splitUpdateAt: P + 70 * MIN });
+    expect(d.minute[55]!.estNonFollower).toBeCloseTo(8, 5); // dViews 10 * share 0.8
+  });
+
+  it("returns the updates that overlap minutes 0-59, oldest first, with raw deltas and shares", async () => {
+    await seed();
+    const d = await detail();
+    expect(d.metaUpdates).toEqual([
+      { t: P + 40 * MIN, from: P + 10 * MIN, follower: 10, nonFollower: 10, share: 0.5 },
+      { t: P + 70 * MIN, from: P + 40 * MIN, follower: 10, nonFollower: 40, share: 0.8 },
+    ]);
   });
 });
