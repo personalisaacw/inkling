@@ -12,6 +12,7 @@ CREATE TABLE account_snapshot_new (
   raw TEXT NOT NULL,
   PRIMARY KEY (account_id, capture_minute, window_since, metric, breakdown_value)
 );
-INSERT INTO account_snapshot_new SELECT * FROM account_snapshot;
+INSERT INTO account_snapshot_new (account_id, captured_at, capture_minute, window_since, window_until, metric, breakdown_value, value, raw)
+  SELECT account_id, captured_at, capture_minute, window_since, window_until, metric, breakdown_value, value, raw FROM account_snapshot;
 DROP TABLE account_snapshot;
 ALTER TABLE account_snapshot_new RENAME TO account_snapshot;
