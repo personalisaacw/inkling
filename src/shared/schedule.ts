@@ -46,3 +46,42 @@ export function commentsIntervalMinutes(ageMin: number): 5 | 60 | null {
 export function backoffMinutes(step: number): 5 | 30 | 60 {
   return step <= 1 ? 5 : step === 2 ? 30 : 60;
 }
+
+const PACIFIC_PARTS = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Los_Angeles',
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: 'numeric',
+  second: 'numeric',
+  hourCycle: 'h23',
+});
+
+/** Pacific wall-clock fields of `t`, read as if they were UTC. */
+function pacificWallAsUtc(t: number): { wall: number; midnightWall: number } {
+  const p: Record<string, number> = {};
+  for (const part of PACIFIC_PARTS.formatToParts(new Date(t))) {
+    if (part.type !== 'literal') p[part.type] = Number(part.value);
+  }
+  return {
+    wall: Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second),
+    midnightWall: Date.UTC(p.year, p.month - 1, p.day),
+  };
+}
+
+/** Epoch ms of 00:00 America/Los_Angeles on the Pacific calendar day containing `t`. */
+export function pacificMidnight(t: number): number {
+  const t0 = Math.floor(t / 1000) * 1000;
+  const { wall, midnightWall } = pacificWallAsUtc(t0);
+  let guess = midnightWall - (wall - t0);
+  for (let i = 0; i < 2; i++) {
+    guess = midnightWall - (pacificWallAsUtc(guess).wall - guess);
+  }
+  return guess;
+}
+
+/** The Pacific midnight before midnight `m` (handles 23/25-hour days). */
+export function previousPacificMidnight(m: number): number {
+  return pacificMidnight(m - 1);
+}

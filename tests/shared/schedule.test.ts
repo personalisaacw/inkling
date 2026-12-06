@@ -6,6 +6,8 @@ import {
   commentsIntervalMinutes,
   isDue,
   mediaIntervalMinutes,
+  pacificMidnight,
+  previousPacificMidnight,
   profileIntervalMinutes,
 } from '../../src/shared/schedule';
 
@@ -72,5 +74,31 @@ describe('backoffMinutes', () => {
     expect(backoffMinutes(2)).toBe(30);
     expect(backoffMinutes(3)).toBe(60);
     expect(backoffMinutes(9)).toBe(60);
+  });
+});
+
+describe('pacificMidnight', () => {
+  it('finds the PST midnight of the containing day', () => {
+    expect(pacificMidnight(Date.UTC(2026, 11, 6, 7, 38))).toBe(Date.UTC(2026, 11, 5, 8, 0));
+    expect(pacificMidnight(Date.UTC(2026, 11, 6, 8, 0))).toBe(Date.UTC(2026, 11, 6, 8, 0));
+  });
+
+  it('finds the PDT midnight in summer', () => {
+    expect(pacificMidnight(Date.UTC(2026, 6, 15, 12, 0))).toBe(Date.UTC(2026, 6, 15, 7, 0));
+  });
+
+  it('handles the DST start day (23 hours)', () => {
+    expect(pacificMidnight(Date.UTC(2026, 2, 8, 9, 30))).toBe(Date.UTC(2026, 2, 8, 8, 0));
+    expect(pacificMidnight(Date.UTC(2026, 2, 8, 12, 0))).toBe(Date.UTC(2026, 2, 8, 8, 0));
+  });
+
+  it('handles the DST end day (25 hours)', () => {
+    expect(pacificMidnight(Date.UTC(2026, 10, 1, 8, 30))).toBe(Date.UTC(2026, 10, 1, 7, 0));
+    expect(pacificMidnight(Date.UTC(2026, 10, 1, 15, 0))).toBe(Date.UTC(2026, 10, 1, 7, 0));
+  });
+
+  it('previousPacificMidnight steps back one Pacific day across DST', () => {
+    expect(previousPacificMidnight(Date.UTC(2026, 2, 9, 7, 0))).toBe(Date.UTC(2026, 2, 8, 8, 0));
+    expect(previousPacificMidnight(Date.UTC(2026, 10, 2, 8, 0))).toBe(Date.UTC(2026, 10, 1, 7, 0));
   });
 });
