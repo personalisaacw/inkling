@@ -1,5 +1,4 @@
 const MIN_MS = 60_000;
-const HOUR_MS = 3_600_000;
 const DUE_TOLERANCE_MS = 15_000;
 
 /** Capture interval for a media item of the given age (minutes); null if the age is negative. */
@@ -22,16 +21,6 @@ export function accountIntervalMinutes(hotPostAgesMin: number[]): 1 | 5 {
 
 export function profileIntervalMinutes(hotPostAgesMin: number[]): 5 | 15 {
   return hotPostAgesMin.some((a) => a >= 0 && a < 60) ? 5 : 15;
-}
-
-/** Newest postedAt with age < 720 min, else `now` floored to the UTC hour. */
-export function accountAnchor(posts: { postedAt: number }[], now: number): number {
-  let best: number | null = null;
-  for (const p of posts) {
-    const age = (now - p.postedAt) / MIN_MS;
-    if (age >= 0 && age < 720 && (best === null || p.postedAt > best)) best = p.postedAt;
-  }
-  return best ?? Math.floor(now / HOUR_MS) * HOUR_MS;
 }
 
 /** Comments poll interval for a media item of the given age (minutes); null before posting or once past hour 60. */

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  accountAnchor,
   accountIntervalMinutes,
   backoffMinutes,
   commentsIntervalMinutes,
@@ -43,17 +42,6 @@ describe('account/profile intervals', () => {
   it('profile', () => {
     expect(profileIntervalMinutes([30])).toBe(5);
     expect(profileIntervalMinutes([])).toBe(15);
-  });
-});
-
-describe('accountAnchor', () => {
-  const T = Date.UTC(2026, 0, 1, 10, 17);
-  it('uses newest post under 720 min old', () => {
-    expect(accountAnchor([{ postedAt: T - 5000 * MIN }, { postedAt: T }], T + 100 * MIN)).toBe(T);
-  });
-  it('floors now to the UTC hour when no recent post', () => {
-    const now = T + 800 * MIN;
-    expect(accountAnchor([{ postedAt: T }], now)).toBe(Math.floor(now / 3_600_000) * 3_600_000);
   });
 });
 
