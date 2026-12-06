@@ -89,7 +89,7 @@ export interface AccountViews {
   breakdown: string | null;
 }
 
-export const VIEWS_BREAKDOWNS = ['follower_type', 'follow_type'] as const;
+export const VIEWS_BREAKDOWNS = ['follow_type', 'follower_type'] as const;
 
 const MEDIA_METRICS = [
   'views',

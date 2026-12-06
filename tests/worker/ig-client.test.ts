@@ -5,6 +5,9 @@ import insightsFull from "../fixtures/insights-full.json";
 import err100 from "../fixtures/error-100-profile-visits.json";
 import err190 from "../fixtures/error-190.json";
 import accountFt from "../fixtures/account-follow-type.json";
+import accountReal from "../fixtures/account-follow-type-real.json";
+import accountEmpty from "../fixtures/account-empty.json";
+import err100Follower from "../fixtures/error-100-follower-type.json";
 import accountNone from "../fixtures/account-no-breakdown.json";
 import meFx from "../fixtures/profile.json";
 import assigned from "../fixtures/assigned-accounts.json";
@@ -118,21 +121,43 @@ describe("RealInstagramClient", () => {
     expect(m.data[1]).toMatchObject({ caption: null, permalink: null, thumbnailUrl: null });
   });
 
-  it("account call parses the first breakdown (follower_type)", async () => {
+  it("detects follow_type first on real data", async () => {
+    const { fn, urls } = mockFetch([{ body: accountReal }]);
+    const r = await new RealInstagramClient("T", { igUserId: "1789", fetchFn: fn }).accountViewsByFollowType(0, 60_000);
+    expect(urls).toHaveLength(1);
+    expect(urls[0]).toContain("breakdown=follow_type");
+    expect(r.data).toEqual({ follower: 23, nonFollower: 1417, breakdown: "follow_type" });
+  });
+
+  it("falls back past a follow_type empty answer to follower_type's real error 100 and remembers nothing", async () => {
+    const { fn, urls } = mockFetch([{ body: accountEmpty }, { body: err100Follower, status: 400 }]);
+    const r = await new RealInstagramClient("T", { igUserId: "1789", fetchFn: fn }).accountViewsByFollowType(0, 60_000);
+    expect(r.data).toEqual({ follower: null, nonFollower: null, breakdown: "follow_type" });
+    expect(urls).toHaveLength(2);
+  });
+
+  it("remembered follow_type + empty answer returns nulls without throwing", async () => {
+    const { fn, urls } = mockFetch([{ body: accountEmpty }]);
+    const r = await new RealInstagramClient("T", { igUserId: "1789", viewsBreakdown: "follow_type", fetchFn: fn }).accountViewsByFollowType(0, 60_000);
+    expect(r.data).toEqual({ follower: null, nonFollower: null, breakdown: null });
+    expect(urls).toHaveLength(1);
+  });
+
+  it("account call parses the first breakdown (follow_type)", async () => {
     const { fn, urls } = mockFetch([{ body: accountFt }]);
     const r = await new RealInstagramClient("T", { igUserId: "1789", fetchFn: fn }).accountViewsByFollowType(1_700_000_000_000, 1_700_000_600_000);
-    expect(r.data).toEqual({ follower: 200, nonFollower: 300, breakdown: "follower_type" });
-    expect(urls[0]).toContain("breakdown=follower_type");
+    expect(r.data).toEqual({ follower: 200, nonFollower: 300, breakdown: "follow_type" });
+    expect(urls[0]).toContain("breakdown=follow_type");
     expect(urls[0]).toContain("since=1700000000");
     expect(urls[0]).toContain("until=1700000600");
     expect(urls[0]).toContain("metric_type=total_value");
   });
 
-  it("falls back to follow_type", async () => {
+  it("falls back to follower_type", async () => {
     const { fn, urls } = mockFetch([{ body: accountNone }, { body: accountFt }]);
     const r = await new RealInstagramClient("T", { igUserId: "1789", fetchFn: fn }).accountViewsByFollowType(0, 60_000);
     expect(urls).toHaveLength(2);
-    expect(urls[1]).toContain("breakdown=follow_type");
+    expect(urls[1]).toContain("breakdown=follower_type");
     expect(r.data.nonFollower).toBe(300);
   });
 
@@ -365,13 +390,13 @@ describe("RealInstagramClient", () => {
     expect(b.urls[1]).toContain("/v27.0/1789/insights?");
   });
 
-  it("accountViewsByFollowType requests /{id}/insights, follower_type first, then follow_type", async () => {
+  it("accountViewsByFollowType requests /{id}/insights, follow_type first, then follower_type", async () => {
     const { fn, urls } = mockFetch([{ body: accountNone }, { body: accountFt }]);
     await new RealInstagramClient("TOK", { igUserId: "1789", fetchFn: fn }).accountViewsByFollowType(0, 60_000);
     expect(urls[0]).toContain("/v27.0/1789/insights?");
-    expect(urls[0]).toContain("breakdown=follower_type");
+    expect(urls[0]).toContain("breakdown=follow_type");
     expect(urls[1]).toContain("/v27.0/1789/insights?");
-    expect(urls[1]).toContain("breakdown=follow_type");
+    expect(urls[1]).toContain("breakdown=follower_type");
   });
 
   it("mediaInsights and mediaComments use the media id paths on the new host", async () => {
@@ -429,13 +454,13 @@ describe("RealInstagramClient", () => {
       return { c: new RealInstagramClient("T", { igUserId: "1789", fetchFn: m.fn, ...opts }), urls: m.urls };
     };
 
-    it("falls through to follow_type when follower_type errors with a non-hard error", async () => {
+    it("falls through to follower_type when follow_type errors with a non-hard error", async () => {
       const { c, urls } = mk({}, [{ body: e100, status: 400 }, { body: accountFt }]);
       const r = await c.accountViewsByFollowType(0, 60_000);
-      expect(r.data).toEqual({ follower: 200, nonFollower: 300, breakdown: "follow_type" });
+      expect(r.data).toEqual({ follower: 200, nonFollower: 300, breakdown: "follower_type" });
       expect(urls).toHaveLength(2);
-      expect(urls[0]).toContain("breakdown=follower_type");
-      expect(urls[1]).toContain("breakdown=follow_type");
+      expect(urls[0]).toContain("breakdown=follow_type");
+      expect(urls[1]).toContain("breakdown=follower_type");
     });
 
     it("a stored name is the only one requested", async () => {
@@ -470,14 +495,14 @@ describe("RealInstagramClient", () => {
     it("state A: empty first then a soft-failing second returns the first name with nulls, no throw", async () => {
       const { c, urls } = mk({}, [{ body: accountNone }, { body: e100, status: 400 }]);
       const r = await c.accountViewsByFollowType(0, 60_000);
-      expect(r.data).toEqual({ follower: null, nonFollower: null, breakdown: "follower_type" });
+      expect(r.data).toEqual({ follower: null, nonFollower: null, breakdown: "follow_type" });
       expect(urls).toHaveLength(2);
     });
 
     it("state B: soft-failing first then an empty second returns the second name with nulls, no throw", async () => {
       const { c, urls } = mk({}, [{ body: e100, status: 400 }, { body: accountNone }]);
       const r = await c.accountViewsByFollowType(0, 60_000);
-      expect(r.data).toEqual({ follower: null, nonFollower: null, breakdown: "follow_type" });
+      expect(r.data).toEqual({ follower: null, nonFollower: null, breakdown: "follower_type" });
       expect(urls).toHaveLength(2);
     });
 
