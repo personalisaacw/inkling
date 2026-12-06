@@ -92,6 +92,14 @@ export function demoAccountViews(
   return { follower: Math.round(follower), nonFollower: Math.round(nonFollower) };
 }
 
+/** End of the newest batch Meta has landed for a day window: batches cover 12 min and land 3 min late. Returns `since` when none has. */
+export function demoBatchCutoff(since: number, until: number): number {
+  const BATCH = 12 * MIN_MS;
+  const LAG = 3 * MIN_MS;
+  const k = Math.floor((until - LAG - since) / BATCH);
+  return k >= 0 ? since + k * BATCH : since;
+}
+
 /** Deterministic, slowly increasing follower count (~12,000 base, +8/day). */
 export function demoFollowers(now: number): number {
   return 12_000 + Math.max(0, Math.floor(((now - FOLLOWER_EPOCH) / DAY_MS) * 8));

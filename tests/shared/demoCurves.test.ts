@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   demoAccountViews,
+  demoBatchCutoff,
   demoComments,
   demoFollowers,
   demoMediaSplit,
@@ -70,5 +71,18 @@ describe('demoComments', () => {
     expect(demoComments(7, 30)).toEqual(a);
     expect(a.every((c) => c.likeCount >= 0)).toBe(true);
     expect(new Set(a.map((c) => c.id)).size).toBe(a.length);
+  });
+});
+
+describe("demoBatchCutoff", () => {
+  const M = 1_800_000_000_000;
+  const MIN = 60_000;
+  it("returns since until a batch has landed", () => {
+    expect(demoBatchCutoff(M, M + 2 * MIN)).toBe(M);
+    expect(demoBatchCutoff(M, M + 14 * MIN)).toBe(M);
+  });
+  it("returns the newest landed batch end", () => {
+    expect(demoBatchCutoff(M, M + 15 * MIN)).toBe(M + 12 * MIN);
+    expect(demoBatchCutoff(M, M + 27 * MIN)).toBe(M + 24 * MIN);
   });
 });
