@@ -5,16 +5,17 @@ const PROJECTED_MINUTE = 13;
 
 /**
  * The seeded newest post is a day old, so every minute of its first hour is long covered by a Meta update.
- * Rewrite the API response into what a live post looks like: Meta's first update at minute 9, everything after it projected.
+ * Rewrite the API response into what a live post looks like: Meta's first update lands at minute 8 (counting
+ * from 4 minutes before the post), minutes 0-7 are measured by it, everything after is projected.
  */
 async function liveLooking(page: Page, id: string) {
   await page.route(`**/api/posts/${id}`, async (route) => {
     const res = await route.fetch();
     const body = await res.json();
-    const first = body.metaUpdates[0];
-    body.metaUpdates = [first];
+    const t = body.post.postedAt + 8 * 60_000;
+    body.metaUpdates = [{ t, from: body.post.postedAt - 4 * 60_000, follower: 20, nonFollower: 80, share: 0.8 }];
     body.minute = body.minute.map((r: { minute: number }) =>
-      r.minute >= 9 ? { ...r, split: 'projected', splitUpdateAt: first.t } : { ...r, split: 'measured', splitUpdateAt: first.t },
+      r.minute >= 8 ? { ...r, split: 'projected', splitUpdateAt: t } : { ...r, split: 'measured', splitUpdateAt: t },
     );
     await route.fulfill({ response: res, json: body });
   });
@@ -57,16 +58,21 @@ for (const vp of [
 
       const m = await pointAt(page, MEASURED_MINUTE, 15);
       await point(page, m.x, m.y, vp.touch);
-      const tip = panel.getByText('Meta update at');
+      const tip = page.getByText('Meta update at');
       await expect(tip).toBeVisible();
-      await expect(panel.getByText('Measured', { exact: true }).first()).toBeVisible();
-      await expect(panel.getByText('Views', { exact: false }).filter({ hasText: 'exact' }).first()).toBeVisible();
+      // The whole box is on screen, note included (it escapes the short chart on phones).
+      await expect(page.getByText(/Shared across those minutes by each minute's views\./)).toBeVisible();
+      const nb = (await page.getByText(/Shared across those minutes/).boundingBox())!;
+      expect(nb.y + nb.height).toBeLessThanOrEqual(vp.height);
+      expect(nb.x + nb.width).toBeLessThanOrEqual(vp.width);
+      await expect(page.getByText('Measured', { exact: true }).filter({ visible: true }).first()).toBeVisible();
+      await expect(page.getByText('Views', { exact: false }).filter({ hasText: 'exact' }).first()).toBeVisible();
 
       const p = await pointAt(page, PROJECTED_MINUTE, 15);
       await point(page, p.x, p.y, vp.touch);
-      await expect(panel.getByText('from the', { exact: false }).first()).toBeVisible();
-      await expect(panel.getByText(/Uses that update's \d+% non-follower share/)).toBeVisible();
-      await expect(panel.getByText(/^~\d/).first()).toBeVisible();
+      await expect(page.getByText('from the', { exact: false }).first()).toBeVisible();
+      await expect(page.getByText(/Uses that update's \d+% non-follower share/)).toBeVisible();
+      await expect(page.getByText(/^~\d/).filter({ visible: true }).first()).toBeVisible();
     });
 
     test('1h: a bucket mixing sources says so', async ({ page }) => {
@@ -79,8 +85,8 @@ for (const vp of [
       // Minutes 5 to 10 hold minutes 5-8 measured and 9 projected.
       const p = await pointAt(page, 7.5, 60);
       await point(page, p.x, p.y, vp.touch);
-      await expect(panel.getByText("Hover the 15m view for each minute's source.")).toBeVisible();
-      await expect(panel.getByText(/Measured \d min|^\d min$/).first()).toBeVisible();
+      await expect(page.getByText("Hover the 15m view for each minute's source.")).toBeVisible();
+      await expect(page.getByText(/Measured \d min|^\d min$/).filter({ visible: true }).first()).toBeVisible();
     });
 
     test('table has a Split column', async ({ page }) => {
@@ -103,8 +109,12 @@ for (const vp of [
       await page.waitForTimeout(1000);
       const p = await pointAt(page, 5, 15);
       await point(page, p.x, p.y, vp.touch);
-      await expect(panel.getByText('Split unavailable').first()).toBeVisible();
-      await expect(panel.getByText("Meta hasn't sent follower counts since this post went up.")).toBeVisible();
+      await expect(page.getByText('Split unavailable').filter({ visible: true }).first()).toBeVisible();
+      await expect(page.getByText("Meta hasn't sent follower counts since this post went up.")).toBeVisible();
+      // No split anywhere: the exact views are drawn as an "All views" line, and nothing is projected.
+      await expect(panel.getByRole('listitem').filter({ hasText: 'All views' })).toBeVisible();
+      await expect(panel.getByRole('listitem').filter({ hasText: 'Projected' })).toHaveCount(0);
+      await expect(panel.getByRole('img', { name: /Views over the first 15 minutes\. [\d,]+ views in the steps shown\.$/ })).toBeVisible();
       await panel.getByText('Show as table').click();
       await expect(panel.getByRole('cell', { name: 'Split unavailable' }).first()).toBeVisible();
     });
