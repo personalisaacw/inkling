@@ -10,7 +10,7 @@ import type {
 } from '../shared/api-types';
 import { mostSimilar, viewsCurve, type MetricValues } from '../shared/compare';
 import { meanCurve } from '../shared/usual';
-import { bucketSeries, computeBaseline, minuteSeries, traction } from '../shared/metrics';
+import { bucketSeries, computeBaseline, metaUpdates, minuteSeries, traction, withShares } from '../shared/metrics';
 import type { AccountPoint, MediaPoint } from '../shared/types';
 import { accessAuth, type AccessAuthOptions } from './auth';
 import { runTick } from './collector';
@@ -192,8 +192,10 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
       .bind(m.id)
       .all<{ expected_at: number; reason: string }>();
 
-    const baseline = computeBaseline(account, m.posted_at);
-    const minute = minuteSeries(m.posted_at, media, account, baseline, nextPostAt);
+    const updates = metaUpdates(account);
+    const baseline = computeBaseline(updates, m.posted_at);
+    const sharedUpdates = withShares(updates, baseline, m.posted_at);
+    const minute = minuteSeries(m.posted_at, media, sharedUpdates, baseline, nextPostAt, Date.now());
     const ageMin = (Date.now() - m.posted_at) / MIN_MS;
     const started = (b: { start: number }) => b.start < ageMin;
     const fiveMin = media.length ? bucketSeries(m.posted_at, media, 60, 720, 5).filter(started) : [];

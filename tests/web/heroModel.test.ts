@@ -35,6 +35,8 @@ function rows(n: number, split: boolean): MinuteRow[] {
     estFollower: split ? 4 : null,
     estNonFollower: split ? 6 : null,
     quality: 'ok' as MinuteRow['quality'],
+    split: (split ? 'measured' : 'unavailable') as MinuteRow['split'],
+    splitUpdateAt: null,
   }));
 }
 
