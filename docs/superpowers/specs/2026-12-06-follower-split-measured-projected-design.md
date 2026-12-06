@@ -77,7 +77,7 @@ Evidence (not committed): `/private/tmp/claude-501/s/131352427011/scratchpad/pol
 ### 5.5 API shape (`src/shared/types.ts`, `src/shared/api-types.ts`)
 
 - `MinuteRow` gains `split: 'measured' | 'projected' | 'none' | 'unavailable'` and `splitUpdateAt: number | null`.
-- `PostDetail` gains `metaUpdates: { t: number; from: number; follower: number; nonFollower: number; nonFollowerShare: number | null }[]`: the updates that cover any of minutes 0–59 (raw account deltas before baseline subtraction, so the tooltip can say "Meta counted N account views"), oldest first.
+- `PostDetail` gains `metaUpdates: { t: number; from: number; follower: number; nonFollower: number; share: number | null }[]`: the updates that cover any of minutes 0–59 (raw account deltas before baseline subtraction, so the tooltip can say "Meta counted N account views"), oldest first.
 - `AccountOverview.recentViews` reads the newest **non-null** snapshot of the **current** Pacific window and gains `asOf` = the capture time at which that value was first observed. If the current window has no non-null snapshot yet, `recentViews` is `null` and the tile shows its existing empty state with the text `Waiting for today's first follower update`. `windowSince` keeps its meaning (now a Pacific midnight). (Our call.)
 - `Traction.nonFollowerShare` sums measured and projected minutes (unchanged formula).
 
@@ -110,20 +110,20 @@ Same box style as the current ECharts tooltip (surface, hairline border, radius 
 - **new:** a "Projected" band: ink 6% fill from the last update's minute to the newest minute, with a 1px dashed ink-3 left edge and an 11px ink-3 "Projected" label at its top left. Drawn with an ECharts `markArea`.
 - **new:** projected and mixed points use a hollow dot (surface fill, 1.8px series-coloured stroke); measured points keep the filled dot. The existing dotted in-progress step is unchanged.
 - **new:** "Meta update" marks: short 2px ink-3 ticks just under the time axis at each update time within the window.
-- Legend adds `○ Projected`. Header layout unchanged.
-- None/unavailable minutes: the split series have no value there (gap in the lines); the minute still shows in the tooltip and table with its views.
+- Legend adds `○ Projected`, shown only when projected points exist. Header layout unchanged.
+- None/unavailable minutes: the split series have no value there (gap in the lines); the minute still shows in the tooltip and table with its views. A step with no split at all (none/unavailable only) draws a neutral `--ink-3` "All views" line with no area, and the legend shows "All views" only then.
 - "Show as table" gains a **Split** column with the badge (Measured / Projected / No split yet / Split unavailable; mixed → both counts).
 
 ### 6.3 Home hero chart (`FirstHourChart`, SVG)
 - The chart stays cumulative and stacked (follower boundary = cumulative total × cumulative estimated follower share, as `heroModel.ts` does today, carrying the share forward over none/unavailable minutes so the area never has holes). The hover box is **per minute** (same box as 6.1: that minute's exact views and its split and source), plus one extra row `Total so far` with the cumulative views. (Our call.)
-- **new:** pointer interaction: `pointermove`/`pointerdown` on the plot shows a 1px ink-3 vertical guide and the same box for the minute under the pointer; `pointerleave` hides it. Tap works on touch. Box placement stays inside the tile.
+- **new:** pointer interaction: `pointermove`/`pointerdown` on the plot shows a 1px ink-3 vertical guide and the same box for the minute under the pointer; `pointerleave` hides it. Tap works on touch. Box placement stays inside the tile. Below 640px the box renders in flow below the plot instead of overlaying it.
 - Same "Projected" band and update ticks as 6.2. The follower boundary line is dashed inside the band.
 - Legend adds `Projected` (band swatch) and `Meta update` (tick swatch) when they occur.
-- Footnote under the legend when split is shown: `Split is measured from Meta's account counts up to h:mm PM; after that it is projected until Meta reports again.` The existing "All views · follower split not available yet" line becomes: none → `All views · waiting for Meta's first follower update`; unavailable → `All views · Meta hasn't sent follower counts since h:mm PM`.
+- Footnote under the legend when split is shown **and at least one projected minute exists** (measured-only posts get no footnote): `Split is measured from Meta's account counts up to h:mm PM; after that it is projected until Meta reports again.` The existing "All views · follower split not available yet" line becomes: none → `All views · waiting for Meta's first follower update`; unavailable → `All views · Meta hasn't sent follower counts since h:mm PM`.
 - Keyboard: the plot is focusable (`tabindex=0`); Left/Right move the selected minute and show the box; Escape hides it. The chart's `aria-label` keeps summarising totals and adds how many minutes are measured/projected.
 
 ### 6.4 Account views by audience tile
-- Footnote changes from "since <relative>" to `Today (Pacific day) · as of h:mm PM`.
+- Footnote changes from "since <relative>" to `Today (Pacific day) · as of h:mm PM`. Empty state: `Waiting for today's first follower update`.
 
 ### 6.5 States to verify
 Measured only (post finished), measured + projected (live), no split yet (first minutes), unavailable (Meta empty), 1h mixed bucket, 12h/60h stages unchanged; desktop 1440×900 and mobile 390×844; light and dark.
