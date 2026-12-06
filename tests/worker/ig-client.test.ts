@@ -129,7 +129,7 @@ describe("RealInstagramClient", () => {
     expect(r.data).toEqual({ follower: 23, nonFollower: 1417, breakdown: "follow_type" });
   });
 
-  it("falls back past a follow_type empty answer to follower_type's real error 100 and remembers nothing", async () => {
+  it("falls back past a follow_type empty answer to follower_type's real error 100 and returns follow_type with nulls", async () => {
     const { fn, urls } = mockFetch([{ body: accountEmpty }, { body: err100Follower, status: 400 }]);
     const r = await new RealInstagramClient("T", { igUserId: "1789", fetchFn: fn }).accountViewsByFollowType(0, 60_000);
     expect(r.data).toEqual({ follower: null, nonFollower: null, breakdown: "follow_type" });
@@ -463,12 +463,13 @@ describe("RealInstagramClient", () => {
       expect(urls[1]).toContain("breakdown=follower_type");
     });
 
-    it("a stored name is the only one requested", async () => {
-      const { c, urls } = mk({ viewsBreakdown: "follow_type" }, [{ body: accountFt }]);
+    it("a stored name is tried first and is the only one requested, even when it is not the default-first name", async () => {
+      const { c, urls } = mk({ viewsBreakdown: "follower_type" }, [{ body: accountFt }]);
       const r = await c.accountViewsByFollowType(0, 60_000);
       expect(urls).toHaveLength(1);
-      expect(urls[0]).toContain("breakdown=follow_type");
-      expect(r.data.breakdown).toBe("follow_type");
+      expect(urls[0]).toContain("breakdown=follower_type");
+      expect(urls[0]).not.toContain("breakdown=follow_type");
+      expect(r.data.breakdown).toBe("follower_type");
     });
 
     it("a stored name that fails throws and tries nothing else", async () => {

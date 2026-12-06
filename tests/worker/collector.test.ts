@@ -311,6 +311,17 @@ describe("views breakdown memory", () => {
     expect(await stored()).toBe("follow_type");
   });
 
+  it("a stored name survives an empty Meta answer", async () => {
+    await db.prepare("INSERT INTO account (id, ig_user_id, username, created_at, views_breakdown) VALUES (1, 'u', 'u', 0, 'follow_type')").run();
+    const r = await runTick(
+      envA,
+      NOW,
+      clientWith(async () => ({ data: { follower: null, nonFollower: null, breakdown: null }, raw: {}, usagePct: 1 })),
+    );
+    expect(r.accountSplitEmpty).toBe(true);
+    expect(await stored()).toBe("follow_type");
+  });
+
   it("demo mode never stores a breakdown name", async () => {
     await runTick(env, NOW);
     expect(await stored()).toBeNull();
