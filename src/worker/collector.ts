@@ -252,21 +252,26 @@ async function tick(
           if (closing.data.follower !== null || closing.data.nonFollower !== null) {
             await insertAccountSnapshots(db, accountId, now, prev, now, closing.data, closing.raw);
           }
-        } catch {
-          // The normal call below still runs; the closing figure is simply missing.
+        } catch (e) {
+          // Hard failures stop the run, as they would on the main call. Soft ones leave the closing figure missing.
+          if (isHardKind(e, 'not_found')) throw e;
+          console.warn(`account closing call: ${errMsg(e)}`);
         }
       }
-      const r = await client.accountViewsByFollowType(since, now);
-      seen(r);
-      await insertAccountSnapshots(db, accountId, now, since, now, r.data, r.raw);
-      report.accountCaptured = true;
-      if (r.data.follower === null && r.data.nonFollower === null) {
-        console.warn('account split: Meta returned no data for window since ' + new Date(since).toISOString());
-        report.accountSplitEmpty = true;
-      }
-      if (!demo && r.data.breakdown !== null && r.data.breakdown !== storedBreakdown) {
-        await setViewsBreakdown(db, accountId, r.data.breakdown);
-        storedBreakdown = r.data.breakdown;
+      // The closing call may have pushed usage over the guard.
+      if (!skip()) {
+        const r = await client.accountViewsByFollowType(since, now);
+        seen(r);
+        await insertAccountSnapshots(db, accountId, now, since, now, r.data, r.raw);
+        report.accountCaptured = true;
+        if (r.data.follower === null && r.data.nonFollower === null) {
+          console.warn('account split: Meta returned no data for window since ' + new Date(since).toISOString());
+          report.accountSplitEmpty = true;
+        }
+        if (!demo && r.data.breakdown !== null && r.data.breakdown !== storedBreakdown) {
+          await setViewsBreakdown(db, accountId, r.data.breakdown);
+          storedBreakdown = r.data.breakdown;
+        }
       }
     } catch (e) {
       if (isHardKind(e, 'not_found')) throw e;
