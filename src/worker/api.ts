@@ -28,6 +28,7 @@ import {
   POST_NEXT_SQL,
   POST_SNAPSHOTS_SQL,
 } from './db';
+import { pacificMidnight } from '../shared/schedule';
 import type { Env } from './env';
 
 const MIN_MS = 60_000;
@@ -310,7 +311,7 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
       .first<{ followers_count: number | null; media_count: number | null }>();
     const recent = await db
       .prepare(OVERVIEW_RECENT_VIEWS_SQL)
-      .bind(acct.id, acct.id)
+      .bind(acct.id, pacificMidnight(Date.now()))
       .first<{ window_since: number; follower: number | null; non_follower: number | null }>();
     const body: AccountOverview = {
       username: acct.username,

@@ -165,6 +165,8 @@ const LAST_MEDIA_SQL =
   'SELECT captured_at AS t FROM media_snapshot WHERE media_id = ? ORDER BY capture_minute DESC LIMIT 1';
 const LAST_ACCOUNT_SQL =
   'SELECT captured_at AS t FROM account_snapshot WHERE account_id = ? ORDER BY capture_minute DESC LIMIT 1';
+const LAST_ACCOUNT_WINDOW_SQL =
+  'SELECT window_since AS w FROM account_snapshot WHERE account_id = ? ORDER BY capture_minute DESC, window_since DESC LIMIT 1';
 const LAST_PROFILE_SQL =
   'SELECT captured_at AS t FROM account_profile_snapshot WHERE account_id = ? ORDER BY capture_minute DESC LIMIT 1';
 const GAP_INSERT_SQL = `INSERT INTO capture_gap (media_id, expected_at, reason)
@@ -181,6 +183,12 @@ export async function lastMediaCapture(db: D1Database, mediaId: string): Promise
 export async function lastAccountCapture(db: D1Database, accountId: number): Promise<number | null> {
   const r = await db.prepare(LAST_ACCOUNT_SQL).bind(accountId).first<{ t: number }>();
   return r?.t ?? null;
+}
+
+/** window_since of the newest account snapshot (ties at one minute resolve to the newer window). */
+export async function lastAccountWindow(db: D1Database, accountId: number): Promise<number | null> {
+  const r = await db.prepare(LAST_ACCOUNT_WINDOW_SQL).bind(accountId).first<{ w: number }>();
+  return r?.w ?? null;
 }
 
 export async function lastProfileCapture(db: D1Database, accountId: number): Promise<number | null> {
@@ -354,12 +362,12 @@ export const MEDIA_BY_ID_SQL =
 export const TOP_COMMENTS_SQL =
   'SELECT username, text, like_count, commented_at FROM media_comment WHERE media_id = ? ORDER BY like_count DESC, commented_at DESC LIMIT 3';
 export const POST_SNAPSHOTS_SQL = `SELECT ${SNAP_COLS} FROM media_snapshot WHERE media_id = ? ORDER BY capture_minute`;
-export const POST_ACCOUNT_SQL = `SELECT capture_minute, MIN(captured_at) AS captured_at, MIN(window_since) AS window_since,
+export const POST_ACCOUNT_SQL = `SELECT MIN(captured_at) AS captured_at, window_since,
                 MAX(CASE WHEN breakdown_value = 'FOLLOWER' THEN value END) AS follower,
                 MAX(CASE WHEN breakdown_value = 'NON_FOLLOWER' THEN value END) AS non_follower
          FROM account_snapshot
          WHERE account_id = ? AND capture_minute BETWEEN ? AND ? AND metric = 'views'
-         GROUP BY capture_minute ORDER BY capture_minute`;
+         GROUP BY capture_minute, window_since ORDER BY capture_minute, window_since`;
 export const POST_NEXT_SQL =
   'SELECT posted_at FROM media WHERE account_id = ? AND posted_at > ? ORDER BY posted_at LIMIT 1';
 export const POST_GAPS_SQL = 'SELECT expected_at, reason FROM capture_gap WHERE media_id = ? ORDER BY expected_at';
@@ -380,19 +388,34 @@ export const OVERVIEW_FOLLOWERS_SQL = `SELECT captured_at, followers_count FROM 
          WHERE account_id = ? AND capture_minute >= ? AND followers_count IS NOT NULL ORDER BY capture_minute`;
 export const OVERVIEW_NEWEST_PROFILE_SQL =
   'SELECT followers_count, media_count FROM account_profile_snapshot WHERE account_id = ? ORDER BY capture_minute DESC LIMIT 1';
-export const OVERVIEW_RECENT_VIEWS_SQL = `SELECT MIN(window_since) AS window_since,
-                MAX(CASE WHEN breakdown_value = 'FOLLOWER' THEN value END) AS follower,
-                MAX(CASE WHEN breakdown_value = 'NON_FOLLOWER' THEN value END) AS non_follower
-         FROM account_snapshot
-         WHERE account_id = ? AND metric = 'views' AND breakdown_value IN ('FOLLOWER', 'NON_FOLLOWER')
-           AND capture_minute = (SELECT MAX(capture_minute) FROM account_snapshot
-                                 WHERE account_id = ? AND metric = 'views' AND breakdown_value IN ('FOLLOWER', 'NON_FOLLOWER'))
-         GROUP BY capture_minute`;
+/**
+ * Binds: account_id, window_since. Newest non-null row of that window; as_of is the first capture of those
+ * same values. capture_minute >= window_since keeps the read to the window (the key puts capture_minute first).
+ */
+export const OVERVIEW_RECENT_VIEWS_SQL = `SELECT ?2 AS window_since, l.follower, l.non_follower,
+  (SELECT MIN(g.captured_at) FROM (SELECT MIN(captured_at) AS captured_at,
+         MAX(CASE WHEN breakdown_value = 'FOLLOWER' THEN value END) AS follower,
+         MAX(CASE WHEN breakdown_value = 'NON_FOLLOWER' THEN value END) AS non_follower
+  FROM account_snapshot
+  WHERE account_id = ?1 AND window_since = ?2 AND capture_minute >= ?2 / 60000
+    AND metric = 'views' AND breakdown_value IN ('FOLLOWER', 'NON_FOLLOWER')
+  GROUP BY capture_minute) g
+   WHERE g.follower = l.follower AND g.non_follower = l.non_follower) AS as_of
+FROM (SELECT capture_minute, MIN(captured_at) AS captured_at,
+         MAX(CASE WHEN breakdown_value = 'FOLLOWER' THEN value END) AS follower,
+         MAX(CASE WHEN breakdown_value = 'NON_FOLLOWER' THEN value END) AS non_follower
+  FROM account_snapshot
+  WHERE account_id = ?1 AND window_since = ?2 AND capture_minute >= ?2 / 60000
+    AND metric = 'views' AND breakdown_value IN ('FOLLOWER', 'NON_FOLLOWER')
+  GROUP BY capture_minute
+  HAVING follower IS NOT NULL AND non_follower IS NOT NULL
+  ORDER BY capture_minute DESC LIMIT 1) l`;
 
 /** Queries whose plans are asserted index-only by tests/worker/query-plans.test.ts. */
 export const HOT_QUERIES: Record<string, { sql: string; binds: unknown[] }> = {
   lastMediaCapture: { sql: LAST_MEDIA_SQL, binds: ['m'] },
   lastAccountCapture: { sql: LAST_ACCOUNT_SQL, binds: [1] },
+  lastAccountWindow: { sql: LAST_ACCOUNT_WINDOW_SQL, binds: [1] },
   lastProfileCapture: { sql: LAST_PROFILE_SQL, binds: [1] },
   recordGapDedupe: { sql: GAP_INSERT_SQL, binds: ['m', 1, 'r'] },
   lastErrorGap: { sql: LATEST_ERROR_GAP_SQL, binds: ['m'] },
@@ -407,5 +430,5 @@ export const HOT_QUERIES: Record<string, { sql: string; binds: unknown[] }> = {
   prevFirstHour: { sql: PREV_FIRST_HOUR_SQL, binds: [1, 1] },
   overviewFollowers: { sql: OVERVIEW_FOLLOWERS_SQL, binds: [1, 0] },
   overviewNewestProfile: { sql: OVERVIEW_NEWEST_PROFILE_SQL, binds: [1] },
-  overviewRecentViews: { sql: OVERVIEW_RECENT_VIEWS_SQL, binds: [1, 1] },
+  overviewRecentViews: { sql: OVERVIEW_RECENT_VIEWS_SQL, binds: [1, 0] },
 };
