@@ -22,6 +22,13 @@ export const BADGE_TEXT: Record<SplitSource, SplitBadge> = {
 };
 export const BADGE_TONE: Record<SplitSource, SplitTone> = { measured: 'signal', projected: 'neutral', none: 'neutral', unavailable: 'warn' };
 
+/** Badge look per tone (shared by the post chart's table and the Home chart's hover box). */
+export const BADGE_CLASS: Record<SplitTone, string> = {
+  signal: 'bg-signal-soft text-signal-text',
+  neutral: 'bg-ink/8 text-ink-2',
+  warn: 'bg-warn/14 text-warn',
+};
+
 /** Spec 6.1 copy for the source line of the hover box (and the table's Split column). */
 export function splitSourceText(input: {
   split: SplitSource | 'mixed';

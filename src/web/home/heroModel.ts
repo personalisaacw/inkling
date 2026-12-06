@@ -1,4 +1,5 @@
 import type { PostDetail, PostSummary } from '../../shared/api-types';
+import type { MetaUpdate, MinuteRow } from '../../shared/types';
 import { viewsCurve } from '../../shared/compare';
 import { formatUsual, usualRatio } from '../../shared/usual';
 import { LIVE_WINDOW_MS } from '../refresh';
@@ -15,6 +16,16 @@ export interface FirstHourSeries {
   usual: number[] | null;
   /** Minute of the "now" line; null when not live. */
   now: number | null;
+  /** The minutes drawn (0..upto-1), sorted; row m is the minute that ends at chart point m + 1. */
+  rows: MinuteRow[];
+  updates: MetaUpdate[];
+  /** Chart minute where the "Projected" band starts (the newest update); null when no minute is projected. */
+  projectedFrom: number | null;
+  /** 'split' draws the stacked split; 'none' / 'unavailable' say why only all views are drawn. */
+  splitState: 'split' | 'none' | 'unavailable';
+  postedAt: number;
+  /** Time of the newest Meta update, or null if none arrived since posting. */
+  lastUpdateAt: number | null;
 }
 
 export interface HeroModel {
@@ -32,6 +43,15 @@ export interface HeroModel {
  */
 function series(post: PostSummary, detail: PostDetail, upto: number, now: number | null): FirstHourSeries {
   const rows = [...detail.minute].sort((a, b) => a.minute - b.minute);
+  const shown = rows.filter((r) => r.minute < upto);
+  const updates = detail.metaUpdates ?? [];
+  const lastUpdateAt = updates.reduce<number | null>((m, u) => (m === null || u.t > m ? u.t : m), null);
+  const projected = shown.filter((r) => r.split === 'projected');
+  const projectedAt = projected.reduce<number | null>((m, r) => (r.splitUpdateAt !== null && (m === null || r.splitUpdateAt > m) ? r.splitUpdateAt : m), null) ?? lastUpdateAt;
+  const projectedFrom =
+    projected.length === 0 || projectedAt === null
+      ? null
+      : Math.min(upto, Math.max(0, Math.round((projectedAt - post.postedAt) / 60_000)));
   const split = rows.some((r) => r.estFollower !== null);
   const total = viewsCurve(detail.points, post.postedAt, upto);
   const follower: number[] = [];
@@ -49,7 +69,21 @@ function series(post: PostSummary, detail: PostDetail, upto: number, now: number
       follower.push(cf + cn > 0 ? total[m] * (cf / (cf + cn)) : 0);
     }
   }
-  return { upto, split, follower, total, usual: detail.usualCurve ?? null, now };
+  const splitState = split ? 'split' : shown.some((r) => r.split === 'unavailable') ? 'unavailable' : 'none';
+  return {
+    upto,
+    split,
+    follower,
+    total,
+    usual: detail.usualCurve ?? null,
+    now,
+    rows: shown,
+    updates,
+    projectedFrom,
+    splitState,
+    postedAt: post.postedAt,
+    lastUpdateAt,
+  };
 }
 
 export function heroModel(post: PostSummary, detail: PostDetail | undefined, now: number): HeroModel {

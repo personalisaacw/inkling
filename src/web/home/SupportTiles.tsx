@@ -1,4 +1,5 @@
 import type { AccountOverview, HealthResponse, PostDetail, PostSummary } from '../../shared/api-types';
+import { clockTime } from '../charts/splitSource';
 import { MetricCard } from '../components/MetricCard';
 import { Skeleton } from '../components/Skeleton';
 import { Sparkline } from '../components/Sparkline';
@@ -128,8 +129,8 @@ export function AudienceTile({
               <MetricCard label="Non-followers" icon="reach" value={nf} />
             </div>
           </div>
-          <p className="text-sm text-ink-2 mt-3" title={formatAbsolute(rv.windowSince)}>
-            All content, as reported by Instagram · since {formatRelative(rv.windowSince, now)}
+          <p className="text-sm text-ink-2 mt-3" title={formatAbsolute(rv.asOf)}>
+            Today (Pacific day) · as of {clockTime(rv.asOf)}
           </p>
         </>
       ) : (
