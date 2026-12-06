@@ -32,7 +32,10 @@ export interface StagePoint {
   x: number;
   follower: number | null;
   nonFollower: number | null;
+  /** Plotted views: scaled up to a full step when the step is still in progress. */
   total: number;
+  /** The step's real views, never scaled. */
+  rawTotal: number;
   partial: boolean;
   flagged: boolean;
   /** Split source of the minutes in the step; 'mixed' when they differ. All-views stages report 'measured'. */
@@ -111,6 +114,7 @@ export function stagePoints(
       follower: follower === null ? null : follower * scale,
       nonFollower: nonFollower === null ? null : nonFollower * scale,
       total: total * scale,
+      rawTotal: total,
       partial,
       flagged,
     });

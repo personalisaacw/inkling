@@ -52,6 +52,7 @@ describe('stagePoints split stages', () => {
       follower: 5,
       nonFollower: 5,
       total: 10,
+      rawTotal: 10,
       partial: false,
       flagged: false,
       split: 'measured',
@@ -68,6 +69,16 @@ describe('stagePoints split stages', () => {
     expect(last.follower).toBeCloseTo(5);
     expect(last.nonFollower).toBeCloseTo(5);
     expect(last.total).toBeCloseTo(10);
+  });
+  it('1h: a partial step keeps the unscaled rawTotal next to the scaled total', () => {
+    // 27 whole minutes captured: step 25-30 holds 2 minutes of 2 views, scaled x2.5.
+    const pts = stagePoints('1h', { ...none, minute: rows(27) }, 27.2, ages(27));
+    const last = pts[pts.length - 1];
+    expect(last).toMatchObject({ from: 25, partial: true });
+    expect(last.rawTotal).toBe(4);
+    expect(last.total).toBeCloseTo(10);
+    expect(pts[0].rawTotal).toBe(10);
+    expect(pts[0].total).toBe(10);
   });
   it('15m: whole minutes', () => {
     const pts = stagePoints('15m', { ...none, minute: rows(9) }, 9.5, ages(9));

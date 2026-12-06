@@ -137,7 +137,7 @@ export function StagedChart({ data, postedAt, now: clock, ageMin, snapshotAges }
             if (cfg.split) {
               const projected = pt.split === 'projected';
               const hasSplit = pt.split !== 'none' && pt.split !== 'unavailable';
-              html += `<div style="display:flex;justify-content:space-between;gap:20px;margin-top:3px"><span style="color:${t.ink2}">Views <span style="color:${t.ink3}">· exact</span></span><b style="color:${t.ink};font-variant-numeric:tabular-nums">${num(pt.total)}</b></div>`;
+              html += `<div style="display:flex;justify-content:space-between;gap:20px;margin-top:3px"><span style="color:${t.ink2}">Views <span style="color:${t.ink3}">· exact</span></span><b style="color:${t.ink};font-variant-numeric:tabular-nums">${num(pt.rawTotal)}</b></div>`;
               if (hasSplit) {
                 const tilde = projected ? '~' : '';
                 html += line(t.nonFollower, 'Non-followers', tilde + num(pt.nonFollower), projected);
@@ -278,7 +278,7 @@ export function StagedChart({ data, postedAt, now: clock, ageMin, snapshotAges }
                     </td>
                     {split ? (
                       <>
-                        <td className="px-3 py-1.5 text-right">{num(p.total)}</td>
+                        <td className="px-3 py-1.5 text-right">{num(p.rawTotal)}</td>
                         <td className="px-3 py-1.5 text-right">{(p.split === 'projected' ? '~' : '') + num(p.follower)}</td>
                         <td className="px-3 py-1.5 text-right">{(p.split === 'projected' ? '~' : '') + num(p.nonFollower)}</td>
                         <td className="px-3 py-1.5 whitespace-nowrap">
