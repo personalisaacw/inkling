@@ -10,7 +10,7 @@ import {
   splitMarks,
   splitYMax,
 } from '../../charts/postSeries';
-import { BADGE_CLASS, BADGE_TEXT, BADGE_TONE, clockTime, splitSourceText, type SplitTone } from '../../charts/splitSource';
+import { BADGE_CLASS, BADGE_TEXT, BADGE_TONE, clockTime, splitSourceText, splitTilde, type SplitTone } from '../../charts/splitSource';
 import type { ChartTheme } from '../../charts/theme';
 import { type EChartsOption } from '../../charts/echarts';
 import { SegmentedControl } from '../SegmentedControl';
@@ -139,7 +139,7 @@ export function StagedChart({ data, postedAt, now: clock, ageMin, snapshotAges }
               const hasSplit = pt.split !== 'none' && pt.split !== 'unavailable';
               html += `<div style="display:flex;justify-content:space-between;gap:20px;margin-top:3px"><span style="color:${t.ink2}">Views <span style="color:${t.ink3}">· exact</span></span><b style="color:${t.ink};font-variant-numeric:tabular-nums">${num(pt.rawTotal)}</b></div>`;
               if (hasSplit) {
-                const tilde = projected ? '~' : '';
+                const tilde = splitTilde(pt);
                 html += line(t.nonFollower, 'Non-followers', tilde + num(pt.nonFollower), projected);
                 html += line(t.follower, 'Followers', tilde + num(pt.follower), projected);
               }
@@ -279,8 +279,8 @@ export function StagedChart({ data, postedAt, now: clock, ageMin, snapshotAges }
                     {split ? (
                       <>
                         <td className="px-3 py-1.5 text-right">{num(p.rawTotal)}</td>
-                        <td className="px-3 py-1.5 text-right">{(p.split === 'projected' ? '~' : '') + num(p.follower)}</td>
-                        <td className="px-3 py-1.5 text-right">{(p.split === 'projected' ? '~' : '') + num(p.nonFollower)}</td>
+                        <td className="px-3 py-1.5 text-right">{splitTilde(p) + num(p.follower)}</td>
+                        <td className="px-3 py-1.5 text-right">{splitTilde(p) + num(p.nonFollower)}</td>
                         <td className="px-3 py-1.5 whitespace-nowrap">
                           <SplitCell p={p} updates={data.metaUpdates} now={now} postedAt={postedAt} />
                         </td>
