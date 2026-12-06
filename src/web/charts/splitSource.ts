@@ -1,6 +1,8 @@
 import type { MetaUpdate, SplitSource } from '../../shared/types';
 
 const MIN_MS = 60_000;
+/** The API only reads account snapshots up to this long after posting, so "silent for N min" cannot count past it. */
+const SPLIT_WINDOW_MIN = 120;
 
 export type SplitMix = { measured: number; projected: number; none: number; unavailable: number };
 export type SplitBadge = 'Measured' | 'Projected' | 'No split yet' | 'Split unavailable';
@@ -31,13 +33,14 @@ export const BADGE_CLASS: Record<SplitTone, string> = {
 
 /** Spec 6.1 copy for the source line of the hover box (and the table's Split column). */
 export function splitSourceText(input: {
+  postedAt: number;
   split: SplitSource | 'mixed';
   mix?: SplitMix;
   splitUpdateAt: number | null;
   updates: MetaUpdate[];
   now: number;
 }): { badge: SplitBadge | null; badgeTone: SplitTone | null; headline: string; note: string } {
-  const { split, mix, splitUpdateAt, updates, now } = input;
+  const { postedAt, split, mix, splitUpdateAt, updates, now } = input;
   const update = splitUpdateAt === null ? undefined : updates.find((u) => u.t === splitUpdateAt);
   if (split === 'mixed') {
     const parts = (
@@ -85,7 +88,7 @@ export function splitSourceText(input: {
         note:
           last === null
             ? "Meta hasn't sent follower counts since this post went up."
-            : `Meta hasn't sent follower counts for ${Math.max(0, Math.round((now - last) / MIN_MS))} min (last at ${clockTime(last)}). Shown as all views.`,
+            : `Meta hasn't sent follower counts for ${num(Math.max(0, (Math.min(now, postedAt + SPLIT_WINDOW_MIN * MIN_MS) - last) / MIN_MS))} min (last at ${clockTime(last)}). Shown as all views.`,
       };
     }
   }

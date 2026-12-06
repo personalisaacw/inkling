@@ -81,7 +81,7 @@ const num = (n: number | null) =>
 /** The hover/tap/keyboard box for one minute: same content and look as the post chart's tooltip, plus the running total. */
 function HoverBox({ series, minute, now }: { series: FirstHourSeries; minute: MinuteRow; now: number }) {
   const { postedAt, updates, total } = series;
-  const src = splitSourceText({ split: minute.split, splitUpdateAt: minute.splitUpdateAt, updates, now });
+  const src = splitSourceText({ postedAt, split: minute.split, splitUpdateAt: minute.splitUpdateAt, updates, now });
   const hasSplit = minute.split === 'measured' || minute.split === 'projected';
   const projected = minute.split === 'projected';
   const tilde = projected ? '~' : '';

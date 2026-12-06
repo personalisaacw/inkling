@@ -24,7 +24,7 @@ describe('clockTime', () => {
 describe('splitSourceText', () => {
   const now = at(38);
   it('measured', () => {
-    const r = splitSourceText({ split: 'measured', splitUpdateAt: at(21), updates, now });
+    const r = splitSourceText({ postedAt: T0, split: 'measured', splitUpdateAt: at(21), updates, now });
     expect(r.badge).toBe('Measured');
     expect(r.badgeTone).toBe('signal');
     expect(r.headline).toBe(`Meta update at ${clockTime(at(21))}`);
@@ -33,14 +33,14 @@ describe('splitSourceText', () => {
     );
   });
   it('projected', () => {
-    const r = splitSourceText({ split: 'projected', splitUpdateAt: at(21), updates, now });
+    const r = splitSourceText({ postedAt: T0, split: 'projected', splitUpdateAt: at(21), updates, now });
     expect(r.badge).toBe('Projected');
     expect(r.badgeTone).toBe('neutral');
     expect(r.headline).toBe(`from the ${clockTime(at(21))} update`);
     expect(r.note).toBe("Uses that update's 88% non-follower share. Replaced when Meta reports again, usually within 10–15 min.");
   });
   it('none', () => {
-    const r = splitSourceText({ split: 'none', splitUpdateAt: null, updates: [], now });
+    const r = splitSourceText({ postedAt: T0, split: 'none', splitUpdateAt: null, updates: [], now });
     expect(r).toEqual({
       badge: 'No split yet',
       badgeTone: 'neutral',
@@ -49,17 +49,22 @@ describe('splitSourceText', () => {
     });
   });
   it('unavailable after an update', () => {
-    const r = splitSourceText({ split: 'unavailable', splitUpdateAt: null, updates, now: at(51) });
+    const r = splitSourceText({ postedAt: T0, split: 'unavailable', splitUpdateAt: null, updates, now: at(51) });
     expect(r.badge).toBe('Split unavailable');
     expect(r.badgeTone).toBe('warn');
     expect(r.note).toBe(`Meta hasn't sent follower counts for 30 min (last at ${clockTime(at(21))}). Shown as all views.`);
   });
+  it('unavailable counts to the end of the 120 min window for an old post', () => {
+    const r = splitSourceText({ postedAt: T0, split: 'unavailable', splitUpdateAt: null, updates, now: at(26 * 60) });
+    expect(r.note).toBe(`Meta hasn't sent follower counts for ${120 - 21} min (last at ${clockTime(at(21))}). Shown as all views.`);
+  });
   it('unavailable with no update since posting', () => {
-    const r = splitSourceText({ split: 'unavailable', splitUpdateAt: null, updates: [], now });
+    const r = splitSourceText({ postedAt: T0, split: 'unavailable', splitUpdateAt: null, updates: [], now });
     expect(r.note).toBe("Meta hasn't sent follower counts since this post went up.");
   });
   it('mixed', () => {
     const r = splitSourceText({
+      postedAt: T0,
       split: 'mixed',
       mix: { measured: 3, projected: 2, none: 0, unavailable: 0 },
       splitUpdateAt: at(21),
