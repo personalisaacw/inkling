@@ -69,8 +69,8 @@ function withEndDot(series: ReturnType<typeof seriesFor>, draw: boolean) {
   });
 }
 
-function SplitCell({ p, updates, now }: { p: StagePoint; updates: Props['data']['metaUpdates']; now: number }) {
-  const src = splitSourceText({ split: p.split, mix: p.mix, splitUpdateAt: p.splitUpdateAt, updates, now });
+function SplitCell({ p, updates, now, postedAt }: { p: StagePoint; updates: Props['data']['metaUpdates']; now: number; postedAt: number }) {
+  const src = splitSourceText({ postedAt, split: p.split, mix: p.mix, splitUpdateAt: p.splitUpdateAt, updates, now });
   if (p.split === 'mixed') return <span className="text-ink-2">{src.headline}</span>;
   return <span className={`inline-flex items-center rounded-full px-2 py-px text-[11px] font-semibold ${BADGE_CLASS[src.badgeTone!]}`}>{src.badge}</span>;
 }
@@ -143,7 +143,7 @@ export function StagedChart({ data, postedAt, now: clock, ageMin, snapshotAges }
                 html += line(t.nonFollower, 'Non-followers', tilde + num(pt.nonFollower), projected);
                 html += line(t.follower, 'Followers', tilde + num(pt.follower), projected);
               }
-              const src = splitSourceText({ split: pt.split, mix: pt.mix, splitUpdateAt: pt.splitUpdateAt, updates: data.metaUpdates, now });
+              const src = splitSourceText({ postedAt, split: pt.split, mix: pt.mix, splitUpdateAt: pt.splitUpdateAt, updates: data.metaUpdates, now });
               const badges =
                 pt.split === 'mixed'
                   ? (['measured', 'projected', 'none', 'unavailable'] as const)
@@ -282,7 +282,7 @@ export function StagedChart({ data, postedAt, now: clock, ageMin, snapshotAges }
                         <td className="px-3 py-1.5 text-right">{(p.split === 'projected' ? '~' : '') + num(p.follower)}</td>
                         <td className="px-3 py-1.5 text-right">{(p.split === 'projected' ? '~' : '') + num(p.nonFollower)}</td>
                         <td className="px-3 py-1.5 whitespace-nowrap">
-                          <SplitCell p={p} updates={data.metaUpdates} now={now} />
+                          <SplitCell p={p} updates={data.metaUpdates} now={now} postedAt={postedAt} />
                         </td>
                       </>
                     ) : (
