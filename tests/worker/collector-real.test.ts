@@ -4,6 +4,8 @@ import { createApp } from "../../src/worker/api";
 import { runTick } from "../../src/worker/collector";
 import type { Env } from "../../src/worker/env";
 import { RealInstagramClient } from "../../src/worker/ig/client";
+import accountEmpty from "../fixtures/account-empty.json";
+import accountReal from "../fixtures/account-follow-type-real.json";
 import type { PostDetail, PostSummary } from "../../src/shared/api-types";
 
 const MIN = 60_000;
@@ -163,9 +165,9 @@ describe("runTick in real mode (mocked Graph API)", () => {
     const feed = (await (await app.request("/api/posts/1002", {}, env)).json()) as PostDetail;
     expect(feed.post.latest?.views).toBe(100);
     expect(feed.post.latest?.follows).toBe(100);
-    // minute 2: account window restarts at the post, no baseline yet
-    expect(feed.minute[2]).toMatchObject({ dViews: 50, quality: "baseline_missing" });
-    expect(feed.minute[2]!.estNonFollower).toBeCloseTo(30);
+    // minute 2: the account window is now the Pacific day, not the post time, so the API has no baseline.
+    // TODO(Task 7): the API owns the new split semantics; this only tracks the collector's new window.
+    expect(feed.minute[2]).toMatchObject({ dViews: 50, quality: "no_account_data" });
     // minute 3: the follow-type call returned no results, so the split is unavailable
     expect(feed.minute[3]).toMatchObject({ dViews: 50, quality: "no_account_data" });
     expect(feed.minute[3]!.estFollower).toBeNull();
@@ -268,5 +270,102 @@ describe("first-run and outage failures through the real client", () => {
     expect(a.backoff_until).toBeNull();
     expect(r.error).toContain("HTTP 502");
     expect(r.profileCaptured).toBe(true);
+  });
+});
+
+describe("account window is the Pacific day", () => {
+  const POSTED = Date.UTC(2026, 11, 6, 5, 28, 25);
+  const PACIFIC_DAY = 1796457600; // 2026-12-05 00:00 PST, seconds
+  const NEXT_DAY = 1796544000;
+  const acct = () => db.prepare("SELECT * FROM account").first<any>();
+
+  function stub(accountBody: unknown, postedAt = POSTED) {
+    const requests: { since: number; until: number; breakdown: string }[] = [];
+    const json = (body: unknown) =>
+      new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+    vi.stubGlobal("fetch", workersFetch((async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      const path = url.pathname.replace("/v27.0", "");
+      if (path === "/1789/insights") {
+        requests.push({
+          since: Number(url.searchParams.get("since")),
+          until: Number(url.searchParams.get("until")),
+          breakdown: url.searchParams.get("breakdown")!,
+        });
+        return json(accountBody);
+      }
+      if (path === "/1789") return json({ id: "1789", username: "creator", followers_count: 1, follows_count: 1, media_count: 1 });
+      if (path === "/1789/media")
+        return json({ data: [{ id: "1001", timestamp: igTime(postedAt), media_type: "VIDEO", media_product_type: "REELS", caption: "r" }] });
+      if (path === "/1001/insights")
+        return json({ data: url.searchParams.get("metric")!.split(",").map((name) => ({ name, values: [{ value: 1 }] })) });
+      return new Response(JSON.stringify({ error: { message: `unmocked ${path}`, code: 1 } }), { status: 404 });
+    }) as typeof fetch));
+    return requests;
+  }
+  const seed = () =>
+    db.prepare("INSERT INTO account (id, ig_user_id, username, created_at) VALUES (1, '1789', 'creator', 0)").run();
+
+  it("asks Meta for the Pacific day, not the post time", async () => {
+    await seed();
+    const requests = stub(accountReal);
+    const now = Date.UTC(2026, 11, 6, 7, 43);
+    const r = await runTick(env, now);
+    expect(r.error).toBeNull();
+    expect(requests).toHaveLength(1);
+    expect(requests[0]).toMatchObject({ since: PACIFIC_DAY, breakdown: "follow_type" });
+    const rows = await db
+      .prepare("SELECT window_since, breakdown_value, value FROM account_snapshot ORDER BY breakdown_value")
+      .all<any>();
+    expect(rows.results).toEqual([
+      { window_since: PACIFIC_DAY * 1000, breakdown_value: "FOLLOWER", value: 23 },
+      { window_since: PACIFIC_DAY * 1000, breakdown_value: "NON_FOLLOWER", value: 1417 },
+    ]);
+    expect(r.accountSplitEmpty).toBe(false);
+  });
+
+  it("empty answer is stored as nulls, flagged, and does not mark health as failing", async () => {
+    await seed();
+    stub(accountEmpty);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const r = await runTick(env, Date.UTC(2026, 11, 6, 7, 43));
+    expect(r.accountSplitEmpty).toBe(true);
+    expect(r.error).toBeNull();
+    expect((await acct()).last_error).toBeNull();
+    const rows = await db.prepare("SELECT value FROM account_snapshot").all<any>();
+    expect(rows.results).toHaveLength(2);
+    expect(rows.results.every((x) => x.value === null)).toBe(true);
+    expect(warn).toHaveBeenCalledWith("account split: Meta returned no data for window since 2026-12-05T08:00:00.000Z");
+    warn.mockRestore();
+  });
+
+  it("closes the previous day at Pacific midnight", async () => {
+    await seed();
+    // Posted 07:30 so the account poll runs every minute and is due at both ticks.
+    const requests = stub(accountReal, Date.UTC(2026, 11, 6, 7, 30));
+    await runTick(env, Date.UTC(2026, 11, 6, 7, 59));
+    expect(requests).toHaveLength(1);
+    const t2 = Date.UTC(2026, 11, 6, 8, 0);
+    await runTick(env, t2);
+    expect(requests.slice(1).map((x) => x.since)).toEqual([PACIFIC_DAY, NEXT_DAY]);
+    expect(requests[1]!.until).toBe(t2 / 1000);
+    const rows = await db
+      .prepare("SELECT DISTINCT window_since FROM account_snapshot WHERE capture_minute = ? ORDER BY window_since")
+      .bind(t2 / MIN)
+      .all<any>();
+    expect(rows.results.map((x) => x.window_since)).toEqual([PACIFIC_DAY * 1000, NEXT_DAY * 1000]);
+  });
+
+  it("no closing call when the stored window is older than yesterday", async () => {
+    await seed();
+    const requests = stub(accountReal, Date.UTC(2026, 11, 6, 7, 30));
+    const old = (PACIFIC_DAY - 2 * 86400) * 1000;
+    await db
+      .prepare("INSERT INTO account_snapshot (account_id, captured_at, capture_minute, window_since, window_until, metric, breakdown_value, value, raw) VALUES (1, ?, ?, ?, ?, 'views', 'FOLLOWER', 1, '{}')")
+      .bind(old, old / MIN, old, old)
+      .run();
+    await runTick(env, Date.UTC(2026, 11, 6, 8, 0));
+    expect(requests).toHaveLength(1);
+    expect(requests[0]!.since).toBe(NEXT_DAY);
   });
 });

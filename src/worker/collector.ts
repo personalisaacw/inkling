@@ -1,9 +1,10 @@
 import {
-  accountAnchor,
   accountIntervalMinutes,
   commentsIntervalMinutes,
   isDue,
   mediaIntervalMinutes,
+  pacificMidnight,
+  previousPacificMidnight,
   profileIntervalMinutes,
 } from '../shared/schedule';
 import {
@@ -17,6 +18,7 @@ import {
   insertMediaSnapshot,
   insertProfileSnapshot,
   lastAccountCapture,
+  lastAccountWindow,
   lastErrorGap,
   lastMediaCapture,
   lastProfileCapture,
@@ -48,6 +50,8 @@ export interface TickReport {
   mediaCaptured: string[];
   commentsFetched: string[];
   accountCaptured: boolean;
+  /** True when Meta answered the account views call with no split values. */
+  accountSplitEmpty: boolean;
   profileCaptured: boolean;
   skippedForRateLimit: number;
   error: string | null;
@@ -76,6 +80,7 @@ export async function runTick(env: Env, now: number, client?: InstagramClient): 
     mediaCaptured: [],
     commentsFetched: [],
     accountCaptured: false,
+    accountSplitEmpty: false,
     profileCaptured: false,
     skippedForRateLimit: 0,
     error: null,
@@ -236,14 +241,29 @@ async function tick(
 
   if (isDue(await lastAccountCapture(db, accountId), accountIntervalMinutes(hotAges), now) && !skip()) {
     try {
-      const since = accountAnchor(
-        tracking.map((m) => ({ postedAt: m.posted_at })),
-        now,
-      );
+      // Meta only answers windows that start at midnight America/Los_Angeles.
+      const since = pacificMidnight(now);
+      // First poll after the rollover: close the previous day with one more call. Best effort and silent.
+      const prev = previousPacificMidnight(since);
+      if ((await lastAccountWindow(db, accountId)) === prev) {
+        try {
+          const closing = await client.accountViewsByFollowType(prev, now);
+          seen(closing);
+          if (closing.data.follower !== null || closing.data.nonFollower !== null) {
+            await insertAccountSnapshots(db, accountId, now, prev, now, closing.data, closing.raw);
+          }
+        } catch {
+          // The normal call below still runs; the closing figure is simply missing.
+        }
+      }
       const r = await client.accountViewsByFollowType(since, now);
       seen(r);
       await insertAccountSnapshots(db, accountId, now, since, now, r.data, r.raw);
       report.accountCaptured = true;
+      if (r.data.follower === null && r.data.nonFollower === null) {
+        console.warn('account split: Meta returned no data for window since ' + new Date(since).toISOString());
+        report.accountSplitEmpty = true;
+      }
       if (!demo && r.data.breakdown !== null && r.data.breakdown !== storedBreakdown) {
         await setViewsBreakdown(db, accountId, r.data.breakdown);
         storedBreakdown = r.data.breakdown;
