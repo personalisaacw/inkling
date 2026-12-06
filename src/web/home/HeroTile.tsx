@@ -74,7 +74,7 @@ export function HeroTile({
           </div>
           <div className="mt-6 flex min-h-0 flex-1 flex-col">
             {model.chart ? (
-              <FirstHourChart series={model.chart} label={chartLabel(model.chart)} />
+              <FirstHourChart series={model.chart} label={chartLabel(model.chart)} now={now} />
             ) : detailError ? (
               <p className="text-sm text-ink-2">Chart unavailable</p>
             ) : (

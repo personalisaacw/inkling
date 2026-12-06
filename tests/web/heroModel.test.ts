@@ -138,7 +138,10 @@ describe('FirstHourChart', () => {
       createElement(FirstHourChart, { series: m.chart!, label: 'Views in the first hour: test' }),
     );
     expect(html).toContain('role="img"');
-    expect(html).toContain('aria-label="Views in the first hour: test"');
+    expect(html).toContain('aria-label="Views in the first hour: test. 20 minutes measured, 0 projected"');
+    expect(html).toContain('tabindex="0"');
+    expect(html).toContain('aria-live="polite"');
+    expect(html).not.toContain('role="tooltip"'); // only while a minute is shown
     expect(html).toContain('var(--signal)');
     expect(html).toContain('var(--series-follower)');
     expect(html).toContain('stroke-dasharray');
@@ -162,7 +165,8 @@ describe('FirstHourChart', () => {
     const p = post(20);
     const m = heroModel(p, detail(p, { split: false }), NOW);
     const html = renderToStaticMarkup(createElement(FirstHourChart, { series: m.chart!, label: 'x' }));
-    expect(html).toContain('All views · follower split not available yet');
+    expect(html).toContain('All views · Meta hasn&#x27;t sent follower counts since');
+    expect(html).not.toContain('follower split not available yet');
   });
 });
 
@@ -217,8 +221,112 @@ describe('heroModel totals', () => {
 });
 
 function ser(over: Partial<FirstHourSeries>): FirstHourSeries {
-  return { upto: 20, split: true, follower: [], total: [], usual: null, now: 20, ...over };
+  return {
+    upto: 20,
+    split: true,
+    follower: [],
+    total: [],
+    usual: null,
+    now: 20,
+    rows: [],
+    updates: [],
+    projectedFrom: null,
+    splitState: 'split',
+    postedAt: 0,
+    lastUpdateAt: null,
+    ...over,
+  };
 }
+
+describe('heroModel split source', () => {
+  const upd = (m: number, p: PostSummary) => ({
+    t: p.postedAt + m * MIN,
+    from: p.postedAt + (m - 8) * MIN,
+    follower: 20,
+    nonFollower: 80,
+    share: 0.8,
+  });
+
+  it('exposes only the minutes drawn: 0..upto-1', () => {
+    const p = post(20);
+    const c = heroModel(p, detail(p), NOW).chart!;
+    expect(c.rows.map((r) => r.minute)).toEqual(Array.from({ length: 20 }, (_, i) => i));
+    expect(heroModel(post(300), detail(post(300)), NOW).chart!.rows).toHaveLength(60);
+  });
+
+  it('projectedFrom is the minute of the newest update when projected minutes exist', () => {
+    const p = post(30);
+    const d = detail(p, { n: 60 });
+    const u = upd(12, p);
+    d.metaUpdates = [upd(5, p), u];
+    d.minute = d.minute.map((r) =>
+      r.minute >= 12 ? { ...r, split: 'projected', splitUpdateAt: u.t } : { ...r, split: 'measured', splitUpdateAt: u.t },
+    );
+    const c = heroModel(p, d, NOW).chart!;
+    expect(c.projectedFrom).toBe(12);
+    expect(c.updates).toEqual(d.metaUpdates);
+    expect(c.splitState).toBe('split');
+    expect(c.split).toBe(true);
+  });
+
+  it('projectedFrom is null when nothing is projected', () => {
+    const p = post(30);
+    expect(heroModel(p, detail(p), NOW).chart!.projectedFrom).toBeNull();
+  });
+
+  const blank =
+    (split: 'none' | 'unavailable') =>
+    (r: MinuteRow): MinuteRow => ({ ...r, estFollower: null, estNonFollower: null, split, splitUpdateAt: null });
+
+  it('all none: all views, state none', () => {
+    const p = post(20);
+    const d = detail(p);
+    d.minute = d.minute.map(blank('none'));
+    const c = heroModel(p, d, NOW).chart!;
+    expect(c.split).toBe(false);
+    expect(c.splitState).toBe('none');
+  });
+
+  it('all unavailable: all views, state unavailable', () => {
+    const p = post(20);
+    const d = detail(p);
+    d.minute = d.minute.map(blank('unavailable'));
+    const c = heroModel(p, d, NOW).chart!;
+    expect(c.split).toBe(false);
+    expect(c.splitState).toBe('unavailable');
+  });
+
+  it('follower boundary carries the share across a none minute', () => {
+    const p = post(10);
+    const d = detail(p, { n: 10 });
+    d.minute[4] = blank('none')(d.minute[4]);
+    const c = heroModel(p, d, NOW).chart!;
+    expect(c.follower[4]).toBeGreaterThan(0);
+    expect(c.follower[4] / c.total[4]).toBeCloseTo(0.4, 6);
+    expect(c.follower[5] / c.total[5]).toBeCloseTo(0.4, 6);
+  });
+});
+
+describe('FirstHourChart split source UI', () => {
+  const html = (over: Partial<FirstHourSeries>) =>
+    renderToStaticMarkup(createElement(FirstHourChart, { series: ser(over), label: 'x', now: NOW }));
+  it('footnote copy per state', () => {
+    expect(html({ split: false, splitState: 'none' })).toContain('All views · waiting for Meta&#x27;s first follower update');
+    expect(html({ split: false, splitState: 'unavailable', lastUpdateAt: NOW })).toMatch(
+      /All views · Meta hasn&#x27;t sent follower counts since \d{1,2}:\d{2}\s?[AP]M/,
+    );
+  });
+  it('legend shows Projected and Meta update when they occur', () => {
+    const h = html({
+      projectedFrom: 10,
+      postedAt: NOW - 20 * MIN,
+      updates: [{ t: NOW - 10 * MIN, from: NOW - 18 * MIN, follower: 1, nonFollower: 1, share: 0.5 }],
+    });
+    expect(h).toContain('Projected');
+    expect(h).toContain('Meta update');
+    expect(html({})).not.toContain('Meta update');
+  });
+});
 
 describe('chartGeometry', () => {
   const total = Array.from({ length: 21 }, (_, i) => i * 10);

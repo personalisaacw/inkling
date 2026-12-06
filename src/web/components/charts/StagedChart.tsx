@@ -10,7 +10,7 @@ import {
   splitMarks,
   splitYMax,
 } from '../../charts/postSeries';
-import { BADGE_TEXT, BADGE_TONE, clockTime, splitSourceText, type SplitTone } from '../../charts/splitSource';
+import { BADGE_CLASS, BADGE_TEXT, BADGE_TONE, clockTime, splitSourceText, type SplitTone } from '../../charts/splitSource';
 import type { ChartTheme } from '../../charts/theme';
 import { type EChartsOption } from '../../charts/echarts';
 import { SegmentedControl } from '../SegmentedControl';
@@ -37,11 +37,6 @@ const BADGE_CSS: Record<SplitTone, string> = {
 };
 const badgeHtml = (text: string, tone: SplitTone) =>
   `<span style="display:inline-flex;align-items:center;font-size:11px;font-weight:600;letter-spacing:.02em;padding:1px 7px;border-radius:999px;${BADGE_CSS[tone]}">${text}</span>`;
-const BADGE_CLASS: Record<SplitTone, string> = {
-  signal: 'bg-signal-soft text-signal-text',
-  neutral: 'bg-ink/8 text-ink-2',
-  warn: 'bg-warn/14 text-warn',
-};
 
 const num = (n: number | null) => (n === null ? '–' : n >= 10 ? Math.round(n).toLocaleString('en-US') : (Math.round(n * 10) / 10).toString());
 
