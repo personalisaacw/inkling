@@ -87,7 +87,7 @@ Evidence (not committed): `/private/tmp/claude-501/s/131352427011/scratchpad/pol
 - Returns `{follower: null, nonFollower: null, breakdown: null}` (Meta's `{"data":[]}`) unless `since` is exactly a Pacific midnight.
 - Reports `breakdown: 'follow_type'` (was `'follower_type'`, the name real Meta rejects).
 - Ignores `until`. Values are the Pacific-day-so-far from `demoAccountViews`, evaluated at the last **batch time**: batches land every 12 minutes, 3 minutes late (our call, inside the observed range). So the value is unchanged between batches.
-- `scripts/seed-demo.ts` writes account snapshots the same way (Pacific window, batched values), so the seeded posts show measured, projected and (for one seeded post) unavailable minutes.
+- `scripts/seed-demo.ts` writes account snapshots the same way (Pacific window, batched values), so a finished seeded post shows measured minutes or, for one seeded post, unavailable minutes. Projected minutes show only on a live (in-progress) seeded post, whose latest minutes are not yet covered by a Meta update.
 
 ## 6. UI (mockup: `.playwright-mcp/split/mockup.html`, screenshots `.playwright-mcp/split/mock-*.png`; not committed)
 
@@ -103,7 +103,7 @@ Same box style as the current ECharts tooltip (surface, hairline border, radius 
    - Projected: badge **Projected** (ink 8% fill, ink-2) + `from the h:mm PM update`; note: `Uses that update's X% non-follower share. Replaced when Meta reports again, usually within 10–15 min.`
    - None: badge **No split yet**; note: `Waiting for Meta's first account update since posting, usually within 10–15 min.` Only the views row is shown.
    - Unavailable: badge **Split unavailable** (warn 14% fill, warn text); note: `Meta hasn't sent follower counts for N min (last at h:mm PM). Shown as all views.`, or, when no update arrived since posting, `Meta hasn't sent follower counts since this post went up.` Only the views row.
-   - A 5-minute point mixing sources: `Measured 3 min · Projected 2 min` badges and the note `Hover the 15m view for each minute's source.`
+   - A 5-minute point mixing sources: in the tooltip one pill per source with its minute count (e.g. a Measured pill and `3 min`, a Projected pill and `2 min`), and the note `Hover the 15m view for each minute's source.`
 - Times are shown in the viewer's local time zone.
 
 ### 6.2 Post chart (`StagedChart`, split stages 15m and 1h)
@@ -112,7 +112,7 @@ Same box style as the current ECharts tooltip (surface, hairline border, radius 
 - **new:** "Meta update" marks: short 2px ink-3 ticks just under the time axis at each update time within the window.
 - Legend adds `○ Projected`, shown only when projected points exist. Header layout unchanged.
 - None/unavailable minutes: the split series have no value there (gap in the lines); the minute still shows in the tooltip and table with its views. A step with no split at all (none/unavailable only) draws a neutral `--ink-3` "All views" line with no area, and the legend shows "All views" only then.
-- "Show as table" gains a **Split** column with the badge (Measured / Projected / No split yet / Split unavailable; mixed → both counts).
+- "Show as table" gains a **Split** column with the badge (Measured / Projected / No split yet / Split unavailable; mixed → plain text with both counts, e.g. `Measured 3 min · Projected 2 min`, and no pill).
 
 ### 6.3 Home hero chart (`FirstHourChart`, SVG)
 - The chart stays cumulative and stacked (follower boundary = cumulative total × cumulative estimated follower share, as `heroModel.ts` does today, carrying the share forward over none/unavailable minutes so the area never has holes). The hover box is **per minute** (same box as 6.1: that minute's exact views and its split and source), plus one extra row `Total so far` with the cumulative views. (Our call.)

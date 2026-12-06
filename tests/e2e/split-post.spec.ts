@@ -82,7 +82,7 @@ for (const vp of [
       const panel = page.getByRole('region', { name: 'Views chart' });
       await panel.getByRole('button', { name: '1h' }).click();
       await page.waitForTimeout(1000);
-      // Minutes 5 to 10 hold minutes 5-8 measured and 9 projected.
+      // The step of minutes 5 to 10 holds minutes 5-7 measured (3) and 8-9 projected (2).
       const p = await pointAt(page, 7.5, 60);
       await point(page, p.x, p.y, vp.touch);
       await expect(page.getByText("Hover the 15m view for each minute's source.")).toBeVisible();
