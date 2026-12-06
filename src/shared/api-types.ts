@@ -1,5 +1,5 @@
 import type { MetricValues } from './compare';
-import type { Bucket, MediaPoint, MinuteRow, Traction } from './types';
+import type { Bucket, MediaPoint, MetaUpdate, MinuteRow, Traction } from './types';
 
 export interface HealthResponse {
   ok: boolean;
@@ -38,6 +38,8 @@ export interface TopComment { username: string | null; text: string; likeCount: 
 export interface PostDetail {
   post: PostSummary;
   minute: MinuteRow[];
+  /** Meta batches that cover any of minutes 0-59, oldest first; raw account deltas plus the applied share. */
+  metaUpdates: MetaUpdate[];
   /** Minutes 60-720, 5-minute buckets. */
   fiveMin: Bucket[];
   /** Minutes 720-3600, 60-minute buckets. */
@@ -61,7 +63,7 @@ export interface AccountOverview {
   followers: { t: number; count: number }[];
   latestFollowers: number | null;
   mediaCount: number | null;
-  recentViews: { follower: number | null; nonFollower: number | null; windowSince: number } | null;
+  recentViews: { follower: number | null; nonFollower: number | null; windowSince: number; asOf: number } | null;
 }
 
 export interface RefreshResponse {

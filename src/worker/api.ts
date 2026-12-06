@@ -170,8 +170,8 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
       .prepare(POST_ACCOUNT_SQL)
       .bind(
         m.account_id,
-        Math.floor((m.posted_at - 60 * MIN_MS) / MIN_MS),
-        Math.floor((m.posted_at + 60 * MIN_MS) / MIN_MS),
+        Math.floor((m.posted_at - 120 * MIN_MS) / MIN_MS),
+        Math.floor((m.posted_at + 120 * MIN_MS) / MIN_MS),
       )
       .all<{ captured_at: number; window_since: number; follower: number | null; non_follower: number | null }>();
     const account: AccountPoint[] = acct.map((r) => ({
@@ -196,6 +196,7 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
     const baseline = computeBaseline(updates, m.posted_at);
     const sharedUpdates = withShares(updates, baseline, m.posted_at);
     const minute = minuteSeries(m.posted_at, media, sharedUpdates, baseline, nextPostAt, Date.now());
+    const metaUpdatesInHour = sharedUpdates.filter((u) => u.from < m.posted_at + 60 * MIN_MS);
     const ageMin = (Date.now() - m.posted_at) / MIN_MS;
     const started = (b: { start: number }) => b.start < ageMin;
     const fiveMin = media.length ? bucketSeries(m.posted_at, media, 60, 720, 5).filter(started) : [];
@@ -270,6 +271,7 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
     const body: PostDetail = {
       post: summary(m, latest, snaps.length, gaps.length),
       minute,
+      metaUpdates: metaUpdatesInHour,
       fiveMin,
       hourly,
       traction: traction(minute, latest ? toPoint(latest) : null),
@@ -314,14 +316,14 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
     const recent = await db
       .prepare(OVERVIEW_RECENT_VIEWS_SQL)
       .bind(acct.id, pacificMidnight(Date.now()))
-      .first<{ window_since: number; follower: number | null; non_follower: number | null }>();
+      .first<{ window_since: number; follower: number | null; non_follower: number | null; as_of: number }>();
     const body: AccountOverview = {
       username: acct.username,
       followers: prof.map((p) => ({ t: p.captured_at, count: p.followers_count })),
       latestFollowers: newest?.followers_count ?? null,
       mediaCount: newest?.media_count ?? null,
       recentViews: recent
-        ? { follower: recent.follower, nonFollower: recent.non_follower, windowSince: recent.window_since }
+        ? { follower: recent.follower, nonFollower: recent.non_follower, windowSince: recent.window_since, asOf: recent.as_of }
         : null,
     };
     return c.json(body);
