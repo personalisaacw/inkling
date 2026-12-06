@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { demoComments, demoMediaTotals } from "../../src/shared/demoCurves";
+import { pacificMidnight } from "../../src/shared/schedule";
 import { FakeInstagramClient } from "../../src/worker/ig/fake";
 
 const NOW = 1_800_000_000_000;
@@ -37,9 +38,21 @@ describe("FakeInstagramClient", () => {
     expect(r.data).toEqual(demoMediaTotals(4, 10));
   });
 
-  it("accountViewsByFollowType", async () => {
+  it("accountViewsByFollowType refuses a since that is not a Pacific midnight", async () => {
     const r = await mk().accountViewsByFollowType(NOW - 30 * 60_000, NOW);
-    expect(r.data.follower! + r.data.nonFollower!).toBeGreaterThan(90);
+    expect(r.data).toEqual({ follower: null, nonFollower: null, breakdown: null });
+  });
+
+  it("accountViewsByFollowType batches inside a window and reports follow_type", async () => {
+    const m = pacificMidnight(NOW);
+    const c = mk();
+    const at = (min: number) => c.accountViewsByFollowType(m, m + min * 60_000);
+    const a = await at(15);
+    const b = await at(20);
+    const later = await at(30);
+    expect(a.data.breakdown).toBe("follow_type");
+    expect(b.data).toEqual(a.data);
+    expect(later.data).not.toEqual(a.data);
   });
 
   it("mediaComments uses demo comments with absolute timestamps", async () => {

@@ -1,4 +1,5 @@
-import { demoAccountViews, demoComments, demoFollowers, demoMediaTotals } from '../../shared/demoCurves';
+import { pacificMidnight } from '../../shared/schedule';
+import { demoAccountViews, demoBatchCutoff, demoComments, demoFollowers, demoMediaTotals } from '../../shared/demoCurves';
 import {
   IgError,
   type AccountViews,
@@ -84,11 +85,15 @@ export class FakeInstagramClient implements InstagramClient {
   }
 
   async accountViewsByFollowType(since: number, until: number): Promise<IgResult<AccountViews>> {
+    // Like Meta: only a Pacific-midnight `since` is answered, `until` is ignored beyond the batch cutoff.
+    if (since !== pacificMidnight(since)) {
+      return { data: { follower: null, nonFollower: null, breakdown: null }, raw: { demo: true }, usagePct: USAGE_PCT };
+    }
     const { results } = await this.db
       .prepare('SELECT posted_at, seed FROM demo_media WHERE posted_at < ?')
       .bind(until)
       .all<{ posted_at: number; seed: number }>();
     const posts = results.map((r) => ({ postedAt: r.posted_at, seed: r.seed }));
-    return { data: { ...demoAccountViews(posts, since, until), breakdown: 'follower_type' }, raw: { demo: true }, usagePct: USAGE_PCT };
+    return { data: { ...demoAccountViews(posts, since, demoBatchCutoff(since, until)), breakdown: 'follow_type' }, raw: { demo: true }, usagePct: USAGE_PCT };
   }
 }

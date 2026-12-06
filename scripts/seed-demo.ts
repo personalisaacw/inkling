@@ -2,7 +2,8 @@
 // Run via `npm run seed:demo`. Imports only pure modules from src/shared.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { demoAccountViews, demoComments, demoFollowers, demoMediaTotals, isBreakout } from '../src/shared/demoCurves';
+import { pacificMidnight } from '../src/shared/schedule';
+import { demoAccountViews, demoBatchCutoff, demoComments, demoFollowers, demoMediaTotals, isBreakout } from '../src/shared/demoCurves';
 
 const MIN = 60_000;
 const HOUR = 3_600_000;
@@ -84,21 +85,26 @@ for (const p of posts) {
   }
 }
 
-// Account follow-type snapshots every minute around each post (window resets at the post).
+// Account follow-type snapshots every minute around each post, like the collector writes them: the window is the
+// Pacific day (since = Pacific midnight), values land in 12-minute batches, and a Pacific midnight crossed gets a
+// closing snapshot of the previous day's window.
 const curvePosts = posts.map((p) => ({ postedAt: p.postedAt, seed: p.seed }));
+// The second-newest post's first hour has no split, so the demo shows "Split unavailable".
+const byNewest = [...posts].sort((x, y) => y.postedAt - x.postedAt);
+const gapPost = byNewest[1]!;
+const inGap = (t: number) => t >= gapPost.postedAt && t < gapPost.postedAt + 60 * MIN;
+const accountSnapshotSql = (t: number, windowSince: number, value: 'FOLLOWER' | 'NON_FOLLOWER', v: number | null) =>
+  `INSERT OR IGNORE INTO account_snapshot (account_id, captured_at, capture_minute, window_since, window_until, metric, breakdown_value, value, raw) VALUES (1, ${t}, ${Math.floor(t / MIN)}, ${windowSince}, ${t}, 'views', ${q(value)}, ${n(v)}, ${RAW});`;
 for (const p of posts) {
-  for (let off = -60; off <= 60; off++) {
+  for (let off = -120; off <= 120; off++) {
     const t = p.postedAt + off * MIN;
     if (t > now) break;
-    const windowSince = off < 0 ? Math.floor(p.postedAt / HOUR) * HOUR : p.postedAt;
-    const v = demoAccountViews(curvePosts, windowSince, t);
-    for (const [label, value] of [
-      ['FOLLOWER', v.follower],
-      ['NON_FOLLOWER', v.nonFollower],
-    ] as const) {
-      sql.push(
-        `INSERT OR IGNORE INTO account_snapshot (account_id, captured_at, capture_minute, window_since, window_until, metric, breakdown_value, value, raw) VALUES (1, ${t}, ${Math.floor(t / MIN)}, ${windowSince}, ${t}, 'views', ${q(label)}, ${value}, ${RAW});`,
-      );
+    const windows = [pacificMidnight(t)];
+    if (windows[0]! > pacificMidnight(t - MIN)) windows.unshift(pacificMidnight(t - MIN));
+    for (const windowSince of windows) {
+      const v = inGap(t) ? null : demoAccountViews(curvePosts, windowSince, demoBatchCutoff(windowSince, t));
+      sql.push(accountSnapshotSql(t, windowSince, 'FOLLOWER', v?.follower ?? null));
+      sql.push(accountSnapshotSql(t, windowSince, 'NON_FOLLOWER', v?.nonFollower ?? null));
     }
   }
 }
