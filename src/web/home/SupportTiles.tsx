@@ -134,7 +134,7 @@ export function AudienceTile({
           </p>
         </>
       ) : (
-        <p className="text-ink-2 mt-2">No follower split yet.</p>
+        <p className="text-ink-2 mt-2">Waiting for today's first follower update</p>
       )}
     </div>
   );

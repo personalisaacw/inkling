@@ -25,9 +25,14 @@ async function rewrite(page: Page, mode: Mode) {
     const t = body.post.postedAt + 8 * 60_000;
     if (mode === 'live') {
       body.metaUpdates = [{ t, from: body.post.postedAt - 4 * 60_000, follower: 20, nonFollower: 80, share: 0.8 }];
-      body.minute = body.minute.map((r: { minute: number }) =>
-        r.minute >= 8 ? { ...r, split: 'projected', splitUpdateAt: t } : { ...r, split: 'measured', splitUpdateAt: t },
-      );
+      // Estimates follow the update's 80% non-follower share, so the box and its note agree.
+      body.minute = body.minute.map((r: { minute: number; dViews: number }) => ({
+        ...r,
+        estNonFollower: r.dViews * 0.8,
+        estFollower: r.dViews * 0.2,
+        split: r.minute >= 8 ? 'projected' : 'measured',
+        splitUpdateAt: t,
+      }));
     } else {
       body.metaUpdates = [];
       body.minute = body.minute.map((r: object) => ({
@@ -48,6 +53,12 @@ const plot = (page: Page) => page.getByRole('img', { name: /Views in the first h
 async function at(page: Page, m: number) {
   const box = (await plot(page).boundingBox())!;
   return { x: box.x + ((8 + ((m + 0.5) / 60) * 580) / 600) * box.width, y: box.y + box.height * 0.5 };
+}
+
+/** Let fades and the draw-in settle, then save a verify-loop screenshot (gitignored). */
+async function shot(page: Page, name: string) {
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `/Users/Isaac.Wang/Git/per/gram dash/.playwright-mcp/split/${name}.png` });
 }
 
 const tip = (page: Page) => page.getByRole('tooltip');
@@ -85,15 +96,20 @@ for (const vp of [
       const tile = (await page.locator('#latest-heading').locator('xpath=ancestor::section').boundingBox())!;
       expect(b.x).toBeGreaterThanOrEqual(tile.x - 1);
       expect(b.x + b.width).toBeLessThanOrEqual(tile.x + tile.width + 1);
+      expect(b.y + b.height).toBeLessThanOrEqual(tile.y + tile.height + 1);
+      const plotBox = (await plot(page).boundingBox())!;
+      if (vp.width < 640) {
+        // Below sm the box sits under the plot, so the guide line stays visible.
+        expect(b.y).toBeGreaterThanOrEqual(plotBox.y + plotBox.height - 1);
+      }
+      await shot(page, `after-home-${vp.name}-e2e-measured`);
 
       await show(page, PROJECTED_MINUTE);
       await expect(tip(page)).toContainText('Minute 14 ·');
       await expect(tip(page).getByText('Projected', { exact: true })).toBeVisible();
       await expect(tip(page)).toContainText(/from the \d{1,2}:\d{2}\s?[AP]M update/);
       await expect(tip(page).getByText(/^~\d/).first()).toBeVisible();
-      await page.screenshot({
-        path: `/Users/Isaac.Wang/Git/per/gram dash/.playwright-mcp/split/after-home-${vp.name}-e2e-projected.png`,
-      });
+      await shot(page, `after-home-${vp.name}-e2e-projected`);
 
       if (vp.touch) {
         await page.touchscreen.tap(8, 8);
@@ -112,6 +128,9 @@ for (const vp of [
       await expect(tip(page)).toContainText('Minute 1 ·');
       await page.keyboard.press('ArrowRight');
       await expect(tip(page)).toContainText('Minute 2 ·');
+      // Keyboard selections are announced; the live region is polite while the keyboard drives it.
+      await expect(page.locator('[aria-live="polite"]').filter({ has: page.getByRole('tooltip') })).toHaveCount(1);
+      await shot(page, `after-home-${vp.name}-keyboard`);
       await page.keyboard.press('ArrowLeft');
       await expect(tip(page)).toContainText('Minute 1 ·');
       await page.keyboard.press('Escape');
@@ -129,6 +148,7 @@ for (const vp of [
       await expect(tip(page).getByText('No split yet', { exact: true })).toBeVisible();
       await expect(tip(page)).toContainText("Waiting for Meta's first account update since posting");
       await expect(tip(page)).not.toContainText('Non-followers');
+      await shot(page, `after-home-${vp.name}-none`);
     });
 
     test('unavailable: all views and the unavailable footnote', async ({ page }) => {
@@ -139,6 +159,21 @@ for (const vp of [
       await page.waitForTimeout(1200);
       await show(page, 5);
       await expect(tip(page).getByText('Split unavailable', { exact: true })).toBeVisible();
+      await shot(page, `after-home-${vp.name}-unavailable`);
+    });
+
+    test("audience tile waits for today's first update when there is no snapshot", async ({ page }) => {
+      await page.route('**/api/account/overview', async (route) => {
+        const res = await route.fetch();
+        const body = await res.json();
+        body.recentViews = null;
+        await route.fulfill({ response: res, json: body });
+      });
+      await page.goto('/');
+      const tile = page.getByText("Waiting for today's first follower update");
+      await expect(tile).toBeVisible();
+      await tile.scrollIntoViewIfNeeded();
+      await shot(page, `after-home-${vp.name}-audience-waiting`);
     });
 
     test('audience tile footnote reads Today (Pacific day) · as of <time>', async ({ page }) => {

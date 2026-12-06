@@ -148,6 +148,9 @@ export function FirstHourChart({
   const drawClip = `fh-draw-${uid}`;
   const { split, rows, projectedFrom, updates, postedAt, upto } = series;
   const [sel, setSel] = useState<number | null>(null);
+  // Only keyboard selections are announced; scrubbing with a pointer updates the box silently.
+  const [kb, setKb] = useState(false);
+  const live = kb ? 'polite' : 'off';
   const hostRef = useRef<HTMLDivElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
   const minute = sel === null ? undefined : rows[sel];
@@ -179,10 +182,12 @@ export function FirstHourChart({
     const b = e.currentTarget.getBoundingClientRect();
     const px = ((e.clientX - b.left) / b.width) * W;
     const m = Math.round(((px - PAD.l) / (W - PAD.l - PAD.r)) * 60 - 0.5);
+    setKb(false);
     setSel(m < 0 || m >= rows.length ? null : m);
   };
   const onKey = (e: React.KeyboardEvent) => {
     if (rows.length === 0) return;
+    setKb(true);
     if (e.key === 'Escape') {
       setSel(null);
     } else if (e.key === 'ArrowRight') {
@@ -206,7 +211,7 @@ export function FirstHourChart({
   const dashed = proj === null ? [] : g.followerPts.slice(proj);
   const footnote = split
     ? proj !== null
-      ? `Split is measured from Meta's account counts up to ${clockTime(series.lastUpdateAt ?? postedAt + proj * MIN_MS)}; after that it is projected until Meta reports again.`
+      ? `Split is measured from Meta's account counts up to ${clockTime(series.splitAt ?? postedAt + proj * MIN_MS)}; after that it is projected until Meta reports again.`
       : null
     : series.splitState === 'unavailable'
       ? `All views · Meta hasn't sent follower counts since ${clockTime(series.lastUpdateAt ?? postedAt)}`
@@ -387,8 +392,8 @@ export function FirstHourChart({
         )}
         <div
           ref={tipRef}
-          aria-live="polite"
-          className={`pointer-events-none absolute top-2 z-10 w-[250px] max-w-full rounded-lg border border-line bg-surface px-3 py-2 text-xs leading-snug text-ink transition-opacity duration-200 ${minute ? 'opacity-100' : 'invisible opacity-0'}`}
+          aria-live={live}
+          className={`pointer-events-none absolute top-2 z-10 hidden w-[250px] max-w-full rounded-lg border border-line bg-surface px-3 py-2 text-xs leading-snug text-ink transition-opacity duration-200 sm:block ${minute ? 'opacity-100' : 'invisible opacity-0'}`}
         >
           {/* The live region is always mounted so a screen reader hears the box change; the tooltip role exists only while a minute is shown. */}
           {minute ? (
@@ -402,6 +407,17 @@ export function FirstHourChart({
         <span>0</span>
         <span>30 min</span>
         <span>60 min</span>
+      </div>
+      {/* Below sm the plot is too short for an overlay: the same box sits in the flow under the axis instead. */}
+      <div
+        aria-live={live}
+        className={`sm:hidden ${minute ? 'mt-2 rounded-lg border border-line bg-surface px-3 py-2 text-xs leading-snug text-ink' : ''}`}
+      >
+        {minute ? (
+          <div role="tooltip">
+            <HoverBox series={series} minute={minute} now={now} />
+          </div>
+        ) : null}
       </div>
       <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-2" aria-hidden="true">
         {split && <LegendItem color="var(--signal)" text="Non-followers (est.)" />}

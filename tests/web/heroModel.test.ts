@@ -1,7 +1,9 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type { PostDetail, PostSummary } from '../../src/shared/api-types';
+import type { AccountOverview, PostDetail, PostSummary } from '../../src/shared/api-types';
+import { clockTime } from '../../src/web/charts/splitSource';
+import { AudienceTile } from '../../src/web/home/SupportTiles';
 import type { MinuteRow } from '../../src/shared/types';
 import { readFileSync } from 'node:fs';
 import { FirstHourChart, chartGeometry, chartTop } from '../../src/web/home/FirstHourChart';
@@ -140,7 +142,7 @@ describe('FirstHourChart', () => {
     expect(html).toContain('role="img"');
     expect(html).toContain('aria-label="Views in the first hour: test. 20 minutes measured, 0 projected"');
     expect(html).toContain('tabindex="0"');
-    expect(html).toContain('aria-live="polite"');
+    expect(html).toContain('aria-live="off"');
     expect(html).not.toContain('role="tooltip"'); // only while a minute is shown
     expect(html).toContain('var(--signal)');
     expect(html).toContain('var(--series-follower)');
@@ -234,6 +236,7 @@ function ser(over: Partial<FirstHourSeries>): FirstHourSeries {
     splitState: 'split',
     postedAt: 0,
     lastUpdateAt: null,
+    splitAt: null,
     ...over,
   };
 }
@@ -267,6 +270,17 @@ describe('heroModel split source', () => {
     expect(c.updates).toEqual(d.metaUpdates);
     expect(c.splitState).toBe('split');
     expect(c.split).toBe(true);
+  });
+
+  it('projectedFrom rounds a mid-minute update up, and splitAt is the newest ratio update', () => {
+    const p = post(30);
+    const d = detail(p, { n: 60 });
+    const t = p.postedAt + 12.5 * MIN;
+    d.metaUpdates = [{ t, from: p.postedAt, follower: 20, nonFollower: 80, share: 0.8 }];
+    d.minute = d.minute.map((r) => ({ ...r, split: r.minute >= 13 ? 'projected' : 'measured', splitUpdateAt: t }));
+    const c = heroModel(p, d, NOW).chart!;
+    expect(c.projectedFrom).toBe(13);
+    expect(c.splitAt).toBe(t);
   });
 
   it('projectedFrom is null when nothing is projected', () => {
@@ -316,6 +330,20 @@ describe('FirstHourChart split source UI', () => {
       /All views · Meta hasn&#x27;t sent follower counts since \d{1,2}:\d{2}\s?[AP]M/,
     );
   });
+  it('split footnote prints the ratio update the band starts at, not the newest update of any kind', () => {
+    const h = html({
+      projectedFrom: 10,
+      postedAt: NOW - 20 * MIN,
+      splitAt: NOW - 10 * MIN,
+      lastUpdateAt: NOW - 3 * 3_600_000,
+    });
+    expect(h).toContain(`up to ${clockTime(NOW - 10 * MIN)};`);
+    expect(h).not.toContain(`up to ${clockTime(NOW - 3 * 3_600_000)};`);
+  });
+  it('pointer scrubbing is silent: the live region is off until the keyboard drives it', () => {
+    expect(html({})).toContain('aria-live="off"');
+    expect(html({})).not.toContain('aria-live="polite"');
+  });
   it('legend shows Projected and Meta update when they occur', () => {
     const h = html({
       projectedFrom: 10,
@@ -325,6 +353,24 @@ describe('FirstHourChart split source UI', () => {
     expect(h).toContain('Projected');
     expect(h).toContain('Meta update');
     expect(html({})).not.toContain('Meta update');
+  });
+});
+
+describe('AudienceTile', () => {
+  const tile = (recentViews: AccountOverview['recentViews']) =>
+    renderToStaticMarkup(
+      createElement(AudienceTile, {
+        data: { username: null, followers: [], latestFollowers: null, mediaCount: null, recentViews },
+        now: NOW,
+      }),
+    );
+  it("says it is waiting for today's first update when there is no snapshot yet", () => {
+    expect(tile(null)).toContain('Waiting for today&#x27;s first follower update');
+    expect(tile(null)).not.toContain('No follower split yet');
+  });
+  it('footnote reads Today (Pacific day) · as of <time>', () => {
+    const h = tile({ follower: 10, nonFollower: 30, windowSince: NOW - 3_600_000, asOf: NOW });
+    expect(h).toContain(`Today (Pacific day) · as of ${clockTime(NOW)}`);
   });
 });
 

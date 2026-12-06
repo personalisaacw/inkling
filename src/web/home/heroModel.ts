@@ -26,6 +26,8 @@ export interface FirstHourSeries {
   postedAt: number;
   /** Time of the newest Meta update, or null if none arrived since posting. */
   lastUpdateAt: number | null;
+  /** Time of the newest ratio update the projected minutes use (the band starts here); null when nothing is projected. */
+  splitAt: number | null;
 }
 
 export interface HeroModel {
@@ -51,7 +53,7 @@ function series(post: PostSummary, detail: PostDetail, upto: number, now: number
   const projectedFrom =
     projected.length === 0 || projectedAt === null
       ? null
-      : Math.min(upto, Math.max(0, Math.round((projectedAt - post.postedAt) / 60_000)));
+      : Math.min(upto, Math.max(0, Math.ceil((projectedAt - post.postedAt) / 60_000)));
   const split = rows.some((r) => r.estFollower !== null);
   const total = viewsCurve(detail.points, post.postedAt, upto);
   const follower: number[] = [];
@@ -83,6 +85,7 @@ function series(post: PostSummary, detail: PostDetail, upto: number, now: number
     splitState,
     postedAt: post.postedAt,
     lastUpdateAt,
+    splitAt: projectedFrom === null ? null : projectedAt,
   };
 }
 
