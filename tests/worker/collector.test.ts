@@ -1,6 +1,6 @@
 import { env as baseEnv } from "cloudflare:workers";
-import { beforeEach, describe, expect, it } from "vitest";
-import { backoffMinutes } from "../../src/shared/schedule";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { backoffMinutes, pacificMidnight, previousPacificMidnight } from "../../src/shared/schedule";
 import { runTick } from "../../src/worker/collector";
 import { ensureAccountRow, recordGap, startBackoff } from "../../src/worker/db";
 import type { Env } from "../../src/worker/env";
@@ -314,6 +314,64 @@ describe("views breakdown memory", () => {
   it("demo mode never stores a breakdown name", async () => {
     await runTick(env, NOW);
     expect(await stored()).toBeNull();
+  });
+
+  describe("closing call for the previous Pacific day", () => {
+    const SINCE = pacificMidnight(NOW);
+    const PREV = previousPacificMidnight(SINCE);
+    const views = (usagePct = 1) => ({ data: { follower: 1, nonFollower: 2, breakdown: "follow_type" }, raw: {}, usagePct });
+    async function setup() {
+      await db.prepare("INSERT INTO account (id, ig_user_id, username, created_at) VALUES (1, 'u', 'u', 0)").run();
+      await db
+        .prepare(
+          "INSERT INTO account_snapshot (account_id, captured_at, capture_minute, window_since, window_until, metric, breakdown_value, value, raw) VALUES (1, ?, ?, ?, ?, 'views', 'FOLLOWER', 1, '{}')",
+        )
+        .bind(PREV, PREV / MIN, PREV, PREV)
+        .run();
+    }
+    const run = async (closing: () => unknown) => {
+      const sinces: number[] = [];
+      const client = clientWith((async (since: number) => {
+        sinces.push(since);
+        return since === PREV ? closing() : views();
+      }) as any);
+      await runTick(envA, NOW, client);
+      return sinces;
+    };
+    const mainStored = async () =>
+      (await db.prepare("SELECT COUNT(*) n FROM account_snapshot WHERE window_since = ?").bind(SINCE).first<any>()).n;
+    const acct = () => db.prepare("SELECT * FROM account").first<any>();
+
+    it("a soft failure of the closing call still lets the main call run and store", async () => {
+      await setup();
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const sinces = await run(() => {
+        throw new IgError("other", "weird", 1);
+      });
+      expect(sinces).toEqual([PREV, SINCE]);
+      expect(await mainStored()).toBeGreaterThan(0);
+      expect(warn).toHaveBeenCalled();
+      warn.mockRestore();
+    });
+
+    for (const kind of ["rate_limit", "token", "permission"] as const) {
+      it(`a ${kind} failure of the closing call propagates like the main call's would`, async () => {
+        await setup();
+        const sinces = await run(() => {
+          throw new IgError(kind, "stop", 1);
+        });
+        expect(sinces).toEqual([PREV]);
+        expect(await mainStored()).toBe(0);
+        expect((await acct()).backoff_step).toBe(1);
+      });
+    }
+
+    it("a closing call that pushes usage over the guard skips the main call", async () => {
+      await setup();
+      const sinces = await run(() => views(99));
+      expect(sinces).toEqual([PREV]);
+      expect(await mainStored()).toBe(0);
+    });
   });
 });
 
