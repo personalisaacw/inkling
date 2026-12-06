@@ -1,6 +1,15 @@
 import { useCallback, useMemo, useState } from 'react';
 import type { PostDetail } from '../../../shared/api-types';
 import { STAGES, STAGE_ORDER, autoStage, reachedStages, stagePoints, stepLabel, type Stage, type StagePoint } from '../../chartStages';
+import {
+  allViewsSeries,
+  chartAriaLabel,
+  hasAllViewsSteps,
+  hasProjectedSteps,
+  seriesFor,
+  splitMarks,
+  splitYMax,
+} from '../../charts/postSeries';
 import { BADGE_TEXT, BADGE_TONE, clockTime, splitSourceText, type SplitTone } from '../../charts/splitSource';
 import type { ChartTheme } from '../../charts/theme';
 import { type EChartsOption } from '../../charts/echarts';
@@ -36,52 +45,18 @@ const BADGE_CLASS: Record<SplitTone, string> = {
 
 const num = (n: number | null) => (n === null ? '–' : n >= 10 ? Math.round(n).toLocaleString('en-US') : (Math.round(n * 10) / 10).toString());
 
-const WINDOW_TEXT: Record<Stage, string> = { '15m': 'first 15 minutes', '1h': 'first hour', '12h': 'first 12 hours', '60h': 'first 60 hours' };
-
-type Datum = { value: (number | null)[]; itemStyle?: { color: string; borderColor: string; borderWidth: number } };
-
-function lineSeries(name: string, color: string, opacity: number, t: ChartTheme, data: Datum[], dotted: boolean) {
-  return {
-    name,
-    type: 'line' as const,
-    showSymbol: true,
-    symbol: 'circle',
-    symbolSize: 5,
-    connectNulls: false,
-    lineStyle: { width: 2, color, type: dotted ? ('dotted' as const) : ('solid' as const) },
-    itemStyle: { color, borderColor: t.surface, borderWidth: 0 },
-    areaStyle: { color, opacity },
-    emphasis: { disabled: true },
-    data,
-  };
-}
-
-/** Completed points as one solid series; the in-progress step as a dotted segment from the last completed point. */
-function seriesFor(name: string, color: string, opacity: number, t: ChartTheme, pts: StagePoint[], pick: (p: StagePoint) => number | null) {
-  const done = pts.filter((p) => !p.partial);
-  const live = pts.filter((p) => p.partial);
-  // Projected and mixed points get a hollow dot: surface fill, series-coloured stroke.
-  const toXY = (list: StagePoint[]): Datum[] =>
-    list.map((p) => ({
-      value: [p.x, pick(p)],
-      ...(p.split === 'projected' || p.split === 'mixed' ? { itemStyle: { color: t.surface, borderColor: color, borderWidth: 1.8 } } : {}),
-    }));
-  const out = [lineSeries(name, color, opacity, t, toXY(done), false)];
-  if (live.length > 0) out.push(lineSeries(name, color, opacity, t, toXY([...done.slice(-1), ...live]), true));
-  return out;
-}
-
 /**
  * Chart draw-in extras (DESIGN.md Motion). While drawing: the area starts hidden (EChart fades it in at
  * 0.3s) and the last point of the last series pops on a spring-like easing once the line gets there.
  */
-function withEndDot(series: ReturnType<typeof lineSeries>[], draw: boolean, color: string) {
+function withEndDot(series: ReturnType<typeof seriesFor>, draw: boolean) {
   if (!draw) return series;
-  const last = series.length - 1;
+  // The pop goes on the last series that has data (all-views alone when nothing has a split).
+  const lastWithData = series.reduce((acc, s, i) => (s.data.some((d) => d.value[1] !== null) ? i : acc), -1);
   return series.map((s, i) => {
     const hidden = { ...s, areaStyle: { ...s.areaStyle, opacity: 0 } };
-    const end = [...s.data].reverse().find((d) => d.value[1] !== null);
-    if (i !== last || !end) return hidden;
+    if (i !== lastWithData) return hidden;
+    const end = [...s.data].reverse().find((d) => d.value[1] !== null)!;
     return {
       ...hidden,
       markPoint: {
@@ -91,7 +66,7 @@ function withEndDot(series: ReturnType<typeof lineSeries>[], draw: boolean, colo
         animationEasing: 'elasticOut',
         symbol: 'circle',
         symbolSize: 5,
-        itemStyle: end.itemStyle ?? { color },
+        itemStyle: end.itemStyle ?? { color: s.lineStyle.color },
         label: { show: false },
         data: [{ coord: end.value }],
       },
@@ -117,56 +92,6 @@ export function StagedChart({ data, postedAt, now: clock, ageMin, snapshotAges }
   const points = useMemo(() => stagePoints(stage, data, ageKey, snapshotAges), [stage, data, ageKey, snapshotAges]);
   const byX = useMemo(() => new Map(points.map((p) => [p.x, p])), [points]);
 
-  // Projected band (last update to the newest minute) and Meta update ticks, carried by one data-less helper series.
-  const marks = useCallback(
-    (t: ChartTheme) => {
-      const ages = data.metaUpdates.map((u) => (u.t - postedAt) / MIN_MS);
-      const projected = points.filter((p) => p.split === 'projected' || p.split === 'mixed');
-      const last = points[points.length - 1];
-      let band: object | undefined;
-      let edge: object | undefined;
-      if (projected.length > 0 && last) {
-        const end = Math.min(last.to, ageKey);
-        const lastUpdate = Math.max(-Infinity, ...ages.filter((a) => a <= end));
-        const start = Math.max(0, Number.isFinite(lastUpdate) ? lastUpdate : projected[0].from);
-        if (start < end) {
-          band = {
-            silent: true,
-            itemStyle: { color: t.ink, opacity: 0.06 },
-            label: { show: true, position: 'insideTopLeft', formatter: 'Projected', color: t.ink3, fontSize: 11 },
-            data: [[{ xAxis: start }, { xAxis: end }]],
-          };
-          edge = {
-            silent: true,
-            symbol: 'none',
-            label: { show: false },
-            lineStyle: { color: t.ink3, width: 1, type: 'dashed' },
-            data: [{ xAxis: start }],
-          };
-        }
-      }
-      return {
-        name: 'Meta updates',
-        type: 'line' as const,
-        silent: true,
-        data: [],
-        animation: false,
-        ...(band ? { markArea: band, markLine: edge } : {}),
-        markPoint: {
-          silent: true,
-          animation: false,
-          symbol: 'rect',
-          symbolSize: [2, 7],
-          symbolOffset: [0, 6],
-          itemStyle: { color: t.ink3 },
-          label: { show: false },
-          data: ages.filter((a) => a >= 0 && a <= cfg.windowMin).map((a) => ({ coord: [a, 0] })),
-        },
-      };
-    },
-    [data.metaUpdates, postedAt, points, ageKey, cfg.windowMin],
-  );
-
   const build = useCallback(
     (t: ChartTheme, draw: boolean): EChartsOption => {
       const key = (c: string, dashed: boolean) =>
@@ -176,7 +101,7 @@ export function StagedChart({ data, postedAt, now: clock, ageMin, snapshotAges }
       const line = (c: string, label: string, v: string, dashed = false) =>
         `<div style="display:flex;justify-content:space-between;gap:20px;margin-top:3px"><span style="color:${t.ink2}">${key(c, dashed)}${label}</span><b style="color:${t.ink};font-variant-numeric:tabular-nums">${v}</b></div>`;
       const small = (color: string, text: string) => `<div style="margin-top:6px;color:${color};white-space:normal">${text}</div>`;
-      const max = points.every((p) => !p.total) ? 8 : undefined;
+      const max = cfg.split ? splitYMax(points) : points.every((p) => !p.total) ? 8 : undefined;
       return {
         animation: draw,
         animationDuration: 600,
@@ -186,17 +111,31 @@ export function StagedChart({ data, postedAt, now: clock, ageMin, snapshotAges }
         grid: { left: 8, right: 12, top: 12, bottom: 0, containLabel: true },
         tooltip: {
           trigger: 'axis',
-          confine: true,
+          // Escape the (short) chart box so the whole note shows on phones; clamped to the viewport below.
+          appendToBody: true,
+          confine: false,
+          position: (pt: number[], _p: unknown, _dom: unknown, _r: unknown, size: { contentSize: number[] }) => {
+            const box = document.querySelector('section[aria-label="Views chart"] [role="img"]')?.getBoundingClientRect() ?? { left: 0, top: 0 };
+            const vw = document.documentElement.clientWidth;
+            const vh = window.innerHeight;
+            const [w, h] = size.contentSize;
+            let x = box.left + pt[0] + 14;
+            if (x + w > vw - 8) x = box.left + pt[0] - w - 14;
+            x = Math.min(Math.max(x, 8), Math.max(8, vw - w - 8));
+            let y = box.top + pt[1] - h / 2;
+            y = Math.min(Math.max(y, 8), Math.max(8, vh - h - 8));
+            return [x - box.left, y - box.top];
+          },
           backgroundColor: t.surface,
           borderColor: t.line,
           borderWidth: 1,
           padding: [8, 12],
           extraCssText: 'box-shadow:none;border-radius:8px;width:250px;white-space:normal',
-          textStyle: { color: t.ink, fontSize: 12 },
+          textStyle: { color: t.ink, fontSize: 12, fontFamily: t.font },
           axisPointer: { type: 'line', lineStyle: { color: t.ink3, width: 1 } },
           formatter: (p: unknown) => {
-            const first = (p as { value: number[] }[])[0];
-            const pt = byX.get(first.value[0]);
+            const hit = (p as { value: number[] }[]).find((q) => byX.has(q.value[0]));
+            const pt = hit ? byX.get(hit.value[0]) : undefined;
             if (!pt) return '';
             const title = cfg.split && stage === '15m' ? `${stepLabel(stage, pt)} · ${clockTime(postedAt + pt.from * MIN_MS)}` : stepLabel(stage, pt);
             let html = `<div style="color:${t.ink2};margin-bottom:2px">${title}${pt.partial && stage === '1h' ? ' (so far)' : ''}</div>`;
@@ -244,25 +183,24 @@ export function StagedChart({ data, postedAt, now: clock, ageMin, snapshotAges }
           },
         },
         yAxis: { type: 'value', min: 0, max, show: false },
-        series: [
-          ...withEndDot(
-            cfg.split
-              ? [
+        series: cfg.split
+          ? [
+              ...withEndDot(
+                [
                   ...seriesFor('Followers (est.)', t.follower, 0.28, t, points, (p) => p.follower),
                   ...seriesFor('Non-followers (est.)', t.nonFollower, 0.2, t, points, (p) => p.nonFollower),
-                ]
-              : seriesFor('Views', t.nonFollower, 0.2, t, points, (p) => p.total),
-            draw,
-            t.nonFollower,
-          ),
-          ...(cfg.split ? [marks(t)] : []),
-        ],
+                  ...allViewsSeries(t, points),
+                ],
+                draw,
+              ),
+              splitMarks(t, { points, metaUpdates: data.metaUpdates, postedAt, ageKey, windowMin: cfg.windowMin, yMax: max as number }),
+            ]
+          : withEndDot(seriesFor('Views', t.nonFollower, 0.2, t, points, (p) => p.total), draw),
       };
     },
-    [points, byX, stage, cfg, data.metaUpdates, postedAt, now, marks],
+    [points, byX, stage, cfg, data.metaUpdates, postedAt, now, ageKey],
   );
 
-  const total = points.reduce((s, p) => s + p.total, 0);
   const split = cfg.split;
   return (
     <section aria-label="Views chart" className="tile p-4 sm:p-5 min-w-0 flex flex-col">
@@ -277,9 +215,16 @@ export function StagedChart({ data, postedAt, now: clock, ageMin, snapshotAges }
               <li className="inline-flex items-center gap-2">
                 <span aria-hidden className="size-2.5 rounded-full bg-series-follower" /> Follower
               </li>
-              <li className="inline-flex items-center gap-2">
-                <span aria-hidden className="size-2.5 rounded-full border-[1.8px] border-ink-2 bg-surface box-border" /> Projected
-              </li>
+              {hasAllViewsSteps(points) ? (
+                <li className="inline-flex items-center gap-2">
+                  <span aria-hidden className="size-2.5 rounded-full bg-ink-3" /> All views
+                </li>
+              ) : null}
+              {hasProjectedSteps(points) ? (
+                <li className="inline-flex items-center gap-2">
+                  <span aria-hidden className="size-2.5 rounded-full border-[1.8px] border-ink-2 bg-surface box-border" /> Projected
+                </li>
+              ) : null}
             </>
           ) : (
             <li className="inline-flex items-center gap-2">
@@ -303,7 +248,7 @@ export function StagedChart({ data, postedAt, now: clock, ageMin, snapshotAges }
               key={stage}
               build={build}
               height="100%"
-              label={`Views over the ${WINDOW_TEXT[stage]}${split ? ', split into estimated followers and non-followers' : ''}. ${Math.round(total).toLocaleString('en-US')} views in the steps shown.`}
+              label={chartAriaLabel(stage, split, points)}
             />
           </div>
         </div>
