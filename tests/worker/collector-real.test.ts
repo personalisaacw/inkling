@@ -173,19 +173,19 @@ describe("runTick in real mode (mocked Graph API)", () => {
 
   it("remembers the breakdown name that worked, so the next account poll makes one request", async () => {
     const g = graph();
-    g.state.badBreakdown = "follower_type";
+    g.state.badBreakdown = "follow_type";
     vi.stubGlobal("fetch", workersFetch(g.fn));
 
     const r1 = await runTick(env, NOW);
     expect(r1.error).toBeNull();
     expect(r1.accountCaptured).toBe(true);
-    expect(g.state.accountInsights).toEqual(["follower_type", "follow_type"]);
-    expect((await db.prepare("SELECT views_breakdown FROM account").first<any>()).views_breakdown).toBe("follow_type");
+    expect(g.state.accountInsights).toEqual(["follow_type", "follower_type"]);
+    expect((await db.prepare("SELECT views_breakdown FROM account").first<any>()).views_breakdown).toBe("follower_type");
 
     g.state.accountInsights.length = 0;
     const r2 = await runTick(env, NOW + MIN);
     expect(r2.accountCaptured).toBe(true);
-    expect(g.state.accountInsights).toEqual(["follow_type"]);
+    expect(g.state.accountInsights).toEqual(["follower_type"]);
   });
 });
 
