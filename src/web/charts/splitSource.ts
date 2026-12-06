@@ -31,6 +31,9 @@ export const BADGE_CLASS: Record<SplitTone, string> = {
   warn: 'bg-warn/14 text-warn',
 };
 
+/** `~` when any minute of the step is projected (so for mixed steps too). */
+export const splitTilde = (p: { mix: SplitMix }) => (p.mix.projected > 0 ? '~' : '');
+
 /** Spec 6.1 copy for the source line of the hover box (and the table's Split column). */
 export function splitSourceText(input: {
   postedAt: number;

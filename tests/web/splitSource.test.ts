@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MetaUpdate } from '../../src/shared/types';
-import { clockTime, splitSourceText } from '../../src/web/charts/splitSource';
+import { clockTime, splitSourceText, splitTilde } from '../../src/web/charts/splitSource';
 
 const MIN = 60_000;
 const T0 = Date.UTC(2026, 11, 7, 5, 28);
@@ -75,5 +75,16 @@ describe('splitSourceText', () => {
     expect(r.badgeTone).toBeNull();
     expect(r.headline).toBe('Measured 3 min · Projected 2 min');
     expect(r.note).toBe("Hover the 15m view for each minute's source.");
+  });
+});
+
+describe('splitTilde', () => {
+  const mix = (measured: number, projected: number) => ({ measured, projected, none: 0, unavailable: 0 });
+  it('prefixes any step with projected minutes, mixed or not', () => {
+    expect(splitTilde({ mix: mix(0, 5) })).toBe('~');
+    expect(splitTilde({ mix: mix(3, 2) })).toBe('~');
+  });
+  it('is empty for fully measured steps', () => {
+    expect(splitTilde({ mix: mix(5, 0) })).toBe('');
   });
 });
