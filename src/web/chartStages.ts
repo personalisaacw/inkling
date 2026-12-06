@@ -1,4 +1,4 @@
-import type { Bucket, MinuteRow } from '../shared/types';
+import type { Bucket, MinuteRow, SplitSource } from '../shared/types';
 
 export type Stage = '15m' | '1h' | '12h' | '60h';
 export const STAGE_ORDER: Stage[] = ['15m', '1h', '12h', '60h'];
@@ -35,6 +35,11 @@ export interface StagePoint {
   total: number;
   partial: boolean;
   flagged: boolean;
+  /** Split source of the minutes in the step; 'mixed' when they differ. All-views stages report 'measured'. */
+  split: SplitSource | 'mixed';
+  mix: { measured: number; projected: number; none: number; unavailable: number };
+  /** `splitUpdateAt` of the first minute in the step. */
+  splitUpdateAt: number | null;
 }
 
 /**
@@ -76,11 +81,17 @@ export function stagePoints(
     let nonFollower: number | null = null;
     let total = 0;
     let flagged = false;
+    const mix = { measured: 0, projected: 0, none: 0, unavailable: 0 };
+    let splitUpdateAt: number | null = null;
+    let firstMinute = true;
     if (split) {
       for (const r of data.minute) {
         if (r.minute < from || r.minute >= end) continue;
         if (r.quality !== 'gap') total += r.dViews;
         if (r.quality !== 'ok') flagged = true;
+        mix[r.split] += 1;
+        if (firstMinute) splitUpdateAt = r.splitUpdateAt;
+        firstMinute = false;
         if (r.estFollower !== null) follower = (follower ?? 0) + r.estFollower;
         if (r.estNonFollower !== null) nonFollower = (nonFollower ?? 0) + r.estNonFollower;
       }
@@ -89,7 +100,11 @@ export function stagePoints(
       for (const r of data.minute) if (inRange(r.minute)) total += r.dViews;
       for (const k of [data.fiveMin, data.hourly]) for (const bk of k) if (inRange(bk.start)) total += bk.dViews;
     }
+    const kinds = (Object.keys(mix) as SplitSource[]).filter((k) => mix[k] > 0);
     out.push({
+      split: kinds.length === 0 ? 'measured' : kinds.length === 1 ? kinds[0] : 'mixed',
+      mix,
+      splitUpdateAt,
       from,
       to,
       x: (from + to) / 2,
