@@ -14,6 +14,8 @@ const m = (minute: number, over: Partial<MinuteRow> = {}): MinuteRow => ({
   estFollower: 1,
   estNonFollower: 1,
   quality: 'ok',
+  split: 'measured',
+  splitUpdateAt: null,
   ...over,
 });
 const rows = (n: number, over: Partial<MinuteRow> = {}) => Array.from({ length: n }, (_, i) => m(i, over));
@@ -134,7 +136,7 @@ function build(snapAges: number[], clock: number) {
   }));
   const started = (x: { start: number }) => x.start < clock;
   return {
-    minute: minuteSeries(P, media, [], null, null),
+    minute: minuteSeries(P, media, [], null, null, P),
     fiveMin: bucketSeries(P, media, 60, 720, 5).filter(started),
     hourly: bucketSeries(P, media, 720, 3600, 60).filter(started),
   };

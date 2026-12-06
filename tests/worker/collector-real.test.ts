@@ -167,9 +167,10 @@ describe("runTick in real mode (mocked Graph API)", () => {
     expect(feed.post.latest?.follows).toBe(100);
     // minute 2: the account window is now the Pacific day, not the post time, so the API has no baseline.
     // TODO(Task 7): the API owns the new split semantics; this only tracks the collector's new window.
-    expect(feed.minute[2]).toMatchObject({ dViews: 50, quality: "no_account_data" });
-    // minute 3: the follow-type call returned no results, so the split is unavailable
-    expect(feed.minute[3]).toMatchObject({ dViews: 50, quality: "no_account_data" });
+    // No Meta update after the post and the API clock (Date.now) is before the post: still waiting, so "none".
+    expect(feed.minute[2]).toMatchObject({ dViews: 50, quality: "ok", split: "none" });
+    // minute 3: the follow-type call returned no results, so there is no estimate
+    expect(feed.minute[3]).toMatchObject({ dViews: 50, quality: "ok", split: "none" });
     expect(feed.minute[3]!.estFollower).toBeNull();
   });
 

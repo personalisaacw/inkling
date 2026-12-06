@@ -7,7 +7,6 @@ export type HealthKind = 'ok' | 'error' | 'demo' | 'live' | 'tracking' | 'comple
 const QUALITY: Record<Quality, [string, Tone]> = {
   ok: ['OK', 'good'],
   baseline_missing: ['No baseline', 'warn'],
-  no_account_data: ['No account data', 'warn'],
   gap: ['Gap', 'warn'],
   overlap: ['Overlaps another post', 'warn'],
 };

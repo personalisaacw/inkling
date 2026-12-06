@@ -1,4 +1,4 @@
-export type Quality = 'ok' | 'baseline_missing' | 'no_account_data' | 'gap' | 'overlap';
+export type Quality = 'ok' | 'baseline_missing' | 'gap' | 'overlap';
 
 export interface MediaPoint {
   t: number;
@@ -26,6 +26,17 @@ export interface Baseline {
   nonFollowerPerMin: number;
 }
 
+export type SplitSource = 'measured' | 'projected' | 'none' | 'unavailable';
+
+/** One Meta batch: account deltas over [from, t). `share` is the non-follower share applied (null when no delta). */
+export interface MetaUpdate {
+  t: number;
+  from: number;
+  follower: number;
+  nonFollower: number;
+  share: number | null;
+}
+
 export interface MinuteRow {
   minute: number;
   dViews: number;
@@ -35,6 +46,8 @@ export interface MinuteRow {
   estFollower: number | null;
   estNonFollower: number | null;
   quality: Quality;
+  split: SplitSource;
+  splitUpdateAt: number | null;
 }
 
 export interface Bucket {

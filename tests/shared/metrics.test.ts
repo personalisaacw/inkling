@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { BREAKOUT_MULTIPLIER, bucketSeries, computeBaseline, minuteSeries, traction } from '../../src/shared/metrics';
-import type { AccountPoint, MediaPoint, MinuteRow } from '../../src/shared/types';
+import { BREAKOUT_MULTIPLIER, bucketSeries, computeBaseline, metaUpdates, minuteSeries, traction, withShares } from '../../src/shared/metrics';
+import type { AccountPoint, MediaPoint, MetaUpdate, MinuteRow } from '../../src/shared/types';
+import poll from '../fixtures/poll-2026-12-06.json';
 
 const MIN = 60_000;
 const P = 1_000_000 * MIN;
@@ -14,89 +15,146 @@ function mp(t: number, views: number | null, extra: Partial<MediaPoint> = {}): M
 function ap(t: number, f: number, nf: number, windowSince = P): AccountPoint {
   return { t, windowSince, follower: f, nonFollower: nf };
 }
+function nullAp(t: number, windowSince: number): AccountPoint {
+  return { t, windowSince, follower: null, nonFollower: null };
+}
 function row(minute: number, dViews: number, extra: Partial<MinuteRow> = {}): MinuteRow {
   return {
     minute, dViews, dReach: 0, dInteractions: 0, dSharesSaves: 0,
-    estFollower: null, estNonFollower: null, quality: 'ok', ...extra,
+    estFollower: null, estNonFollower: null, quality: 'ok', split: 'none', splitUpdateAt: null, ...extra,
   };
 }
 
-describe('computeBaseline', () => {
-  it('averages per-minute rates over same-window pairs before the post', () => {
-    const w = P - 100 * MIN;
-    const pts = [ap(P - 30 * MIN, 100, 200, w), ap(P - 25 * MIN, 150, 300, w), ap(P - 20 * MIN, 200, 400, w)];
-    expect(computeBaseline(pts, P)).toEqual({ followerPerMin: 10, nonFollowerPerMin: 20 });
+describe('metaUpdates', () => {
+  const D = 1_800_000 * MIN;
+  it('real poll fixture: one update with from = first poll', () => {
+    const pts = poll.polls.map((p) => ap(p.t, p.follower, p.nonFollower, poll.windowSince));
+    expect(metaUpdates(pts)).toEqual([
+      { t: Date.parse('2026-12-06T07:51:46Z'), from: Date.parse('2026-12-06T07:43:46Z'), follower: 4, nonFollower: 77 },
+    ]);
   });
-  it('ignores pairs across windowSince changes and returns null without pairs', () => {
-    const pts = [ap(P - 30 * MIN, 100, 200, 1), ap(P - 25 * MIN, 150, 300, 2)];
-    expect(computeBaseline(pts, P)).toBeNull();
-    expect(computeBaseline([], P)).toBeNull();
+  it('a NULL snapshot between equal snapshots gives no update', () => {
+    const pts = [ap(MIN, 10, 20, D), nullAp(2 * MIN, D), ap(3 * MIN, 10, 20, D)];
+    expect(metaUpdates(pts)).toEqual([]);
+  });
+  it('a NULL snapshot between different snapshots: from is the first non-null observation', () => {
+    const pts = [ap(MIN, 10, 20, D), nullAp(2 * MIN, D), ap(3 * MIN, 12, 25, D)];
+    expect(metaUpdates(pts)).toEqual([{ t: 3 * MIN, from: MIN, follower: 2, nonFollower: 5 }]);
+  });
+  it('from is the t of the previous update', () => {
+    const pts = [ap(MIN, 10, 20, D), ap(2 * MIN, 12, 25, D), ap(3 * MIN, 12, 25, D), ap(4 * MIN, 15, 25, D)];
+    expect(metaUpdates(pts)).toEqual([
+      { t: 2 * MIN, from: MIN, follower: 2, nonFollower: 5 },
+      { t: 4 * MIN, from: 2 * MIN, follower: 3, nonFollower: 0 },
+    ]);
+  });
+  it('sorts by t then windowSince', () => {
+    const pts = [ap(3 * MIN, 12, 25, D), ap(MIN, 10, 20, D)];
+    expect(metaUpdates(pts)).toEqual([{ t: 3 * MIN, from: MIN, follower: 2, nonFollower: 5 }]);
+  });
+  it('closing and new-day snapshots at the same t merge into one update', () => {
+    const t = 10 * MIN;
+    const pts = [ap(MIN, 90, 150, D - 1), ap(t, 5, 10, D), ap(t, 100, 200, D - 1)];
+    expect(metaUpdates(pts)).toEqual([{ t, from: MIN, follower: 15, nonFollower: 60 }]);
+  });
+  it('without a closing snapshot the update is the new-day value, from the new midnight', () => {
+    const pts = [ap(MIN, 90, 150, D - 1), ap(10 * MIN, 5, 10, D)];
+    expect(metaUpdates(pts)).toEqual([{ t: 10 * MIN, from: D, follower: 5, nonFollower: 10 }]);
+  });
+  it('deltas are clamped at 0', () => {
+    const pts = [ap(MIN, 10, 20, D), ap(2 * MIN, 8, 25, D)];
+    expect(metaUpdates(pts)).toEqual([{ t: 2 * MIN, from: MIN, follower: 0, nonFollower: 5 }]);
   });
 });
 
-describe('minuteSeries', () => {
-  const base = { followerPerMin: 5, nonFollowerPerMin: 5 };
-  it('follower split math', () => {
-    const media = [mp(P + 30_000, 45)];
-    const acct = [ap(P - MIN + 10_000, 100, 100), ap(P + 20_000, 130, 170)];
-    const r = minuteSeries(P, media, acct, base, null)[0];
-    expect(r.dViews).toBe(45);
-    expect(r.estFollower).toBeCloseTo(12.5);
-    expect(r.estNonFollower).toBeCloseTo(32.5);
-    expect(r.quality).toBe('ok');
+describe('computeBaseline and withShares', () => {
+  const upd = (t: number, from: number, follower: number, nonFollower: number) => ({ t, from, follower, nonFollower });
+  it('baseline averages updates in [P-120, P) over their covered minutes', () => {
+    const us = [upd(P - 80 * MIN, P - 100 * MIN, 20, 40), upd(P - 60 * MIN, P - 80 * MIN, 20, 40), upd(P - 121 * MIN, P - 200 * MIN, 999, 999)];
+    expect(computeBaseline(us, P)).toEqual({ followerPerMin: 1, nonFollowerPerMin: 2 });
   });
-  it('baseline missing', () => {
-    const media = [mp(P + 30_000, 50)];
-    const acct = [ap(P - MIN + 10_000, 100, 100), ap(P + 20_000, 130, 170)];
-    const r = minuteSeries(P, media, acct, null, null)[0];
-    expect(r.estFollower).toBeCloseTo(15);
-    expect(r.estNonFollower).toBeCloseTo(35);
-    expect(r.quality).toBe('baseline_missing');
+  it('baseline ignores updates at or after the post, and is null without any', () => {
+    expect(computeBaseline([upd(P, P - 10 * MIN, 5, 5)], P)).toBeNull();
+    expect(computeBaseline([], P)).toBeNull();
   });
-  it("windowSince change not at the post breaks delta", () => {
-    const media = [mp(P + 30_000, 50)];
-    const acct = [ap(P - MIN, 100, 100, P - 1), ap(P + 20_000, 130, 170, P - 1 + 2 * MIN)];
-    const r = minuteSeries(P, media, acct, base, null)[0];
-    expect(r.estFollower).toBeNull();
-    expect(r.quality).toBe('no_account_data');
+  it('share subtracts the baseline over the update range', () => {
+    const [u] = withShares([upd(P + 10 * MIN, P, 14, 96)], { followerPerMin: 1, nonFollowerPerMin: 2 }, P);
+    expect(u.share).toBeCloseTo(0.95);
   });
-  it('first point with windowSince === postedAt starts from zero', () => {
-    const r = minuteSeries(P, [mp(P + 30_000, 20)], [ap(P + 20_000, 25, 25)], base, null)[0];
-    expect(r.estFollower).toBeCloseTo(10);
-    expect(r.estNonFollower).toBeCloseTo(10);
+  it('over-subtracted update falls back to the raw share', () => {
+    const [u] = withShares([upd(P + 10 * MIN, P, 5, 10)], { followerPerMin: 1, nonFollowerPerMin: 2 }, P);
+    expect(u.share).toBeCloseTo(10 / 15);
   });
-  it('est sum zero with views gives no_account_data', () => {
-    const acct = [ap(P - MIN, 100, 100), ap(P + 20_000, 102, 102)];
-    const r = minuteSeries(P, [mp(P + 30_000, 20)], acct, base, null)[0];
-    expect(r.estFollower).toBeNull();
-    expect(r.quality).toBe('no_account_data');
+  it('a 0/0 update has no share', () => {
+    const [u] = withShares([upd(P + 10 * MIN, P, 0, 0)], { followerPerMin: 1, nonFollowerPerMin: 2 }, P);
+    expect(u.share).toBeNull();
   });
-  it('gap minute flagged and deltas use last cumulative before', () => {
-    const media = [mp(P + 30_000, 10), mp(P + 2 * MIN + 5_000, 40)];
-    const rows = minuteSeries(P, media, [], base, null);
-    expect(rows).toHaveLength(60);
-    expect(rows[1]).toMatchObject({ dViews: 0, quality: 'gap' });
-    expect(rows[2].dViews).toBe(30);
+  it('no baseline means raw ratio; only updates after the post are kept', () => {
+    const out = withShares([upd(P - MIN, P - 5 * MIN, 1, 1), upd(P + MIN, P - MIN, 1, 3)], null, P);
+    expect(out).toHaveLength(1);
+    expect(out[0].share).toBeCloseTo(0.75);
   });
-  it('overlap flag', () => {
-    const media = Array.from({ length: 60 }, (_, i) => mp(P + i * MIN + 1000, (i + 1) * 10));
-    const rows = minuteSeries(P, media, [], base, P + 20 * MIN);
-    expect(rows[19].quality).not.toBe('overlap');
-    for (let i = 20; i < 60; i++) expect(rows[i].quality).toBe('overlap');
+});
+
+describe('minuteSeries split source', () => {
+  const media = Array.from({ length: 60 }, (_, i) => mp(P + i * MIN + 1000, (i + 1) * 10));
+  const mu = (from: number, t: number, share: number | null): MetaUpdate => ({
+    from: P + from * MIN, t: P + t * MIN, follower: 1, nonFollower: 1, share,
   });
-  it('first anchored minute uses window restart', () => {
-    const media = [mp(P + 30_000, 50)];
-    const hourFloor = P - 17 * MIN;
-    const acct = [ap(P - MIN + 10_000, 900, 900, hourFloor), ap(P + 30_000, 30, 70, P)];
-    const r = minuteSeries(P, media, acct, base, null)[0];
-    expect(r.quality).not.toBe('no_account_data');
-    expect(r.estFollower).not.toBeNull();
-    expect(r.estNonFollower).not.toBeNull();
+  const u1 = mu(-4, 9, 0.7);
+  const u2 = mu(9, 21, 0.88);
+  const series = (us: MetaUpdate[], nowMin: number, next: number | null = null) =>
+    minuteSeries(P, media, us, null, next === null ? null : P + next * MIN, P + nowMin * MIN);
+
+  it('measured inside an update, projected after the newest one', () => {
+    const rows = series([u1, u2], 30);
+    for (let m = 0; m <= 8; m++) expect(rows[m]).toMatchObject({ split: 'measured', splitUpdateAt: u1.t });
+    for (let m = 9; m <= 20; m++) expect(rows[m]).toMatchObject({ split: 'measured', splitUpdateAt: u2.t });
+    for (let m = 21; m <= 29; m++) expect(rows[m]).toMatchObject({ split: 'projected', splitUpdateAt: u2.t });
+    expect(rows[0].estNonFollower).toBeCloseTo(7);
+    expect(rows[0].estFollower).toBeCloseTo(3);
+    expect(rows[9].estNonFollower).toBeCloseTo(8.8);
+    expect(rows[25].estNonFollower).toBeCloseTo(8.8);
   });
-  it('mismatched windows without a restart at the post stay no_account_data', () => {
-    const media = [mp(P + 30_000, 50)];
-    const acct = [ap(P - MIN + 10_000, 900, 900, P - 17 * MIN), ap(P + 30_000, 30, 70, P - 5 * MIN)];
-    expect(minuteSeries(P, media, acct, base, null)[0].quality).toBe('no_account_data');
+  it('a new update revises projected minutes to measured', () => {
+    const u3 = mu(21, 33, 0.96);
+    const rows = series([u1, u2, u3], 40);
+    for (let m = 21; m <= 29; m++) expect(rows[m]).toMatchObject({ split: 'measured', splitUpdateAt: u3.t });
+    expect(rows[25].estNonFollower).toBeCloseTo(9.6);
+  });
+  it('a minute starting exactly at u1.t belongs to u2 only', () => {
+    const rows = series([u1, u2], 30);
+    expect(rows[9].splitUpdateAt).toBe(u2.t);
+    expect(rows[8].splitUpdateAt).toBe(u1.t);
+  });
+  it('none while waiting, unavailable once 30 minutes have passed', () => {
+    const early = series([], 10);
+    for (let m = 0; m < 10; m++) expect(early[m]).toMatchObject({ split: 'none', splitUpdateAt: null, estFollower: null, estNonFollower: null });
+    expect(series([], 90).every((r) => r.split === 'unavailable')).toBe(true);
+  });
+  it('unavailable 30 minutes after the last update', () => {
+    const rows = series([mu(-5, 5, 0.6)], 60);
+    expect(rows[34].split).toBe('projected');
+    for (let m = 35; m < 60; m++) expect(rows[m]).toMatchObject({ split: 'unavailable', estNonFollower: null });
+  });
+  it('a zero-delta update proves Meta is alive and keeps the previous share projected', () => {
+    const rows = series([u1, u2, mu(21, 33, null)], 60);
+    for (let m = 21; m <= 32; m++) expect(rows[m]).toMatchObject({ split: 'projected', splitUpdateAt: u2.t });
+    expect(rows[50]).toMatchObject({ split: 'projected', splitUpdateAt: u2.t });
+  });
+  it('overlap keeps its quality and still carries split', () => {
+    const rows = series([u1, u2], 30, 20);
+    expect(rows[19].quality).toBe('baseline_missing');
+    expect(rows[20]).toMatchObject({ quality: 'overlap', split: 'measured', splitUpdateAt: u2.t });
+    expect(rows[25]).toMatchObject({ quality: 'overlap', split: 'projected', splitUpdateAt: u2.t });
+  });
+  it('gap minutes get no estimate but are labelled by the same rules', () => {
+    const rows = minuteSeries(P, [mp(P + 1000, 10)], [u1, u2], null, null, P + 30 * MIN);
+    expect(rows[1]).toMatchObject({ quality: 'gap', estNonFollower: null, split: 'measured' });
+  });
+  it('baseline present keeps quality ok', () => {
+    const rows = minuteSeries(P, media, [u1], { followerPerMin: 0, nonFollowerPerMin: 0 }, null, P + 30 * MIN);
+    expect(rows[0].quality).toBe('ok');
   });
 });
 
@@ -104,7 +162,7 @@ describe('null and decreasing counters', () => {
   const base = { followerPerMin: 0, nonFollowerPerMin: 0 };
   it('an intermittent null carries the last value: no negative delta, no spike', () => {
     const media = [mp(P + 10_000, 100), mp(P + MIN + 10_000, null), mp(P + 2 * MIN + 10_000, 130)];
-    const rows = minuteSeries(P, media, [], base, null);
+    const rows = minuteSeries(P, media, [], base, null, P);
     expect(rows[0].dViews).toBe(100);
     expect(rows[1].dViews).toBe(0);
     expect(rows[2].dViews).toBe(30);
@@ -115,18 +173,18 @@ describe('null and decreasing counters', () => {
       mp(P + 10_000, 10, { shares: 4, saved: 6, totalInteractions: 20 }),
       mp(P + MIN + 10_000, 20, { shares: null, saved: 6, totalInteractions: null }),
     ];
-    const rows = minuteSeries(P, media, [], base, null);
+    const rows = minuteSeries(P, media, [], base, null, P);
     expect(rows[1].dSharesSaves).toBe(0);
     expect(rows[1].dInteractions).toBe(0);
   });
   it('a decreasing counter clamps to 0 and does not create a later spike', () => {
     const media = [mp(P + 10_000, 100), mp(P + MIN + 10_000, 90), mp(P + 2 * MIN + 10_000, 100)];
-    const rows = minuteSeries(P, media, [], base, null);
+    const rows = minuteSeries(P, media, [], base, null, P);
     expect(rows.slice(0, 3).map((r) => r.dViews)).toEqual([100, 0, 0]);
   });
   it('nulls before the first value count as 0', () => {
     const media = [mp(P + 10_000, null), mp(P + MIN + 10_000, 40)];
-    const rows = minuteSeries(P, media, [], base, null);
+    const rows = minuteSeries(P, media, [], base, null, P);
     expect(rows[0].dViews).toBe(0);
     expect(rows[1].dViews).toBe(40);
   });

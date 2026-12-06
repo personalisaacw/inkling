@@ -3,8 +3,10 @@ import type {
   Baseline,
   Bucket,
   MediaPoint,
+  MetaUpdate,
   MinuteRow,
   Quality,
+  SplitSource,
   Traction,
 } from './types';
 
@@ -85,104 +87,132 @@ function mediaDeltas(postedAt: number, media: MediaPoint[], startMin: number, en
   return out;
 }
 
-/** Per-minute follower/non-follower view rates from account points just before the post. */
-export function computeBaseline(points: AccountPoint[], postedAt: number): Baseline | null {
-  const from = postedAt - 60 * MIN_MS;
+type RawUpdate = Omit<MetaUpdate, 'share'>;
+
+const BASELINE_WINDOW_MS = 120 * MIN_MS;
+const STALE_MS = 30 * MIN_MS;
+
+/** Meta batches: snapshots whose totals changed (or a day rollover), covering [from, t). */
+export function metaUpdates(points: AccountPoint[]): RawUpdate[] {
   const sorted = points
-    .filter((p) => p.t >= from && p.t < postedAt && p.follower !== null && p.nonFollower !== null)
-    .sort((a, b) => a.t - b.t);
+    .filter((p) => p.follower !== null && p.nonFollower !== null)
+    .sort((a, b) => a.t - b.t || a.windowSince - b.windowSince);
+  const out: RawUpdate[] = [];
+  let prev: AccountPoint | null = null;
+  let fromT = 0;
+  for (let i = 0; i < sorted.length; ) {
+    let j = i;
+    while (j < sorted.length && sorted[j].t === sorted[i].t) j++;
+    const group = sorted.slice(i, j);
+    i = j;
+    const n = group[group.length - 1];
+    if (!prev) {
+      prev = n;
+      fromT = n.t;
+      continue;
+    }
+    let f: number;
+    let nf: number;
+    let from = fromT;
+    if (n.windowSince === prev.windowSince) {
+      f = Math.max(0, n.follower! - prev.follower!);
+      nf = Math.max(0, n.nonFollower! - prev.nonFollower!);
+      if (f + nf === 0 && n.follower === prev.follower && n.nonFollower === prev.nonFollower) continue;
+    } else {
+      const c = group.find((g) => g.windowSince === prev!.windowSince);
+      f = n.follower! + (c ? Math.max(0, c.follower! - prev.follower!) : 0);
+      nf = n.nonFollower! + (c ? Math.max(0, c.nonFollower! - prev.nonFollower!) : 0);
+      if (!c) from = n.windowSince;
+    }
+    out.push({ t: n.t, from, follower: f, nonFollower: nf });
+    prev = n;
+    fromT = n.t;
+  }
+  return out;
+}
+
+/** Per-minute follower/non-follower view rates from updates in the 120 minutes before the post. */
+export function computeBaseline(updates: RawUpdate[], postedAt: number): Baseline | null {
   let f = 0;
   let nf = 0;
   let mins = 0;
-  for (let i = 1; i < sorted.length; i++) {
-    const a = sorted[i - 1];
-    const b = sorted[i];
-    if (a.windowSince !== b.windowSince || b.t <= a.t) continue;
-    f += Math.max(0, b.follower! - a.follower!);
-    nf += Math.max(0, b.nonFollower! - a.nonFollower!);
-    mins += (b.t - a.t) / MIN_MS;
+  for (const u of updates) {
+    if (u.t < postedAt - BASELINE_WINDOW_MS || u.t >= postedAt || u.t <= u.from) continue;
+    f += u.follower;
+    nf += u.nonFollower;
+    mins += (u.t - u.from) / MIN_MS;
   }
   if (mins <= 0) return null;
   return { followerPerMin: f / mins, nonFollowerPerMin: nf / mins };
 }
 
-/** Account delta for minute m, or null when it cannot be computed. */
-function accountDelta(
-  postedAt: number,
-  sorted: AccountPoint[],
-  m: number,
-): { f: number; nf: number } | null {
-  const startT = postedAt + m * MIN_MS;
-  const endT = startT + MIN_MS;
-  let last: AccountPoint | null = null;
-  let prior: AccountPoint | null = null;
-  for (const p of sorted) {
-    if (p.t < startT) prior = p;
-    else if (p.t < endT) last = p;
-    else break;
-  }
-  if (!last || last.follower === null || last.nonFollower === null) return null;
-  // The window restarts at the post: prior cumulative is 0.
-  if (last.windowSince === postedAt && (!prior || prior.windowSince !== postedAt)) {
-    return { f: last.follower, nf: last.nonFollower };
-  }
-  if (prior) {
-    if (prior.windowSince !== last.windowSince || prior.follower === null || prior.nonFollower === null) {
-      return null;
-    }
-    return { f: last.follower - prior.follower, nf: last.nonFollower - prior.nonFollower };
-  }
-  return null;
+function shareOf(u: RawUpdate, baseline: Baseline | null): number | null {
+  const mins = Math.max(0, (u.t - u.from) / MIN_MS);
+  const f = Math.max(0, u.follower - (baseline?.followerPerMin ?? 0) * mins);
+  const nf = Math.max(0, u.nonFollower - (baseline?.nonFollowerPerMin ?? 0) * mins);
+  if (f + nf > 0) return nf / (f + nf);
+  const raw = u.follower + u.nonFollower;
+  return raw > 0 ? u.nonFollower / raw : null;
 }
 
-/** Minutes 0..59 after the post: exact view deltas plus the estimated follower split. */
+/** Updates after the post, each with the non-follower share it supports. */
+export function withShares(updates: RawUpdate[], baseline: Baseline | null, postedAt: number): MetaUpdate[] {
+  return updates.filter((u) => u.t > postedAt).map((u) => ({ ...u, share: shareOf(u, baseline) }));
+}
+
+interface Source {
+  split: SplitSource;
+  share: number | null;
+  at: number | null;
+}
+
+/** Where minute starting at `s` gets its split from. `ratio` is sorted by t. */
+function splitFor(s: number, updates: MetaUpdate[], ratio: MetaUpdate[], lastT: number | null, now: number): Source {
+  const covering = ratio.filter((u) => u.from <= s && s < u.t).pop();
+  if (covering) return { split: 'measured', share: covering.share, at: covering.t };
+  const before = ratio.filter((u) => u.t <= s).pop();
+  if (before && lastT !== null && s < lastT + STALE_MS) return { split: 'projected', share: before.share, at: before.t };
+  const waiting = ratio.length === 0 && now < s + STALE_MS;
+  return { split: waiting ? 'none' : 'unavailable', share: null, at: null };
+}
+
+/**
+ * Minutes 0..59 after the post: exact view deltas plus the estimated follower split.
+ * `updates` come from `withShares` (only after the post). `now` decides none vs unavailable.
+ */
 export function minuteSeries(
   postedAt: number,
   media: MediaPoint[],
-  account: AccountPoint[],
+  updates: MetaUpdate[],
   baseline: Baseline | null,
   nextPostAt: number | null,
+  now: number,
 ): MinuteRow[] {
   const deltas = mediaDeltas(postedAt, media, 0, 60);
-  const acct = [...account].sort((a, b) => a.t - b.t);
+  const sorted = [...updates].sort((a, b) => a.t - b.t);
+  const ratio = sorted.filter((u) => u.share !== null);
+  const lastT = sorted.length ? sorted[sorted.length - 1].t : null;
   const rows: MinuteRow[] = [];
   for (let m = 0; m < 60; m++) {
     const d = deltas[m];
-    const overlap = nextPostAt !== null && postedAt + m * MIN_MS >= nextPostAt;
-    let estFollower: number | null = null;
-    let estNonFollower: number | null = null;
+    const s = postedAt + m * MIN_MS;
+    const src = splitFor(s, sorted, ratio, lastT, now);
+    const estimated = d.hasPoint && src.share !== null;
     let quality: Quality = 'ok';
-
-    if (d.hasPoint) {
-      const a = accountDelta(postedAt, acct, m);
-      if (!a) {
-        quality = 'no_account_data';
-      } else {
-        const f = Math.max(0, a.f - (baseline?.followerPerMin ?? 0));
-        const nf = Math.max(0, a.nf - (baseline?.nonFollowerPerMin ?? 0));
-        const sum = f + nf;
-        if (sum === 0 && d.dViews > 0) {
-          quality = 'no_account_data';
-        } else {
-          const scale = sum === 0 ? 0 : d.dViews / sum;
-          estFollower = f * scale;
-          estNonFollower = nf * scale;
-          if (!baseline) quality = 'baseline_missing';
-        }
-      }
-    }
-    if (overlap && d.hasPoint) quality = 'overlap';
+    if (estimated && !baseline) quality = 'baseline_missing';
+    if (nextPostAt !== null && s >= nextPostAt && d.hasPoint) quality = 'overlap';
     if (!d.hasPoint) quality = 'gap';
-
     rows.push({
       minute: m,
       dViews: d.dViews,
       dReach: d.dReach,
       dInteractions: d.dInteractions,
       dSharesSaves: d.dSharesSaves,
-      estFollower,
-      estNonFollower,
+      estFollower: estimated ? d.dViews * (1 - src.share!) : null,
+      estNonFollower: estimated ? d.dViews * src.share! : null,
       quality,
+      split: src.split,
+      splitUpdateAt: src.at,
     });
   }
   return rows;

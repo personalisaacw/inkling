@@ -1,0 +1,117 @@
+{
+  "windowSince": 1796457600000,
+  "polls": [
+    {
+      "t": 1796543026000,
+      "follower": 23,
+      "nonFollower": 1418,
+      "unknown": 1,
+      "postViews": 1554
+    },
+    {
+      "t": 1796543086000,
+      "follower": 23,
+      "nonFollower": 1418,
+      "unknown": 1,
+      "postViews": 1554
+    },
+    {
+      "t": 1796543146000,
+      "follower": 23,
+      "nonFollower": 1418,
+      "unknown": 1,
+      "postViews": 1565
+    },
+    {
+      "t": 1796543206000,
+      "follower": 23,
+      "nonFollower": 1418,
+      "unknown": 1,
+      "postViews": 1565
+    },
+    {
+      "t": 1796543266000,
+      "follower": 23,
+      "nonFollower": 1418,
+      "unknown": 1,
+      "postViews": 1575
+    },
+    {
+      "t": 1796543326000,
+      "follower": 23,
+      "nonFollower": 1418,
+      "unknown": 1,
+      "postViews": 1575
+    },
+    {
+      "t": 1796543386000,
+      "follower": 23,
+      "nonFollower": 1418,
+      "unknown": 1,
+      "postViews": 1579
+    },
+    {
+      "t": 1796543446000,
+      "follower": 23,
+      "nonFollower": 1418,
+      "unknown": 1,
+      "postViews": 1579
+    },
+    {
+      "t": 1796543506000,
+      "follower": 27,
+      "nonFollower": 1495,
+      "unknown": 1,
+      "postViews": 1584
+    },
+    {
+      "t": 1796543566000,
+      "follower": 27,
+      "nonFollower": 1495,
+      "unknown": 1,
+      "postViews": 1584
+    },
+    {
+      "t": 1796543626000,
+      "follower": 27,
+      "nonFollower": 1495,
+      "unknown": 1,
+      "postViews": 1591
+    },
+    {
+      "t": 1796543686000,
+      "follower": 27,
+      "nonFollower": 1495,
+      "unknown": 1,
+      "postViews": 1591
+    },
+    {
+      "t": 1796543746000,
+      "follower": 27,
+      "nonFollower": 1495,
+      "unknown": 1,
+      "postViews": 1598
+    },
+    {
+      "t": 1796543806000,
+      "follower": 27,
+      "nonFollower": 1495,
+      "unknown": 1,
+      "postViews": 1598
+    },
+    {
+      "t": 1796543866000,
+      "follower": 27,
+      "nonFollower": 1495,
+      "unknown": 1,
+      "postViews": 1607
+    },
+    {
+      "t": 1796543926000,
+      "follower": 27,
+      "nonFollower": 1495,
+      "unknown": 1,
+      "postViews": 1607
+    }
+  ]
+}
