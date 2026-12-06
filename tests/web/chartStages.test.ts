@@ -45,7 +45,19 @@ describe('stagePoints split stages', () => {
   it('1h: 12 points of 5 minutes', () => {
     const pts = stagePoints('1h', { ...none, minute: rows(60) }, 200, ages(60));
     expect(pts).toHaveLength(12);
-    expect(pts[0]).toEqual({ from: 0, to: 5, x: 2.5, follower: 5, nonFollower: 5, total: 10, partial: false, flagged: false });
+    expect(pts[0]).toEqual({
+      from: 0,
+      to: 5,
+      x: 2.5,
+      follower: 5,
+      nonFollower: 5,
+      total: 10,
+      partial: false,
+      flagged: false,
+      split: 'measured',
+      mix: { measured: 5, projected: 0, none: 0, unavailable: 0 },
+      splitUpdateAt: null,
+    });
     expect(pts[11]).toMatchObject({ from: 55, to: 60, x: 57.5 });
   });
   it('1h: partial last step is scaled', () => {
@@ -77,6 +89,37 @@ describe('stagePoints split stages', () => {
     const [first, second] = stagePoints('1h', { ...none, minute }, 200, ages(60));
     expect(first).toMatchObject({ flagged: true, total: 8 });
     expect(second.flagged).toBe(false);
+  });
+});
+
+describe('stagePoints split source', () => {
+  const mixed = (): MinuteRow[] => [
+    ...rows(5, { split: 'measured', splitUpdateAt: 111 }),
+    ...[5, 6, 7].map((i) => m(i, { split: 'measured', splitUpdateAt: 222 })),
+    ...[8, 9].map((i) => m(i, { split: 'projected', splitUpdateAt: 222 })),
+  ];
+  it('1h: a step with 3 measured and 2 projected minutes is mixed', () => {
+    const pts = stagePoints('1h', { ...none, minute: mixed() }, 10, ages(10));
+    expect(pts[0].split).toBe('measured');
+    expect(pts[0].mix).toEqual({ measured: 5, projected: 0, none: 0, unavailable: 0 });
+    expect(pts[0].splitUpdateAt).toBe(111);
+    expect(pts[1].split).toBe('mixed');
+    expect(pts[1].mix).toEqual({ measured: 3, projected: 2, none: 0, unavailable: 0 });
+    expect(pts[1].splitUpdateAt).toBe(222);
+  });
+  it('15m: each minute carries its own source', () => {
+    const pts = stagePoints('15m', { ...none, minute: mixed() }, 10, ages(10));
+    expect(pts.map((p) => p.split)).toEqual([...Array(8).fill('measured'), 'projected', 'projected']);
+  });
+  it('all measured is measured', () => {
+    const pts = stagePoints('1h', { ...none, minute: rows(10) }, 10, ages(10));
+    expect(pts.map((p) => p.split)).toEqual(['measured', 'measured']);
+  });
+  it('only minutes the post has reached are counted', () => {
+    const minute = [...rows(7), ...[7, 8, 9].map((i) => m(i, { split: 'projected' }))];
+    const pts = stagePoints('1h', { ...none, minute }, 7, ages(7));
+    expect(pts[1].mix).toEqual({ measured: 2, projected: 0, none: 0, unavailable: 0 });
+    expect(pts[1].split).toBe('measured');
   });
 });
 

@@ -157,7 +157,7 @@ function Detail({ data, now, view }: { data: PostDetail; now: number; view: View
       ) : null}
       <TractionStrip traction={data.traction} />
       <div className="mt-6 grid gap-4 lg:gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <StagedChart data={data} ageMin={ageMin} snapshotAges={snapshotAges} />
+        <StagedChart data={data} postedAt={post.postedAt} now={now} ageMin={ageMin} snapshotAges={snapshotAges} />
         <TractionPanel traction={data.traction} />
       </div>
       <div className="mt-4 lg:mt-6 grid gap-4 lg:gap-6 lg:grid-cols-2">

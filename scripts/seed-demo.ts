@@ -89,10 +89,12 @@ for (const p of posts) {
 // Pacific day (since = Pacific midnight), values land in 12-minute batches, and a Pacific midnight crossed gets a
 // closing snapshot of the previous day's window.
 const curvePosts = posts.map((p) => ({ postedAt: p.postedAt, seed: p.seed }));
-// The second-newest post's first hour has no split, so the demo shows "Split unavailable".
+// The second-newest post gets no account counts from posting until past the API's read window (+120 min), so no
+// update lands after it went up and its minutes read "Split unavailable". (A gap of only the first hour would leave
+// the first later update covering the whole hour as "measured".)
 const byNewest = [...posts].sort((x, y) => y.postedAt - x.postedAt);
 const gapPost = byNewest[1]!;
-const inGap = (t: number) => t >= gapPost.postedAt && t < gapPost.postedAt + 60 * MIN;
+const inGap = (t: number) => t >= gapPost.postedAt && t <= gapPost.postedAt + 120 * MIN;
 const accountSnapshotSql = (t: number, windowSince: number, value: 'FOLLOWER' | 'NON_FOLLOWER', v: number | null) =>
   `INSERT OR IGNORE INTO account_snapshot (account_id, captured_at, capture_minute, window_since, window_until, metric, breakdown_value, value, raw) VALUES (1, ${t}, ${Math.floor(t / MIN)}, ${windowSince}, ${t}, 'views', ${q(value)}, ${n(v)}, ${RAW});`;
 for (const p of posts) {

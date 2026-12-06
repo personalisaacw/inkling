@@ -1,0 +1,112 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const MEASURED_MINUTE = 3; // zero-based minute shown on the 15m chart
+const PROJECTED_MINUTE = 13;
+
+/**
+ * The seeded newest post is a day old, so every minute of its first hour is long covered by a Meta update.
+ * Rewrite the API response into what a live post looks like: Meta's first update at minute 9, everything after it projected.
+ */
+async function liveLooking(page: Page, id: string) {
+  await page.route(`**/api/posts/${id}`, async (route) => {
+    const res = await route.fetch();
+    const body = await res.json();
+    const first = body.metaUpdates[0];
+    body.metaUpdates = [first];
+    body.minute = body.minute.map((r: { minute: number }) =>
+      r.minute >= 9 ? { ...r, split: 'projected', splitUpdateAt: first.t } : { ...r, split: 'measured', splitUpdateAt: first.t },
+    );
+    await route.fulfill({ response: res, json: body });
+  });
+}
+
+async function newestSeededId(page: Page) {
+  const res = await page.request.get('/api/posts');
+  const posts = (await res.json()) as { id: string; postedAt: number }[];
+  return posts.filter((p) => p.id.startsWith('demo-seed-')).sort((a, b) => b.postedAt - a.postedAt);
+}
+
+/** Pixel position of the middle of minute `m` (zero-based) on a chart whose x axis runs 0..windowMin. */
+async function pointAt(page: Page, m: number, windowMin: number) {
+  const canvas = page.getByRole('region', { name: 'Views chart' }).getByRole('img', { name: /Views over the/ });
+  const box = (await canvas.boundingBox())!;
+  // grid: left 8, right 12 (plus a little for the label container)
+  return { x: box.x + 8 + ((m + 0.5) / windowMin) * (box.width - 20), y: box.y + box.height * 0.5 };
+}
+
+async function point(page: Page, x: number, y: number, touch: boolean) {
+  if (touch) await page.touchscreen.tap(x, y);
+  else await page.mouse.move(x, y);
+}
+
+for (const vp of [
+  { name: 'desktop', width: 1440, height: 900, touch: false },
+  { name: 'mobile', width: 390, height: 844, touch: true },
+]) {
+  test.describe(`post chart split source (${vp.name})`, () => {
+    test.use({ viewport: { width: vp.width, height: vp.height }, hasTouch: vp.touch });
+
+    test('15m: measured and projected minutes explain their source', async ({ page }) => {
+      const [newest] = await newestSeededId(page);
+      await liveLooking(page, newest.id);
+      await page.goto(`/posts/${newest.id}`);
+      const panel = page.getByRole('region', { name: 'Views chart' });
+      await panel.getByRole('button', { name: '15m' }).click();
+      await expect(panel.getByRole('listitem').filter({ hasText: 'Projected' })).toBeVisible(); // legend
+      await page.waitForTimeout(1000);
+
+      const m = await pointAt(page, MEASURED_MINUTE, 15);
+      await point(page, m.x, m.y, vp.touch);
+      const tip = panel.getByText('Meta update at');
+      await expect(tip).toBeVisible();
+      await expect(panel.getByText('Measured', { exact: true }).first()).toBeVisible();
+      await expect(panel.getByText('Views', { exact: false }).filter({ hasText: 'exact' }).first()).toBeVisible();
+
+      const p = await pointAt(page, PROJECTED_MINUTE, 15);
+      await point(page, p.x, p.y, vp.touch);
+      await expect(panel.getByText('from the', { exact: false }).first()).toBeVisible();
+      await expect(panel.getByText(/Uses that update's \d+% non-follower share/)).toBeVisible();
+      await expect(panel.getByText(/^~\d/).first()).toBeVisible();
+    });
+
+    test('1h: a bucket mixing sources says so', async ({ page }) => {
+      const [newest] = await newestSeededId(page);
+      await liveLooking(page, newest.id);
+      await page.goto(`/posts/${newest.id}`);
+      const panel = page.getByRole('region', { name: 'Views chart' });
+      await panel.getByRole('button', { name: '1h' }).click();
+      await page.waitForTimeout(1000);
+      // Minutes 5 to 10 hold minutes 5-8 measured and 9 projected.
+      const p = await pointAt(page, 7.5, 60);
+      await point(page, p.x, p.y, vp.touch);
+      await expect(panel.getByText("Hover the 15m view for each minute's source.")).toBeVisible();
+      await expect(panel.getByText(/Measured \d min|^\d min$/).first()).toBeVisible();
+    });
+
+    test('table has a Split column', async ({ page }) => {
+      const [newest] = await newestSeededId(page);
+      await liveLooking(page, newest.id);
+      await page.goto(`/posts/${newest.id}`);
+      const panel = page.getByRole('region', { name: 'Views chart' });
+      await panel.getByRole('button', { name: '15m' }).click();
+      await panel.getByText('Show as table').click();
+      await expect(panel.getByRole('columnheader', { name: 'Split', exact: true })).toBeVisible();
+      await expect(panel.getByRole('cell', { name: 'Measured' }).first()).toBeVisible();
+      await expect(panel.getByRole('cell', { name: 'Projected' }).first()).toBeVisible();
+    });
+
+    test('the second-newest post shows Split unavailable', async ({ page }) => {
+      const posts = await newestSeededId(page);
+      await page.goto(`/posts/${posts[1].id}`);
+      const panel = page.getByRole('region', { name: 'Views chart' });
+      await panel.getByRole('button', { name: '15m' }).click();
+      await page.waitForTimeout(1000);
+      const p = await pointAt(page, 5, 15);
+      await point(page, p.x, p.y, vp.touch);
+      await expect(panel.getByText('Split unavailable').first()).toBeVisible();
+      await expect(panel.getByText("Meta hasn't sent follower counts since this post went up.")).toBeVisible();
+      await panel.getByText('Show as table').click();
+      await expect(panel.getByRole('cell', { name: 'Split unavailable' }).first()).toBeVisible();
+    });
+  });
+}
