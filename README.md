@@ -31,5 +31,6 @@ To deploy it for real with your own Instagram account, follow [docs/SETUP.md](do
 - One Cloudflare Worker serves both the Hono JSON API (`/api/*`) and the React single-page app (static assets), and exports the cron handler.
 - A cron trigger runs every minute and captures posts on a schedule: every minute for the first hour, then every 5 minutes to 12 hours, then hourly to 60 hours.
 - Data lives in D1 (SQLite); an Instagram client talks to the Graph API, with a fake client used in demo mode.
-- Cloudflare Access guards the site, and the Worker also verifies the Access JWT on every API request.
+- Cloudflare Access guards `/api/*` and `/signin` (the app shell, icons and link previews are public); the Worker also verifies the Access JWT on every API request. Signed-out visitors see a **Sign in** button that goes to `/signin` and returns them to the same page.
+- To change the logo, name or colours: edit `src/brand/brand.ts` (or `docs/brand/mark/mark.js`), run `npm run brand`, commit the outputs. See `DESIGN.md` for detail.
 - Pure logic (schedule, deltas, follower split, traction) lives in `src/shared` and is shared by the Worker and the UI.

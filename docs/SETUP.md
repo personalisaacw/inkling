@@ -132,7 +132,7 @@ npm run deploy
 
 `wrangler secret put` may ask to create the Worker the first time; say yes. After `npm run deploy`, note the URL it prints: `https://ig-dashboard.<your-subdomain>.workers.dev`.
 
-The cron trigger (every minute) is created by the deploy from the `triggers` entry in `wrangler.jsonc`; there is nothing to schedule by hand. (If that entry holds `"crons": []`, the schedule is paused and the Worker only runs when you press **Refresh** on the home page.) Once the schedule is on, within a minute or two, the home page shows the last capture. `https://<your-url>/api/health` returns 503 until section 6 is done; after that it needs a browser session that has logged in through Access (curl gets 401).
+The cron trigger (every minute) is created by the deploy from the `triggers` entry in `wrangler.jsonc`; there is nothing to schedule by hand. (If that entry holds `"crons": []`, the schedule is paused and the Worker only runs when you press **Refresh** on the home page.) Once the schedule is on, within a minute or two, the home page shows the last capture. `https://<your-url>/api/health` returns 503 until section 6 is done; after that it needs a browser session that has logged in through Access (curl gets a 302 to Access).
 
 **Free plan limits.** One run per minute is 1,440 cron runs a day, well within the free plan. Each run is kept small to stay under the free CPU limit. If you see "Exceeded CPU Time Limits" errors in the Worker's Metrics or in `npx wrangler tail`, upgrade to Workers Paid ($5/month); no code changes are needed.
 
@@ -142,24 +142,36 @@ The cron trigger (every minute) is created by the deploy from the `triggers` ent
 
 Until this is done the app **refuses API requests with a 503 `access_not_configured`**. That is intentional: it will never serve your data on a public URL by accident.
 
-1. In the Cloudflare dashboard open **Workers & Pages, then your worker (ig-dashboard), then Settings, then Domains & Routes** and enable **Cloudflare Access** for the `workers.dev` route *(label may differ)*. If you can't find it, go to **Zero Trust, then Access, then Applications, then Add an application, then Self-hosted** and enter your workers.dev hostname *(label may differ)*. Zero Trust asks you to pick a team name the first time (free plan, up to 50 users).
-2. Add a policy: action **Allow**, rule **Emails** equal to your own email address, and nothing else.
-3. Copy the application's **Audience (AUD) tag** (Access applications, your app, Overview/Basic information) *(label may differ)*, and your team domain (`<team>.cloudflareaccess.com`, shown under Zero Trust Settings, Custom Pages or General) *(label may differ)*.
-4. Store them and redeploy:
+You need **one** self-hosted Access application that covers two paths on your workers.dev hostname: `/api/*` and `/signin`. The app shell, the icons and `/og/*` stay public on purpose, so link previews (iMessage, Slack and so on) can show the preview image. Your data lives behind `/api/*`, so it stays protected. No separate icon-bypass application is needed.
+
+1. In the Cloudflare dashboard go to **Zero Trust, then Access, then Applications, then Add an application, then Self-hosted** *(label may differ)*. Zero Trust asks you to pick a team name the first time (free plan, up to 50 users).
+2. Enter your workers.dev hostname and add two paths to the same application: `/api/*` and `/signin`.
+3. Add a policy: action **Allow**, rule **Emails** equal to your own email address, and nothing else.
+4. Copy that application's **Audience (AUD) tag** (Access applications, your app, Overview/Basic information) *(label may differ)*, and your team domain (`<team>.cloudflareaccess.com`, shown under Zero Trust Settings, Custom Pages or General) *(label may differ)*.
+5. Store them and redeploy:
    ```bash
-   npx wrangler secret put CF_ACCESS_AUD            # paste the AUD tag
+   npx wrangler secret put CF_ACCESS_AUD            # paste that application's AUD tag
    npx wrangler secret put CF_ACCESS_TEAM_DOMAIN    # e.g. yourteam.cloudflareaccess.com
    npm run deploy
    ```
-5. Disable preview URLs for the Worker (Settings, Domains & Routes, Preview URLs, turn off) *(label may differ)* so there is no second, unprotected address.
+6. Disable preview URLs for the Worker (Settings, Domains & Routes, Preview URLs, turn off) *(label may differ)* so there is no second, unprotected address.
 
-Open your workers.dev URL in a private window: you should be asked for an email code first, then see the dashboard. The Worker also checks the Access token itself on every `/api/*` request, so requests that bypass Access (for example by hitting the Worker another way) are rejected.
+Verify with read-only checks (replace `<host>` with your workers.dev hostname):
+
+```bash
+curl -sI https://<host>/            # 200 (the app shell is public)
+curl -s  https://<host>/ | grep -c og:image   # at least 1: the preview tags are in the page
+curl -sI https://<host>/api/posts   # 302 to *.cloudflareaccess.com
+curl -sI https://<host>/signin      # 302 to *.cloudflareaccess.com
+```
+
+Then open your workers.dev URL in a private window. The page loads and, being signed out, says "Sign in to see your posts" with a **Sign in** button. The button goes to `/signin`, which asks for an email code through Access and brings you back to the same page. The Worker also checks the Access token itself on every `/api/*` request, so requests that bypass Access (for example by hitting the Worker another way) are rejected.
 
 ## 7. Install on your iPhone
 
-Open your workers.dev URL in **Safari**, log in through Access, tap **Share**, then **Add to Home Screen**. It opens full-screen like an app.
+Open your workers.dev URL in **Safari**, tap **Sign in** and log in through Access, then tap **Share**, then **Add to Home Screen**. It opens full-screen like an app.
 
-After the first day or two, check that signing in renews on the phone: when your Access session expires the app shows "Your sign-in expired" with a **Sign in again** button. Tap it and confirm you get the email-code page and then the dashboard again. If you get stuck on a blank or old screen instead, remove the app from the Home Screen and add it again.
+After the first day or two, check that signing in renews on the phone: when your Access session expires the app shows "Sign in to see your posts" with a **Sign in** button. Tap it and confirm you get the email-code page and then the same page again. If you get stuck on a blank or old screen instead, remove the app from the Home Screen and add it again.
 
 ## 8. Troubleshooting
 
