@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { brand } from '../../src/brand/brand';
-import assets from '../../src/brand/assets.generated.json';
+import assets from '../../src/brand/assets.generated.json' with { type: 'json' };
 
 test('title is Inkling', async ({ page }) => {
   await page.goto('/');
@@ -32,4 +32,11 @@ test('theme-color metas', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('meta[name=theme-color][media*=light]')).toHaveAttribute('content', brand.colours.paper.light);
   await expect(page.locator('meta[name=theme-color][media*=dark]')).toHaveAttribute('content', brand.colours.paper.dark);
+});
+
+test('link preview image tags point at the brand preview', async ({ page }) => {
+  await page.goto('/');
+  const image = brand.siteUrl + assets.preview;
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', image);
+  await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute('content', image);
 });
