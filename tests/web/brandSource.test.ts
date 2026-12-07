@@ -24,11 +24,11 @@ describe("brand source", () => {
     expect(i).toBeGreaterThan(0);
     const light = css.slice(0, i);
     const dark = css.slice(i);
-    expect(light).toContain("--paper: #F5F7FA;");
-    expect(light).toContain("--ink: #131A2A;");
-    expect(light).toContain("--mark-drop: #2DD4BF;");
-    expect(dark).toContain("--paper: #0B101B;");
-    expect(dark).toContain("--ink: #EEF2F8;");
+    expect(light).toContain(`--paper: ${brand.colours.paper.light};`);
+    expect(light).toContain(`--ink: ${brand.colours.ink.light};`);
+    expect(light).toContain(`--mark-drop: ${brand.colours.markDrop};`);
+    expect(dark).toContain(`--paper: ${brand.colours.paper.dark};`);
+    expect(dark).toContain(`--ink: ${brand.colours.ink.dark};`);
     expect(dark).not.toContain("--mark-drop");
   });
 

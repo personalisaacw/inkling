@@ -9,18 +9,18 @@ const tags = brandHeadTags(brand, assets);
 const find = (tag: string, attrs: Record<string, string>) =>
   tags.find((t) => t.tag === tag && Object.entries(attrs).every(([k, v]) => t.attrs?.[k] === v));
 const meta = (key: "name" | "property", v: string) => find("meta", { [key]: v })?.attrs?.content;
-const IMAGE = "https://ig-dashboard.isaacw.workers.dev" + assets.preview;
+const IMAGE = brand.siteUrl + assets.preview;
 
 describe("brand head tags", () => {
   it("title, description and app title", () => {
-    expect(tags.find((t) => t.tag === "title")?.children).toBe("Inkling");
+    expect(tags.find((t) => t.tag === "title")?.children).toBe(brand.name);
     expect(meta("name", "description")).toBe(brand.preview.description);
-    expect(meta("name", "apple-mobile-web-app-title")).toBe("Inkling");
+    expect(meta("name", "apple-mobile-web-app-title")).toBe(brand.shortName);
   });
 
   it("theme colours keep their media attributes", () => {
-    expect(find("meta", { name: "theme-color", media: "(prefers-color-scheme: light)" })?.attrs?.content).toBe("#F5F7FA");
-    expect(find("meta", { name: "theme-color", media: "(prefers-color-scheme: dark)" })?.attrs?.content).toBe("#0B101B");
+    expect(find("meta", { name: "theme-color", media: "(prefers-color-scheme: light)" })?.attrs?.content).toBe(brand.colours.paper.light);
+    expect(find("meta", { name: "theme-color", media: "(prefers-color-scheme: dark)" })?.attrs?.content).toBe(brand.colours.paper.dark);
   });
 
   it("icon links point at the hashed assets", () => {
@@ -30,7 +30,7 @@ describe("brand head tags", () => {
 
   it("open graph and twitter preview tags", () => {
     expect(meta("property", "og:type")).toBe("website");
-    expect(meta("property", "og:site_name")).toBe("Inkling");
+    expect(meta("property", "og:site_name")).toBe(brand.name);
     expect(meta("property", "og:title")).toBe(brand.preview.title);
     expect(meta("property", "og:description")).toBe(brand.preview.description);
     expect(meta("property", "og:image")).toBe(IMAGE);
@@ -48,14 +48,14 @@ describe("brand manifest", () => {
   const m = brandManifest(brand, assets);
   it("values", () => {
     expect(m).toMatchObject({
-      name: "Inkling",
-      short_name: "Inkling",
+      name: brand.name,
+      short_name: brand.shortName,
       description: brand.tagline,
       display: "standalone",
       start_url: "/",
       scope: "/",
-      background_color: "#F5F7FA",
-      theme_color: "#F5F7FA",
+      background_color: brand.colours.paper.light,
+      theme_color: brand.colours.paper.light,
     });
     expect(m.icons).toEqual([
       { src: assets.icon192.slice(1), sizes: "192x192", type: "image/png" },
