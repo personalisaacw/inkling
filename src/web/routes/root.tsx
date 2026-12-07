@@ -3,6 +3,7 @@ import { Link, Outlet, createRootRoute } from '@tanstack/react-router';
 import { EmptyState } from '../components/EmptyState';
 import { Icon } from '../components/Icon';
 import { Mark } from '../components/brand/Mark';
+import { brand } from '../../brand/brand';
 import { usePosts } from '../api';
 import { GlassBackdrop } from '../surface/GlassBackdrop';
 import { SurfaceGallery } from '../surface/SurfaceGallery';
@@ -37,7 +38,7 @@ function Shell() {
           className="inline-flex items-center gap-2 min-h-11 text-ink no-underline font-[650] tracking-[-0.025em]"
         >
           <Mark size={24} />
-          Inkling
+          {brand.name}
         </Link>
         <div className="flex items-center gap-2 sm:gap-5">
         <nav

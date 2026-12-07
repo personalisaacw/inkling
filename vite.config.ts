@@ -2,30 +2,20 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig } from "vite";
+import { brand } from "./src/brand/brand";
+import assets from "./src/brand/assets.generated.json";
+import { brandManifest, brandPlugin } from "./scripts/brand/vite";
 
 export default defineConfig({
   build: { outDir: "dist" },
   plugins: [
     react(),
     tailwindcss(),
+    brandPlugin(),
     VitePWA({
       registerType: "autoUpdate",
-      includeAssets: ["icons/apple-touch-icon.png", "icons/favicon.svg", "icons/icon-maskable-512.png"],
-      manifest: {
-        name: "Inkling",
-        short_name: "Inkling",
-        description: "Know in the first hour whether a post is taking off.",
-        display: "standalone",
-        start_url: "/",
-        scope: "/",
-        background_color: "#F5F7FA",
-        theme_color: "#F5F7FA",
-        icons: [
-          { src: "icons/icon-192.png", sizes: "192x192", type: "image/png" },
-          { src: "icons/icon-512.png", sizes: "512x512", type: "image/png" },
-          { src: "icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
-        ],
-      },
+      includeAssets: [assets.favicon, assets.appleTouchIcon, assets.faviconIco, assets.rootAppleTouchIcon, assets.iconMaskable512].map((p) => p.slice(1)),
+      manifest: brandManifest(brand, assets),
       workbox: {
         // App shell only. Never serve or cache the API or the demo/scheduled hooks.
         // No navigateFallback: a precached index.html would be served even after the Access session
@@ -33,6 +23,7 @@ export default defineConfig({
         // shell is only the offline fallback.
         // html is not precached: workbox would answer "/" from the precache and skip the network.
         globPatterns: ["**/*.{js,css,svg,png,webmanifest}"],
+        globIgnores: ["og/**"],
         navigateFallback: null,
         runtimeCaching: [
           {
