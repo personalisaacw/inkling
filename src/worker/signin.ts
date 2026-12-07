@@ -12,11 +12,13 @@ export function safeNext(next: string | null | undefined): string {
   if (next.includes('\\')) return '/';
   if (!/^\/[^/\\]/.test(next)) return '/';
   try {
-    if (new URL(next, BASE).origin !== BASE) return '/';
+    const u = new URL(next, BASE);
+    if (u.origin !== BASE) return '/';
+    // Re-serialised: tab/CR/LF stripped, non-ASCII percent-encoded, so it is always a valid header value.
+    return u.pathname + u.search + u.hash;
   } catch {
     return '/';
   }
-  return next;
 }
 
 const esc = (s: string) =>
