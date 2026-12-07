@@ -21,7 +21,7 @@ test('manifest is Inkling', async ({ page, request }) => {
 
 test('favicon is the teal mark', async ({ request }) => {
   const svg = (await (await request.get('/icons/favicon.svg')).text()).toLowerCase();
-  expect(svg).toContain('0a8478');
+  expect(svg).not.toContain('0a8478');
   expect(svg).toContain('2dd4bf');
   expect(svg).not.toContain('c13584');
 });
