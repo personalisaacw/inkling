@@ -20,6 +20,7 @@ describe('app icons', () => {
     expect(svg).toContain('eef2f8');
     expect(svg).toContain('131a2a');
     expect(svg).not.toContain('0a8478');
+    expect(svg.split('prefers-color-scheme:dark')[0]).toContain('fill:#2dd4bf');
     expect(svg.split('prefers-color-scheme:dark')[1]).toContain('2dd4bf');
   });
 
