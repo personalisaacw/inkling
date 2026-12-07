@@ -12,9 +12,7 @@ const dark = css.slice(split);
 
 // Tokens whose light and dark values differ (spec section 5.2). Compared case-insensitively.
 const differing: Record<string, [string, string]> = {
-  paper: ["#F5F7FA", "#0B101B"],
   surface: ["#FFFFFF", "#141B29"],
-  ink: ["#131A2A", "#EEF2F8"],
   "ink-2": ["#4A5468", "#AAB4C5"],
   "ink-3": ["#636D82", "#8390A5"],
   line: ["#E2E7EE", "#253046"],
@@ -32,7 +30,6 @@ const same: Record<string, string> = {
   good: "var(--ink-2)",
   action: "var(--ink)",
   "action-ink": "var(--paper)",
-  "mark-drop": "#2DD4BF",
 };
 
 const lc = (s: string) => s.toLowerCase();

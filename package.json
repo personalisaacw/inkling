@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "concurrently -n worker,web \"wrangler dev --env demo --test-scheduled\" \"vite\"",
     "demo": "vite build && wrangler d1 migrations apply ig-dashboard-demo --local --env demo && tsx scripts/seed-demo.ts && concurrently -n worker,tick \"wrangler dev --env demo --test-scheduled\" \"node scripts/tick-loop.mjs\"",
+    "brand": "tsx scripts/brand/generate.ts",
     "build": "vite build",
     "typecheck": "tsc -p tsconfig.worker.json && tsc -p tsconfig.web.json",
     "test": "vitest run",
