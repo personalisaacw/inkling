@@ -39,6 +39,7 @@ export default defineConfig({
   server: {
     proxy: {
       "/api": "http://localhost:8787",
+      "/signin": "http://localhost:8787",
       "/__scheduled": "http://localhost:8787",
     },
   },

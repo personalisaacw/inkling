@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { signinHandler } from './signin';
 import type {
   AccountOverview,
   PreviousPost,
@@ -124,6 +125,7 @@ function summary(m: MediaSummaryRow, latest: SnapRow | null, captureCount: numbe
 
 export function createApp(authOpts: AccessAuthOptions = {}) {
   const app = new Hono<{ Bindings: Env }>();
+  app.get('/signin', signinHandler(authOpts));
   app.use('/api/*', accessAuth(authOpts));
 
   app.get('/api/health', async (c) => {
