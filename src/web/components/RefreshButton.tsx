@@ -1,5 +1,6 @@
 import { SessionExpiredError } from '../apiResponse';
 import { useNow, useRefresh } from '../api';
+import { signInHref } from '../signIn';
 import { refreshStatusText } from '../refresh';
 import { Button } from './Button';
 
@@ -15,9 +16,13 @@ export function RefreshButton({ className = '' }: { className?: string }) {
     status =
       refresh.error instanceof SessionExpiredError ? (
         <span className="text-bad">
-          Your sign-in expired.{' '}
-          <button type="button" onClick={() => location.reload()} className="underline underline-offset-2 cursor-pointer min-h-11">
-            Sign in again
+          Signed out.{' '}
+          <button
+            type="button"
+            onClick={() => location.assign(signInHref(location))}
+            className="underline underline-offset-2 cursor-pointer min-h-11"
+          >
+            Sign in
           </button>
         </span>
       ) : (
