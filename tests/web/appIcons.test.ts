@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { brand } from '../../src/brand/brand';
 import assets from '../../src/brand/assets.generated.json';
 import { hashedName } from '../../scripts/brand/pure';
 
@@ -22,12 +23,13 @@ describe('app icons', () => {
 
   it('favicon uses the logo teal', () => {
     const svg = readFileSync(pub(assets.favicon), 'utf8').toLowerCase();
-    expect(svg).toContain('2dd4bf');
-    expect(svg).toContain('eef2f8');
-    expect(svg).toContain('131a2a');
+    const drop = brand.colours.markDrop.slice(1).toLowerCase();
+    expect(svg).toContain(drop);
+    expect(svg).toContain(brand.colours.ink.dark.slice(1).toLowerCase());
+    expect(svg).toContain(brand.colours.ink.light.slice(1).toLowerCase());
     expect(svg).not.toContain('0a8478');
-    expect(svg.split('prefers-color-scheme:dark')[0]).toContain('fill:#2dd4bf');
-    expect(svg.split('prefers-color-scheme:dark')[1]).toContain('2dd4bf');
+    expect(svg.split('prefers-color-scheme:dark')[0]).toContain('fill:#' + drop);
+    expect(svg.split('prefers-color-scheme:dark')[1]).toContain(drop);
   });
 
   it('favicon.ico declares 3 PNG images', () => {

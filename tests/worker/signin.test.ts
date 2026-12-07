@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { createApp } from "../../src/worker/api";
 import { safeNext } from "../../src/worker/signin";
 import type { Env } from "../../src/worker/env";
+import { brand } from "../../src/brand/brand";
 
 const TEAM = "https://team.cloudflareaccess.com";
 const AUD = "aud-123";
@@ -66,7 +67,7 @@ describe("GET /signin", () => {
     expect(res.headers.get("Cache-Control")).toBe("no-store");
     const body = await res.text();
     expect(body).toContain("<!doctype html>");
-    expect(body).toContain("<title>Sign in · Inkling</title>");
+    expect(body).toContain(`<title>Sign in · ${brand.name}</title>`);
     expect(body).toContain("We couldn't confirm your sign-in.");
     expect(body).toContain('href="/signin?next=%2Fposts%2F1"');
   });
