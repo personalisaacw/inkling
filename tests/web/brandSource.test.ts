@@ -2,7 +2,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { brand } from "../../src/brand/brand";
-import { brandCss, markPathsSource } from "../../scripts/brand/pure";
+import { brandCss, inputsHash, markPathsSource } from "../../scripts/brand/pure";
+import assets from "../../src/brand/assets.generated.json";
 
 describe("brand source", () => {
   it("markPaths.ts is generated from mark.js", () => {
@@ -11,6 +12,10 @@ describe("brand source", () => {
 
   it("brand CSS is generated from brand.ts", () => {
     expect(readFileSync("src/web/brand.generated.css", "utf8"), "run npm run brand").toBe(brandCss(brand));
+  });
+
+  it("assets are not stale", () => {
+    expect(assets.inputsHash, "brand assets are stale: run npm run brand").toBe(inputsHash());
   });
 
   it("brand CSS values", () => {
