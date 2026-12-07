@@ -15,7 +15,10 @@ export function safeNext(next: string | null | undefined): string {
     const u = new URL(next, BASE);
     if (u.origin !== BASE) return '/';
     // Re-serialised: tab/CR/LF stripped, non-ASCII percent-encoded, so it is always a valid header value.
-    return u.pathname + u.search + u.hash;
+    const out = u.pathname + u.search + u.hash;
+    // Normalisation can collapse dot segments into a leading `//`; re-apply the guard to the output.
+    if (out !== '/' && (out.includes('\\') || !/^\/[^/\\]/.test(out))) return '/';
+    return out;
   } catch {
     return '/';
   }
