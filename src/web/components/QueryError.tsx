@@ -1,4 +1,5 @@
 import { SessionExpiredError } from '../apiResponse';
+import { signInHref } from '../signIn';
 import { Button } from './Button';
 import { EmptyState } from './EmptyState';
 
@@ -13,14 +14,14 @@ export function QueryError({ error, onRetry, retrying }: Props) {
     return (
       <EmptyState
         tone="error"
-        title="Your sign-in expired"
+        title="Sign in to see your posts"
         action={
-          <Button variant="primary" onClick={() => location.reload()}>
-            Sign in again
+          <Button variant="primary" onClick={() => location.assign(signInHref(location))}>
+            Sign in
           </Button>
         }
       >
-        Sign in again to keep seeing your latest numbers.
+        Your posts and numbers appear once you sign in.
       </EmptyState>
     );
   }
