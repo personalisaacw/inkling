@@ -13,7 +13,6 @@ export function QueryError({ error, onRetry, retrying }: Props) {
   if (error instanceof SessionExpiredError) {
     return (
       <EmptyState
-        tone="error"
         title="Sign in to see your posts"
         action={
           <Button variant="primary" onClick={() => location.assign(signInHref(location))}>
