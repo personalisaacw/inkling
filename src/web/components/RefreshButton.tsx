@@ -15,7 +15,7 @@ export function RefreshButton({ className = '' }: { className?: string }) {
   else if (refresh.isError) {
     status =
       refresh.error instanceof SessionExpiredError ? (
-        <span className="text-bad">
+        <span className="text-ink-2">
           Signed out.{' '}
           <button
             type="button"
