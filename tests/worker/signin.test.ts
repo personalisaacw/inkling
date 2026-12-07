@@ -97,6 +97,16 @@ describe("GET /signin", () => {
     expect(safeNext("/a\r\nb")).toBe("/ab");
   });
 
+  it("never emits a protocol-relative Location after normalisation", async () => {
+    for (const bad of ["/.//evil.com", "/a/..//evil.com", "/%2e//evil.com"]) {
+      expect(safeNext(bad)).toBe("/");
+    }
+    const { getKey, sign } = await setup();
+    const res = await call("/signin?next=/.//evil.com", configured, getKey, { "Cf-Access-Jwt-Assertion": await sign() });
+    expect(res.status).toBe(302);
+    expect(res.headers.get("Location")).toBe("/");
+  });
+
   it("401 for expired token and wrong issuer", async () => {
     const { publicKey, privateKey } = await generateKeyPair("RS256");
     const jwk = { ...(await exportJWK(publicKey)), kid: "k1", alg: "RS256", use: "sig" };
