@@ -1,3 +1,4 @@
+import { brand } from '../../src/brand/brand';
 import { expect, test } from '@playwright/test';
 
 for (const route of ['/', '/posts', '/posts/:first']) {
@@ -19,7 +20,7 @@ for (const route of ['/', '/posts', '/posts/:first']) {
 test('header shows the Inkling lockup', async ({ page }) => {
   await page.goto('/');
   const header = page.locator('header');
-  await expect(header).toContainText('Inkling');
+  await expect(header).toContainText(brand.name);
   await expect(header.locator('svg').first()).toBeVisible();
 });
 
