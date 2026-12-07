@@ -84,6 +84,42 @@ describe("GET /signin", () => {
     expect(res.status).toBe(401);
   });
 
+  it("strips CR/LF and encodes non-ASCII so the redirect never 500s", async () => {
+    const { getKey, sign } = await setup();
+    const h = { "Cf-Access-Jwt-Assertion": await sign() };
+    const crlf = await call("/signin?next=" + encodeURIComponent("/a\r\nb"), configured, getKey, h);
+    expect(crlf.status).toBe(302);
+    expect(crlf.headers.get("Location")).toBe("/ab");
+    const jp = await call("/signin?next=" + encodeURIComponent("/日本"), configured, getKey, h);
+    expect(jp.status).toBe(302);
+    expect(jp.headers.get("Location")).toBe("/%E6%97%A5%E6%9C%AC");
+    expect(safeNext("/\t/evil.com")).toBe("/");
+    expect(safeNext("/a\r\nb")).toBe("/ab");
+  });
+
+  it("401 for expired token and wrong issuer", async () => {
+    const { publicKey, privateKey } = await generateKeyPair("RS256");
+    const jwk = { ...(await exportJWK(publicKey)), kid: "k1", alg: "RS256", use: "sig" };
+    const getKey = createLocalJWKSet({ keys: [jwk] });
+    const mk = (iss: string, exp: string | number) =>
+      new SignJWT({})
+        .setProtectedHeader({ alg: "RS256", kid: "k1" })
+        .setAudience(AUD)
+        .setIssuer(iss)
+        .setExpirationTime(exp)
+        .sign(privateKey);
+    const expired = await mk(TEAM, Math.floor(Date.now() / 1000) - 3600);
+    const badIss = await mk("https://evil.cloudflareaccess.com", "5m");
+    expect((await call("/signin", configured, getKey, { "Cf-Access-Jwt-Assertion": expired })).status).toBe(401);
+    expect((await call("/signin", configured, getKey, { "Cf-Access-Jwt-Assertion": badIss })).status).toBe(401);
+  });
+
+  it("503 when AUD is set but team domain is missing", async () => {
+    const { getKey, sign } = await setup();
+    const res = await call("/signin", { CF_ACCESS_AUD: AUD }, getKey, { "Cf-Access-Jwt-Assertion": await sign() });
+    expect(res.status).toBe(503);
+  });
+
   it("503 without AUD when not demo; 302 in demo", async () => {
     expect((await call("/signin", {})).status).toBe(503);
     const demo = await call("/signin?next=/posts/2", { DEMO_MODE: "true" });

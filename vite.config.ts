@@ -28,7 +28,7 @@ export default defineConfig({
         runtimeCaching: [
           {
             urlPattern: ({ request, url }) =>
-              (request as unknown as { mode: string }).mode === "navigate" && !url.pathname.startsWith("/api/") && !url.pathname.startsWith("/__scheduled"),
+              (request as unknown as { mode: string }).mode === "navigate" && !url.pathname.startsWith("/api/") && !url.pathname.startsWith("/__scheduled") && url.pathname !== "/signin",
             handler: "NetworkFirst",
             options: { cacheName: "pages", networkTimeoutSeconds: 3 },
           },
