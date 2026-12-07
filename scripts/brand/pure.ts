@@ -131,7 +131,7 @@ export function previewHtml(b: Brand): string {
   <div style="display:flex;flex-direction:column">
     <div style="font-size:96px;font-weight:700;letter-spacing:-2px;line-height:1;color:${c.ink.dark}">${b.name}</div>
     <div style="margin-top:24px;max-width:640px;font-size:34px;line-height:1.3;color:${c.muted.dark}">${b.tagline}</div>
-    <div style="margin-top:32px;font-size:26px;font-weight:600;color:${c.markDrop}">Sign in to see your posts →</div>
+    <div style="margin-top:32px;font-size:26px;font-weight:600;color:${c.markDrop}">${b.preview.cta} →</div>
   </div>
 </div>
 </body></html>`;

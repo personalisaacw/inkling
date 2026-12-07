@@ -7,6 +7,7 @@ export const brand = {
     title: "Inkling",
     description: "Know in the first hour whether a post is taking off. Sign in to see your posts.",
     imageAlt: "Inkling: know in the first hour whether a post is taking off",
+    cta: "Sign in to see your posts",
   },
   siteUrl: "https://ig-dashboard.isaacw.workers.dev",
   colours: {
