@@ -19,10 +19,12 @@
   --ink-2: #4A5468;
   --ink-3: #636D82;
   --line: #E2E7EE;
-  /* Signal: "taking off, now, live, the drop". Teal is for now; this is the swap point. */
+  /* Signal: "taking off, now, live". Teal is for now; this is the swap point. */
   --signal: #0A8478;
   --signal-soft: #DDF3F0;
   --signal-text: #08675E;
+  /* The logo's drop only (header mark, favicon, app icons). Never for UI. */
+  --mark-drop: #2DD4BF;
   --series-follower: #828DA2;
   --series-nonfollower: var(--signal);
   --good: var(--ink-2);
@@ -75,6 +77,7 @@
   --color-signal: var(--signal);
   --color-signal-soft: var(--signal-soft);
   --color-signal-text: var(--signal-text);
+  --color-mark-drop: var(--mark-drop);
   --color-series-follower: var(--series-follower);
   --color-series-nonfollower: var(--series-nonfollower);
   --color-good: var(--good);

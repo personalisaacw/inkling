@@ -17,9 +17,10 @@ Ink and teal, as roles. The values live in `src/web/styles.css`, mapped in `@the
 | `--color-ink-2` | #4A5468 | #AAB4C5 | secondary text; "healthy" status |
 | `--color-ink-3` | #636D82 | #8390A5 | labels, "your usual" line |
 | `--color-line` | #E2E7EE | #253046 | hairlines |
-| `--color-signal` | #0A8478 | #2DD4BF | taking off, now, live, non-follower series, the drop, focus ring (UI parts only, never body text or links) |
+| `--color-signal` | #0A8478 | #2DD4BF | taking off, now, live, non-follower series, focus ring (UI parts only, never body text or links) |
 | `--color-signal-soft` | #DDF3F0 | #0E2F2E | signal tint background |
 | `--color-signal-text` | #08675E | #5EEAD4 | text on signal-soft; links |
+| `--color-mark-drop` | #2DD4BF | #2DD4BF | the mark's drop only (header mark, favicon, app icons) |
 | `--color-series-follower` | #828DA2 | #6E7B94 | follower series |
 | `--color-series-nonfollower` | var(--signal) | var(--signal) | non-follower series |
 | `--color-good` | var(--ink-2) | var(--ink-2) | healthy is quiet |
@@ -28,7 +29,7 @@ Ink and teal, as roles. The values live in `src/web/styles.css`, mapped in `@the
 | `--color-action` | var(--ink) | var(--ink) | primary button fill |
 | `--color-action-ink` | var(--paper) | var(--paper) | primary button text |
 
-Roles: signal for live state and charts; `--signal-text` for links and text on signal-soft (text needs 4.5:1, and `--signal` #0A8478 on paper is below that); action for buttons. The earlier single-colour tokens and the dark stats-surface tokens are gone. Status colours are reserved for status and always paired with a text label.
+Roles: signal for live state and charts; `--signal-text` for links and text on signal-soft (text needs 4.5:1, and `--signal` #0A8478 on paper is below that); action for buttons. The logo is a brand mark with its own drop colour, `#2DD4BF` in both modes (picked by eye), lighter than `--signal` in light mode; its shape is carried by the ink line (16:1), so the drop is exempt from the 3:1 UI rule and must never be used for UI. The earlier single-colour tokens and the dark stats-surface tokens are gone. Status colours are reserved for status and always paired with a text label.
 
 ## Type
 System UI stack, no webfont (offline PWA, no layout shift). Numbers use `tabular-nums`.
@@ -85,7 +86,7 @@ Three styles change how panels and tiles separate from the page. Layout, type, c
 
 ## Brand
 Name: **Inkling**, a hunch you get early. It appears in the header lockup (the page title, manifest and icons follow in the icon task). See `docs/brand/08-name-decision.md` and `docs/brand/14-mark-system.html`.
-- **Mark (N13 "now"):** a sharp data line that swells into a round drop, with a dashed vertical "now" line through the drop. The line and dashes are `currentColor` (ink); the drop is `var(--signal)`. Geometry is ported from `docs/brand/mark/mark.js` into `src/web/components/brand/Mark.tsx` (path data in `markPaths.ts`); never redraw it by hand.
+- **Mark (N13 "now"):** a sharp data line that swells into a round drop, with a dashed vertical "now" line through the drop. The line and dashes are `currentColor` (ink); the drop is `var(--mark-drop)`. Geometry is ported from `docs/brand/mark/mark.js` into `src/web/components/brand/Mark.tsx` (path data in `markPaths.ts`); never redraw it by hand.
 - **Size tiers** (chosen by `size`): full at 48px and up (line 5.5, 5 dashes), small at 24-47px (heavier line 6.5, bigger drop, 2 dashes), favicon at 16-23px (line 7.5, no dashes). Use the header size of 24px as the smallest in-app size.
 - **Lockup:** the mark at 24px, an 8px gap, then "Inkling" in the system stack at weight 650, tracking -0.025em, in ink. It links to Home and has a 44px target.
 - **Clear space:** at least one drop radius (about a quarter of the mark's width) on every side. Never place the mark on teal or on a busy image, never recolour the line, never stretch or rotate it, never add a tile around it in the UI.

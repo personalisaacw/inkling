@@ -6,7 +6,7 @@ function tierFor(size: number): MarkTier {
   return 'fav';
 }
 
-/** The Inkling mark: a data line swelling into a drop, with a dashed "now" line. Line is currentColor, the drop is signal. */
+/** The Inkling mark: a data line swelling into a drop, with a dashed "now" line. Line is currentColor, the drop is the logo teal (--mark-drop). */
 export function Mark({ size, title }: { size: number; title?: string }) {
   const p = MARK_PATHS[tierFor(size)];
   return (
@@ -31,7 +31,7 @@ export function Mark({ size, title }: { size: number; title?: string }) {
         strokeLinejoin="miter"
         strokeMiterlimit={10}
       />
-      <path d={p.drop} fill="var(--signal)" />
+      <path d={p.drop} fill="var(--mark-drop)" />
     </svg>
   );
 }

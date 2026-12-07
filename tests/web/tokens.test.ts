@@ -32,6 +32,7 @@ const same: Record<string, string> = {
   good: "var(--ink-2)",
   action: "var(--ink)",
   "action-ink": "var(--paper)",
+  "mark-drop": "#2DD4BF",
 };
 
 const lc = (s: string) => s.toLowerCase();

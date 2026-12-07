@@ -16,7 +16,8 @@ describe('Mark', () => {
       const html = renderToStaticMarkup(createElement(Mark, { size }));
       expect(dValues(html)).toEqual(expected);
       expect(html).toContain('currentColor');
-      expect(html).toContain('var(--signal)');
+      expect(html).toContain('fill="var(--mark-drop)"');
+      expect(html).not.toContain('var(--signal)');
       expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
     });
   }
