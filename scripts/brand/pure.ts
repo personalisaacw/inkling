@@ -92,3 +92,76 @@ export function inputsHash(): string {
     .update(read("scripts/brand/generate.ts"))
     .digest("hex");
 }
+
+/** The favicon: follows the OS theme through an embedded media query. */
+export function faviconSvg(b: Brand): string {
+  const c = b.colours;
+  return loadMark()
+    .svg("now", { size: 16, tier: "fav", ink: c.ink.light, drop: c.markDrop })
+    .replace(
+      "<path",
+      `<style>path{stroke:${c.ink.light}}path[fill]:not([fill=none]){fill:${c.markDrop};stroke:none}@media (prefers-color-scheme:dark){path{stroke:${c.ink.dark}}path[fill]:not([fill=none]){fill:${c.markDrop}}}</style><path`,
+    );
+}
+
+/** A square, full-bleed paper tile with the mark inset; rendered at native size by the generator. */
+export function iconHtml(b: Brand, px: number, inset: number, tier: "full" | "small" | "fav" = "full"): string {
+  const c = b.colours;
+  const svg = loadMark().svg("now", {
+    size: px,
+    tier,
+    tile: c.paper.light,
+    ink: c.ink.light,
+    drop: c.markDrop,
+    tileRadius: 0,
+    inset,
+  });
+  return `<body style="margin:0">${svg}</body>`;
+}
+
+/** The 1200x630 link-preview card, direction "2 · Dark". */
+export function previewHtml(b: Brand): string {
+  const c = b.colours;
+  const mark = loadMark().svg("now", { size: 300, tier: "full", ink: c.ink.dark, drop: c.markDrop });
+  const wash = `${c.markDrop}29`; // 16% alpha
+  const font = '-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
+  return `<!doctype html><html><body style="margin:0">
+<div style="width:1200px;height:630px;box-sizing:border-box;display:flex;align-items:center;padding-left:96px;gap:72px;overflow:hidden;background:radial-gradient(900px 500px at 78% 40%, ${wash}, transparent 70%), ${c.paper.dark};font-family:${font.replace(/"/g, "&quot;")}">
+  <div style="flex:none;width:300px;height:300px;display:flex">${mark}</div>
+  <div style="display:flex;flex-direction:column">
+    <div style="font-size:96px;font-weight:700;letter-spacing:-2px;line-height:1;color:${c.ink.dark}">${b.name}</div>
+    <div style="margin-top:24px;max-width:640px;font-size:34px;line-height:1.3;color:${c.muted.dark}">${b.tagline}</div>
+    <div style="margin-top:32px;font-size:26px;font-weight:600;color:${c.markDrop}">Sign in to see your posts →</div>
+  </div>
+</div>
+</body></html>`;
+}
+
+/** `<base>-<first 8 hex of sha256(bytes)>.<ext>` */
+export function hashedName(base: string, ext: string, bytes: Uint8Array): string {
+  return `${base}-${createHash("sha256").update(bytes).digest("hex").slice(0, 8)}.${ext}`;
+}
+
+/** An ICO container holding PNG payloads (ICONDIR, one ICONDIRENTRY per image, then the data). */
+export function icoFromPngs(pngs: { size: number; bytes: Uint8Array }[]): Uint8Array {
+  const head = 6 + 16 * pngs.length;
+  const out = Buffer.alloc(head + pngs.reduce((n, p) => n + p.bytes.length, 0));
+  out.writeUInt16LE(0, 0);
+  out.writeUInt16LE(1, 2);
+  out.writeUInt16LE(pngs.length, 4);
+  let offset = head;
+  pngs.forEach((p, i) => {
+    const e = 6 + 16 * i;
+    out.writeUInt8(p.size >= 256 ? 0 : p.size, e);
+    out.writeUInt8(p.size >= 256 ? 0 : p.size, e + 1);
+    out.writeUInt8(0, e + 2); // palette
+    out.writeUInt8(0, e + 3);
+    out.writeUInt16LE(1, e + 4); // planes
+    out.writeUInt16LE(32, e + 6); // bpp
+    out.writeUInt32LE(p.bytes.length, e + 8);
+    out.writeUInt32LE(offset, e + 12);
+    out.set(p.bytes, offset);
+    offset += p.bytes.length;
+  });
+  return out;
+}
