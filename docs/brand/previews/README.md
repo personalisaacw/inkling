@@ -4,14 +4,63 @@ Screenshots of the HTML sketch sheets, sized for a phone, so they show directly 
 
 Each card shows: the mark big; flat, soft light, soft dark, tinted and one-colour app tiles; 29 / 20 / 16 px; and the header lockup with the name.
 
-- [Glimpse round 4: sightline and passing by](#glimpse-round-4-sightline-and-passing-by) (newest; `33-mark-sketches-glimpse-r4.html`)
+- [Inkling vs Glimpse across the app](#inkling-vs-glimpse-across-the-app) (newest; `35-inkling-vs-glimpse.html`)
+- [Glimpse round 4: sightline and passing by](#glimpse-round-4-sightline-and-passing-by) (`33-mark-sketches-glimpse-r4.html`)
 - [Glimpse round 3: a mark of its own](#glimpse-round-3-a-mark-of-its-own) (`31-mark-sketches-glimpse-r3.html`)
 - [Glimpse round 2](#glimpse-round-2-taking-a-glimpse) (superseded; `29-mark-sketches-glimpse.html`)
 - [Glimpse and Ascent](#glimpse-and-ascent) (`27-mark-sketches-glimpse-ascent.html`)
 - [Inkling round 7](#inkling-round-7) (`24-mark-sketches-round7.html`)
 - [Inkling round 6](#inkling-round-6) (`21-mark-sketches-round6.html`)
 
-Background: `19` name-to-mark research · `20` hunch word map · `22` icon depth (float) · `23` drop colour · `25` names read for feeling · `26` Glimpse / Ascent word maps · `28` the feeling of a glimpse · `30` Glimpse as its own concept · `32` sightline and passing by.
+Background: `19` name-to-mark research · `20` hunch word map · `22` icon depth (float) · `23` drop colour · `25` names read for feeling · `26` Glimpse / Ascent word maps · `28` the feeling of a glimpse · `30` Glimpse as its own concept · `32` sightline and passing by · `34` Inkling vs Glimpse.
+
+## Inkling vs Glimpse across the app
+
+Inkling's N13 (ships today) next to Glimpse's SL4 *Narrow glance*. The in-app screens are real screenshots of the demo app with the header swapped; colours are held the same, so only the name and mark differ. Notes: `34-inkling-vs-glimpse.md`.
+
+![Intro](compare-00.png)
+
+### In the app: Home
+![In the app: Home](compare-01.png)
+
+### In the app: Posts
+![In the app: Posts](compare-02.png)
+
+### In the app: a post
+![In the app: a post](compare-03.png)
+
+### In the app: dark mode
+![In the app: dark mode](compare-04.png)
+
+### In the app: desktop
+![In the app: desktop](compare-05.png)
+
+### Home screen: light
+![Home screen: light](compare-06.png)
+
+### Home screen: dark
+![Home screen: dark](compare-07.png)
+
+### Home screen: tinted
+![Home screen: tinted](compare-08.png)
+
+### Browser tab
+![Browser tab](compare-09.png)
+
+### Link preview
+![Link preview](compare-10.png)
+
+### Launch screen
+![Launch screen](compare-11.png)
+
+### Sign-in page
+![Sign-in page](compare-12.png)
+
+### Header lockups
+![Header lockups](compare-13.png)
+
+### In a sentence
+![In a sentence](compare-14.png)
 
 ## Glimpse round 4: sightline and passing by
 
