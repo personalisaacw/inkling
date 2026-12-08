@@ -4,11 +4,37 @@ Screenshots of the HTML sketch sheets, sized for a phone, so they show directly 
 
 Each card shows: the mark big; flat, soft light, soft dark, tinted and one-colour app tiles; 29 / 20 / 16 px; and the header lockup with the name.
 
-- [Glimpse and Ascent](#glimpse-and-ascent) (newest; `27-mark-sketches-glimpse-ascent.html`)
+- [Glimpse round 2: taking a glimpse](#glimpse-round-2-taking-a-glimpse) (newest; `29-mark-sketches-glimpse.html`)
+- [Glimpse and Ascent](#glimpse-and-ascent) (`27-mark-sketches-glimpse-ascent.html`)
 - [Inkling round 7](#inkling-round-7) (`24-mark-sketches-round7.html`)
 - [Inkling round 6](#inkling-round-6) (`21-mark-sketches-round6.html`)
 
-Background: `19` name-to-mark research · `20` hunch word map · `22` icon depth (float) · `23` drop colour · `25` names read for feeling · `26` Glimpse / Ascent word maps.
+Background: `19` name-to-mark research · `20` hunch word map · `22` icon depth (float) · `23` drop colour · `25` names read for feeling · `26` Glimpse / Ascent word maps · `28` the feeling of a glimpse.
+
+## Glimpse round 2: taking a glimpse
+
+One feeling: *we're taking a glimpse at something*. In every sketch the ink is what's in the way and the teal is what you catch (`28-glimpse-feeling-map.md`).
+
+### Overview
+![Glimpse round 2 overview](glimpse-r2-00.png)
+
+### GP · The gap: GP1 Parted curtain · GP2 Parted blinds · GP3 Door ajar · GP4 Box, lid ajar
+![The gap](glimpse-r2-01.png)
+
+### EY · The look: EY1 Sideways glance · EY2 Half-open · EY3 Narrow look
+![The look](glimpse-r2-02.png)
+
+### LF · The lift: LF1 Dog-ear · LF2 Lifted lid
+![The lift](glimpse-r2-03.png)
+
+### ED · The edge: ED1 Around the corner · ED2 Behind · ED3 G, peeking out · ED4 G, teal bar
+![The edge](glimpse-r2-04.png)
+
+### FL · The flash: FL1 Shutter · FL2 Glint
+![The flash](glimpse-r2-05.png)
+
+### For comparison: G2 Sliver · G6 Lifted corner · Inkling N13
+![For comparison](glimpse-r2-06.png)
 
 ## Glimpse and Ascent
 
