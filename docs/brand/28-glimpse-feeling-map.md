@@ -49,3 +49,7 @@ The mark's rule from this: **the ink is what's in the way, and the teal is what 
 G2 *Sliver* and G6 *Lifted corner* are on the new sheet for comparison, plus Inkling's N13.
 
 Sheet: `29-mark-sketches-glimpse.html` · previews: `previews/glimpse-r2-*.png`.
+
+## Superseded (2026-12-08)
+
+The owner withdrew the ink/teal rule: Glimpse is a separate concept with no link to Inkling. The feeling analysis above still holds; the rule and sheet `29` don't. See `30-glimpse-concept.md`.
