@@ -4,14 +4,55 @@ Screenshots of the HTML sketch sheets, sized for a phone, so they show directly 
 
 Each card shows: the mark big; flat, soft light, soft dark, tinted and one-colour app tiles; 29 / 20 / 16 px; and the header lockup with the name.
 
-- [Glimpse round 2: taking a glimpse](#glimpse-round-2-taking-a-glimpse) (newest; `29-mark-sketches-glimpse.html`)
+- [Glimpse round 3: a mark of its own](#glimpse-round-3-a-mark-of-its-own) (newest; `31-mark-sketches-glimpse-r3.html`)
+- [Glimpse round 2](#glimpse-round-2-taking-a-glimpse) (superseded; `29-mark-sketches-glimpse.html`)
 - [Glimpse and Ascent](#glimpse-and-ascent) (`27-mark-sketches-glimpse-ascent.html`)
 - [Inkling round 7](#inkling-round-7) (`24-mark-sketches-round7.html`)
 - [Inkling round 6](#inkling-round-6) (`21-mark-sketches-round6.html`)
 
-Background: `19` name-to-mark research · `20` hunch word map · `22` icon depth (float) · `23` drop colour · `25` names read for feeling · `26` Glimpse / Ascent word maps · `28` the feeling of a glimpse.
+Background: `19` name-to-mark research · `20` hunch word map · `22` icon depth (float) · `23` drop colour · `25` names read for feeling · `26` Glimpse / Ascent word maps · `28` the feeling of a glimpse · `30` Glimpse as its own concept.
+
+## Glimpse round 3: a mark of its own
+
+Glimpse as a separate brand, with no link to Inkling (`30-glimpse-concept.md`). The idea is to **show less than the whole**: every mark leaves something out and your eye completes it. The marks are drawn in **one colour** first, and colour gets its own round once a shape is picked.
+
+### Overview
+![Glimpse round 3 overview](glimpse-r3-00.png)
+
+### LK · Looking ahead: LK1 Periscope · LK2 Sightline · LK3 Over the wall · LK4 Telescope
+![Looking ahead](glimpse-r3-01.png)
+
+### TH · Through something: TH1 Through the blinds · TH2 Light under the door · TH3 Bigger than the frame · TH4 Parting
+![Through something](glimpse-r3-02.png)
+
+### OP · Just opening: OP1 Just opening
+![Just opening](glimpse-r3-03.png)
+
+### PS · In passing: PS1 Passing by
+![In passing](glimpse-r3-04.png)
+
+### G · The letter: G1 The G looks · G2 G through the blinds · G3 G, half seen
+![The letter](glimpse-r3-05.png)
+
+<details><summary>Same sketches with a placeholder amber accent (tap to open)</summary>
+
+![Amber overview](glimpse-r3-amber-00.png)
+
+![Looking ahead, amber](glimpse-r3-amber-01.png)
+
+![Through something, amber](glimpse-r3-amber-02.png)
+
+![Just opening, amber](glimpse-r3-amber-03.png)
+
+![In passing, amber](glimpse-r3-amber-04.png)
+
+![The letter, amber](glimpse-r3-amber-05.png)
+
+</details>
 
 ## Glimpse round 2: taking a glimpse
+
+*Superseded: this round used Inkling's ink/teal rule, which has been dropped. Kept for the record.*
 
 One feeling: *we're taking a glimpse at something*. In every sketch the ink is what's in the way and the teal is what you catch (`28-glimpse-feeling-map.md`).
 
