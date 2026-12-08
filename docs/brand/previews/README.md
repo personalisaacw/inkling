@@ -4,13 +4,47 @@ Screenshots of the HTML sketch sheets, sized for a phone, so they show directly 
 
 Each card shows: the mark big; flat, soft light, soft dark, tinted and one-colour app tiles; 29 / 20 / 16 px; and the header lockup with the name.
 
-- [Glimpse round 3: a mark of its own](#glimpse-round-3-a-mark-of-its-own) (newest; `31-mark-sketches-glimpse-r3.html`)
+- [Glimpse round 4: sightline and passing by](#glimpse-round-4-sightline-and-passing-by) (newest; `33-mark-sketches-glimpse-r4.html`)
+- [Glimpse round 3: a mark of its own](#glimpse-round-3-a-mark-of-its-own) (`31-mark-sketches-glimpse-r3.html`)
 - [Glimpse round 2](#glimpse-round-2-taking-a-glimpse) (superseded; `29-mark-sketches-glimpse.html`)
 - [Glimpse and Ascent](#glimpse-and-ascent) (`27-mark-sketches-glimpse-ascent.html`)
 - [Inkling round 7](#inkling-round-7) (`24-mark-sketches-round7.html`)
 - [Inkling round 6](#inkling-round-6) (`21-mark-sketches-round6.html`)
 
-Background: `19` name-to-mark research · `20` hunch word map · `22` icon depth (float) · `23` drop colour · `25` names read for feeling · `26` Glimpse / Ascent word maps · `28` the feeling of a glimpse · `30` Glimpse as its own concept.
+Background: `19` name-to-mark research · `20` hunch word map · `22` icon depth (float) · `23` drop colour · `25` names read for feeling · `26` Glimpse / Ascent word maps · `28` the feeling of a glimpse · `30` Glimpse as its own concept · `32` sightline and passing by.
+
+## Glimpse round 4: sightline and passing by
+
+Variations on LK2 *Sightline* (seeing something: a glimpse into the numbers) and PS1 *Passing by* (catching the numbers as they go past, hour by hour). Each keeps the object and changes one thing; HY combines both (`32-glimpse-sightline-passing.md`). Shown with the placeholder amber so the "now" part stands out; the one-colour version is below.
+
+### Overview
+![Glimpse round 4 overview](glimpse-r4-amber-00.png)
+
+### SL · Sightline: SL1 Refined · SL2 Lens · SL3 Caught in view · SL4 Narrow glance · SL5 Looking up · SL6 G, looking out · SL7 Quarter view · SL8 The eye inside
+![Sightline](glimpse-r4-amber-01.png)
+
+### PB · Passing by: PB1 Refined · PB2 Comet · PB3 Hour by hour · PB4 Strobe · PB5 Past the window · PB6 Dissolving circle · PB7 Across the day · PB8 Over the hours
+![Passing by](glimpse-r4-amber-02.png)
+
+### HY · Both: HY1 Caught passing · HY2 Sightline, hour by hour · HY3 G, hour by hour
+![Both](glimpse-r4-amber-03.png)
+
+### Round 3 originals: LK2 · PS1
+![Round 3 originals](glimpse-r4-amber-04.png)
+
+<details><summary>Same sketches in one colour (tap to open)</summary>
+
+![One-colour overview](glimpse-r4-00.png)
+
+![Sightline, one colour](glimpse-r4-01.png)
+
+![Passing by, one colour](glimpse-r4-02.png)
+
+![Both, one colour](glimpse-r4-03.png)
+
+![Round 3 originals, one colour](glimpse-r4-04.png)
+
+</details>
 
 ## Glimpse round 3: a mark of its own
 
