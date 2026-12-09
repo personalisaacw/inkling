@@ -132,7 +132,6 @@ describe('heroModel', () => {
     expect(m.live).toBe(true);
     expect(m.heading).toBe('Live · 20 min');
     expect(m.chart?.nowAgeMin).toBe(20);
-    expect(m.chart?.postedAt).toBe(p.postedAt);
     expect(m.chart?.caps.length).toBeGreaterThan(1);
     expect(m.chart?.gaps).toEqual([]);
   });

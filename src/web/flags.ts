@@ -22,7 +22,7 @@ export function useFlags(): { flags: Set<string> | null; set: (flag: string) => 
     // Optimistic: hide at once. A failed PUT only means the hint may return next session.
     qc.setQueryData<{ flags: string[] }>(KEY, (old) => ({ flags: [...new Set([...(old?.flags ?? []), flag])] }));
     try {
-      await fetch(`/api/me/flags/${encodeURIComponent(flag)}`, { method: 'PUT' });
+      await request<unknown>(`/api/me/flags/${encodeURIComponent(flag)}`, { method: 'PUT' });
     } catch {
       /* ignore */
     }

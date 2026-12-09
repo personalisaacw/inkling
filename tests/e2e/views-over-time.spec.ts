@@ -270,12 +270,21 @@ for (const vp of [
       await expect(audience).toContainText('Soon');
       await expect(overview).toHaveAttribute('aria-selected', 'true');
       await expect(tile(page)).toBeVisible();
+      // Each tab names its panel, and the visible panel is labelled by its tab (M2).
+      const panel = page.getByRole('tabpanel', { name: 'Overview' });
+      await expect(panel).toBeVisible();
+      await expect(panel.getByTestId('views-over-time')).toBeVisible();
+      await expect(overview).toHaveAttribute('aria-controls', (await panel.getAttribute('id'))!);
+      await expect(audience).toHaveAttribute('aria-controls', /.+/);
       await overview.focus();
       await page.keyboard.press('ArrowRight');
       await expect(audience).toHaveAttribute('aria-selected', 'true');
       await expect(audience).toBeFocused();
       await expect(tile(page)).toHaveCount(0);
       await expect(driving(page)).toHaveCount(0);
+      const audPanel = page.getByRole('tabpanel', { name: /^Audience/ });
+      await expect(audPanel).toBeVisible();
+      await expect(audience).toHaveAttribute('aria-controls', (await audPanel.getAttribute('id'))!);
       await page.keyboard.press('ArrowLeft');
       await expect(overview).toHaveAttribute('aria-selected', 'true');
       await expect(tile(page)).toBeVisible();

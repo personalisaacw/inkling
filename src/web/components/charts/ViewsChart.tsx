@@ -16,8 +16,6 @@ export interface ViewsChartProps {
   gaps: Gap[];
   usual: PostDetail['usual'];
   nowAgeMin: number;
-  /** Kept for callers that already hold it; readout clock times come from each capture's own `t`. */
-  postedAt: number;
   label: string;
   compact?: boolean;
 }
@@ -57,7 +55,7 @@ export function ReadoutBody({ r, compact }: { r: Readout; compact: boolean }) {
           {formatExact(r.views)} <span className="text-sm font-medium text-ink-2">views</span>
         </div>
         <div className={compact ? 'flex flex-nowrap gap-x-2.5 whitespace-nowrap overflow-hidden text-xs text-ink-2 mt-0.5' : parts}>
-          <Parts r={r} />
+          {r.showParts ? <Parts r={r} /> : null}
           {r.usual !== null ? <span>Usual <Num>{formatExact(Math.round(r.usual))}</Num></span> : null}
         </div>
         {r.note && !compact ? <div className="text-[13px] text-ink-3 mt-0.5">{r.note}</div> : null}

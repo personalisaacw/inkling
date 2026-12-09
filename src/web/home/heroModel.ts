@@ -10,7 +10,6 @@ export interface HeroChart {
   usual: PostDetail['usual'];
   win: WindowKey;
   nowAgeMin: number;
-  postedAt: number;
 }
 
 export interface HeroModel {
@@ -33,7 +32,7 @@ function chart(post: PostSummary, detail: PostDetail, now: number): HeroChart {
   const nowAgeMin = (now - post.postedAt) / 60_000;
   const all = captures(detail.points, detail.minute, post.postedAt);
   const win = defaultWindow(Math.max(0, nowAgeMin));
-  return { caps: resample(all, win), gaps: findGaps(all, nowAgeMin), usual: detail.usual, win, nowAgeMin, postedAt: post.postedAt };
+  return { caps: resample(all, win), gaps: findGaps(all, nowAgeMin), usual: detail.usual, win, nowAgeMin };
 }
 
 /**

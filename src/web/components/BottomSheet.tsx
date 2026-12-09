@@ -36,7 +36,19 @@ export function BottomSheet({ open, onClose, title, children }: Props) {
         if (e.target === e.currentTarget) ref.current?.close();
       }}
     >
-      <h2 id={titleId}>{title}</h2>
+      <div className="flex items-start justify-between gap-2">
+        <h2 id={titleId}>{title}</h2>
+        <button
+          type="button"
+          aria-label="Close"
+          onClick={() => ref.current?.close()}
+          className="inline-flex items-center justify-center size-11 -mt-2.5 -mr-2.5 shrink-0 rounded-pill text-ink-3 hover:text-ink"
+        >
+          <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>
+            <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />
+          </svg>
+        </button>
+      </div>
       {children}
       <button type="button" className="sheet-close" onClick={() => ref.current?.close()}>
         Done

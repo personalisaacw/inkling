@@ -9,12 +9,12 @@ import { InfoIcon } from './ViewsOverTime';
 const one = (n: number) => n.toFixed(1);
 const two = (n: number) => n.toFixed(2);
 
-function Row({ name, value, verdict, note }: { name: string; value: ReactNode; verdict?: 'Faster' | 'Slower' | Verdict | null; note?: string | null }) {
+function Row({ name, value, verdict, note, plain = false }: { name: string; value: ReactNode; verdict?: 'Faster' | 'Slower' | Verdict | null; note?: string | null; plain?: boolean }) {
   const up = verdict === 'Faster' || verdict === 'Higher';
   return (
     <div className="flex items-center gap-3 min-h-[58px] border-t border-line first:border-t-0">
       <dt className="text-[15px]">{name}</dt>
-      <dd className="num m-0 ml-auto text-right text-[17px] font-bold">
+      <dd className={`num m-0 ml-auto text-right ${plain ? 'text-[15px] font-normal' : 'text-[17px] font-bold'}`}>
         {value}
         {note ? <span className="block text-[13px] font-medium text-ink-2">{note}</span> : null}
         {verdict ? (
@@ -33,6 +33,8 @@ export function DrivingPanel({ data }: { data: PostDetail }) {
   const [sheet, setSheet] = useState(false);
   const { traction: t, previous, post } = data;
   const pace = paceRow(data.pace);
+  // Cold start (no ratio yet): a plain sentence at body size, not a bold figure. Number and unit never split.
+  const coldStart = data.pace !== null && data.pace.ratio === null;
   const latest = post.latest;
   const ss = latest ? sharesSavesRow(latest, previous) : { value: null, verdict: null };
   const reach = latest ? ratioRow(latest, previous) : { value: null, verdict: null };
@@ -51,7 +53,13 @@ export function DrivingPanel({ data }: { data: PostDetail }) {
       </h2>
       <p className="m-0 mt-0.5 mb-1 text-sm text-ink-2">Compared with your usual post at the same age.</p>
       <dl className="m-0">
-        <Row name="Pace" value={pace.value === '–' ? DASH : pace.value} verdict={pace.verdict} note={pace.note} />
+        <Row
+          name="Pace"
+          value={pace.value === '–' ? DASH : coldStart ? pace.value.replace(/(\d) (min|h)\b/g, '$1\u00A0$2') : pace.value}
+          verdict={pace.verdict}
+          note={pace.note}
+          plain={coldStart}
+        />
         <Row name="Breakout minute" value={t.breakoutMinute === null ? DASH : `Min ${t.breakoutMinute}`} />
         <Row name="Non-follower share" value={t.nonFollowerShare === null ? DASH : formatPercent(t.nonFollowerShare)} />
         <Row name="Shares + saves per 100 views" value={ss.value === null ? DASH : one(ss.value)} verdict={ss.verdict} />

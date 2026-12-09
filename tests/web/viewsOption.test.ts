@@ -108,6 +108,20 @@ describe('viewsOption, All view', () => {
   });
 });
 
+describe('viewsOption, split view origin (M9)', () => {
+  it('starts both split lines at (0, 0) when the first capture is later', () => {
+    const caps = [2, 5, 8, 11].map((m) => withSplit(m, m * 10));
+    const s = seriesOf(build({ view: 'split', caps, gaps: [] })).filter((x) => x.lineStyle?.width === 3);
+    expect(s).toHaveLength(2);
+    for (const line of s) expect((line.data as number[][])[0]).toEqual([0, 0]);
+  });
+  it('adds no origin when there is no split at all', () => {
+    const caps = [2, 5, 8].map((m) => cap(m, m * 10));
+    const s = seriesOf(build({ view: 'split', caps, gaps: [] })).filter((x) => x.lineStyle?.width === 3);
+    expect(s.every((x) => (x.data as unknown[]).length === 0 || (x.data as number[][])[0][0] !== 0)).toBe(true);
+  });
+});
+
 describe('viewsOption, split view', () => {
   const caps = [0, 3, 6, 9, 12].map((m) => withSplit(m, m * 10));
   it('has no usual series and two 3px lines', () => {
