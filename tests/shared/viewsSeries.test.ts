@@ -20,12 +20,48 @@ describe('captures', () => {
     expect(c.map((x) => x.views)).toEqual([10, 10, 20]);
     expect(c.map((x) => x.ageMin)).toEqual([0, 1, 3]);
   });
-  it('scales cumulative split estimates to the views, using rows below ceil(age)', () => {
+  it('sums the per-minute estimates below ceil(age) without scaling to the views', () => {
     const rows = [row(0, 1, 3), row(1, 1, 3), row(2, 100, 100)];
     const c = captures([pt(2, 100)], rows, T0);
-    expect(c[0].follower).toBeCloseTo(25);
-    expect(c[0].nonFollower).toBeCloseTo(75);
-    expect(c[0].follower! + c[0].nonFollower!).toBeCloseTo(100);
+    expect(c[0].follower).toBeCloseTo(2);
+    expect(c[0].nonFollower).toBeCloseTo(6);
+  });
+  it('keeps follower and non-follower as non-decreasing running sums when the share changes', () => {
+    const rows = range(0, 59).map((m) => (m < 45 ? row(m, 5, 5) : row(m, 1, 9)));
+    const pts = range(0, 59, 2).map((m) => pt(m + 0.33, 100 + m * 10));
+    const c = captures(pts, rows, T0);
+    c.forEach((x, i) => {
+      const upto = Math.ceil(x.ageMin);
+      const f = rows.filter((r) => r.minute < upto).reduce((a, r) => a + (r.estFollower ?? 0), 0);
+      const n = rows.filter((r) => r.minute < upto).reduce((a, r) => a + (r.estNonFollower ?? 0), 0);
+      if (f + n === 0) return;
+      expect(x.follower).toBeCloseTo(f);
+      expect(x.nonFollower).toBeCloseTo(n);
+      if (i > 0 && c[i - 1].follower !== null) {
+        expect(x.follower!).toBeGreaterThanOrEqual(c[i - 1].follower!);
+        expect(x.nonFollower!).toBeGreaterThanOrEqual(c[i - 1].nonFollower!);
+      }
+    });
+    expect(c[c.length - 1].follower).toBeGreaterThan(0);
+  });
+  it('late split: null until the first estimated minute is folded in, then non-decreasing', () => {
+    const rows = range(0, 59).map((m) => (m < 40 ? row(m, null, null) : row(m, 2, 8)));
+    const pts = range(0, 59, 2).map((m) => pt(m + 0.33, 100 + m * 10));
+    const c = captures(pts, rows, T0);
+    c.forEach((x) => {
+      if (Math.ceil(x.ageMin) <= 40) {
+        expect(x.follower).toBeNull();
+        expect(x.nonFollower).toBeNull();
+      }
+    });
+    const after = c.filter((x) => x.follower !== null);
+    expect(after.length).toBeGreaterThan(3);
+    after.forEach((x, i) => {
+      if (i === 0) return;
+      expect(x.follower!).toBeGreaterThanOrEqual(after[i - 1].follower!);
+      expect(x.nonFollower!).toBeGreaterThanOrEqual(after[i - 1].nonFollower!);
+    });
+    expect(after[after.length - 1].follower! + after[after.length - 1].nonFollower!).toBeLessThan(c[c.length - 1].views);
   });
   it('is null past minute 60 or without any estimate', () => {
     const rows = [row(0, 1, 3)];

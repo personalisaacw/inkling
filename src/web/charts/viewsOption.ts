@@ -168,9 +168,10 @@ export function viewsOption(input: Base & { gaps: Gap[]; nowAgeMin: number; them
   }
 
   const runs = runsOf(pts, gaps);
-  // Split lines start at the origin like "This post" does, whenever the split exists.
+  // Split lines start at the origin like "This post" does, only when the first plotted capture already has a split;
+  // otherwise they start at their first real point (a false 0-to-first line would misstate the running totals).
   const first = pts[0];
-  if (view === 'split' && first && first.ageMin > 0 && pts.some((c) => c.follower !== null)) {
+  if (view === 'split' && first && first.ageMin > 0 && first.follower !== null) {
     const origin: Capture = { ageMin: 0, t: first.t - first.ageMin * 60_000, views: 0, follower: 0, nonFollower: 0, projected: false, splitUpdateAt: null };
     runs[0] = [origin, ...runs[0]];
   }

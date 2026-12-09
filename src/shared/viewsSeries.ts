@@ -15,6 +15,7 @@ export const WINDOWS: Record<WindowKey, { maxMin: number; stepMin: number; unloc
   '48h': { maxMin: 2880, stepMin: 120, unlockMin: 720, ticks: [{ at: 0, label: '0' }, { at: 720, label: '12h' }, { at: 1440, label: '24h' }, { at: 2160, label: '36h' }, { at: 2880, label: '48h' }] },
 };
 
+/** One cumulative capture. `follower` / `nonFollower` are running sums of the per-minute estimates, so each only grows; their sum can be below `views` when early minutes have no split. */
 export interface Capture {
   ageMin: number;
   t: number;
@@ -29,7 +30,7 @@ const MIN_MS = 60_000;
 const SPLIT_MAX_MIN = 60;
 const GAP_FACTOR = 1.5;
 
-/** Cumulative captures to the post's 48 h point (later ones are ignored): running-high views, plus follower/non-follower estimates scaled to the views. */
+/** Cumulative captures to the post's 48 h point (later ones are ignored): running-high views, plus follower/non-follower running totals (plain sums of the per-minute estimates, not scaled to the views). */
 export function captures(points: MediaPoint[], rows: MinuteRow[], postedAt: number): Capture[] {
   const sorted = [...points].sort((a, b) => a.t - b.t);
   const rs = [...rows].sort((a, b) => a.minute - b.minute);
@@ -56,8 +57,8 @@ export function captures(points: MediaPoint[], rows: MinuteRow[], postedAt: numb
     let follower: number | null = null;
     let nonFollower: number | null = null;
     if (ageMin <= SPLIT_MAX_MIN && hasEstimate && cf + cn > 0) {
-      follower = high * (cf / (cf + cn));
-      nonFollower = high - follower;
+      follower = cf;
+      nonFollower = cn;
     }
     out.push({
       ageMin,
