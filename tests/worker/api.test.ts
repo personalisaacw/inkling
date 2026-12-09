@@ -229,27 +229,35 @@ describe("post detail comparison", () => {
     expect(d.similar!.curve.length).toBe(61);
   });
 
-  it("usualCurve is the mean first-hour curve of earlier posts", async () => {
+  it("usual is the median curve of earlier posts, and pace uses a 15 min stretch at 30 min", async () => {
     const at = (i: number) => base + i * 1000 * MIN;
     await addPost("A", at(0));
     await addPost("B", at(1));
     await addPost("C", at(2));
-    await addPost("T", at(3));
-    await addSnap("A", at(0), 10, 100);
-    await addSnap("A", at(0), 60, 400);
-    await addSnap("B", at(1), 10, 200);
-    await addSnap("B", at(1), 60, 700);
-    await addSnap("C", at(2), 10, 300);
-    await addSnap("C", at(2), 60, 1000);
-    await addSnap("T", at(3), 10, 50);
-    const d = await detail("T");
-    expect(d.usualCurve).not.toBeNull();
-    expect(d.usualCurve!.length).toBe(61);
-    expect(d.usualCurve![10]).toBeCloseTo(200);
-    expect(d.usualCurve![60]).toBeCloseTo(700);
+    await addPost("D", at(3));
+    await addPost("T", at(4));
+    for (const [id, i, k] of [["A", 0, 1], ["B", 1, 2], ["C", 2, 3], ["D", 3, 100]] as const) {
+      await addSnap(id, at(i), 1, k);
+      await addSnap(id, at(i), 10, 10 * k);
+      await addSnap(id, at(i), 60, 60 * k);
+    }
+    await addSnap("T", at(4), 1, 5);
+    await addSnap("T", at(4), 15, 75);
+    await addSnap("T", at(4), 30, 150);
+    const d = (await detail("T")) as unknown as Record<string, any>;
+    expect("usualCurve" in d).toBe(false);
+    expect(d.usual.ages.length).toBeGreaterThan(0);
+    expect(d.usual.ages.length).toBe(d.usual.views.length);
+    const i10 = d.usual.ages.indexOf(10);
+    expect(d.usual.views[i10]).toBeCloseTo(25); // median of 10, 20, 30, 1000, not the mean
+    expect(d.pace.stretchMin).toBe(15);
+    expect(d.pace.atAgeMin).toBe(30);
+    expect(d.pace.final).toBe(false);
+    expect(d.pace.mine).toBeCloseTo(75);
+    expect(d.pace.usual).toBeCloseTo(15 * 2.5);
   });
 
-  it("usualCurve is null with fewer than 3 earlier posts", async () => {
+  it("usual is null with fewer than 3 earlier posts", async () => {
     const at = (i: number) => base + i * 1000 * MIN;
     await addPost("A", at(0));
     await addPost("B", at(1));
@@ -257,7 +265,9 @@ describe("post detail comparison", () => {
     await addSnap("A", at(0), 10, 100);
     await addSnap("B", at(1), 10, 200);
     await addSnap("T", at(2), 10, 50);
-    expect((await detail("T")).usualCurve).toBeNull();
+    const d = await detail("T");
+    expect(d.usual).toBeNull();
+    expect(d.pace?.ratio).toBeNull();
   });
 
   it("has no similar post when the target is too young", async () => {

@@ -1,7 +1,7 @@
 import type { PostDetail, PostSummary } from '../../shared/api-types';
 import type { MetaUpdate, MinuteRow } from '../../shared/types';
 import { viewsCurve } from '../../shared/compare';
-import { formatUsual, usualRatio } from '../../shared/usual';
+import { formatUsual, viewsAtAge } from '../../shared/usual';
 import { LIVE_WINDOW_MS } from '../refresh';
 
 export interface FirstHourSeries {
@@ -40,9 +40,22 @@ export interface HeroModel {
 }
 
 /**
- * Same basis as `usualCurve`: absolute cumulative views from the raw points (`viewsCurve`), so the line ends at the
+ * Same basis as the usual curve: absolute cumulative views from the raw points (`viewsCurve`), so the line ends at the
  * headline number's level. The follower band is that total scaled by the cumulative estimated follower share.
  */
+/** The usual curve at ages 0..upto, one value per minute; stops where the curve ends. Null without a usual curve. */
+function usualAt(detail: PostDetail, upto: number): number[] | null {
+  if (!detail.usual) return null;
+  const pts = detail.usual.ages.map((ageMin, i) => ({ ageMin, views: detail.usual!.views[i] }));
+  const out: number[] = [];
+  for (let m = 0; m <= upto; m++) {
+    const v = viewsAtAge(pts, m);
+    if (v === null) break;
+    out.push(v);
+  }
+  return out;
+}
+
 function series(post: PostSummary, detail: PostDetail, upto: number, now: number | null): FirstHourSeries {
   const rows = [...detail.minute].sort((a, b) => a.minute - b.minute);
   const shown = rows.filter((r) => r.minute < upto);
@@ -77,7 +90,7 @@ function series(post: PostSummary, detail: PostDetail, upto: number, now: number
     split,
     follower,
     total,
-    usual: detail.usualCurve ?? null,
+    usual: usualAt(detail, upto),
     now,
     rows: shown,
     updates,
@@ -89,11 +102,20 @@ function series(post: PostSummary, detail: PostDetail, upto: number, now: number
   };
 }
 
+/** Latest views over the usual value at the latest capture's age; null without a usual curve or past its end. */
+function soFarRatio(post: PostSummary, detail: PostDetail | undefined): number | null {
+  const views = post.latest?.views;
+  if (views === null || views === undefined || !detail?.usual) return null;
+  const pts = detail.usual.ages.map((ageMin, i) => ({ ageMin, views: detail.usual!.views[i] }));
+  const usual = viewsAtAge(pts, (post.latest!.t - post.postedAt) / 60_000);
+  return usual === null || usual <= 0 ? null : views / usual;
+}
+
 export function heroModel(post: PostSummary, detail: PostDetail | undefined, now: number): HeroModel {
   const live = now - post.postedAt < LIVE_WINDOW_MS;
   const age = Math.max(0, Math.floor((now - post.postedAt) / 60_000));
   const waiting = post.latest === null;
-  const ratio = usualRatio(post.latest?.views, detail?.previous.map((p) => p.values.views) ?? []);
+  const ratio = soFarRatio(post, detail);
   const u = ratio === null ? null : formatUsual(ratio);
   const chip = u
     ? u.atOrAbove

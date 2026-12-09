@@ -11,6 +11,7 @@ import { type FirstHourSeries, heroModel } from '../../src/web/home/heroModel';
 
 const MIN = 60_000;
 const NOW = 10_000_000_000;
+const flat = (v: number) => Array.from({ length: 61 }, () => v);
 
 function post(ageMin: number, views: number | null = 100): PostSummary {
   return {
@@ -21,7 +22,7 @@ function post(ageMin: number, views: number | null = 100): PostSummary {
     mediaProductType: null,
     postedAt: NOW - ageMin * MIN,
     status: 'ok',
-    latest: views === null ? null : ({ views } as PostSummary['latest']),
+    latest: views === null ? null : ({ views, t: NOW } as PostSummary['latest']),
     captureCount: 1,
     gapCount: 0,
   };
@@ -55,7 +56,7 @@ function detail(
       postedAt: 0,
       values: { views } as PostDetail['previous'][number]['values'],
     })),
-    usualCurve: opts.curve ?? null,
+    usual: opts.curve ? { ages: opts.curve.map((_, i) => i), views: opts.curve } : null,
   } as unknown as PostDetail;
 }
 
@@ -68,9 +69,9 @@ describe('heroModel', () => {
     expect(m.chart).toBeNull();
   });
 
-  it('has no chip and no usual with fewer than 3 previous posts', () => {
+  it('has no chip and no usual without a usual curve', () => {
     const p = post(20);
-    const m = heroModel(p, detail(p, { prev: [100, 100] }), NOW);
+    const m = heroModel(p, detail(p), NOW);
     expect(m.ratio).toBeNull();
     expect(m.chip).toBeNull();
     expect(m.chart?.usual).toBeNull();
@@ -78,19 +79,19 @@ describe('heroModel', () => {
 
   it('chip for ratio 2.3 goes up', () => {
     const p = post(20, 230);
-    const m = heroModel(p, detail(p, { prev: [100, 100, 100] }), NOW);
+    const m = heroModel(p, detail(p, { curve: flat(100) }), NOW);
     expect(m.chip).toEqual({ text: '↑ 2.3× your usual', tone: 'up' });
   });
 
   it('chip for ratio 0.8 goes down', () => {
     const p = post(20, 80);
-    const m = heroModel(p, detail(p, { prev: [100, 100, 100] }), NOW);
+    const m = heroModel(p, detail(p, { curve: flat(100) }), NOW);
     expect(m.chip).toEqual({ text: '0.8× your usual', tone: 'down' });
   });
 
   it('ratio exactly 1.0 is tone up', () => {
     const p = post(20, 100);
-    const m = heroModel(p, detail(p, { prev: [100, 100, 100] }), NOW);
+    const m = heroModel(p, detail(p, { curve: flat(100) }), NOW);
     expect(m.chip?.tone).toBe('up');
   });
 
@@ -209,7 +210,7 @@ describe('heroModel totals', () => {
 
   it('chart total at upto equals the latest views and agrees in direction with the chip', () => {
     const p = post(20, 441);
-    const d = detail(p, { prev: [200, 220, 240], n: 21, curve: Array.from({ length: 61 }, (_, i) => i * 11) });
+    const d = detail(p, { n: 21, curve: Array.from({ length: 61 }, (_, i) => i * 11) });
     d.points = [
       { t: p.postedAt + 1 * MIN, views: 97 },
       { t: p.postedAt + 20 * MIN, views: 441 },
@@ -452,7 +453,7 @@ describe('chartTop', () => {
 describe('hero chip rounding', () => {
   it('reads a ratio of 0.96 the same as the Posts column (1.0x, tone up)', () => {
     const p = post(20, 96);
-    const m = heroModel(p, detail(p, { prev: [100, 100, 100] }), NOW);
+    const m = heroModel(p, detail(p, { curve: flat(100) }), NOW);
     expect(m.chip).toEqual({ text: '↑ 1.0× your usual', tone: 'up' });
   });
 });

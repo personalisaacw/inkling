@@ -10,7 +10,8 @@ import type {
   RefreshResponse,
 } from '../shared/api-types';
 import { mostSimilar, viewsCurve, type MetricValues } from '../shared/compare';
-import { meanCurve } from '../shared/usual';
+import { pace, usualCurve, USUAL_MAX } from '../shared/usual';
+import { captures } from '../shared/viewsSeries';
 import { bucketSeries, computeBaseline, metaUpdates, minuteSeries, traction, withShares } from '../shared/metrics';
 import type { AccountPoint, MediaPoint } from '../shared/types';
 import { accessAuth, type AccessAuthOptions } from './auth';
@@ -23,6 +24,7 @@ import {
   OVERVIEW_RECENT_VIEWS_SQL,
   POSTS_SQL,
   PREV_AT_AGE_SQL,
+  PREV_CURVES_SQL,
   PREV_FIRST_HOUR_SQL,
   POST_ACCOUNT_SQL,
   POST_GAPS_SQL,
@@ -95,6 +97,20 @@ interface FirstHourRow {
   captured_at: number;
   views: number | null;
 }
+
+interface CurveRow {
+  id: string;
+  posted_at: number;
+  minutes_since_post: number;
+  views: number;
+}
+
+/** The capture grid: every minute to 1 h, every 5 min to 12 h, hourly to 48 h. */
+const USUAL_AGES: number[] = [
+  ...Array.from({ length: 61 }, (_, i) => i),
+  ...Array.from({ length: 132 }, (_, i) => 65 + i * 5),
+  ...Array.from({ length: 36 }, (_, i) => 780 + i * 60),
+];
 
 interface MediaSummaryRow {
   id: string;
@@ -207,7 +223,6 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
     const compareAgeMin = latest ? (latest.captured_at - m.posted_at) / MIN_MS : null;
     let previous: PreviousPost[] = [];
     let similar: SimilarPost | null = null;
-    let usualCurve: number[] | null = null;
     if (compareAgeMin !== null) {
       const { results: prevRows } = await db
         .prepare(PREV_AT_AGE_SQL)
@@ -245,10 +260,6 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
           const e = byPost.get(p.id);
           return e ? [{ id: p.id, curve: viewsCurve(e.pts, e.row.posted_at, n) }] : [];
         });
-        usualCurve = meanCurve(previous.flatMap((p) => {
-          const pe = byPost.get(p.id);
-          return pe ? [viewsCurve(pe.pts, pe.row.posted_at, 60)] : [];
-        }));
         const best = mostSimilar(targetCurve, candidates);
         const e = best ? byPost.get(best.id) : undefined;
         if (best && e) {
@@ -264,6 +275,20 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
         }
       }
     }
+
+    const mine = captures(media, minute, m.posted_at);
+    const { results: curveRows } = await db.prepare(PREV_CURVES_SQL).bind(m.account_id, m.posted_at).all<CurveRow>();
+    const byEarlier = new Map<string, { ageMin: number; views: number }[]>();
+    for (const r of curveRows) {
+      const pts = byEarlier.get(r.id) ?? [];
+      pts.push({ ageMin: r.minutes_since_post, views: r.views });
+      byEarlier.set(r.id, pts);
+    }
+    // Rows come newest post first and the query limits to 10; USUAL_MAX guards the contract.
+    const earlier = [...byEarlier.values()].slice(0, USUAL_MAX);
+    const curve = usualCurve(earlier, USUAL_AGES);
+    const usual = curve ? { ages: USUAL_AGES.slice(0, curve.length), views: curve } : null;
+    const paceNow = mine.length ? pace(mine, earlier, mine[mine.length - 1].ageMin) : null;
 
     const { results: commentRows } = await db
       .prepare(TOP_COMMENTS_SQL)
@@ -282,7 +307,8 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
       compareAgeMin,
       previous,
       similar,
-      usualCurve,
+      usual,
+      pace: paceNow,
       comments: {
         items: commentRows.map((c) => ({ username: c.username, text: c.text, likeCount: c.like_count, at: c.commented_at })),
         error: m.comments_error === 'permission' || m.comments_error === 'other' ? m.comments_error : null,

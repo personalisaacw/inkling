@@ -384,6 +384,11 @@ export const PREV_FIRST_HOUR_SQL = `SELECT m.id, m.caption, m.thumbnail_url, m.m
 FROM (${PREV_MEDIA_15}) m
 JOIN media_snapshot s ON s.media_id = m.id AND s.minutes_since_post <= 60
 ORDER BY m.posted_at DESC, s.capture_minute`;
+/** Binds: account_id, posted_at. Capture ages and views for the 10 newest earlier posts, up to 48 h of each. */
+export const PREV_CURVES_SQL = `SELECT m.id, m.posted_at, s.minutes_since_post, s.views
+FROM (SELECT id, posted_at FROM media WHERE account_id = ?1 AND posted_at < ?2 ORDER BY posted_at DESC LIMIT 10) m
+JOIN media_snapshot s ON s.media_id = m.id AND s.minutes_since_post <= 2880 AND s.views IS NOT NULL
+ORDER BY m.posted_at DESC, s.capture_minute`;
 export const OVERVIEW_FOLLOWERS_SQL = `SELECT captured_at, followers_count FROM account_profile_snapshot
          WHERE account_id = ? AND capture_minute >= ? AND followers_count IS NOT NULL ORDER BY capture_minute`;
 export const OVERVIEW_NEWEST_PROFILE_SQL =
@@ -428,6 +433,7 @@ export const HOT_QUERIES: Record<string, { sql: string; binds: unknown[] }> = {
   postNext: { sql: POST_NEXT_SQL, binds: [1, 0] },
   prevAtAge: { sql: PREV_AT_AGE_SQL, binds: [1, 1, 5] },
   prevFirstHour: { sql: PREV_FIRST_HOUR_SQL, binds: [1, 1] },
+  prevCurves: { sql: PREV_CURVES_SQL, binds: [1, 1] },
   overviewFollowers: { sql: OVERVIEW_FOLLOWERS_SQL, binds: [1, 0] },
   overviewNewestProfile: { sql: OVERVIEW_NEWEST_PROFILE_SQL, binds: [1] },
   overviewRecentViews: { sql: OVERVIEW_RECENT_VIEWS_SQL, binds: [1, 0] },
