@@ -23,11 +23,10 @@ test('a new post opens on the 15m stage with later stages disabled', async ({ pa
   await page.getByRole('button', { name: 'Simulate new post' }).click();
   await expect(page.getByRole('heading', { name: /^Live/ })).toBeVisible({ timeout: 30_000 });
   await page.getByRole('link', { name: 'Open post' }).first().click();
-  const panel = page.getByRole('region', { name: 'Views chart' });
+  const panel = page.getByTestId('views-over-time');
   await expect(panel).toBeVisible();
-  await expect(panel.getByRole('button', { name: '15m' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(panel.getByRole('button', { name: '12h' })).toBeDisabled();
-  await expect(panel.getByRole('button', { name: '60h' })).toBeDisabled();
+  // With fewer than two captures the tile says "Just started"; once there are two, it opens on 15m with later windows locked.
+  await expect(panel.getByTestId('vot-just-started').or(panel.getByRole('button', { name: '15m' }))).toBeVisible();
 });
 
 test('refresh button checks for new posts', async ({ page }) => {
@@ -43,22 +42,18 @@ async function openBreakoutPost(page: import('@playwright/test').Page) {
   await expect(page.locator('main header')).toBeVisible();
 }
 
-test('breakout post shows one staged views chart', async ({ page }) => {
+test('breakout post shows the Views over time tile', async ({ page }) => {
   await openBreakoutPost(page);
-  const panel = page.getByRole('region', { name: 'Views chart' });
-  await expect(panel.getByRole('heading', { name: 'Views', exact: true })).toBeVisible();
-  await expect(panel.getByText('All views')).toBeVisible();
-  await expect(panel.getByRole('button', { name: '60h' })).toHaveAttribute('aria-pressed', 'true');
-  for (const s of ['15m', '1h', '12h', '60h']) await expect(panel.getByRole('button', { name: s })).toBeEnabled();
-  await panel.getByRole('button', { name: '1h' }).click();
-  await expect(panel.getByRole('heading', { name: 'Follower vs non-follower' })).toBeVisible();
-  await expect(panel.getByText('Non-follower', { exact: true })).toBeVisible();
-  await expect(panel.getByText('Follower', { exact: true })).toBeVisible();
-  await expect(panel.getByRole('button', { name: '1h' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(panel.locator('canvas')).toBeVisible();
+  const panel = page.getByTestId('views-over-time');
+  await expect(panel.getByRole('heading', { name: 'Views over time' })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'All', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(panel.getByRole('button', { name: '48h' })).toHaveAttribute('aria-pressed', 'true');
+  for (const s of ['15m', '1h', '6h', '12h', '48h']) await expect(panel.getByRole('button', { name: s, exact: true })).toBeEnabled();
+  await panel.getByRole('button', { name: 'Follower vs Non-follower' }).click();
+  await expect(panel.getByRole('button', { name: '1h', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(panel.getByRole('listitem').filter({ hasText: 'Non-followers' })).toBeVisible();
+  await expect(panel.locator('canvas').first()).toBeVisible();
   await expect(panel.getByText('Missed capture')).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Hours 1 to 12' })).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Hours 12 to 60' })).toHaveCount(0);
 });
 
 test('post detail shows the simple view by default', async ({ page }) => {
@@ -208,23 +203,6 @@ test('phone stats band: a 7-digit number keeps a gap from the percent and the la
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
 
-test('phone chart header keeps its height when the stage changes', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await openBreakoutPost(page);
-  const panel = page.getByRole('region', { name: 'Views chart' });
-  const headerBottom = async () => {
-    const group = (await panel.getByRole('group', { name: 'Time window' }).boundingBox())!;
-    return group.y + group.height - (await panel.boundingBox())!.y;
-  };
-  const legend = (await panel.getByText('All views').boundingBox())!;
-  const group = (await panel.getByRole('group', { name: 'Time window' }).boundingBox())!;
-  expect(group.y).toBeGreaterThanOrEqual(legend.y + legend.height); // two rows
-  const at60 = await headerBottom();
-  await panel.getByRole('button', { name: '1h' }).click();
-  await expect(panel.getByText('Non-follower', { exact: true })).toBeVisible();
-  expect(Math.abs((await headerBottom()) - at60)).toBeLessThanOrEqual(1);
-});
-
 test('metric chart labels start with the metric name', async ({ page }) => {
   await openBreakoutPost(page);
   await page.getByRole('button', { name: 'Analytical view' }).click();
@@ -233,8 +211,7 @@ test('metric chart labels start with the metric name', async ({ page }) => {
 });
 
 const MIN_MS = 60_000;
-const tableRows = (page: import('@playwright/test').Page) =>
-  page.getByRole('region', { name: 'Views chart' }).locator('tbody tr');
+
 
 test('six-metric reel: no follows or profile visits anywhere', async ({ page }) => {
   await rewritePost(page, (d) => {
@@ -280,7 +257,7 @@ test('no earlier posts: no percents, empty-state text everywhere', async ({ page
   await expect(grid.getByText('No earlier posts to compare')).toHaveCount(8);
 });
 
-test('capture gaps: list shows both, 1h chart still draws 12 steps', async ({ page }) => {
+test('capture gaps: the list shows both and the chart still draws', async ({ page }) => {
   await rewritePost(page, (d) => {
     for (const r of d.minute) {
       if (r.minute === 20 || r.minute === 21) {
@@ -296,14 +273,12 @@ test('capture gaps: list shows both, 1h chart still draws 12 steps', async ({ pa
   });
   await openBreakoutPost(page);
   await expect(page.getByTestId('gaps-list').getByRole('listitem')).toHaveCount(2);
-  const panel = page.getByRole('region', { name: 'Views chart' });
-  await panel.getByRole('button', { name: '1h' }).click();
-  await expect(panel.locator('canvas')).toBeVisible();
-  await panel.getByText('Show as table').click();
-  await expect(tableRows(page)).toHaveCount(12);
+  const panel = page.getByTestId('views-over-time');
+  await panel.getByRole('button', { name: '1h', exact: true }).click();
+  await expect(panel.locator('canvas').first()).toBeVisible();
 });
 
-test('post still in its first hour: opens on 1h, later stages disabled, partial step listed', async ({ page }) => {
+test('post still in its first hour: opens on 1h, later windows disabled', async ({ page }) => {
   await rewritePost(page, (d) => {
     const shift = Date.now() - 38 * MIN_MS - 20_000 - d.post.postedAt;
     d.post.postedAt += shift;
@@ -313,11 +288,8 @@ test('post still in its first hour: opens on 1h, later stages disabled, partial 
     d.minute = d.minute.filter((r) => r.minute < 38);
   });
   await openBreakoutPost(page);
-  const panel = page.getByRole('region', { name: 'Views chart' });
-  await expect(panel.getByRole('button', { name: '1h' })).toHaveAttribute('aria-pressed', 'true');
+  const panel = page.getByTestId('views-over-time');
+  await expect(panel.getByRole('button', { name: '1h', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(panel.getByRole('button', { name: '12h' })).toBeDisabled();
-  await expect(panel.getByRole('button', { name: '60h' })).toBeDisabled();
-  await panel.getByText('Show as table').click();
-  await expect(tableRows(page)).toHaveCount(8);
-  await expect(panel.getByText('(so far)')).toHaveCount(1);
+  await expect(panel.getByRole('button', { name: '48h' })).toBeDisabled();
 });

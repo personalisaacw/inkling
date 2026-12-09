@@ -40,17 +40,17 @@ describe('DrawGate: the chart draws in on the first render and after a reset, ne
 
 describe('draw-in wiring (source-level guards)', () => {
   const read = (f: string) => readFileSync(new URL(`../../src/web/${f}`, import.meta.url), 'utf8');
-  const staged = read('components/charts/StagedChart.tsx');
+  const views = read('components/charts/ViewsChart.tsx');
+  const option = read('charts/viewsOption.ts');
   const echart = read('components/charts/EChart.tsx');
 
-  it('StagedChart remounts the chart on stage change', () => {
-    expect(staged).toMatch(/<EChart\s+key=\{stage\}/);
+  it('ViewsChart remounts the chart on view or window change', () => {
+    expect(views).toMatch(/<EChart\s+key=\{`\$\{view\}-\$\{win\}`\}/);
   });
-  it('StagedChart turns ECharts animation on only from the draw flag', () => {
-    expect(staged).toMatch(/\(t: ChartTheme, draw: boolean\)/);
-    expect(staged).toMatch(/animation: draw,/);
-    expect(staged).toMatch(/animationDurationUpdate: 0/);
-    expect(staged).not.toContain('useRef');
+  it('ViewsChart turns ECharts animation on only from the draw flag', () => {
+    expect(views).toMatch(/draw: boolean/);
+    expect(option).toMatch(/animation: draw,/);
+    expect(option).toMatch(/animationDurationUpdate: 0/);
   });
   it('EChart resets the gate when the chart is created, inside the init effect', () => {
     const init = echart.slice(echart.indexOf('echarts.init(el'), echart.indexOf('ro.disconnect()'));

@@ -41,7 +41,7 @@ test.describe('reduced motion: nothing animates', () => {
     await page.waitForTimeout(700);
     expect(await running(page)).toBe(0);
     await page.locator('main ul > li a').first().click();
-    await expect(page.getByRole('region', { name: 'Views chart' })).toBeVisible();
+    await expect(page.getByTestId('views-over-time')).toBeVisible();
     await page.waitForTimeout(700);
     expect(await running(page)).toBe(0);
   });
@@ -79,7 +79,7 @@ test('motion on: the post chart line draws in progressively on a stage change', 
   await page.setViewportSize({ width: 1440, height: 1500 });
   await page.goto('/posts');
   await page.locator('main ul > li a').last().click();
-  const group = page.getByRole('region', { name: 'Views chart' }).getByRole('group', { name: 'Time window' });
+  const group = page.getByTestId('views-over-time').getByRole('group', { name: 'Time window' });
   await group.waitFor();
   await page.waitForTimeout(1500);
   // From the click, record the right-most column holding opaque line-colour pixels (teal) every frame.
