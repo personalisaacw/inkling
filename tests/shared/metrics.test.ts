@@ -206,22 +206,19 @@ describe('bucketSeries', () => {
 });
 
 describe('traction', () => {
-  it('breakout, ratios and velocity', () => {
+  it('breakout and reach per view', () => {
     const rows = Array.from({ length: 60 }, (_, i) => row(i, i === 8 ? 25 : 4));
     const t = traction(rows, mp(P, 200, { reach: 150, follows: 2 }));
     expect(t.breakoutMinute).toBe(8);
     expect(t.reachViewRatio).toBeCloseTo(0.75);
-    expect(t.velocityPerMin).toBeCloseTo((25 + 4 * 59) / 60);
   });
-  it('share and per-100 metrics', () => {
+  it('non-follower share and follows per 1k', () => {
     const rows = [
       row(0, 100, { dSharesSaves: 5, estFollower: 20, estNonFollower: 80 }),
       row(20, 100, { dSharesSaves: 1, estFollower: 50, estNonFollower: 50 }),
     ];
     const t = traction(rows, mp(P, 200, { reach: 100, follows: 4 }));
     expect(t.nonFollowerShare).toBeCloseTo(130 / 200);
-    expect(t.sharesSavesPer100Early).toBeCloseTo(5);
-    expect(t.sharesSavesPer100Late).toBeCloseTo(1);
     expect(t.followsPer1kNonFollower).toBeCloseTo((4 / 130) * 1000);
   });
   it('breakout ignores gaps', () => {

@@ -34,6 +34,5 @@ describe('Tooltip', () => {
     const css = readFileSync('src/web/styles.css', 'utf8');
     expect(css).toContain('.tooltip');
     expect(readFileSync('src/web/routes/posts.tsx', 'utf8')).not.toMatch(/title=\{formatExact/);
-    expect(readFileSync('src/web/components/charts/TractionPanel.tsx', 'utf8')).not.toContain('title={whyMissing}');
   });
 });
