@@ -51,3 +51,17 @@ describe('reduced motion', () => {
     expect(switcher).not.toContain('prefers-reduced-motion');
   });
 });
+
+describe('bottom sheet', () => {
+  const keyframes = (name: string) => styles.match(new RegExp(`@keyframes ${name} \\{[\\s\\S]*?\\n\\}`))?.[0] ?? '';
+  it('rises 16px with a fade over 300ms ease-out', () => {
+    expect(keyframes('sheet-in')).toMatch(/translateY\(16px\)/);
+    expect(keyframes('sheet-in')).toMatch(/opacity: 0/);
+    expect(styles).toMatch(/\.sheet\[open\] \{[^}]*animation: sheet-in var\(--dur-number\) var\(--ease-out\)/);
+  });
+  it('reduced motion fades only: no transform', () => {
+    const rm = styles.slice(styles.indexOf('@media (prefers-reduced-motion: reduce)'));
+    expect(rm).toMatch(/\.sheet\[open\] \{ animation: sheet-fade/);
+    expect(keyframes('sheet-fade')).not.toContain('transform');
+  });
+});
