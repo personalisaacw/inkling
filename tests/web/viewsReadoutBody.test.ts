@@ -17,12 +17,14 @@ describe('ReadoutBody', () => {
   it('full point readout keeps the note', () => {
     expect(html(point, false)).toContain('Projected from the 9:41 PM update');
   });
-  it('picks the pill style from the unrounded ratio', () => {
+  it('picks the pill style from the rounded ratio (spec 5.1)', () => {
     const idle = (ratio: number): Readout => ({ kind: 'idle-all', views: 96, ageMin: 30, ratio });
-    const slow = html(idle(0.96), false);
+    const rounded = html(idle(0.96), false);
+    expect(rounded).toContain('↑');
+    expect(rounded).toContain('1.0× your usual');
+    expect(rounded).toContain('bg-signal-soft');
+    const slow = html(idle(0.94), false);
     expect(slow).toContain('↓');
-    expect(slow).toContain('1.0× your usual');
     expect(slow).not.toContain('bg-signal-soft');
-    expect(html(idle(1.04), false)).toContain('↑');
   });
 });
