@@ -6,6 +6,7 @@ import {
   defaultWindow,
   findGaps,
   resample,
+  splitGap as findSplitGap,
   unlockedWindows,
   type ChartView,
   type WindowKey,
@@ -21,6 +22,7 @@ import { SegmentedControl } from '../SegmentedControl';
 
 const MIN_MS = 60_000;
 const HINT_FLAG = 'gap-hint';
+const SPLIT_HINT_FLAG = 'split-gap-hint';
 
 interface Props {
   data: PostDetail;
@@ -54,6 +56,21 @@ function Key({ label, color, dashed = false }: { label: string; color: string; d
 const chip = (on: boolean) =>
   `min-h-11 px-3.5 rounded-pill border text-sm font-semibold text-ink ${on ? 'bg-ink/12 border-transparent' : 'border-line hover:bg-ink/5'}`;
 
+/** Keeps a hint mounted for the 200 ms fade after `show` turns false, holding the last value so its text stays while it fades. */
+function useFadingHint<T>(show: boolean, value: T | null) {
+  const [mounted, setMounted] = useState(show);
+  const last = useRef(value);
+  if (value) last.current = value;
+  if (show && !mounted) setMounted(true);
+  const leaving = mounted && !show;
+  useEffect(() => {
+    if (!leaving) return;
+    const id = setTimeout(() => setMounted(false), 200);
+    return () => clearTimeout(id);
+  }, [leaving]);
+  return { mounted, leaving, value: value ?? last.current };
+}
+
 export function ViewsOverTime({ data, now }: Props) {
   const { post } = data;
   const nowAgeMin = (now - post.postedAt) / MIN_MS;
@@ -75,18 +92,11 @@ export function ViewsOverTime({ data, now }: Props) {
   const usual = data.usual;
   const plotted = useMemo(() => plottedFor(caps, win), [caps, win]);
   const showHint = liveGap !== null && flags !== null && !flags.has(HINT_FLAG);
-  // Fade the hint out before unmounting it (the 200 ms fade), keeping the last gap so its text stays while it fades.
-  const [hintMounted, setHintMounted] = useState(showHint);
-  const lastGap = useRef(liveGap);
-  if (liveGap) lastGap.current = liveGap;
-  if (showHint && !hintMounted) setHintMounted(true);
-  const hintLeaving = hintMounted && !showHint;
-  useEffect(() => {
-    if (!hintLeaving) return;
-    const id = setTimeout(() => setHintMounted(false), 200);
-    return () => clearTimeout(id);
-  }, [hintLeaving]);
-  const hintGap = liveGap ?? lastGap.current;
+  const hint = useFadingHint(showHint, liveGap);
+  // The split view's late-start hint: its own flag, and never together with the capture-gap hint (that one wins).
+  const split = useMemo(() => findSplitGap(all, nowAgeMin), [all, nowAgeMin]);
+  const showSplitHint = view === 'split' && split !== null && flags !== null && !flags.has(SPLIT_HINT_FLAG) && !showHint && !hint.mounted;
+  const splitHint = useFadingHint(showSplitHint, split);
   const projectedOnScreen = view === 'split' && plotted.some((c) => c.projected && c.follower !== null);
 
   const last = plotted[plotted.length - 1];
@@ -129,7 +139,7 @@ export function ViewsOverTime({ data, now }: Props) {
             onChange={(k) => setChosen(k)}
             options={WINDOW_ORDER.map((k) => ({ value: k, label: k, disabled: !unlocked.includes(k) }))}
           />
-          <ViewsChart view={view} win={win} caps={caps} gaps={gaps} usual={usual} nowAgeMin={nowAgeMin} label={label} />
+          <ViewsChart view={view} win={win} caps={caps} gaps={gaps} splitGap={view === 'split' ? split : null} usual={usual} nowAgeMin={nowAgeMin} label={label} />
           <ul className="list-none m-0 mt-2 p-0 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-ink-2" aria-label="Legend">
             {view === 'all' ? (
               <>
@@ -144,14 +154,28 @@ export function ViewsOverTime({ data, now }: Props) {
               </>
             )}
           </ul>
-          {hintMounted && hintGap ? (
-            <div data-leaving={hintLeaving ? '' : undefined} className="gap-hint mt-2.5 rounded-[14px] border border-line px-3 py-2.5 text-[13px] leading-[1.45] text-ink-2" data-testid="gap-hint">
-              <b className="text-ink">Why the line stops:</b> Instagram hasn't sent new numbers since {clockTime(post.postedAt + hintGap.fromMin * MIN_MS)}. The
+          {hint.mounted && hint.value ? (
+            <div data-leaving={hint.leaving ? '' : undefined} className="gap-hint mt-2.5 rounded-[14px] border border-line px-3 py-2.5 text-[13px] leading-[1.45] text-ink-2" data-testid="gap-hint">
+              <b className="text-ink">Why the line stops:</b> Instagram hasn't sent new numbers since {clockTime(post.postedAt + hint.value.fromMin * MIN_MS)}. The
               striped area is the time with no data. We keep trying every minute and fill the line in once it's back. You can find this again under (i).
               <br />
               <button
                 type="button"
                 onClick={() => void set(HINT_FLAG)}
+                className="mt-2 min-h-11 px-3 rounded-pill bg-ink/10 text-[13px] font-semibold text-ink"
+              >
+                Got it
+              </button>
+            </div>
+          ) : null}
+          {splitHint.mounted && splitHint.value ? (
+            <div data-leaving={splitHint.leaving ? '' : undefined} className="gap-hint mt-2.5 rounded-[14px] border border-line px-3 py-2.5 text-[13px] leading-[1.45] text-ink-2" data-testid="split-gap-hint">
+              <b className="text-ink">Why the lines start late:</b> Instagram sends follower counts in batches, and none covered the first {formatAge(splitHint.value.toMin)} of this
+              post. The striped area has no split. Total views are still exact in All. You can find this again under (i).
+              <br />
+              <button
+                type="button"
+                onClick={() => void set(SPLIT_HINT_FLAG)}
                 className="mt-2 min-h-11 px-3 rounded-pill bg-ink/10 text-[13px] font-semibold text-ink"
               >
                 Got it
@@ -165,6 +189,7 @@ export function ViewsOverTime({ data, now }: Props) {
         <p><b className="text-ink">This post</b> is total views since posting. Drag along the line to see the exact number at any moment, split into followers and non-followers (estimated from Instagram's account counts).</p>
         <p><b className="text-ink">Your usual</b> is the median of your last 10 posts at the same age, so one viral post doesn't skew it.</p>
         <p><b className="text-ink">Striped area</b>: a time with no data. While it's happening, we keep trying every minute.</p>
+        <p><b className="text-ink">Striped area (Follower vs Non-follower)</b>: Instagram's follower counts didn't cover this stretch, so there's no split there.</p>
         <p><b className="text-ink">Dotted line</b>: a stretch we couldn't capture; it joins the captures either side.</p>
         <p><b className="text-ink">Followers vs non-followers</b>: estimated from Instagram's account counts, so shown with ~. Available for the first hour only.</p>
         <details>

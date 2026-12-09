@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { WINDOWS, captures, defaultWindow, findGaps, resample, unlockedWindows, type Capture } from '../../src/shared/viewsSeries';
+import { WINDOWS, captures, defaultWindow, findGaps, resample, splitGap, unlockedWindows, type Capture } from '../../src/shared/viewsSeries';
 import type { MediaPoint, MinuteRow } from '../../src/shared/types';
 
 const T0 = 1_700_000_000_000;
@@ -208,5 +208,43 @@ describe('captures clamp to 48 h (I2/I3)', () => {
     const c = captures([pt(2819.5, 50), pt(2879.5, 60)], [], T0);
     expect(c.map((x) => x.ageMin)).toEqual([2819.5, 2879.5]);
     expect(findGaps(c, 2879.9).filter((g) => g.live)).toEqual([]);
+  });
+});
+
+describe('splitGap', () => {
+  const OFF = 0.33;
+  const withSplit = (ageMin: number, split: boolean): Capture => ({ ...cap(ageMin), follower: split ? 10 : null, nonFollower: split ? 90 : null });
+  const run = (from: number, to: number, firstSplitAt: number | null) =>
+    range(from, to).map((m) => withSplit(m + OFF, firstSplitAt !== null && m + OFF >= firstSplitAt));
+  it('is a past gap from posting to the first split when it comes late', () => {
+    const caps = run(0, 55, 40.33);
+    expect(splitGap(caps, 55.5)).toEqual({ fromMin: 0, toMin: 40.33, live: false });
+  });
+  it('is null when the first split is within 1.5 min of posting', () => {
+    expect(splitGap(run(0, 30, 1.33), 30.5)).toBeNull();
+    expect(splitGap(run(0, 30, 0.33), 30.5)).toBeNull();
+  });
+  it('treats exactly 1.5 min as normal and just over as a gap', () => {
+    expect(splitGap([withSplit(1.5, true)], 2)).toBeNull();
+    expect(splitGap([withSplit(1.51, true)], 2)).toEqual({ fromMin: 0, toMin: 1.51, live: false });
+  });
+  it('is a live gap up to now while no capture has a split yet', () => {
+    expect(splitGap(run(0, 25, null), 25.4)).toEqual({ fromMin: 0, toMin: 25.4, live: true });
+  });
+  it('is null in the first 1.5 min even with no split yet', () => {
+    expect(splitGap(run(0, 1, null), 1.4)).toBeNull();
+  });
+  it('is null with no captures', () => {
+    expect(splitGap([], 30)).toBeNull();
+  });
+  it('is a past gap 0 to 60 for a post older than an hour that never got a split', () => {
+    expect(splitGap(range(0, 60).map((m) => withSplit(m + OFF, false)), 300)).toEqual({ fromMin: 0, toMin: 60, live: false });
+  });
+  it('only looks at the first hour: a split after 60 min does not count', () => {
+    const caps = [...range(0, 59).map((m) => withSplit(m + OFF, false)), withSplit(75.33, true)];
+    expect(splitGap(caps, 80)).toEqual({ fromMin: 0, toMin: 60, live: false });
+  });
+  it('ends a live gap at 60 when now is exactly an hour in', () => {
+    expect(splitGap(run(0, 59, null), 60)).toEqual({ fromMin: 0, toMin: 60, live: true });
   });
 });

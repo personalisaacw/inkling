@@ -6,7 +6,8 @@ export type Readout =
   | { kind: 'idle-all'; views: number; ageMin: number; ratio: number | null }
   | { kind: 'idle-split'; nonFollowerPct: number | null; ageMin: number; follower: string; nonFollower: string }
   | { kind: 'point'; ageMin: number; t: number; views: number; follower: string; nonFollower: string; usual: number | null; note: string | null; showParts: boolean }
-  | { kind: 'gap'; fromMin: number; toMin: number; a: number; b: number };
+  | { kind: 'gap'; fromMin: number; toMin: number; a: number; b: number }
+  | { kind: 'split-gap'; fromMin: number; toMin: number };
 
 type UsualAt = (age: number) => number | null;
 
@@ -68,14 +69,18 @@ export function pointReadout(view: ChartView, pt: Capture, usualAt: UsualAt): Re
   };
 }
 
-/** Snaps to the nearest plotted capture, except strictly inside a past gap, where it returns the gap and its edges. */
-export function nearest(caps: Capture[], ageMin: number, gaps: Gap[]): { cap: Capture } | { gap: Gap; a: Capture; b: Capture } {
+/**
+ * Snaps to the nearest plotted capture, except strictly inside a past gap, where it returns the gap and its edges,
+ * and (split view) inside the late-start split gap, where it returns that gap.
+ */
+export function nearest(caps: Capture[], ageMin: number, gaps: Gap[], splitGap: Gap | null = null): { cap: Capture } | { gap: Gap; a: Capture; b: Capture } | { split: Gap } {
   for (const gap of gaps) {
     if (gap.live || !(ageMin > gap.fromMin && ageMin < gap.toMin)) continue;
     const a = caps.find((c) => c.ageMin === gap.fromMin);
     const b = caps.find((c) => c.ageMin === gap.toMin);
     if (a && b) return { gap, a, b };
   }
+  if (splitGap && ageMin >= splitGap.fromMin && ageMin < splitGap.toMin) return { split: splitGap };
   let best = caps[0];
   for (const c of caps) if (Math.abs(c.ageMin - ageMin) < Math.abs(best.ageMin - ageMin)) best = c;
   return { cap: best };

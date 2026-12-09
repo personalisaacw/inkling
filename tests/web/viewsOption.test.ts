@@ -198,3 +198,35 @@ describe('viewsOption, split view with a late split', () => {
     expect(s.filter((x) => (x.data as number[][]).length === 1 && (x.data as number[][])[0][0] === 0)).toHaveLength(0);
   });
 });
+
+describe('viewsOption, split gap band', () => {
+  const caps = [0, 3, 6, 9, 12].map((m) => cap(m, m * 10));
+  type Band = { itemStyle?: { color?: { repeat?: string } }; label?: { show?: boolean; formatter?: string }; xAxis?: number }[][];
+  const bands = (o: ReturnType<typeof viewsOption>) => (seriesOf(o).find((s) => s.markArea)?.markArea?.data as Band | undefined) ?? [];
+  const run = (view: 'all' | 'split', splitGap: Gap | null) => build({ view, caps, gaps: [], nowAgeMin: 12, splitGap });
+  it('draws a labelled striped band for a live split gap in the split view', () => {
+    const m = bands(run('split', { fromMin: 0, toMin: 12, live: true }));
+    expect(m).toHaveLength(1);
+    expect(m[0][0].itemStyle?.color?.repeat).toBe('repeat');
+    expect(m[0][0].label).toMatchObject({ show: true, formatter: 'No split yet' });
+    expect([m[0][0].xAxis, m[0][1].xAxis]).toEqual([0, 12]);
+  });
+  it('draws a past split gap without a label and without a dotted bridge', () => {
+    const o = run('split', { fromMin: 0, toMin: 40.33, live: false });
+    const m = bands(o);
+    expect(m).toHaveLength(1);
+    expect(m[0][0].label?.show).toBe(false);
+    expect([m[0][0].xAxis, m[0][1].xAxis]).toEqual([0, 40.33]);
+    expect(seriesOf(o).filter(typeIs([2, 4]))).toHaveLength(0);
+  });
+  it('clips the band to the window', () => {
+    const m = bands(build({ view: 'split', win: '15m', caps, gaps: [], nowAgeMin: 12, splitGap: { fromMin: 0, toMin: 40, live: false } }));
+    expect(m[0][1].xAxis).toBe(15);
+  });
+  it('never draws it in the All view', () => {
+    expect(bands(run('all', { fromMin: 0, toMin: 12, live: true }))).toHaveLength(0);
+  });
+  it('draws nothing without a split gap', () => {
+    expect(bands(run('split', null))).toHaveLength(0);
+  });
+});
