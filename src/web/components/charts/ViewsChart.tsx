@@ -72,8 +72,8 @@ export function ReadoutBody({ r, compact }: { r: Readout; compact: boolean }) {
       </>
     );
   }
-  const ratio = r.ratio;
-  const up = ratio !== null && ratio >= 1; // tone and arrow from the unrounded ratio
+  const ratio = r.ratio === null ? null : Math.round(r.ratio * 10) / 10; // spec 5.1: arrow and tone follow the rounded value
+  const up = ratio !== null && ratio >= 1;
   return (
     <>
       <div className="text-[15px] text-ink-2 pt-1.5 flex flex-wrap items-center gap-x-1.5">
