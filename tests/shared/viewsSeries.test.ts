@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { captures, defaultWindow, findGaps, resample, unlockedWindows, type Capture } from '../../src/shared/viewsSeries';
+import { WINDOWS, captures, defaultWindow, findGaps, resample, unlockedWindows, type Capture } from '../../src/shared/viewsSeries';
 import type { MediaPoint, MinuteRow } from '../../src/shared/types';
 
 const T0 = 1_700_000_000_000;
@@ -89,12 +89,24 @@ describe('findGaps', () => {
     const caps = [...range(780, 1800, 60), ...range(1920, 2040, 60)].map(cap);
     expect(findGaps(caps, 2040)).toEqual([{ fromMin: 1800, toMin: 1920, live: false }]);
   });
+  it('flags a gap before the final capture at 48 h', () => {
+    const caps = [...range(2280, 2400, 60), 2880].map(cap);
+    expect(findGaps(caps, 2880)).toEqual([{ fromMin: 2400, toMin: 2880, live: false }]);
+  });
   it('does not flag on-time captures', () => {
     expect(findGaps(range(0, 30).map(cap), 30)).toEqual([]);
   });
 });
 
 describe('windows', () => {
+  it('pins tick labels', () => {
+    const labels = (k: keyof typeof WINDOWS) => WINDOWS[k].ticks.map((t) => t.label);
+    expect(labels('15m')).toEqual(['0', '5m', '10m', '15m']);
+    expect(labels('1h')).toEqual(['0', '15m', '30m', '45m', '1h']);
+    expect(labels('6h')).toEqual(['0', '2h', '4h', '6h']);
+    expect(labels('12h')).toEqual(['0', '4h', '8h', '12h']);
+    expect(labels('48h')).toEqual(['0', '12h', '24h', '36h', '48h']);
+  });
   it('unlockedWindows', () => {
     expect(unlockedWindows(10, 'all')).toEqual(['15m']);
     expect(unlockedWindows(61, 'all')).toEqual(['15m', '1h', '6h']);

@@ -81,8 +81,9 @@ export interface Gap {
 export function findGaps(caps: Capture[], nowAgeMin: number): Gap[] {
   const gaps: Gap[] = [];
   for (let i = 1; i < caps.length; i++) {
-    const expected = mediaIntervalMinutes(caps[i].ageMin);
-    if (typeof expected !== 'number') continue;
+    const m = mediaIntervalMinutes(caps[i].ageMin);
+    if (m === null) continue;
+    const expected = m === 'final' ? 60 : m;
     if (caps[i].ageMin - caps[i - 1].ageMin > GAP_FACTOR * expected) {
       gaps.push({ fromMin: caps[i - 1].ageMin, toMin: caps[i].ageMin, live: false });
     }
