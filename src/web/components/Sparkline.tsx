@@ -1,3 +1,5 @@
+import { downsample } from '../charts/downsample';
+
 interface Props {
   points: { t: number; count: number }[];
   width?: number;
@@ -6,7 +8,8 @@ interface Props {
 }
 
 /** Tiny inline trend line: 2px signal stroke, end marker, no axes. */
-export function Sparkline({ points, width = 160, height = 44, label }: Props) {
+export function Sparkline({ points: raw, width = 160, height = 44, label }: Props) {
+  const points = downsample(raw, 30);
   if (points.length < 2) {
     return <span className="text-sm text-ink-3">Collecting data</span>;
   }
