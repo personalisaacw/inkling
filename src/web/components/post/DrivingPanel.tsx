@@ -66,7 +66,6 @@ export function DrivingPanel({ data }: { data: PostDetail }) {
         <Row name="Follows per 1k non-follower views" value={t.followsPer1kNonFollower === null ? DASH : one(t.followsPer1kNonFollower)} />
       </dl>
       <BottomSheet open={sheet} onClose={() => setSheet(false)} title="Drivers">
-        <p>Each verdict compares this post with your usual post at the same age.</p>
         <p><b className="text-ink">Pace</b>: views in the latest stretch (15 min in hour 1, 1 h to 12 h, 6 h after) vs the median your earlier posts got in that same stretch.</p>
         <p><b className="text-ink">Breakout minute</b>: first minute views jumped to {BREAKOUT_MULTIPLIER}× the recent average (10+ views).</p>
         <p><b className="text-ink">Non-follower share</b>: share of first-hour views from people who don't follow you, estimated.</p>
