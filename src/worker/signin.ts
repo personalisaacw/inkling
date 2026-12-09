@@ -56,7 +56,7 @@ function page(status: 401 | 503, next: string): Response {
 export function signinHandler(opts: AccessAuthOptions = {}): Handler<{ Bindings: Env }> {
   return async (c) => {
     const next = safeNext(c.req.query('next'));
-    const result = await verifyAccess(c.env, c.req.header('Cf-Access-Jwt-Assertion'), opts.getKey);
+    const { result } = await verifyAccess(c.env, c.req.header('Cf-Access-Jwt-Assertion'), opts.getKey);
     if (result === 'ok' || result === 'skip') {
       return new Response(null, { status: 302, headers: { Location: next, 'Cache-Control': 'no-store' } });
     }

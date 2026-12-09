@@ -10,3 +10,9 @@ export interface Env {
   CF_ACCESS_AUD?: string;
   ALLOW_UNAUTHENTICATED?: string;
 }
+
+/** Hono app typing: bindings plus the verified subject set by the access middleware. */
+export interface AppEnv {
+  Bindings: Env;
+  Variables: { subject: string | null };
+}
