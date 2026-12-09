@@ -6,22 +6,20 @@ import { MetricCard } from '../components/MetricCard';
 import { Skeleton } from '../components/Skeleton';
 import { StatusBadge } from '../components/StatusBadge';
 import { vtName } from '../motion';
-import { formatAbsolute, formatRelative } from '../format';
-import { FirstHourChart } from './FirstHourChart';
-import { type FirstHourSeries, heroModel } from './heroModel';
+import { formatAge } from '../charts/readout';
+import { ViewsChart } from '../components/charts/ViewsChart';
+import { formatAbsolute, formatExact, formatRelative } from '../format';
+import { type HeroChart, heroModel } from './heroModel';
 
 const CHIP: Record<'up' | 'down', string> = {
   up: 'bg-signal-soft text-signal-text',
   down: 'bg-line text-ink-2',
 };
 
-/** Accessible name of the chart: names every series it draws, and says the follower split is an estimate. */
-function chartLabel(chart: FirstHourSeries): string {
-  const series = [
-    chart.split ? 'non-followers (estimated), followers (estimated)' : 'all views',
-    ...(chart.usual ? ['your usual'] : []),
-  ];
-  return `Views in the first hour, cumulative: ${series.join(', ')}`;
+/** Accessible name of the chart, same wording as the post page. */
+function chartLabel(chart: HeroChart): string {
+  const last = chart.caps[chart.caps.length - 1];
+  return last ? `Views over time. ${formatExact(last.views)} views at ${formatAge(last.ageMin)}.` : 'Views over time. No captures yet.';
 }
 
 export function HeroTile({
@@ -74,7 +72,7 @@ export function HeroTile({
           </div>
           <div className="mt-6 flex min-h-0 flex-1 flex-col">
             {model.chart ? (
-              <FirstHourChart series={model.chart} label={chartLabel(model.chart)} now={now} />
+              <ViewsChart compact view="all" {...model.chart} label={chartLabel(model.chart)} />
             ) : detailError ? (
               <p className="text-sm text-ink-2">Chart unavailable</p>
             ) : (

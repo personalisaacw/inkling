@@ -28,3 +28,19 @@ describe('ReadoutBody', () => {
     expect(slow).not.toContain('bg-signal-soft');
   });
 });
+
+describe('ReadoutBody gap readout (compact)', () => {
+  const gap: Readout = { kind: 'gap', fromMin: 22, toMin: 27, a: 900, b: 1500 };
+  it('shows only the two first lines, one line each, truncated', () => {
+    const out = html(gap, true);
+    expect(out).toContain('after posting');
+    expect(out).toContain('No captures here.');
+    expect(out).not.toContain('The dotted line');
+    expect(out.match(/truncate/g)).toHaveLength(2);
+  });
+  it('full gap readout keeps the dotted-line sentence', () => {
+    const out = html(gap, false);
+    expect(out).toContain('The dotted line joins the captures either side');
+    expect(out).not.toContain('truncate');
+  });
+});

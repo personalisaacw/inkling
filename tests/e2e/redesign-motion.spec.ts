@@ -125,14 +125,10 @@ test('motion on: the post chart line draws in progressively on a stage change', 
   expect(b).toBeLessThan(end - 50);
 });
 
-test('motion on: a pressed button scales, and the Home chart line draws in', async ({ page }) => {
+test('motion on: a pressed button scales, and the Home chart is drawn', async ({ page }) => {
   await liveHome(page);
-  await expect(page.locator('.draw-clip').first()).toBeAttached({ timeout: 30_000 });
-  const draws = await page.locator('.draw-clip').evaluateAll((els) =>
-    els.map((e) => ({ name: getComputedStyle(e).animationName })),
-  );
-  expect(draws.length).toBeGreaterThan(0);
-  for (const d of draws) expect(d.name).toBe('draw-in');
+  // The Home chart is the shared ECharts canvas now (its draw-in is ECharts' own, covered by tests/web/motion.test.ts).
+  await expect(page.getByRole('img', { name: /^Views over time/ }).locator('canvas')).toBeVisible({ timeout: 30_000 });
   const btn = page.getByRole('button', { name: 'Refresh' });
   const box = (await btn.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
