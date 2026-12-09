@@ -133,6 +133,16 @@ describe("posts", () => {
     expect(d.post.latest).toBeNull();
   });
 
+  it("has no hourly bucket at or past the 48 h capture end", async () => {
+    const now = Date.now();
+    const postedAt = now - 3700 * MIN;
+    await addPost("p", postedAt, "complete");
+    for (const age of [1, 60, 720, 1500, 2879, 3000, 3600]) await addSnap("p", postedAt, age, 100 + age);
+    const d = (await (await get("/api/posts/p")).json()) as PostDetail;
+    expect(d.hourly.length).toBeGreaterThan(0);
+    expect(d.hourly.some((b) => b.start >= 2880)).toBe(false);
+  });
+
   it("returns only buckets that have started", async () => {
     const now = Date.now();
     const postedAt = now - 98 * MIN;

@@ -1,3 +1,6 @@
+/** Capture stops at this post age (minutes): 48 h. */
+export const CAPTURE_END_MIN = 2880;
+
 const MIN_MS = 60_000;
 const DUE_TOLERANCE_MS = 15_000;
 
@@ -6,7 +9,7 @@ export function mediaIntervalMinutes(ageMin: number): 1 | 5 | 60 | 'final' | nul
   if (ageMin < 0) return null;
   if (ageMin < 60) return 1;
   if (ageMin < 720) return 5;
-  if (ageMin < 3600) return 60;
+  if (ageMin < CAPTURE_END_MIN) return 60;
   return 'final';
 }
 
@@ -23,11 +26,11 @@ export function profileIntervalMinutes(hotPostAgesMin: number[]): 5 | 15 {
   return hotPostAgesMin.some((a) => a >= 0 && a < 60) ? 5 : 15;
 }
 
-/** Comments poll interval for a media item of the given age (minutes); null before posting or once past hour 60. */
+/** Comments poll interval for a media item of the given age (minutes); null before posting or once past hour 48. */
 export function commentsIntervalMinutes(ageMin: number): 5 | 60 | null {
   if (ageMin < 0) return null;
   if (ageMin < 720) return 5;
-  if (ageMin < 3600) return 60;
+  if (ageMin < CAPTURE_END_MIN) return 60;
   return null;
 }
 
