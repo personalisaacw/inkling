@@ -59,6 +59,10 @@ describe('pointReadout', () => {
     const r = pointReadout('split', cap(10, 100, { follower: 5, nonFollower: 95, projected: true, splitUpdateAt: at }), usual);
     expect(r).toMatchObject({ note: 'Projected from the 9:41 PM update' });
   });
+  it('all view: a point without a split has no parts and no note (M1)', () => {
+    expect(pointReadout('all', cap(90, 100), usual)).toMatchObject({ showParts: false, note: null });
+    expect(pointReadout('all', cap(10, 100, { follower: 5, nonFollower: 95 }), usual)).toMatchObject({ showParts: true });
+  });
   it('notes a missing split on the split view', () => {
     expect(pointReadout('split', cap(10, 100), usual)).toMatchObject({ note: 'No follower split yet', follower: '–', nonFollower: '–' });
   });

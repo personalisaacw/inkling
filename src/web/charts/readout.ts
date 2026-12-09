@@ -5,7 +5,7 @@ import { clockTime } from './splitSource';
 export type Readout =
   | { kind: 'idle-all'; views: number; ageMin: number; ratio: number | null }
   | { kind: 'idle-split'; nonFollowerPct: number | null; ageMin: number; follower: string; nonFollower: string }
-  | { kind: 'point'; ageMin: number; t: number; views: number; follower: string; nonFollower: string; usual: number | null; note: string | null }
+  | { kind: 'point'; ageMin: number; t: number; views: number; follower: string; nonFollower: string; usual: number | null; note: string | null; showParts: boolean }
   | { kind: 'gap'; fromMin: number; toMin: number; a: number; b: number };
 
 type UsualAt = (age: number) => number | null;
@@ -41,8 +41,12 @@ function projectedNote(at: number | null): string {
 }
 
 export function pointReadout(view: ChartView, pt: Capture, usualAt: UsualAt): Readout {
+  const hasSplit = pt.follower !== null;
+  // The split view always shows the parts (dashes before a split exists); All shows them only when there is a split.
+  const showParts = hasSplit || view === 'split';
   let note: string | null = null;
-  if (pt.follower === null) note = 'No follower split yet';
+  // "No follower split yet" belongs to the split view; on All, a point without a split just leaves the parts out.
+  if (!hasSplit) note = view === 'split' ? 'No follower split yet' : null;
   else if (pt.projected) note = projectedNote(pt.splitUpdateAt);
   return {
     kind: 'point',
@@ -53,6 +57,7 @@ export function pointReadout(view: ChartView, pt: Capture, usualAt: UsualAt): Re
     nonFollower: formatEstimate(pt.nonFollower),
     usual: view === 'all' ? usualAt(pt.ageMin) : null,
     note,
+    showParts,
   };
 }
 

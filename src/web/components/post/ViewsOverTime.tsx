@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PostDetail } from '../../../shared/api-types';
 import {
   WINDOW_ORDER,
@@ -75,6 +75,18 @@ export function ViewsOverTime({ data, now }: Props) {
   const usual = data.usual;
   const plotted = useMemo(() => plottedFor(caps, win), [caps, win]);
   const showHint = liveGap !== null && flags !== null && !flags.has(HINT_FLAG);
+  // Fade the hint out before unmounting it (the 200 ms fade), keeping the last gap so its text stays while it fades.
+  const [hintMounted, setHintMounted] = useState(showHint);
+  const lastGap = useRef(liveGap);
+  if (liveGap) lastGap.current = liveGap;
+  if (showHint && !hintMounted) setHintMounted(true);
+  const hintLeaving = hintMounted && !showHint;
+  useEffect(() => {
+    if (!hintLeaving) return;
+    const id = setTimeout(() => setHintMounted(false), 200);
+    return () => clearTimeout(id);
+  }, [hintLeaving]);
+  const hintGap = liveGap ?? lastGap.current;
   const projectedOnScreen = view === 'split' && plotted.some((c) => c.projected && c.follower !== null);
 
   const last = plotted[plotted.length - 1];
@@ -117,7 +129,7 @@ export function ViewsOverTime({ data, now }: Props) {
             onChange={(k) => setChosen(k)}
             options={WINDOW_ORDER.map((k) => ({ value: k, label: k, disabled: !unlocked.includes(k) }))}
           />
-          <ViewsChart view={view} win={win} caps={caps} gaps={gaps} usual={usual} nowAgeMin={nowAgeMin} postedAt={post.postedAt} label={label} />
+          <ViewsChart view={view} win={win} caps={caps} gaps={gaps} usual={usual} nowAgeMin={nowAgeMin} label={label} />
           <ul className="list-none m-0 mt-2 p-0 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-ink-2" aria-label="Legend">
             {view === 'all' ? (
               <>
@@ -132,9 +144,9 @@ export function ViewsOverTime({ data, now }: Props) {
               </>
             )}
           </ul>
-          {showHint && liveGap ? (
-            <div className="mt-2.5 rounded-[14px] border border-line px-3 py-2.5 text-[13px] leading-[1.45] text-ink-2" data-testid="gap-hint">
-              <b className="text-ink">Why the line stops:</b> Instagram hasn't sent new numbers since {clockTime(post.postedAt + liveGap.fromMin * MIN_MS)}. The
+          {hintMounted && hintGap ? (
+            <div data-leaving={hintLeaving ? '' : undefined} className="gap-hint mt-2.5 rounded-[14px] border border-line px-3 py-2.5 text-[13px] leading-[1.45] text-ink-2" data-testid="gap-hint">
+              <b className="text-ink">Why the line stops:</b> Instagram hasn't sent new numbers since {clockTime(post.postedAt + hintGap.fromMin * MIN_MS)}. The
               striped area is the time with no data. We keep trying every minute and fill the line in once it's back. You can find this again under (i).
               <br />
               <button
@@ -152,7 +164,7 @@ export function ViewsOverTime({ data, now }: Props) {
       <BottomSheet open={sheet} onClose={() => setSheet(false)} title="Views over time">
         <p><b className="text-ink">This post</b> is total views since posting. Drag along the line to see the exact number at any moment, split into followers and non-followers (estimated from Instagram's account counts).</p>
         <p><b className="text-ink">Your usual</b> is the median of your last 10 posts at the same age, so one viral post doesn't skew it.</p>
-        <p><b className="text-ink">Striped area</b>: Instagram isn't sending new numbers right now. We keep trying every minute.</p>
+        <p><b className="text-ink">Striped area</b>: a time with no data. While it's happening, we keep trying every minute.</p>
         <p><b className="text-ink">Dotted line</b>: a stretch we couldn't capture; it joins the captures either side.</p>
         <p><b className="text-ink">Followers vs non-followers</b>: estimated from Instagram's account counts, so shown with ~. Available for the first hour only.</p>
         <details>

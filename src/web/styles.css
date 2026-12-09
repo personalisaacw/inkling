@@ -199,6 +199,17 @@ body {
   from { opacity: 0; transform: translateY(16px); }
   to { opacity: 1; transform: none; }
 }
+/* Gap hint (spec 8): the existing 200ms fade, in and out. */
+@keyframes hint-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes hint-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+.gap-hint { animation: hint-in var(--dur-hover) var(--ease-out) both; }
+.gap-hint[data-leaving] { animation: hint-out var(--dur-hover) var(--ease-out) both; }
 @keyframes sheet-fade {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -294,6 +305,20 @@ body {
    faint while it travels. A direct load, with no morph, keeps the full stagger. */
 .stagger[data-vt-arrival] > [data-shared] { animation: none; }
 
+/* Post detail wraps its Overview blocks in a tabpanel (a real block, for the accessibility tree). The panel itself
+   stays still; its children take the entrance, so they stagger as direct children of a container would. */
+.stagger > .stagger-panel { animation: none; }
+.stagger-panel > * {
+  animation: stagger-in var(--dur-view) var(--ease-out) backwards;
+  animation-delay: calc(var(--i, 1) * 40ms);
+}
+.stagger[data-staggered] .stagger-panel > * { animation: none; }
+.stagger-panel > :nth-child(2) { --i: 2; }
+.stagger-panel > :nth-child(3) { --i: 3; }
+.stagger-panel > :nth-child(4) { --i: 4; }
+.stagger-panel > :nth-child(n + 5) { --i: 5; }
+.stagger[data-vt-arrival] .stagger-panel > [data-shared] { animation: none; }
+
 /* Press and hover feedback (DESIGN.md Motion). */
 @layer base {
   button { transition: transform var(--dur-press) var(--ease-out); }
@@ -314,12 +339,13 @@ button:active:not(:disabled),
 /* Reduced motion (DESIGN.md Motion): the one block that turns every animation off. Only colour and
    opacity changes of 150ms or less remain (the tooltip and gallery fade). */
 @media (prefers-reduced-motion: reduce) {
-  .stagger > *, .roll-digit-in, .skeleton, .surface-hint, .sw-content { animation: none; }
+  .stagger > *, .stagger-panel > *, .roll-digit-in, .skeleton, .surface-hint, .sw-content { animation: none; }
   .skeleton { background-image: none; }
   .live-ring::after { animation: none; opacity: 0; }
   .tooltip { animation: tooltip-fade 120ms linear both; }
   .sw-dialog { animation: sw-fade 120ms linear both; }
-  .sheet[open] { animation: sheet-fade 120ms linear both; }
+  .sheet[open] { animation: sheet-fade 120ms var(--ease-out) both; }
+  .gap-hint, .gap-hint[data-leaving] { animation-duration: 120ms; }
   .seg-pill, .seg-pill-lifted, .is-link { transition: none; }
   .seg-pill-lifted { transform: translateX(var(--seg-x, 0px)); }
   button { transition: none; }

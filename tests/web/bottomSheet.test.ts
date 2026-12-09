@@ -13,6 +13,11 @@ describe('BottomSheet', () => {
     const id = /aria-labelledby="([^"]+)"/.exec(html)?.[1];
     expect(html).toContain(`<h2 id="${id}">Views over time</h2>`);
   });
+  it('has a top close control of at least 44px next to the title (M3)', () => {
+    const top = html.slice(0, html.indexOf('<p>Body</p>'));
+    expect(top).toMatch(/<button[^>]*aria-label="Close"[^>]*>/);
+    expect(top).toMatch(/size-11/);
+  });
   it('shows the children and a Done button', () => {
     expect(html).toContain('<p>Body</p>');
     expect(html).toMatch(/<button[^>]*>Done<\/button>/);

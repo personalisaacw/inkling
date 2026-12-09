@@ -5,7 +5,7 @@ import type { Readout } from '../../src/web/charts/readout';
 import { ReadoutBody } from '../../src/web/components/charts/ViewsChart';
 
 const html = (r: Readout, compact: boolean) => renderToStaticMarkup(createElement(ReadoutBody, { r, compact }));
-const point: Readout = { kind: 'point', ageMin: 42, t: 1_000_000, views: 578, follower: '~55', nonFollower: '~523', usual: 280, note: 'Projected from the 9:41 PM update' };
+const point: Readout = { kind: 'point', ageMin: 42, t: 1_000_000, views: 578, follower: '~55', nonFollower: '~523', usual: 280, note: 'Projected from the 9:41 PM update', showParts: true };
 
 describe('ReadoutBody', () => {
   it('compact point readout drops the note and keeps the parts on one line', () => {
@@ -31,6 +31,22 @@ describe('ReadoutBody', () => {
     const slow = html(idle(0.94), false);
     expect(slow).toContain('↓');
     expect(slow).not.toContain('bg-signal-soft');
+  });
+});
+
+describe('ReadoutBody without a split (M1)', () => {
+  const none: Readout = { ...(point as Extract<Readout, { kind: 'point' }>), follower: '–', nonFollower: '–', note: null, showParts: false };
+  it('omits the Followers / Non-followers row and any note', () => {
+    for (const compact of [true, false]) {
+      const out = html(none, compact);
+      expect(out).not.toContain('Non-followers');
+      expect(out).not.toContain('Followers');
+      expect(out).not.toContain('No follower split yet');
+      expect(out).toContain('Usual');
+    }
+  });
+  it('still shows the parts when there is a split', () => {
+    expect(html(point, false)).toContain('Non-followers');
   });
 });
 

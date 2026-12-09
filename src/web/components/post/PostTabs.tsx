@@ -8,6 +8,7 @@ const TABS: { key: PostTab; label: string }[] = [
 ];
 
 export const tabId = (k: PostTab) => `post-tab-${k}`;
+export const panelId = (k: PostTab) => `post-panel-${k}`;
 
 /** Underline tabs: Overview | Audience (with a "Soon" badge). Arrow keys, Home and End move between them. */
 export function PostTabs({ value, onChange }: { value: PostTab; onChange: (t: PostTab) => void }) {
@@ -36,6 +37,7 @@ export function PostTabs({ value, onChange }: { value: PostTab; onChange: (t: Po
             }}
             id={tabId(t.key)}
             role="tab"
+            aria-controls={panelId(t.key)}
             type="button"
             aria-selected={on}
             tabIndex={on ? 0 : -1}

@@ -6,7 +6,7 @@ import { gapReasonText, isWaiting, postStatus } from '../charts/quality';
 import { EmptyState } from '../components/EmptyState';
 import { AudienceSoon } from '../components/post/AudienceSoon';
 import { DrivingPanel } from '../components/post/DrivingPanel';
-import { PostTabs, tabId, type PostTab } from '../components/post/PostTabs';
+import { PostTabs, panelId, tabId, type PostTab } from '../components/post/PostTabs';
 import { MetricGrid } from '../components/post/MetricGrid';
 import { ViewsOverTime } from '../components/post/ViewsOverTime';
 import { SimilarPostPanel } from '../components/post/SimilarPost';
@@ -147,8 +147,8 @@ function Detail({ data, now, view }: { data: PostDetail; now: number; view: View
       <Header post={post} now={now} asOf={view.asOf} toggle={<ViewToggle mode={view.mode} onChange={view.setMode} />} />
       <PostTabs value={tab} onChange={setTab} />
       {tab === 'overview' ? (
-        // No wrapper element: the stagger entrance applies to direct children of the page container.
-        <>
+        // The panel is a plain block; styles.css staggers its children the same way as the page container's own.
+        <div role="tabpanel" id={panelId('overview')} aria-labelledby={tabId('overview')} className="stagger-panel">
           {post.latest && view.mode === 'simple' ? <StatsBand metrics={metrics} postId={post.id} /> : null}
           {post.latest && view.mode === 'analytical' ? (
             <MetricGrid metrics={metrics} postId={post.id} range={view.range} onRange={view.setRange} />
@@ -167,9 +167,9 @@ function Detail({ data, now, view }: { data: PostDetail; now: number; view: View
             </h2>
             <Gaps gaps={data.gaps} now={now} />
           </section>
-        </>
+        </div>
       ) : (
-        <div role="tabpanel" aria-labelledby={tabId('audience')} className="mt-4">
+        <div role="tabpanel" id={panelId('audience')} aria-labelledby={tabId('audience')} className="mt-4">
           <AudienceSoon followers={followers} />
         </div>
       )}
