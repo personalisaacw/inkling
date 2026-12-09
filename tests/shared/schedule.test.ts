@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   accountIntervalMinutes,
   backoffMinutes,
+  CAPTURE_END_MIN,
   commentsIntervalMinutes,
   isDue,
   mediaIntervalMinutes,
@@ -19,10 +20,16 @@ describe('mediaIntervalMinutes', () => {
     expect(mediaIntervalMinutes(60)).toBe(5);
     expect(mediaIntervalMinutes(719)).toBe(5);
     expect(mediaIntervalMinutes(720)).toBe(60);
-    expect(mediaIntervalMinutes(3599)).toBe(60);
+    expect(mediaIntervalMinutes(2879)).toBe(60);
+    expect(mediaIntervalMinutes(2880)).toBe('final');
     expect(mediaIntervalMinutes(3600)).toBe('final');
     expect(mediaIntervalMinutes(-1)).toBeNull();
   });
+});
+
+describe('CAPTURE_END_MIN', () => {
+  it('is 48 h', () => expect(CAPTURE_END_MIN).toBe(2880));
+  it('keeps 1-minute capture in the first hour', () => expect(mediaIntervalMinutes(59)).toBe(1));
 });
 
 describe('isDue tolerance', () => {
@@ -46,12 +53,13 @@ describe('account/profile intervals', () => {
 });
 
 describe('commentsIntervalMinutes', () => {
-  it('is 5 until hour 12, 60 until hour 60, then null', () => {
+  it('is 5 until hour 12, 60 until hour 48, then null', () => {
     expect(commentsIntervalMinutes(-1)).toBeNull();
     expect(commentsIntervalMinutes(0)).toBe(5);
     expect(commentsIntervalMinutes(719)).toBe(5);
     expect(commentsIntervalMinutes(720)).toBe(60);
-    expect(commentsIntervalMinutes(3599)).toBe(60);
+    expect(commentsIntervalMinutes(2879)).toBe(60);
+    expect(commentsIntervalMinutes(2880)).toBeNull();
     expect(commentsIntervalMinutes(3600)).toBeNull();
   });
 });

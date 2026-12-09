@@ -29,7 +29,7 @@ import {
   POST_NEXT_SQL,
   POST_SNAPSHOTS_SQL,
 } from './db';
-import { pacificMidnight } from '../shared/schedule';
+import { CAPTURE_END_MIN, pacificMidnight } from '../shared/schedule';
 import type { Env } from './env';
 
 const MIN_MS = 60_000;
@@ -202,7 +202,7 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
     const ageMin = (Date.now() - m.posted_at) / MIN_MS;
     const started = (b: { start: number }) => b.start < ageMin;
     const fiveMin = media.length ? bucketSeries(m.posted_at, media, 60, 720, 5).filter(started) : [];
-    const hourly = media.length ? bucketSeries(m.posted_at, media, 720, 3600, 60).filter(started) : [];
+    const hourly = media.length ? bucketSeries(m.posted_at, media, 720, CAPTURE_END_MIN, 60).filter(started) : [];
 
     const compareAgeMin = latest ? (latest.captured_at - m.posted_at) / MIN_MS : null;
     let previous: PreviousPost[] = [];

@@ -42,7 +42,7 @@ export interface PostDetail {
   metaUpdates: MetaUpdate[];
   /** Minutes 60-720, 5-minute buckets. */
   fiveMin: Bucket[];
-  /** Minutes 720-3600, 60-minute buckets. */
+  /** Minutes 720-2880, 60-minute buckets. */
   hourly: Bucket[];
   traction: Traction;
   gaps: { expectedAt: number; reason: string }[];

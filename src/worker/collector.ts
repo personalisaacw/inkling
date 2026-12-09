@@ -1,5 +1,6 @@
 import {
   accountIntervalMinutes,
+  CAPTURE_END_MIN,
   commentsIntervalMinutes,
   isDue,
   mediaIntervalMinutes,
@@ -40,7 +41,7 @@ import { getAccessToken, tokenHash } from './token';
 
 const MIN_MS = 60_000;
 const RATE_LIMIT_PCT = 75;
-const FINAL_AGE_MIN = 3600;
+const FINAL_AGE_MIN = CAPTURE_END_MIN;
 const FINAL_GRACE_MIN = 120;
 const MAX_FINAL_FAILURES = 3;
 const SOFT_STREAK_LIMIT = 3;
