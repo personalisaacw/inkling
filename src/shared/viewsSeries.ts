@@ -1,3 +1,4 @@
+import { clampToCaptureEnd } from './captureEnd';
 import { CAPTURE_END_MIN, mediaIntervalMinutes } from './schedule';
 import type { MediaPoint, MinuteRow } from './types';
 
@@ -28,7 +29,7 @@ const MIN_MS = 60_000;
 const SPLIT_MAX_MIN = 60;
 const GAP_FACTOR = 1.5;
 
-/** Cumulative captures: running-high views, plus follower/non-follower estimates scaled to the views. */
+/** Cumulative captures to the post's 48 h point (later ones are ignored): running-high views, plus follower/non-follower estimates scaled to the views. */
 export function captures(points: MediaPoint[], rows: MinuteRow[], postedAt: number): Capture[] {
   const sorted = [...points].sort((a, b) => a.t - b.t);
   const rs = [...rows].sort((a, b) => a.minute - b.minute);
@@ -68,7 +69,7 @@ export function captures(points: MediaPoint[], rows: MinuteRow[], postedAt: numb
       splitUpdateAt: latest?.split === 'projected' ? latest.splitUpdateAt : null,
     });
   }
-  return out;
+  return clampToCaptureEnd(out);
 }
 
 export interface Gap {
@@ -105,8 +106,10 @@ export function resample(caps: Capture[], win: WindowKey): Capture[] {
   const keep = new Set<Capture>();
   const byStep = new Map<number, Capture>();
   for (const c of caps) {
-    const r = Math.round(c.ageMin);
-    if (r < 0 || r > maxMin || r % stepMin !== 0) continue;
+    if (c.ageMin < 0 || c.ageMin > maxMin) continue;
+    // The grid step nearest this capture; each step keeps the real capture closest to it (within half a step).
+    const r = Math.round(c.ageMin / stepMin) * stepMin;
+    if (r > maxMin) continue;
     const prev = byStep.get(r);
     if (!prev || Math.abs(c.ageMin - r) < Math.abs(prev.ageMin - r)) byStep.set(r, c);
   }

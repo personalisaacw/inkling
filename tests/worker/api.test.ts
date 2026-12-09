@@ -257,6 +257,24 @@ describe("post detail comparison", () => {
     expect(d.pace.usual).toBeCloseTo(15 * 2.5);
   });
 
+  it("reads every post at its 48 h point: finals at 2880.4 and legacy posts to 3600 give a usual curve and a frozen pace", async () => {
+    const at = (i: number) => base + i * 10000 * MIN;
+    const ends: Record<string, number[]> = { A: [2880.4], B: [2880.4, 2940.4, 3600.4], C: [2880.4], T: [2880.4, 3600.4] };
+    const k: Record<string, number> = { A: 1, B: 2, C: 3, T: 4 };
+    let i = 0;
+    for (const id of ["A", "B", "C", "T"]) {
+      await addPost(id, at(i));
+      for (const a of [1.5, 2820.4, ...ends[id]]) await addSnap(id, at(i), a, Math.round(k[id] * a));
+      i++;
+    }
+    const d = (await detail("T")) as unknown as Record<string, any>;
+    expect(d.usual.ages[d.usual.ages.length - 1]).toBe(2880);
+    expect(d.pace.final).toBe(true);
+    expect(d.pace.atAgeMin).toBe(2880);
+    expect(d.pace.stretchMin).toBe(360);
+    expect(d.pace.ratio).toBeCloseTo(2, 0); // median of 1, 2, 3 is 2; T gains 4 per minute
+  });
+
   it("usual is null with fewer than 3 earlier posts", async () => {
     const at = (i: number) => base + i * 1000 * MIN;
     await addPost("A", at(0));

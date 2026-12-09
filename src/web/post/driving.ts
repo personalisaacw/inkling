@@ -2,6 +2,7 @@ import type { PreviousPost } from '../../shared/api-types';
 import type { MediaPoint } from '../../shared/types';
 import type { Pace } from '../../shared/usual';
 import { formatAge } from '../charts/readout';
+import { formatExact } from '../format';
 
 export type Verdict = 'Higher' | 'Lower';
 export interface RatioRow {
@@ -72,7 +73,9 @@ export function paceRow(pace: Pace | null): PaceRowModel {
   if (!pace) return { value: '–', verdict: null, note: null };
   const note = pace.final ? 'at 48 h' : null;
   if (pace.ratio === null) {
-    return { value: `${pace.mine} views in the last ${formatAge(pace.stretchMin)}`, verdict: null, note };
+    // The span actually covered: a post younger than its stretch has only existed for atAgeMin.
+    const span = Math.min(pace.stretchMin, pace.atAgeMin - Math.max(0, pace.atAgeMin - pace.stretchMin));
+    return { value: `${formatExact(Math.round(pace.mine))} views in the last ${formatAge(span)}`, verdict: null, note };
   }
   const rounded = Math.round(pace.ratio * 10) / 10;
   return { value: `${rounded.toFixed(1)}×`, verdict: rounded >= 1 ? 'Faster' : 'Slower', note };

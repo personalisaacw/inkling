@@ -10,7 +10,7 @@ import type {
   RefreshResponse,
 } from '../shared/api-types';
 import { mostSimilar, viewsCurve, type MetricValues } from '../shared/compare';
-import { pace, usualCurve, USUAL_MAX } from '../shared/usual';
+import { clampEarlier, pace, usualCurve, USUAL_MAX } from '../shared/usual';
 import { captures } from '../shared/viewsSeries';
 import { bucketSeries, computeBaseline, metaUpdates, minuteSeries, traction, withShares } from '../shared/metrics';
 import type { AccountPoint, MediaPoint } from '../shared/types';
@@ -309,7 +309,7 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
       byEarlier.set(r.id, pts);
     }
     // Rows come newest post first and the query limits to 10; USUAL_MAX guards the contract.
-    const earlier = [...byEarlier.values()].slice(0, USUAL_MAX);
+    const earlier = [...byEarlier.values()].slice(0, USUAL_MAX).map(clampEarlier);
     const curve = usualCurve(earlier, USUAL_AGES);
     const usual = curve ? { ages: USUAL_AGES.slice(0, curve.length), views: curve } : null;
     const paceNow = mine.length ? pace(mine, earlier, mine[mine.length - 1].ageMin) : null;

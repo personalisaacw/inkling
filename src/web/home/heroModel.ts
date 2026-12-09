@@ -1,6 +1,7 @@
 import type { PostDetail, PostSummary } from '../../shared/api-types';
 import { type Capture, type Gap, type WindowKey, captures, defaultWindow, findGaps, resample } from '../../shared/viewsSeries';
 import { formatUsual, viewsAtAge } from '../../shared/usual';
+import { CAPTURE_END_MIN } from '../../shared/schedule';
 import { LIVE_WINDOW_MS } from '../refresh';
 
 export interface HeroChart {
@@ -35,12 +36,24 @@ function chart(post: PostSummary, detail: PostDetail, now: number): HeroChart {
   return { caps: resample(all, win), gaps: findGaps(all, nowAgeMin), usual: detail.usual, win, nowAgeMin, postedAt: post.postedAt };
 }
 
-/** Latest views over the usual value at the latest capture's age; null without a usual curve or past its end. */
+/**
+ * Latest views over the usual value at the latest capture's age; null without a usual curve. A post that has
+ * reached 48 h is read at its 48 h point (the clamped capture, at exactly 2880), never its later captures.
+ */
 function soFarRatio(post: PostSummary, detail: PostDetail | undefined): number | null {
-  const views = post.latest?.views;
   const pts = detail ? usualPoints(detail) : null;
-  if (views === null || views === undefined || !pts) return null;
-  const usual = viewsAtAge(pts, (post.latest!.t - post.postedAt) / 60_000);
+  if (!post.latest || !pts) return null;
+  let views = post.latest.views;
+  let age = (post.latest.t - post.postedAt) / 60_000;
+  if (age >= CAPTURE_END_MIN && detail) {
+    const end = captures(detail.points, detail.minute, post.postedAt).at(-1);
+    if (end) {
+      views = end.views;
+      age = end.ageMin;
+    }
+  }
+  if (views === null || views === undefined) return null;
+  const usual = viewsAtAge(pts, Math.min(age, CAPTURE_END_MIN));
   return usual === null || usual <= 0 ? null : views / usual;
 }
 
@@ -53,7 +66,7 @@ export function heroModel(post: PostSummary, detail: PostDetail | undefined, now
   const chip = u
     ? u.atOrAbove
       ? { text: `↑ ${u.text} your usual`, tone: 'up' as const }
-      : { text: `${u.text} your usual`, tone: 'down' as const }
+      : { text: `↓ ${u.text} your usual`, tone: 'down' as const }
     : null;
   return {
     live,

@@ -73,7 +73,15 @@ describe('paceRow', () => {
   });
   it('cold start: views in the last stretch, no ×, no verdict', () => {
     expect(paceRow(pace({ ratio: null, mine: 47 }))).toEqual({ value: '47 views in the last 15 min', verdict: null, note: null });
-    expect(paceRow(pace({ ratio: null, mine: 120, stretchMin: 60 })).value).toBe('120 views in the last 1 h');
+    expect(paceRow(pace({ ratio: null, mine: 120, stretchMin: 60, atAgeMin: 200 })).value).toBe('120 views in the last 1 h');
+  });
+  it('cold start rounds fractional views to a whole number', () => {
+    expect(paceRow(pace({ ratio: null, mine: 47.33333 })).value).toBe('47 views in the last 15 min');
+    expect(paceRow(pace({ ratio: null, mine: 346.0166, stretchMin: 360, atAgeMin: 400 })).value).toBe('346 views in the last 6 h');
+  });
+  it('cold start labels the actual span when the post is younger than the stretch', () => {
+    expect(paceRow(pace({ ratio: null, mine: 20, atAgeMin: 7 })).value).toBe('20 views in the last 7 min');
+    expect(paceRow(pace({ ratio: null, mine: 120, stretchMin: 60, atAgeMin: 40 })).value).toBe('120 views in the last 40 min');
   });
   it('final adds "at 48 h"', () => {
     expect(paceRow(pace({ final: true })).note).toBe('at 48 h');
