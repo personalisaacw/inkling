@@ -2,7 +2,7 @@
 // Run via `npm run seed:demo`. Imports only pure modules from src/shared.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { pacificMidnight } from '../src/shared/schedule';
+import { CAPTURE_END_MIN, pacificMidnight } from '../src/shared/schedule';
 import { demoAccountViews, demoBatchCutoff, demoComments, demoFollowers, demoMediaTotals, isBreakout } from '../src/shared/demoCurves';
 
 const MIN = 60_000;
@@ -54,29 +54,37 @@ sql.push(
   `INSERT INTO account (id, ig_user_id, username, created_at) VALUES (1, 'demo-ig-user', 'demo_creator', ${now - 15 * DAY});`,
 );
 
-/** Capture ages (minutes) following the schedule, up to min(age, 3600). */
-function captureAges(ageMin: number): number[] {
+// Capture ends at 48 h (CAPTURE_END_MIN). Two posts are DELIBERATE backward-compatibility fixtures: they keep the
+// old captures to 60 h (3600 min) that older data has, so the legacy path (clamp to 48 h, pace frozen at 48 h) stays
+// exercised. Do not "fix" them to 2880.
+const LEGACY_END_MIN = 3600;
+const LEGACY_IDS = new Set(['demo-seed-2', 'demo-seed-3']);
+const endMinFor = (id: string) => (LEGACY_IDS.has(id) ? LEGACY_END_MIN : CAPTURE_END_MIN);
+
+/** Capture ages (minutes) following the schedule, up to min(age, endMin). */
+function captureAges(ageMin: number, endMin: number): number[] {
   const out: number[] = [];
-  const end = Math.min(ageMin, 3600);
+  const end = Math.min(ageMin, endMin);
   for (let a = 0; a <= end; a += a < 60 ? 1 : a < 720 ? 5 : 60) out.push(a);
-  if (ageMin >= 3600 && out[out.length - 1] !== 3600) out.push(3600);
+  if (ageMin >= endMin && out[out.length - 1] !== endMin) out.push(endMin);
   return out;
 }
 
 for (const p of posts) {
-  const status = (now - p.postedAt) / MIN >= 3600 ? 'complete' : 'tracking';
+  const endMin = endMinFor(p.id);
+  const status = (now - p.postedAt) / MIN >= endMin ? 'complete' : 'tracking';
   sql.push(
     `INSERT INTO demo_media (id, posted_at, seed, media_product_type, caption) VALUES (${q(p.id)}, ${p.postedAt}, ${p.seed}, ${q(p.type)}, ${q(p.caption)});`,
     `INSERT INTO media (id, account_id, media_type, media_product_type, caption, permalink, thumbnail_url, posted_at, detected_at, status) VALUES (${q(p.id)}, 1, ${q(p.type === 'REELS' ? 'VIDEO' : 'IMAGE')}, ${q(p.type)}, ${q(p.caption)}, ${q(`https://www.instagram.com/p/${p.id}/`)}, NULL, ${p.postedAt}, ${p.postedAt}, ${q(status)});`,
   );
-  const commentAge = Math.min((now - p.postedAt) / MIN, 3600);
+  const commentAge = Math.min((now - p.postedAt) / MIN, endMin);
   for (const c of demoComments(p.seed, commentAge)) {
     sql.push(
       `INSERT INTO media_comment (media_id, comment_id, username, text, like_count, commented_at) VALUES (${q(p.id)}, ${q(c.id)}, ${q(c.username)}, ${q(c.text)}, ${c.likeCount}, ${p.postedAt + c.ageMin * MIN});`,
     );
   }
   sql.push(`UPDATE media SET comments_fetched_at = ${now} WHERE id = ${q(p.id)};`);
-  for (const age of captureAges((now - p.postedAt) / MIN)) {
+  for (const age of captureAges((now - p.postedAt) / MIN, endMin)) {
     const t = p.postedAt + age * MIN;
     const d = demoMediaTotals(p.seed, age);
     sql.push(
