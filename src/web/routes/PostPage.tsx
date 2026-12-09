@@ -3,10 +3,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PostDetail } from '../../shared/api-types';
 import { ApiError, useNow, usePost } from '../api';
 import { gapReasonText, isWaiting, postStatus } from '../charts/quality';
-import { StagedChart } from '../components/charts/StagedChart';
 import { TractionPanel, TractionStrip } from '../components/charts/TractionPanel';
 import { EmptyState } from '../components/EmptyState';
 import { MetricGrid } from '../components/post/MetricGrid';
+import { ViewsOverTime } from '../components/post/ViewsOverTime';
 import { SimilarPostPanel } from '../components/post/SimilarPost';
 import { StatsBand } from '../components/post/StatsBand';
 import { TopCommentsPanel } from '../components/post/TopComments';
@@ -121,10 +121,6 @@ function Detail({ data, now, view }: { data: PostDetail; now: number; view: View
     () => viewsCurve(data.points, post.postedAt, Math.min(60, Math.floor(data.compareAgeMin ?? wholeMin))),
     [data.points, post.postedAt, data.compareAgeMin, wholeMin],
   );
-  const snapshotAges = useMemo(
-    () => data.points.map((p) => (p.t - post.postedAt) / MIN_MS).sort((a, b) => a - b),
-    [data.points, post.postedAt],
-  );
   const metrics = useMemo(
     () => (post.latest ? metricViews(post.latest, data.points, data.previous, view.mode === 'simple' ? 5 : view.range) : []),
     [post.latest, data.points, data.previous, view.mode, view.range],
@@ -157,7 +153,7 @@ function Detail({ data, now, view }: { data: PostDetail; now: number; view: View
       ) : null}
       <TractionStrip traction={data.traction} />
       <div className="mt-6 grid gap-4 lg:gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <StagedChart data={data} postedAt={post.postedAt} now={now} ageMin={ageMin} snapshotAges={snapshotAges} />
+        <ViewsOverTime data={data} now={now} />
         <TractionPanel traction={data.traction} />
       </div>
       <div className="mt-4 lg:mt-6 grid gap-4 lg:gap-6 lg:grid-cols-2">

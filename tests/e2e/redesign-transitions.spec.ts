@@ -62,12 +62,12 @@ test('no console errors during navigation', async ({ page }) => {
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/');
   await page.getByRole('link', { name: 'Open post' }).click();
-  await expect(page.getByRole('region', { name: 'Views chart' })).toBeVisible();
+  await expect(page.getByTestId('views-over-time')).toBeVisible();
   await page.goBack();
   await expect(page.getByRole('link', { name: 'Open post' })).toBeVisible();
   await page.getByRole('link', { name: 'Posts', exact: true }).first().click();
   await page.locator('main ul > li a').first().click();
-  await expect(page.getByRole('region', { name: 'Views chart' })).toBeVisible();
+  await expect(page.getByTestId('views-over-time')).toBeVisible();
   await page.goBack();
   await expect(page.locator('main ul > li a').first()).toBeVisible();
   expect(errors).toEqual([]);
@@ -90,7 +90,7 @@ test('navigation runs a view transition, the first load does not', async ({ page
   await expect(page.getByRole('link', { name: 'Open post' })).toBeVisible();
   expect(await count()).toBe(0);
   await page.getByRole('link', { name: 'Open post' }).click();
-  await expect(page.getByRole('region', { name: 'Views chart' })).toBeVisible();
+  await expect(page.getByTestId('views-over-time')).toBeVisible();
   expect(await count()).toBeGreaterThan(0);
 });
 
@@ -160,7 +160,7 @@ test.describe('reduced motion', () => {
     const count = await countTransitions(page);
     await page.goto('/');
     await page.getByRole('link', { name: 'Open post' }).click();
-    await expect(page.getByRole('region', { name: 'Views chart' })).toBeVisible();
+    await expect(page.getByTestId('views-over-time')).toBeVisible();
     expect(await count()).toBe(0);
   });
 });

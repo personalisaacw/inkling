@@ -27,7 +27,7 @@ async function seededPostsOnly(page: Page) {
 async function openBreakoutPost(page: Page) {
   await page.goto('/posts');
   await page.getByRole('link', { name: /3 things I wish I knew before starting out/ }).last().click();
-  await expect(page.getByRole('region', { name: 'Views chart' })).toBeVisible();
+  await expect(page.getByTestId('views-over-time')).toBeVisible();
 }
 
 for (const width of [1440, 768]) {
@@ -111,27 +111,6 @@ test.describe('touch long-press', () => {
     await page.getByRole('radio').nth(2).tap();
     await expect(dialog).toBeHidden();
   });
-});
-
-test('long-press on the "Show as table" summary does not open the gallery', async ({ page }) => {
-  await openBreakoutPost(page);
-  const summary = page.getByText('Show as table');
-  await summary.scrollIntoViewIfNeeded();
-  const box = (await summary.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down();
-  await page.waitForTimeout(700);
-  await page.mouse.up();
-  await expect(page.getByRole('dialog', { name: 'Surface style' })).toHaveCount(0);
-});
-
-test('post detail labels the follower split as estimated', async ({ page }) => {
-  await openBreakoutPost(page);
-  const panel = page.getByRole('region', { name: 'Views chart' });
-  await panel.getByRole('button', { name: '1h' }).click();
-  await panel.getByText('Show as table').click();
-  await expect(page.getByRole('columnheader', { name: 'Followers (est.)', exact: true })).toBeVisible();
-  await expect(page.getByRole('columnheader', { name: 'Non-followers (est.)' })).toBeVisible();
 });
 
 test('dark colour scheme gives the dark paper colour', async ({ page }) => {
