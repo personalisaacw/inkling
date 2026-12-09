@@ -76,7 +76,7 @@ for (const vp of [
       await expect(hero(page).getByRole('button', { name: 'All', exact: true })).toHaveCount(0);
       await expect(hero(page).getByRole('button', { name: /Follower vs Non-follower/ })).toHaveCount(0);
       await expect(hero(page).getByRole('img', { name: /^Views over time\. [\d,]+ views at / })).toBeVisible();
-      // Idle readout: the latest views at this age, and the same "so far" ratio as the chip.
+      // Idle readout: the latest views at this age (the ratio stays with the chip above).
       await expect(readout(page)).toContainText(/views at 30 min/);
     });
 
@@ -157,3 +157,23 @@ for (const vp of [
     });
   });
 }
+
+test.describe('home chart on touch (mobile)', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('pressing the chart shows a point readout with ~ values; lifting the finger returns to idle', async ({ page }) => {
+    await fixture(page, { age: 30 });
+    await page.goto('/');
+    await expect(chart(page)).toBeVisible();
+    await page.waitForTimeout(1200);
+    const b = (await chart(page).boundingBox())!;
+    const pt = [{ x: b.x + b.width * 0.5, y: b.y + b.height / 2 }];
+    // A touch press starts a drag and the chart clears when the finger lifts, so hold the press while checking.
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt });
+    await expect(readout(page)).toContainText('after posting');
+    await expect(readout(page).getByText(/^~\d/).first()).toBeVisible();
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(readout(page)).toContainText(/views at 30 min/);
+  });
+});

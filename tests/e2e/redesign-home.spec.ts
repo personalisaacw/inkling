@@ -11,8 +11,9 @@ test('home shows the your-usual chip and the views chart after Simulate', async 
   await page.waitForTimeout(61_000);
   await page.request.post('/api/demo/tick');
   await page.reload();
-  // The chip and the chart's idle readout both carry the ratio.
-  await expect(page.getByText(/× your usual/).first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/× your usual/)).toBeVisible({ timeout: 30_000 });
+  // The compact readout leaves the ratio to the chip above it.
+  await expect(page.locator('section[aria-labelledby="latest-heading"] [aria-live]')).not.toContainText('your usual');
 });
 
 test('home is a bento on desktop', async ({ page }) => {

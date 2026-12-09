@@ -46,7 +46,7 @@ test('spotlight lights the tile under and near the pointer, then settles with no
   await page.mouse.move(2, 2);
   await expect.poll(async () => Number((await vars(page, 0)).edge), { timeout: 3000 }).toBe(0);
   // Settled: no further frames requested.
-  await page.waitForTimeout(300);
+  await frameQuiet(page);
   const before = await raf(page);
   await page.waitForTimeout(500);
   expect(await raf(page)).toBe(before);
