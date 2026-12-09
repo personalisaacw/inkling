@@ -413,11 +413,11 @@ for (const vp of [
       await expect(page.getByText('How the first hour is going')).toHaveCount(0);
     });
 
-    test("What's driving it: the six rows, with a Faster pace, after Views over time", async ({ page }) => {
+    test("Drivers: the six rows, with a Faster pace, after Views over time", async ({ page }) => {
       await fixture(page, { age: 55 });
       await page.goto(`/posts/${SEED_ID}`);
-      await expect(driving(page).getByRole('heading', { name: "What's driving it" })).toBeVisible();
-      await expect(driving(page)).toContainText('Compared with your usual post at the same age.');
+      await expect(driving(page).getByRole('heading', { name: 'Drivers' })).toBeVisible();
+      await expect(driving(page)).not.toContainText('Compared with your usual post at the same age.');
       const pace = row(page, 'Pace');
       await expect(pace).toContainText('1.3×');
       await expect(pace).toContainText('Faster');
@@ -478,7 +478,7 @@ for (const vp of [
       await fixture(page, { age: 55 });
       await page.goto(`/posts/${SEED_ID}`);
       await driving(page).getByRole('button', { name: 'About these numbers' }).click();
-      const dlg = page.getByRole('dialog', { name: "What's driving it" });
+      const dlg = page.getByRole('dialog', { name: 'Drivers' });
       await expect(dlg).toBeVisible();
       await expect(dlg).toContainText('Pace');
       await expect(dlg).toContainText('Higher / Lower');
