@@ -90,7 +90,8 @@ export function EChart({ build, label, height }: Props) {
     c.setOption(build(theme, draw), { replaceMerge: ['series'] });
     if (draw) {
       const full = build(theme, false).series as { areaStyle?: { opacity?: number } }[];
-      cancelFade.current = fadeAreaIn(c, full, FADE_DELAY_MS, 300);
+      // Charts without an area (ViewsChart) have nothing to fade; stepping setOption would only disturb the draw.
+      if (full.some((s) => s.areaStyle)) cancelFade.current = fadeAreaIn(c, full, FADE_DELAY_MS, 300);
     }
   }, [build, scheme]);
 
