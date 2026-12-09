@@ -73,16 +73,16 @@ export interface Pace {
   final: boolean;
 }
 
-/** Stretch length by post age: 15 min under 1 h, 1 h up to 12 h, 6 h after. */
+/** Stretch length by post age: 15 min under 1 h, 1 h from 1 h up to (not including) 12 h, 6 h from 12 h on. */
 export function paceStretch(ageMin: number): 15 | 60 | 360 {
   return ageMin < 60 ? 15 : ageMin < 720 ? 60 : 360;
 }
 
-/** Views gained between two ages; age 0 before the first capture counts as 0 views. Null if an end is outside the data. */
+/** Views gained between two ages. Every series has an implicit origin (age 0, 0 views) before its first capture. Null past the last capture. */
 function gain(points: AgePoint[], from: number, to: number): number | null {
-  const at = (a: number) => (a === 0 && (points.length === 0 || a < points[0].ageMin) ? 0 : viewsAtAge(points, a));
-  const end = at(to);
-  const start = at(from);
+  const withOrigin = points.length && points[0].ageMin > 0 ? [{ ageMin: 0, views: 0 }, ...points] : points;
+  const end = viewsAtAge(withOrigin, to);
+  const start = viewsAtAge(withOrigin, from);
   return end === null || start === null ? null : end - start;
 }
 
@@ -93,7 +93,8 @@ export function pace(mine: AgePoint[], earlier: AgePoint[][], nowAgeMin: number)
   const atAgeMin = Math.min(nowAgeMin, last);
   const stretchMin = paceStretch(atAgeMin);
   const start = Math.max(0, atAgeMin - stretchMin);
-  const gained = gain(mine, start, atAgeMin) ?? 0;
+  const gained = gain(mine, start, atAgeMin);
+  if (gained === null) return null;
   const theirs = earlier.flatMap((p) => {
     const g = gain(p, start, atAgeMin);
     return g === null ? [] : [g];

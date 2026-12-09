@@ -85,6 +85,12 @@ describe('pace', () => {
     expect(p.usual).toBeCloseTo(14);
     expect(p.ratio).toBeCloseTo(2);
   });
+  it('interpolates from the age-0 origin when the first capture is after the stretch start', () => {
+    const e = [1, 2, 3].map((k) => pts([1, k], [100, 100 * k]));
+    const p = pace(pts([8, 80], [20, 200]), e, 20)!;
+    expect(p.stretchMin).toBe(15);
+    expect(p.mine).toBeCloseTo(150);
+  });
   it('uses 60 min at age 700 and 360 at age 1000', () => {
     const long = (k: number) => pts([1, k], [700, 700 * k], [1000, 1000 * k]);
     const e = [1, 2, 3].map(long);

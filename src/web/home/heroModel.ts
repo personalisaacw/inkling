@@ -39,14 +39,16 @@ export interface HeroModel {
   chart: FirstHourSeries | null;
 }
 
-/**
- * Same basis as the usual curve: absolute cumulative views from the raw points (`viewsCurve`), so the line ends at the
- * headline number's level. The follower band is that total scaled by the cumulative estimated follower share.
- */
+/** The detail's usual curve as age/views points. */
+function usualPoints(detail: PostDetail): { ageMin: number; views: number }[] | null {
+  const u = detail.usual;
+  return u ? u.ages.map((ageMin, i) => ({ ageMin, views: u.views[i] })) : null;
+}
+
 /** The usual curve at ages 0..upto, one value per minute; stops where the curve ends. Null without a usual curve. */
 function usualAt(detail: PostDetail, upto: number): number[] | null {
-  if (!detail.usual) return null;
-  const pts = detail.usual.ages.map((ageMin, i) => ({ ageMin, views: detail.usual!.views[i] }));
+  const pts = usualPoints(detail);
+  if (!pts) return null;
   const out: number[] = [];
   for (let m = 0; m <= upto; m++) {
     const v = viewsAtAge(pts, m);
@@ -56,6 +58,10 @@ function usualAt(detail: PostDetail, upto: number): number[] | null {
   return out;
 }
 
+/**
+ * Same basis as the usual curve: absolute cumulative views from the raw points (`viewsCurve`), so the line ends at the
+ * headline number's level. The follower band is that total scaled by the cumulative estimated follower share.
+ */
 function series(post: PostSummary, detail: PostDetail, upto: number, now: number | null): FirstHourSeries {
   const rows = [...detail.minute].sort((a, b) => a.minute - b.minute);
   const shown = rows.filter((r) => r.minute < upto);
@@ -105,8 +111,8 @@ function series(post: PostSummary, detail: PostDetail, upto: number, now: number
 /** Latest views over the usual value at the latest capture's age; null without a usual curve or past its end. */
 function soFarRatio(post: PostSummary, detail: PostDetail | undefined): number | null {
   const views = post.latest?.views;
-  if (views === null || views === undefined || !detail?.usual) return null;
-  const pts = detail.usual.ages.map((ageMin, i) => ({ ageMin, views: detail.usual!.views[i] }));
+  const pts = detail ? usualPoints(detail) : null;
+  if (views === null || views === undefined || !pts) return null;
   const usual = viewsAtAge(pts, (post.latest!.t - post.postedAt) / 60_000);
   return usual === null || usual <= 0 ? null : views / usual;
 }
