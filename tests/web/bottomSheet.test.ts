@@ -1,0 +1,20 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { BottomSheet } from '../../src/web/components/BottomSheet';
+
+describe('BottomSheet', () => {
+  const html = renderToStaticMarkup(
+    createElement(BottomSheet, { open: false, onClose: () => {}, title: 'Views over time', children: createElement('p', {}, 'Body') }),
+  );
+  it('renders a closed native dialog labelled by its h2 title', () => {
+    expect(html).toMatch(/^<dialog /);
+    expect(html).not.toMatch(/<dialog[^>]* open/);
+    const id = /aria-labelledby="([^"]+)"/.exec(html)?.[1];
+    expect(html).toContain(`<h2 id="${id}">Views over time</h2>`);
+  });
+  it('shows the children and a Done button', () => {
+    expect(html).toContain('<p>Body</p>');
+    expect(html).toMatch(/<button[^>]*>Done<\/button>/);
+  });
+});
