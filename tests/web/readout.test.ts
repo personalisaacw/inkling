@@ -83,3 +83,24 @@ describe('nearest', () => {
     expect(nearest(caps, 35, [{ fromMin: 30, toMin: 40, live: true }])).toEqual({ cap: caps[3] });
   });
 });
+
+describe('nearest with a split gap', () => {
+  const c = (ageMin: number): Capture => ({ ageMin, t: ageMin * 60_000, views: ageMin * 10, follower: ageMin > 40 ? 5 : null, nonFollower: ageMin > 40 ? 5 : null, projected: false, splitUpdateAt: null });
+  const caps = [0.33, 20.33, 40.33, 41.33].map(c);
+  const sg: Gap = { fromMin: 0, toMin: 40.33, live: false };
+  it('returns the split gap strictly inside it', () => {
+    expect(nearest(caps, 25, [], sg)).toEqual({ split: sg });
+    expect(nearest(caps, 0.1, [], sg)).toEqual({ split: sg });
+  });
+  it('returns the nearest capture at its far edge and beyond', () => {
+    expect(nearest(caps, 40.33, [], sg)).toEqual({ cap: caps[2] });
+    expect(nearest(caps, 50, [], sg)).toEqual({ cap: caps[3] });
+  });
+  it('ignores it when none is given', () => {
+    expect(nearest(caps, 25, [])).toEqual({ cap: caps[1] });
+  });
+  it('lets a capture gap win inside both', () => {
+    const g: Gap = { fromMin: 20.33, toMin: 40.33, live: false };
+    expect('gap' in nearest(caps, 30, [g], sg)).toBe(true);
+  });
+});

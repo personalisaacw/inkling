@@ -65,3 +65,20 @@ describe('ReadoutBody gap readout (compact)', () => {
     expect(out).not.toContain('truncate');
   });
 });
+
+describe('ReadoutBody split-gap readout', () => {
+  const sg: Readout = { kind: 'split-gap', fromMin: 0, toMin: 40.33 };
+  it('full readout has the age range, the headline and the explanation', () => {
+    const out = html(sg, false);
+    expect(out).toContain('0 – 40 min after posting');
+    expect(out).toContain('No follower split here.');
+    expect(out).toContain("Instagram&#x27;s follower counts didn&#x27;t cover this stretch. Total views are still exact in All.");
+    expect(out).not.toContain('truncate');
+  });
+  it('compact readout keeps two truncated lines and drops the explanation', () => {
+    const out = html(sg, true);
+    expect(out).toContain('No follower split here.');
+    expect(out).not.toContain('Total views are still exact');
+    expect(out.match(/truncate/g)).toHaveLength(2);
+  });
+});

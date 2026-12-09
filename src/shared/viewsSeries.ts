@@ -29,6 +29,8 @@ export interface Capture {
 const MIN_MS = 60_000;
 const SPLIT_MAX_MIN = 60;
 const GAP_FACTOR = 1.5;
+/** A post normally has its first split within this many minutes of posting; later than that is a gap. */
+const FIRST_SPLIT_MAX_AGE_MIN = 1.5;
 
 /** Cumulative captures to the post's 48 h point (later ones are ignored): running-high views, plus follower/non-follower running totals (plain sums of the per-minute estimates, not scaled to the views). */
 export function captures(points: MediaPoint[], rows: MinuteRow[], postedAt: number): Capture[] {
@@ -98,6 +100,18 @@ export function findGaps(caps: Capture[], nowAgeMin: number): Gap[] {
     }
   }
   return gaps;
+}
+
+/**
+ * The stretch from posting to the first capture with a follower split, when Meta's counts didn't cover it. Only the first hour counts.
+ * Live while the post is still inside that hour with no split yet; past once a split arrived or the hour is over.
+ */
+export function splitGap(caps: Capture[], nowAgeMin: number): Gap | null {
+  const inWindow = caps.filter((c) => c.ageMin <= SPLIT_MAX_MIN);
+  const first = inWindow.find((c) => c.follower !== null);
+  if (first) return first.ageMin > FIRST_SPLIT_MAX_AGE_MIN ? { fromMin: 0, toMin: first.ageMin, live: false } : null;
+  if (caps.length === 0 || nowAgeMin <= FIRST_SPLIT_MAX_AGE_MIN) return null;
+  return { fromMin: 0, toMin: Math.min(nowAgeMin, SPLIT_MAX_MIN), live: nowAgeMin <= SPLIT_MAX_MIN };
 }
 
 /** One capture per step on the window's grid, plus the newest and the real captures either side of each gap. */

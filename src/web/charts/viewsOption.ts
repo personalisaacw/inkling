@@ -150,8 +150,9 @@ function segments(run: Capture[], pick: (c: Capture) => number | null, byProject
   return out;
 }
 
-export function viewsOption(input: Base & { gaps: Gap[]; nowAgeMin: number; theme: ChartTheme; draw: boolean; compact?: boolean }): EChartsOption {
+export function viewsOption(input: Base & { gaps: Gap[]; splitGap?: Gap | null; nowAgeMin: number; theme: ChartTheme; draw: boolean; compact?: boolean }): EChartsOption {
   const { view, win, caps, gaps, usual, theme, draw } = input;
+  const splitGap = view === 'split' ? input.splitGap ?? null : null;
   const W = WINDOWS[win];
   const pts = plottedFor(caps, win);
   const yMax = yMaxFor(input);
@@ -207,13 +208,14 @@ export function viewsOption(input: Base & { gaps: Gap[]; nowAgeMin: number; them
     }
   }
 
-  const bands = gaps
-    .filter((g) => g.fromMin < W.maxMin)
-    .map((g) => [
+  // Capture gaps say "No data yet"; the split view's late-start stretch says "No split yet" (same stripes, label only while live).
+  const bands = [...gaps.map((g) => ({ g, text: 'No data yet' })), ...(splitGap ? [{ g: splitGap, text: 'No split yet' }] : [])]
+    .filter(({ g }) => g.fromMin < W.maxMin)
+    .map(({ g, text }) => [
       {
         xAxis: g.fromMin,
         itemStyle: { color: { image: stripes(theme.ink), repeat: 'repeat' }, opacity: 1 },
-        label: { show: g.live, position: 'insideTop', formatter: 'No data yet', color: theme.ink3, fontSize: 11 },
+        label: { show: g.live, position: 'insideTop', formatter: text, color: theme.ink3, fontSize: 11 },
       },
       { xAxis: Math.min(g.toMin, W.maxMin) },
     ]);

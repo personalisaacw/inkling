@@ -1,4 +1,4 @@
-// Seeds the LOCAL demo D1 database (ig-dashboard-demo) with 8 posts and their history.
+// Seeds the LOCAL demo D1 database (ig-dashboard-demo) with 9 posts and their history.
 // Run via `npm run seed:demo`. Imports only pure modules from src/shared.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -25,6 +25,9 @@ const BASE_PLAN = [
   { ageH: 10 * 24, seed: 11, type: 'REELS', caption: 'Day in my life as a full-time creator' },
   { ageH: 12 * 24, seed: 20, type: 'FEED', caption: 'New desk setup, same chaos' },
   { ageH: 13.5 * 24, seed: 13, type: 'REELS', caption: 'Testing the viral trend so you do not have to' },
+  // SPLIT-GAP FIXTURE (demo-seed-9): Meta's account-level counts only start ~40 min after posting, so the split view
+  // shows the striped "no split" band over the first 40 minutes and the one-time "Why the lines start late" hint.
+  { ageH: 7 * 24, seed: 4, type: 'FEED', caption: 'Weekend market haul: what I actually bought' },
 ] as const;
 const PLAN = BASE_PLAN.map((p, i) => ({ ...p, ageH: p.ageH + (i % 3) * 0.37 }));
 
@@ -102,6 +105,12 @@ const curvePosts = posts.map((p) => ({ postedAt: p.postedAt, seed: p.seed }));
 // the first later update covering the whole hour as "measured".)
 const byNewest = [...posts].sort((x, y) => y.postedAt - x.postedAt);
 const gapPost = byNewest[1]!;
+// The split-gap fixture post: nothing at all (not even the 120 min before posting) until minute 40, so the first update
+// covers only from minute 40 on. Keeping the pre-post snapshots would let that first update stretch back over the whole hour.
+const SPLIT_GAP_ID = 'demo-seed-9';
+const SPLIT_STARTS_MIN = 40;
+const lateSplitPost = posts.find((p) => p.id === SPLIT_GAP_ID)!;
+const inLateSplit = (t: number) => t >= lateSplitPost.postedAt - 120 * MIN && t < lateSplitPost.postedAt + SPLIT_STARTS_MIN * MIN;
 const inGap = (t: number) => t >= gapPost.postedAt && t <= gapPost.postedAt + 120 * MIN;
 const accountSnapshotSql = (t: number, windowSince: number, value: 'FOLLOWER' | 'NON_FOLLOWER', v: number | null) =>
   `INSERT OR IGNORE INTO account_snapshot (account_id, captured_at, capture_minute, window_since, window_until, metric, breakdown_value, value, raw) VALUES (1, ${t}, ${Math.floor(t / MIN)}, ${windowSince}, ${t}, 'views', ${q(value)}, ${n(v)}, ${RAW});`;
@@ -112,7 +121,7 @@ for (const p of posts) {
     const windows = [pacificMidnight(t)];
     if (windows[0]! > pacificMidnight(t - MIN)) windows.unshift(pacificMidnight(t - MIN));
     for (const windowSince of windows) {
-      const v = inGap(t) ? null : demoAccountViews(curvePosts, windowSince, demoBatchCutoff(windowSince, t));
+      const v = inGap(t) || inLateSplit(t) ? null : demoAccountViews(curvePosts, windowSince, demoBatchCutoff(windowSince, t));
       sql.push(accountSnapshotSql(t, windowSince, 'FOLLOWER', v?.follower ?? null));
       sql.push(accountSnapshotSql(t, windowSince, 'NON_FOLLOWER', v?.nonFollower ?? null));
     }

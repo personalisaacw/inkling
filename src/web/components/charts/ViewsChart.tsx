@@ -14,13 +14,15 @@ export interface ViewsChartProps {
   win: WindowKey;
   caps: Capture[];
   gaps: Gap[];
+  /** Split view only: the stretch from posting to the first follower split, when Meta's counts came late. */
+  splitGap?: Gap | null;
   usual: PostDetail['usual'];
   nowAgeMin: number;
   label: string;
   compact?: boolean;
 }
 
-type Active = { cap: Capture } | { gap: Gap; a: Capture; b: Capture; age: number } | null;
+type Active = { cap: Capture } | { gap: Gap; a: Capture; b: Capture; age: number } | { split: Gap; age: number } | null;
 
 const Dot = ({ color }: { color: string }) => <i className="inline-block size-2 rounded-full mr-1.5 align-[1px]" style={{ background: color }} />;
 const Num = ({ children }: { children: React.ReactNode }) => <b className="num font-semibold text-ink">{children}</b>;
@@ -44,6 +46,16 @@ export function ReadoutBody({ r, compact }: { r: Readout; compact: boolean }) {
         <div className={`text-[13px] text-ink-2${clip}`}>{formatAge(r.fromMin)} – {formatAge(r.toMin)} after posting</div>
         <div className={`text-[15px] mt-1${clip}`}>No captures here.</div>
         {compact ? null : <div className={parts}>The dotted line joins the captures either side ({formatExact(r.a)} and {formatExact(r.b)} views).</div>}
+      </>
+    );
+  }
+  if (r.kind === 'split-gap') {
+    const clip = compact ? ' truncate' : '';
+    return (
+      <>
+        <div className={`text-[13px] text-ink-2${clip}`}>0 – {formatAge(r.toMin)} after posting</div>
+        <div className={`text-[15px] mt-1${clip}`}>No follower split here.</div>
+        {compact ? null : <div className={parts}>Instagram's follower counts didn't cover this stretch. Total views are still exact in All.</div>}
       </>
     );
   }
@@ -92,7 +104,7 @@ export function ReadoutBody({ r, compact }: { r: Readout; compact: boolean }) {
   );
 }
 
-export function ViewsChart({ view, win, caps, gaps, usual, nowAgeMin, label, compact = false }: ViewsChartProps) {
+export function ViewsChart({ view, win, caps, gaps, splitGap = null, usual, nowAgeMin, label, compact = false }: ViewsChartProps) {
   const height = compact ? 200 : 230;
   const box = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
@@ -114,8 +126,8 @@ export function ViewsChart({ view, win, caps, gaps, usual, nowAgeMin, label, com
   const yMax = useMemo(() => yMaxFor({ view, win, caps, usual }), [view, win, caps, usual]);
   const map = useMemo(() => plotMapper(width, height, compact, WINDOWS[win].maxMin, yMax), [width, height, compact, win, yMax]);
   const build = useCallback(
-    (theme: Parameters<typeof viewsOption>[0]['theme'], draw: boolean) => viewsOption({ view, win, caps, gaps, usual, nowAgeMin, theme, draw, compact }),
-    [view, win, caps, gaps, usual, nowAgeMin, compact],
+    (theme: Parameters<typeof viewsOption>[0]['theme'], draw: boolean) => viewsOption({ view, win, caps, gaps, splitGap, usual, nowAgeMin, theme, draw, compact }),
+    [view, win, caps, gaps, splitGap, usual, nowAgeMin, compact],
   );
 
   // A new window or view starts clean: no stale readout from the old axis.
@@ -126,6 +138,7 @@ export function ViewsChart({ view, win, caps, gaps, usual, nowAgeMin, label, com
   }
 
   const readout: Readout = useMemo(() => {
+    if (active && 'split' in active) return { kind: 'split-gap', fromMin: active.split.fromMin, toMin: active.split.toMin };
     if (active && 'gap' in active) return { kind: 'gap', fromMin: active.gap.fromMin, toMin: active.gap.toMin, a: active.a.views, b: active.b.views };
     if (active) return pointReadout(view, active.cap, usualAt);
     return idleReadout(view, pts, usualAt);
@@ -135,9 +148,9 @@ export function ViewsChart({ view, win, caps, gaps, usual, nowAgeMin, label, com
     if (pts.length === 0) return;
     const r = box.current!.getBoundingClientRect();
     const age = map.age(clientX - r.left);
-    const hit = nearest(pts, age, gaps);
+    const hit = nearest(pts, age, gaps, view === 'split' ? splitGap : null);
     setPointerDriven(true);
-    setActive('gap' in hit ? { ...hit, age } : hit);
+    setActive('cap' in hit ? hit : { ...hit, age });
   };
   const clear = () => {
     dragging.current = false;

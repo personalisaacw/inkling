@@ -1,7 +1,7 @@
 import type { Capture, ChartView, Gap } from '../../../shared/viewsSeries';
 import type { plotMapper } from '../../charts/viewsOption';
 
-type Active = { cap: Capture } | { gap: Gap; a: Capture; b: Capture; age: number };
+type Active = { cap: Capture } | { gap: Gap; a: Capture; b: Capture; age: number } | { split: Gap; age: number };
 
 const KNOB = 'absolute rounded-full pointer-events-none box-content border-surface';
 
@@ -21,9 +21,9 @@ export function ViewsOverlay({
   map: ReturnType<typeof plotMapper>;
   usualAt: (age: number) => number | null;
 }) {
-  const x = 'gap' in active ? map.x(active.age) : map.x(active.cap.ageMin);
+  const x = 'cap' in active ? map.x(active.cap.ageMin) : map.x(active.age);
   const guide = <div className="absolute w-px bg-ink-3 pointer-events-none" style={{ left: x, top: map.top, height: map.bottom - map.top }} />;
-  if ('gap' in active) return guide;
+  if (!('cap' in active)) return guide;
   const c = active.cap;
   const first = view === 'all' ? c.views : c.nonFollower;
   const second = view === 'all' ? usualAt(c.ageMin) : c.follower;

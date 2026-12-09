@@ -15,6 +15,11 @@ interface Opts {
   only?: number;
   /** Minute rows after this minute are projected, not measured. */
   projectedFrom?: number;
+  /**
+   * The first capture that carries a follower split is at this age: the per-minute estimates start at minute N - 1,
+   * because a capture at age a sums the minutes below a. Earlier minutes have no estimate ("Split unavailable").
+   */
+  splitFrom?: number;
   /** Replaces `pace` in the response; defaults to 1.3× your usual over a 15 min stretch. */
   pace?: { ratio: number | null; stretchMin: number; mine: number; usual: number | null; atAgeMin: number; final: boolean } | null;
   /** Earlier posts' counts at the same age; defaults to none. */
@@ -47,10 +52,10 @@ async function fixture(page: Page, o: Opts, flags: string[] | 500 = []) {
       dReach: 20,
       dInteractions: 2,
       dSharesSaves: 1,
-      estFollower: 3,
-      estNonFollower: 27,
+      estFollower: o.splitFrom !== undefined && m < o.splitFrom - 1 ? null : 3,
+      estNonFollower: o.splitFrom !== undefined && m < o.splitFrom - 1 ? null : 27,
       quality: 'ok',
-      split: o.projectedFrom !== undefined && m >= o.projectedFrom ? 'projected' : 'measured',
+      split: o.splitFrom !== undefined && m < o.splitFrom - 1 ? 'unavailable' : o.projectedFrom !== undefined && m >= o.projectedFrom ? 'projected' : 'measured',
       splitUpdateAt: postedAt + 5 * MIN,
     }));
     body.gaps = [];
@@ -204,6 +209,88 @@ for (const vp of [
       await flagsLoaded;
       await expect(plot(page)).toBeVisible();
       await expect(tile(page).getByTestId('gap-hint')).toHaveCount(0);
+    });
+
+    test.describe('late follower split', () => {
+      const splitTab = (page: Page) => tile(page).getByRole('button', { name: 'Follower vs Non-follower' });
+
+      test('split view: hint copy, Got it sends the PUT and hides the hint', async ({ page }) => {
+        await fixture(page, { age: 55, splitFrom: 40 });
+        await page.goto(`/posts/${SEED_ID}`);
+        await splitTab(page).click();
+        const hint = tile(page).getByTestId('split-gap-hint');
+        await expect(hint).toContainText(/^Why the lines start late/);
+        await expect(hint).toContainText('first 40 min');
+        await expect(hint).toContainText('Total views are still exact in All.');
+        await expect(tile(page).getByTestId('gap-hint')).toHaveCount(0);
+        const put = page.waitForRequest((r) => r.method() === 'PUT' && r.url().endsWith('/api/me/flags/split-gap-hint'));
+        await hint.getByRole('button', { name: 'Got it' }).click();
+        await put;
+        await expect(hint).toHaveCount(0);
+        await expect(plot(page)).toBeVisible();
+      });
+
+      test('after reload with the flag set there is no hint', async ({ page }) => {
+        await fixture(page, { age: 55, splitFrom: 40 }, ['split-gap-hint']);
+        const flagsLoaded = page.waitForResponse('**/api/me/flags');
+        await page.goto(`/posts/${SEED_ID}`);
+        await flagsLoaded;
+        await splitTab(page).click();
+        await expect(plot(page)).toBeVisible();
+        await expect(tile(page).getByTestId('split-gap-hint')).toHaveCount(0);
+      });
+
+      test('All view: no split hint and no split readout', async ({ page }) => {
+        await fixture(page, { age: 55, splitFrom: 40 });
+        const flagsLoaded = page.waitForResponse('**/api/me/flags');
+        await page.goto(`/posts/${SEED_ID}`);
+        await flagsLoaded;
+        await expect(plot(page)).toBeVisible();
+        await expect(tile(page).getByTestId('split-gap-hint')).toHaveCount(0);
+        await hoverAt(page, 20, 60);
+        await expect(tile(page)).toContainText('after posting');
+        await expect(tile(page)).not.toContainText('No follower split here.');
+      });
+
+      test('a split from the first minutes has no hint', async ({ page }) => {
+        await fixture(page, { age: 55 });
+        const flagsLoaded = page.waitForResponse('**/api/me/flags');
+        await page.goto(`/posts/${SEED_ID}`);
+        await flagsLoaded;
+        await splitTab(page).click();
+        await expect(plot(page)).toBeVisible();
+        await expect(tile(page).getByTestId('split-gap-hint')).toHaveCount(0);
+      });
+
+      test('dragging inside the band says there is no follower split; outside it shows the point', async ({ page }) => {
+        await fixture(page, { age: 55, splitFrom: 40 }, ['split-gap-hint']);
+        await page.goto(`/posts/${SEED_ID}`);
+        await splitTab(page).click();
+        await expect(plot(page)).toBeVisible();
+        await hoverAt(page, 20, 60);
+        await expect(tile(page)).toContainText('No follower split here.');
+        await expect(tile(page)).toContainText("Instagram's follower counts didn't cover this stretch.");
+        await expect(tile(page)).toContainText(/0 – \d+ min after posting/);
+        await hoverAt(page, 50, 60);
+        await expect(tile(page)).not.toContainText('No follower split here.');
+      });
+
+      test('both hints would show: only the capture-gap hint does', async ({ page }) => {
+        await fixture(page, { age: 50, lastCapture: 30, splitFrom: 40 });
+        await page.goto(`/posts/${SEED_ID}`);
+        await splitTab(page).click();
+        await expect(tile(page).getByTestId('gap-hint')).toBeVisible();
+        await expect(tile(page).getByTestId('split-gap-hint')).toHaveCount(0);
+      });
+
+      test('the (i) sheet explains the striped area in the split view', async ({ page }) => {
+        await fixture(page, { age: 55, splitFrom: 40 });
+        await page.goto(`/posts/${SEED_ID}`);
+        await tile(page).getByRole('button', { name: 'About this chart' }).click();
+        await expect(page.getByRole('dialog')).toContainText(
+          "Striped area (Follower vs Non-follower): Instagram's follower counts didn't cover this stretch, so there's no split there.",
+        );
+      });
     });
 
     for (const status of [500, 401]) {
