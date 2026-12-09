@@ -1,4 +1,5 @@
 import type { MetricValues } from './compare';
+import type { Pace } from './usual';
 import type { Bucket, MediaPoint, MetaUpdate, MinuteRow, Traction } from './types';
 
 export interface HealthResponse {
@@ -53,8 +54,10 @@ export interface PostDetail {
   /** Up to 15 earlier posts, newest first. */
   previous: PreviousPost[];
   similar: SimilarPost | null;
-  /** Mean cumulative views at minutes 0..60 across the earlier posts; null with fewer than 3 or no snapshots. */
-  usualCurve: number[] | null;
+  /** Median cumulative views of the last 10 earlier posts at each capture-grid age (leading ages only, to where 3+ posts have data); null with fewer than 3. */
+  usual: { ages: number[]; views: number[] } | null;
+  /** Latest-stretch gain vs the median of earlier posts; null with no captures. */
+  pace: Pace | null;
   comments: { items: TopComment[]; error: 'permission' | 'other' | null; fetchedAt: number | null };
 }
 

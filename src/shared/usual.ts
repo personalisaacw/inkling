@@ -1,4 +1,5 @@
 import type { PostSummary } from './api-types';
+import { CAPTURE_END_MIN } from './schedule';
 
 /** Minimum number of earlier posts needed before "your usual" means anything. */
 export const USUAL_MIN = 3;
@@ -17,13 +18,95 @@ export function usualRatio(
   return mean === 0 ? null : views / mean;
 }
 
-/** Element-wise mean of equal-length curves. Null if fewer than 3 curves. */
-export function meanCurve(curves: number[][]): number[] | null {
-  if (curves.length < USUAL_MIN) return null;
-  const len = curves[0].length;
+export const USUAL_MAX = 10;
+
+interface AgePoint {
+  ageMin: number;
+  views: number;
+}
+
+/** Views at an age, linear between the two captures around it. Null before the first / after the last capture. */
+export function viewsAtAge(points: AgePoint[], ageMin: number): number | null {
+  if (points.length === 0 || ageMin < points[0].ageMin || ageMin > points[points.length - 1].ageMin) return null;
+  for (let i = 0; i < points.length; i++) {
+    const b = points[i];
+    if (b.ageMin === ageMin) return b.views;
+    if (b.ageMin > ageMin) {
+      const a = points[i - 1];
+      return a.views + ((b.views - a.views) * (ageMin - a.ageMin)) / (b.ageMin - a.ageMin);
+    }
+  }
+  return null;
+}
+
+function median(xs: number[]): number {
+  const s = [...xs].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+
+/**
+ * Median cumulative views per age over the earlier posts that have data at that age (first capture <= age <= last).
+ * Age 0 is the origin, so every post counts there with 0 views. The curve stops at the first age with fewer than
+ * USUAL_MIN posts; the result covers the leading `ages` only. Null if it would be empty.
+ */
+export function usualCurve(earlier: AgePoint[][], ages: number[]): number[] | null {
   const out: number[] = [];
-  for (let i = 0; i < len; i++) out.push(curves.reduce((a, c) => a + c[i], 0) / curves.length);
-  return out;
+  for (const a of ages) {
+    const vs: number[] = [];
+    for (const post of earlier) {
+      const v = a === 0 ? 0 : viewsAtAge(post, a);
+      if (v !== null) vs.push(v);
+    }
+    if (vs.length < USUAL_MIN) break;
+    out.push(median(vs));
+  }
+  return out.length ? out : null;
+}
+
+export interface Pace {
+  ratio: number | null;
+  stretchMin: number;
+  mine: number;
+  usual: number | null;
+  atAgeMin: number;
+  final: boolean;
+}
+
+/** Stretch length by post age: 15 min under 1 h, 1 h up to 12 h, 6 h after. */
+export function paceStretch(ageMin: number): 15 | 60 | 360 {
+  return ageMin < 60 ? 15 : ageMin < 720 ? 60 : 360;
+}
+
+/** Views gained between two ages; age 0 before the first capture counts as 0 views. Null if an end is outside the data. */
+function gain(points: AgePoint[], from: number, to: number): number | null {
+  const at = (a: number) => (a === 0 && (points.length === 0 || a < points[0].ageMin) ? 0 : viewsAtAge(points, a));
+  const end = at(to);
+  const start = at(from);
+  return end === null || start === null ? null : end - start;
+}
+
+/** Latest-stretch gain vs the median gain of earlier posts in that stretch. Null when `mine` is empty. */
+export function pace(mine: AgePoint[], earlier: AgePoint[][], nowAgeMin: number): Pace | null {
+  if (mine.length === 0) return null;
+  const last = mine[mine.length - 1].ageMin;
+  const atAgeMin = Math.min(nowAgeMin, last);
+  const stretchMin = paceStretch(atAgeMin);
+  const start = Math.max(0, atAgeMin - stretchMin);
+  const gained = gain(mine, start, atAgeMin) ?? 0;
+  const theirs = earlier.flatMap((p) => {
+    const g = gain(p, start, atAgeMin);
+    return g === null ? [] : [g];
+  });
+  const usual = theirs.length < USUAL_MIN ? null : median(theirs);
+  return {
+    ratio: usual !== null && usual > 0 ? gained / usual : null,
+    stretchMin,
+    mine: gained,
+    usual,
+    atAgeMin,
+    final: last >= CAPTURE_END_MIN,
+  };
 }
 
 /** Aligned with posts (newest first). Final ratio for posts aged 48h or more, else null. */

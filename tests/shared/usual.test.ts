@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FINAL_AGE_MS, finalUsualRatios, meanCurve, formatUsual, usualRatio } from '../../src/shared/usual';
+import { FINAL_AGE_MS, finalUsualRatios, formatUsual, pace, paceStretch, usualCurve, usualRatio, viewsAtAge } from '../../src/shared/usual';
 import type { PostSummary } from '../../src/shared/api-types';
 
 describe('usualRatio', () => {
@@ -15,12 +15,103 @@ describe('usualRatio', () => {
   });
 });
 
-describe('meanCurve', () => {
-  it('averages element-wise', () => {
-    expect(meanCurve([[0, 2], [0, 4], [0, 6]])).toEqual([0, 4]);
+const pts = (...v: [number, number][]) => v.map(([ageMin, views]) => ({ ageMin, views }));
+/** A post whose views equal k * age, captured every 10 min up to `to`. */
+const lin = (k: number, to = 100) => Array.from({ length: to / 10 }, (_, i) => ({ ageMin: (i + 1) * 10, views: k * (i + 1) * 10 }));
+
+describe('viewsAtAge', () => {
+  it('interpolates linearly between the two captures', () => {
+    expect(viewsAtAge(pts([10, 100], [20, 200]), 15)).toBeCloseTo(150);
+    expect(viewsAtAge(pts([10, 100], [20, 200]), 10)).toBe(100);
+    expect(viewsAtAge(pts([10, 100], [20, 200]), 20)).toBe(200);
   });
-  it('is null with fewer than 3 curves', () => {
-    expect(meanCurve([[1], [1]])).toBeNull();
+  it('is null before the first and after the last capture', () => {
+    expect(viewsAtAge(pts([10, 100], [20, 200]), 5)).toBeNull();
+    expect(viewsAtAge(pts([10, 100], [20, 200]), 25)).toBeNull();
+    expect(viewsAtAge([], 5)).toBeNull();
+  });
+});
+
+describe('usualCurve', () => {
+  const ages = [0, 10, 20, 30];
+  it('is the median, not the mean', () => {
+    const earlier = [1, 1, 1, 1, 10].map((k) => lin(k, 30));
+    expect(usualCurve(earlier, ages)).toEqual([0, 10, 20, 30]);
+  });
+  it('is null with fewer than 3 posts', () => {
+    expect(usualCurve([lin(1, 30), lin(2, 30)], ages)).toBeNull();
+  });
+  it('stops where fewer than 3 posts have data', () => {
+    const earlier = [lin(1, 30), lin(2, 20), lin(3, 20), lin(4, 20)];
+    expect(usualCurve(earlier, ages)).toEqual([0, 25, 50]);
+    expect(usualCurve([lin(1, 30), lin(2, 20), lin(3, 20)], ages)).toEqual([0, 20, 40]);
+    expect(usualCurve([lin(1, 30), lin(2, 20), lin(3, 10)], ages)).toEqual([0, 20]);
+  });
+  it('ignores posts whose first capture is after the age', () => {
+    const late = [{ ageMin: 20, views: 5 }, { ageMin: 30, views: 6 }];
+    expect(usualCurve([lin(1, 30), lin(1, 30), lin(1, 30), late], ages)).toEqual([0, 10, 20, 30]);
+  });
+});
+
+describe('paceStretch', () => {
+  it('is 15 min under an hour, 60 under 12 h, 360 after', () => {
+    expect(paceStretch(7)).toBe(15);
+    expect(paceStretch(30)).toBe(15);
+    expect(paceStretch(59)).toBe(15);
+    expect(paceStretch(60)).toBe(60);
+    expect(paceStretch(700)).toBe(60);
+    expect(paceStretch(720)).toBe(360);
+    expect(paceStretch(1000)).toBe(360);
+  });
+});
+
+describe('pace', () => {
+  const earlier = [1, 2, 3].map((k) => lin(k, 100));
+  it('compares the last 15 min at age 30', () => {
+    const mine = lin(4, 30);
+    const p = pace(mine, earlier, 30)!;
+    expect(p.stretchMin).toBe(15);
+    expect(p.mine).toBeCloseTo(60);
+    expect(p.usual).toBeCloseTo(30);
+    expect(p.ratio).toBeCloseTo(2);
+    expect(p.atAgeMin).toBe(30);
+    expect(p.final).toBe(false);
+  });
+  it('runs from 0 when younger than the stretch', () => {
+    const early = [1, 2, 3].map((k) => pts([1, k], [100, 100 * k]));
+    const p = pace(pts([5, 20], [7, 28]), early, 7)!;
+    expect(p.stretchMin).toBe(15);
+    expect(p.mine).toBeCloseTo(28);
+    expect(p.usual).toBeCloseTo(14);
+    expect(p.ratio).toBeCloseTo(2);
+  });
+  it('uses 60 min at age 700 and 360 at age 1000', () => {
+    const long = (k: number) => pts([1, k], [700, 700 * k], [1000, 1000 * k]);
+    const e = [1, 2, 3].map(long);
+    expect(pace(long(4), e, 700)!.stretchMin).toBe(60);
+    const p = pace(long(4), e, 1000)!;
+    expect(p.stretchMin).toBe(360);
+    expect(p.mine).toBeCloseTo(360 * 4);
+    expect(p.usual).toBeCloseTo(360 * 2);
+  });
+  it('freezes at the last capture once 48 h are in', () => {
+    const p = pace(pts([2000, 100], [2880, 900]), [], 4000)!;
+    expect(p.final).toBe(true);
+    expect(p.atAgeMin).toBe(2880);
+  });
+  it('uses the last capture as now during a live gap', () => {
+    expect(pace(lin(1, 30), earlier, 90)!.atAgeMin).toBe(30);
+  });
+  it('has no verdict with fewer than 3 earlier posts reaching the stretch end', () => {
+    const p = pace(lin(4, 30), [lin(1, 100), lin(2, 100), lin(3, 20)], 30)!;
+    expect(p.ratio).toBeNull();
+    expect(p.usual).toBeNull();
+    expect(p.mine).toBeCloseTo(60);
+  });
+  it('is null without captures and has a null ratio when the usual gain is 0', () => {
+    expect(pace([], earlier, 30)).toBeNull();
+    const flat = [0, 0, 0].map(() => lin(0, 100));
+    expect(pace(lin(4, 30), flat, 30)!.ratio).toBeNull();
   });
 });
 
