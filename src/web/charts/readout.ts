@@ -18,6 +18,13 @@ export function formatAge(min: number): string {
   return m ? `${h} h ${m} min` : `${h} h`;
 }
 
+/** Non-follower share of the estimated split (the two running totals need not add up to the views). */
+function splitShare(c: Capture): number | null {
+  if (c.follower === null || c.nonFollower === null) return null;
+  const sum = c.follower + c.nonFollower;
+  return sum <= 0 ? null : Math.round((c.nonFollower / sum) * 100);
+}
+
 /** The slot's resting state: the newest plotted capture. The caller passes at least one capture. */
 export function idleReadout(view: ChartView, caps: Capture[], usualAt: UsualAt): Readout {
   const last = caps[caps.length - 1];
@@ -25,7 +32,7 @@ export function idleReadout(view: ChartView, caps: Capture[], usualAt: UsualAt):
   if (view === 'split') {
     return {
       kind: 'idle-split',
-      nonFollowerPct: last.nonFollower === null || last.views <= 0 ? null : Math.round((last.nonFollower / last.views) * 100),
+      nonFollowerPct: splitShare(last),
       ageMin: last.ageMin,
       follower: formatEstimate(last.follower),
       nonFollower: formatEstimate(last.nonFollower),

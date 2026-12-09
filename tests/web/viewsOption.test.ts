@@ -187,3 +187,14 @@ describe('axes and geometry', () => {
     expect(lens([run])[0]).toBe(resample(caps, '15m').length);
   });
 });
+
+describe('viewsOption, split view with a late split', () => {
+  it('draws no origin point or single-point origin series when the first capture has no split', () => {
+    const caps = [cap(3, 30), cap(6, 60), cap(9, 90), cap(12, 120, { follower: 10, nonFollower: 40 }), cap(15, 150, { follower: 12, nonFollower: 50 })];
+    const s = seriesOf(build({ view: 'split', caps, gaps: findGaps(caps, 15), nowAgeMin: 15 }));
+    const lines = s.filter((x) => x.lineStyle?.width === 3);
+    expect(lines.length).toBeGreaterThan(0);
+    for (const l of lines) expect((l.data as number[][]).some((d) => d[0] === 0 && d[1] === 0)).toBe(false);
+    expect(s.filter((x) => (x.data as number[][]).length === 1 && (x.data as number[][])[0][0] === 0)).toHaveLength(0);
+  });
+});
