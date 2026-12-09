@@ -32,7 +32,7 @@ import {
   POST_SNAPSHOTS_SQL,
 } from './db';
 import { CAPTURE_END_MIN, pacificMidnight } from '../shared/schedule';
-import type { Env } from './env';
+import type { AppEnv } from './env';
 
 const MIN_MS = 60_000;
 const DAY_MS = 86_400_000;
@@ -140,9 +140,33 @@ function summary(m: MediaSummaryRow, latest: SnapRow | null, captureCount: numbe
 }
 
 export function createApp(authOpts: AccessAuthOptions = {}) {
-  const app = new Hono<{ Bindings: Env }>();
+  const app = new Hono<AppEnv>();
   app.get('/signin', signinHandler(authOpts));
   app.use('/api/*', accessAuth(authOpts));
+
+  const FLAG_RE = /^[a-z0-9-]{1,40}$/;
+
+  app.get('/api/me/flags', async (c) => {
+    const subject = c.get('subject');
+    if (!subject) return c.json({ error: 'no_subject' }, 403);
+    const { results } = await c.env.DB.prepare(
+      'SELECT flag FROM user_flags WHERE subject = ? ORDER BY set_at ASC, flag ASC',
+    )
+      .bind(subject)
+      .all<{ flag: string }>();
+    return c.json({ flags: results.map((r) => r.flag) });
+  });
+
+  app.put('/api/me/flags/:flag', async (c) => {
+    const subject = c.get('subject');
+    if (!subject) return c.json({ error: 'no_subject' }, 403);
+    const flag = c.req.param('flag');
+    if (!FLAG_RE.test(flag)) return c.json({ error: 'bad_flag' }, 400);
+    await c.env.DB.prepare('INSERT OR IGNORE INTO user_flags (subject, flag, set_at) VALUES (?, ?, ?)')
+      .bind(subject, flag, Date.now())
+      .run();
+    return c.body(null, 204);
+  });
 
   app.get('/api/health', async (c) => {
     const demo = c.env.DEMO_MODE === 'true';
