@@ -21,7 +21,7 @@ Ink and teal, as roles. The values live in `src/web/styles.css`, mapped in `@the
 | `--color-signal-soft` | #DDF3F0 | #0E2F2E | signal tint background |
 | `--color-signal-text` | #08675E | #5EEAD4 | text on signal-soft; links |
 | `--color-mark-drop` | #2DD4BF | #2DD4BF | the mark's drop only (header mark, favicon, app icons) |
-| `--color-series-follower` | #828DA2 | #6E7B94 | follower series |
+| `--color-series-follower` | #6D83D9 | #A5B4FC | follower series |
 | `--color-series-nonfollower` | var(--signal) | var(--signal) | non-follower series |
 | `--color-good` | var(--ink-2) | var(--ink-2) | healthy is quiet |
 | `--color-warn` | #B45309 | #FBBF24 | gaps, tracking |
@@ -119,7 +119,7 @@ No gradient on text, numbers, buttons, status, charts or panels. The only allowe
 Colours come from CSS variables so dark mode follows `prefers-color-scheme`. Two series tokens, validated with the dataviz validator (CVD and normal-vision pass). Exception to the 3:1 rule: `--series-follower` is about 2.6:1 on white, because it is the secondary series and is always named in the legend; `--series-nonfollower` keeps 3:1:
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `--series-follower` | #828DA2 | #6E7B94 | estimated follower views (secondary series, deliberately quieter) |
+| `--series-follower` | #6D83D9 | #A5B4FC | estimated follower views (secondary series, deliberately quieter) |
 | `--series-nonfollower` | `var(--signal)` (#0A8478) | `var(--signal)` (#2DD4BF) | estimated non-follower views (the "look here" series) |
 The post chart never draws more than about 12 points (15 on the first stage), joined by straight lines (no smoothing) with a 5px dot on each point, 2px line, 28% (follower) and 20% (non-follower, all views) area fills, no vertical axis, time labels only at the stage ticks. The step between points grows with the window; a step still in progress is scaled to a full step and drawn dotted:
 | Stage | Window | One point per | Shows |

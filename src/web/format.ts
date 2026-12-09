@@ -5,6 +5,14 @@ export function formatCompact(n: number | null | undefined): string {
   return n === null || n === undefined ? '–' : compact.format(n);
 }
 
+/** Whole-number estimate: '–' for null, '<1' for fractions, '~' + rounded otherwise. */
+export function formatEstimate(n: number | null): string {
+  if (n === null) return '–';
+  if (n <= 0) return '0';
+  if (n < 1) return '<1';
+  return `~${exact.format(Math.round(n))}`;
+}
+
 /** Exact value for title attributes. */
 export function formatExact(n: number | null | undefined): string {
   return n === null || n === undefined ? 'No data' : exact.format(n);

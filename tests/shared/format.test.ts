@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { formatAbsolute, formatCompact, formatExact, formatPercent, formatRelative } from '../../src/web/format';
+import { formatAbsolute, formatCompact, formatEstimate, formatExact, formatPercent, formatRelative } from '../../src/web/format';
+
+describe('formatEstimate', () => {
+  it('formats null, zero, sub-one and rounded estimates', () => {
+    expect(formatEstimate(null)).toBe('–');
+    expect(formatEstimate(0)).toBe('0');
+    expect(formatEstimate(-3)).toBe('0');
+    expect(formatEstimate(0.4)).toBe('<1');
+    expect(formatEstimate(0.99)).toBe('<1');
+    expect(formatEstimate(1.4)).toBe('~1');
+    expect(formatEstimate(523.6)).toBe('~524');
+    expect(formatEstimate(1234)).toBe('~1,234');
+  });
+});
 
 describe('formatCompact', () => {
   it('formats small, thousand and million values', () => {
