@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FINAL_AGE_MS, finalUsualRatios, formatUsual, pace, paceStretch, usualCurve, usualRatio, viewsAtAge } from '../../src/shared/usual';
+import { FINAL_AGE_MS, clampEarlier, finalUsualRatios, formatUsual, pace, paceStretch, usualCurve, usualRatio, viewsAtAge } from '../../src/shared/usual';
 import type { PostSummary } from '../../src/shared/api-types';
 
 describe('usualRatio', () => {
@@ -47,9 +47,27 @@ describe('usualCurve', () => {
     expect(usualCurve([lin(1, 30), lin(2, 20), lin(3, 20)], ages)).toEqual([0, 20, 40]);
     expect(usualCurve([lin(1, 30), lin(2, 20), lin(3, 10)], ages)).toEqual([0, 20]);
   });
-  it('ignores posts whose first capture is after the age', () => {
-    const late = [{ ageMin: 20, views: 5 }, { ageMin: 30, views: 6 }];
-    expect(usualCurve([lin(1, 30), lin(1, 30), lin(1, 30), late], ages)).toEqual([0, 10, 20, 30]);
+  it('counts a post whose first capture is after the age, from the age-0 origin', () => {
+    const late = [{ ageMin: 20, views: 20 }, { ageMin: 30, views: 30 }];
+    expect(usualCurve([lin(1, 30), lin(1, 30), late], ages)).toEqual([0, 10, 20, 30]);
+  });
+  it('still builds a curve when every earlier post was first captured at 1.5-3 min', () => {
+    const slow = (k: number, first: number) => [first, first + 10, first + 20, first + 30, first + 40].map((a) => ({ ageMin: a, views: k * a }));
+    const earlier = [slow(1, 1.5), slow(2, 2), slow(3, 2.5), slow(4, 3)];
+    const curve = usualCurve(earlier, [0, 1, 2, 3, 10, 20, 30])!;
+    expect(curve).toHaveLength(7);
+    expect(curve[0]).toBe(0);
+    expect(curve[6]).toBeGreaterThan(0);
+  });
+});
+
+describe('usualCurve clamps earlier posts at 48 h', () => {
+  it('reaches 2880 when earlier posts end at 2880.x or ran to 60 h', () => {
+    const fin = (k: number, end: number[]) => [...[1, 600, 2820].map((a) => ({ ageMin: a + 0.4, views: k * a })), ...end.map((a) => ({ ageMin: a + 0.4, views: k * a }))];
+    const earlier = [fin(1, [2880]), fin(2, [2880, 3000, 3600]), fin(3, [2880])];
+    const curve = usualCurve(earlier.map(clampEarlier), [0, 600, 2820, 2880])!;
+    expect(curve).toHaveLength(4);
+    expect(curve[3]).toBeCloseTo(2 * 2880);
   });
 });
 
@@ -104,6 +122,26 @@ describe('pace', () => {
     const p = pace(pts([2000, 100], [2880, 900]), [], 4000)!;
     expect(p.final).toBe(true);
     expect(p.atAgeMin).toBe(2880);
+  });
+  it('freezes a post captured to 2880.4 at 2880 with a ratio when earlier posts finished the same way', () => {
+    const fin = (k: number) => pts([2.2, 2 * k], [2400.4, 2400 * k], [2520.4, 2520 * k], [2880.4, 2880 * k]);
+    const e = [1, 2, 3].map(fin);
+    const p = pace(fin(4), e, 3000)!;
+    expect(p.final).toBe(true);
+    expect(p.atAgeMin).toBe(2880);
+    expect(p.stretchMin).toBe(360);
+    expect(p.mine).toBeCloseTo(360 * 4, -1);
+    expect(p.ratio).not.toBeNull();
+    expect(p.ratio!).toBeCloseTo(2, 0);
+  });
+  it('freezes a legacy post captured to 3600 at 2880 (stretch 2520-2880), not 54-60 h', () => {
+    const legacy = (k: number) => [...pts([1, k], [2520, 2520 * k], [2880, 2880 * k]), { ageMin: 3240, views: 3240 * k }, { ageMin: 3600, views: 3600 * k }];
+    const e = [1, 2, 3].map(legacy);
+    const p = pace(legacy(4), e, 3600)!;
+    expect(p.atAgeMin).toBe(2880);
+    expect(p.final).toBe(true);
+    expect(p.mine).toBeCloseTo(360 * 4);
+    expect(p.ratio).toBeCloseTo(2);
   });
   it('uses the last capture as now during a live gap', () => {
     expect(pace(lin(1, 30), earlier, 90)!.atAgeMin).toBe(30);

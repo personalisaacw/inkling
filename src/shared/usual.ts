@@ -1,4 +1,5 @@
 import type { PostSummary } from './api-types';
+import { clampToCaptureEnd } from './captureEnd';
 import { CAPTURE_END_MIN } from './schedule';
 
 /** Minimum number of earlier posts needed before "your usual" means anything. */
@@ -39,6 +40,16 @@ export function viewsAtAge(points: AgePoint[], ageMin: number): number | null {
   return null;
 }
 
+/** Every series has an implicit origin (age 0, 0 views) before its first capture. */
+function withOrigin(points: AgePoint[]): AgePoint[] {
+  return points.length && points[0].ageMin > 0 ? [{ ageMin: 0, views: 0 }, ...points] : points;
+}
+
+/** An earlier post's capture series, clamped to its 48 h point (see clampToCaptureEnd). */
+export function clampEarlier(points: AgePoint[]): AgePoint[] {
+  return clampToCaptureEnd(points);
+}
+
 function median(xs: number[]): number {
   const s = [...xs].sort((a, b) => a - b);
   const m = s.length >> 1;
@@ -47,7 +58,7 @@ function median(xs: number[]): number {
 
 /**
  * Median cumulative views per age over the earlier posts that have data at that age (first capture <= age <= last).
- * Age 0 is the origin, so every post counts there with 0 views. The curve stops at the first age with fewer than
+ * Every post has an implicit origin (age 0, 0 views), so a post first captured after minute 1 still counts. The curve stops at the first age with fewer than
  * USUAL_MIN posts; the result covers the leading `ages` only. Null if it would be empty.
  */
 export function usualCurve(earlier: AgePoint[][], ages: number[]): number[] | null {
@@ -55,7 +66,7 @@ export function usualCurve(earlier: AgePoint[][], ages: number[]): number[] | nu
   for (const a of ages) {
     const vs: number[] = [];
     for (const post of earlier) {
-      const v = a === 0 ? 0 : viewsAtAge(post, a);
+      const v = a === 0 ? 0 : viewsAtAge(withOrigin(post), a);
       if (v !== null) vs.push(v);
     }
     if (vs.length < USUAL_MIN) break;
@@ -80,17 +91,20 @@ export function paceStretch(ageMin: number): 15 | 60 | 360 {
 
 /** Views gained between two ages. Every series has an implicit origin (age 0, 0 views) before its first capture. Null past the last capture. */
 function gain(points: AgePoint[], from: number, to: number): number | null {
-  const withOrigin = points.length && points[0].ageMin > 0 ? [{ ageMin: 0, views: 0 }, ...points] : points;
-  const end = viewsAtAge(withOrigin, to);
-  const start = viewsAtAge(withOrigin, from);
+  const pts = withOrigin(points);
+  const end = viewsAtAge(pts, to);
+  const start = viewsAtAge(pts, from);
   return end === null || start === null ? null : end - start;
 }
 
 /** Latest-stretch gain vs the median gain of earlier posts in that stretch. Null when `mine` is empty. */
-export function pace(mine: AgePoint[], earlier: AgePoint[][], nowAgeMin: number): Pace | null {
-  if (mine.length === 0) return null;
+export function pace(mineRaw: AgePoint[], earlierRaw: AgePoint[][], nowAgeMin: number): Pace | null {
+  if (mineRaw.length === 0) return null;
+  // Everything is read at or before the 48 h point; a finished or legacy post freezes at exactly 48 h.
+  const mine = clampToCaptureEnd(mineRaw);
+  const earlier = earlierRaw.map(clampToCaptureEnd);
   const last = mine[mine.length - 1].ageMin;
-  const atAgeMin = Math.min(nowAgeMin, last);
+  const atAgeMin = Math.min(nowAgeMin, last, CAPTURE_END_MIN);
   const stretchMin = paceStretch(atAgeMin);
   const start = Math.max(0, atAgeMin - stretchMin);
   const gained = gain(mine, start, atAgeMin);

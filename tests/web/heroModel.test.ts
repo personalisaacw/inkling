@@ -84,7 +84,40 @@ describe('heroModel', () => {
   it('chip for ratio 0.8 goes down', () => {
     const p = post(20, 80);
     const m = heroModel(p, detail(p, { curve: flat(100) }), NOW);
-    expect(m.chip).toEqual({ text: '0.8× your usual', tone: 'down' });
+    expect(m.chip).toEqual({ text: '↓ 0.8× your usual', tone: 'down' });
+  });
+
+  it('rounded 0.96 reads 1.0x and goes up; 0.94 reads 0.9x and goes down', () => {
+    const hi = post(20, 96);
+    expect(heroModel(hi, detail(hi, { curve: flat(100) }), NOW).chip).toEqual({ text: '↑ 1.0× your usual', tone: 'up' });
+    const lo = post(20, 94);
+    expect(heroModel(lo, detail(lo, { curve: flat(100) }), NOW).chip).toEqual({ text: '↓ 0.9× your usual', tone: 'down' });
+  });
+
+  it('keeps the chip on a post older than 48 h, comparing its 48 h point with the usual at 48 h', () => {
+    const p = post(3700, 9999); // a legacy post: latest is a 60 h capture
+    const ages = [0, 60, 2820, 2880];
+    const d = {
+      post: p,
+      minute: [],
+      points: [0.4, 60.4, 2820.4, 2880.4, 3600.4].map((m) => ({ t: p.postedAt + m * MIN, views: m === 3600.4 ? 9999 : Math.round(m) })),
+      previous: [],
+      usual: { ages, views: [0, 60, 2820, 5760] },
+    } as unknown as PostDetail;
+    const m = heroModel(p, d, NOW);
+    expect(m.ratio).toBeCloseTo(0.5, 1);
+    expect(m.chip).toEqual({ text: '↓ 0.5× your usual', tone: 'down' });
+  });
+
+  it('keeps the chip for a final capture at 2880.4', () => {
+    const p = post(2900, 2880);
+    p.latest = { views: 2880, t: p.postedAt + 2880.4 * MIN } as PostSummary['latest'];
+    const d = {
+      post: p, minute: [], previous: [],
+      points: [{ t: p.postedAt + 2880.4 * MIN, views: 2880 }],
+      usual: { ages: [0, 2880], views: [0, 2880] },
+    } as unknown as PostDetail;
+    expect(heroModel(p, d, NOW).chip).toEqual({ text: '↑ 1.0× your usual', tone: 'up' });
   });
 
   it('ratio exactly 1.0 is tone up', () => {

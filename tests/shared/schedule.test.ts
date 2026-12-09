@@ -98,3 +98,11 @@ describe('pacificMidnight', () => {
     expect(previousPacificMidnight(Date.UTC(2026, 10, 2, 8, 0))).toBe(Date.UTC(2026, 10, 1, 7, 0));
   });
 });
+
+describe('48 h boundary (2879 / 2880 / 2881)', () => {
+  it('is hourly just before, final from 2880 on', () => {
+    expect(mediaIntervalMinutes(2879)).toBe(60);
+    expect(mediaIntervalMinutes(2880)).toBe('final');
+    expect(mediaIntervalMinutes(2881)).toBe('final');
+  });
+});
