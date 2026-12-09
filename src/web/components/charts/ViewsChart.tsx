@@ -36,7 +36,7 @@ function Parts({ r }: { r: { nonFollower: string; follower: string } }) {
   );
 }
 
-function ReadoutBody({ r, compact }: { r: Readout; compact: boolean }) {
+export function ReadoutBody({ r, compact }: { r: Readout; compact: boolean }) {
   const parts = 'flex flex-wrap gap-x-3 text-[13px] text-ink-2 mt-0.5';
   if (r.kind === 'gap') {
     return (
@@ -54,11 +54,11 @@ function ReadoutBody({ r, compact }: { r: Readout; compact: boolean }) {
         <div className={`num font-bold leading-[1.15] ${compact ? 'text-xl' : 'text-[28px]'}`}>
           {formatExact(r.views)} <span className="text-sm font-medium text-ink-2">views</span>
         </div>
-        <div className={parts}>
+        <div className={compact ? 'flex flex-nowrap gap-x-2.5 whitespace-nowrap overflow-hidden text-xs text-ink-2 mt-0.5' : parts}>
           <Parts r={r} />
           {r.usual !== null ? <span>Usual <Num>{formatExact(Math.round(r.usual))}</Num></span> : null}
         </div>
-        {r.note ? <div className="text-[13px] text-ink-3 mt-0.5">{r.note}</div> : null}
+        {r.note && !compact ? <div className="text-[13px] text-ink-3 mt-0.5">{r.note}</div> : null}
       </>
     );
   }
@@ -72,7 +72,8 @@ function ReadoutBody({ r, compact }: { r: Readout; compact: boolean }) {
       </>
     );
   }
-  const ratio = r.ratio === null ? null : Math.round(r.ratio * 10) / 10;
+  const ratio = r.ratio;
+  const up = ratio !== null && ratio >= 1; // tone and arrow from the unrounded ratio
   return (
     <>
       <div className="text-[15px] text-ink-2 pt-1.5 flex flex-wrap items-center gap-x-1.5">
@@ -80,8 +81,8 @@ function ReadoutBody({ r, compact }: { r: Readout; compact: boolean }) {
         {ratio === null ? null : (
           <>
             <span aria-hidden>·</span>
-            <span className={`inline-flex items-center rounded-pill px-2 py-0.5 text-xs font-semibold ${ratio >= 1 ? 'bg-signal-soft text-signal-text' : 'bg-ink/8 text-ink-2'}`}>
-              {ratio >= 1 ? '↑' : '↓'} {ratio.toFixed(1)}× your usual
+            <span className={`inline-flex items-center rounded-pill px-2 py-0.5 text-xs font-semibold ${up ? 'bg-signal-soft text-signal-text' : 'bg-ink/8 text-ink-2'}`}>
+              {up ? '↑' : '↓'} {ratio.toFixed(1)}× your usual
             </span>
           </>
         )}
@@ -97,6 +98,8 @@ export function ViewsChart({ view, win, caps, gaps, usual, nowAgeMin, label, com
   const dragging = useRef(false);
   const [width, setWidth] = useState(0);
   const [active, setActive] = useState<Active>(null);
+  // Pointer moves would flood a screen reader, so the slot only announces keyboard steps and the return to idle.
+  const [pointerDriven, setPointerDriven] = useState(false);
 
   useLayoutEffect(() => {
     const el = box.current!;
@@ -133,10 +136,12 @@ export function ViewsChart({ view, win, caps, gaps, usual, nowAgeMin, label, com
     const r = box.current!.getBoundingClientRect();
     const age = map.age(clientX - r.left);
     const hit = nearest(pts, age, gaps);
+    setPointerDriven(true);
     setActive('gap' in hit ? { ...hit, age } : hit);
   };
   const clear = () => {
     dragging.current = false;
+    setPointerDriven(false);
     setActive(null);
   };
   const onDown = (e: PointerEvent) => {
@@ -156,14 +161,17 @@ export function ViewsChart({ view, win, caps, gaps, usual, nowAgeMin, label, com
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     e.preventDefault();
     const step = e.key === 'ArrowRight' ? 1 : -1;
-    const at = active && 'cap' in active ? pts.indexOf(active.cap) : -1;
+    const at = active && 'cap' in active ? pts.findIndex((c) => c.ageMin === active.cap.ageMin) : -1;
     const next = at < 0 ? (step > 0 ? 0 : pts.length - 1) : Math.min(pts.length - 1, Math.max(0, at + step));
-    if (pts[next]) setActive({ cap: pts[next] });
+    if (pts[next]) {
+      setPointerDriven(false);
+      setActive({ cap: pts[next] });
+    }
   };
 
   return (
     <div>
-      <div className={`${compact ? 'h-16' : 'h-[92px]'} mt-2 overflow-hidden`} aria-live="polite">
+      <div className={`${compact ? 'h-16' : 'h-[92px]'} mt-2 overflow-hidden`} aria-live={pointerDriven ? "off" : "polite"}>
         <ReadoutBody r={readout} compact={compact} />
       </div>
       <div

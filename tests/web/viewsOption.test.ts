@@ -59,10 +59,12 @@ describe('viewsOption, All view', () => {
     expect(runs.every((s) => s.showSymbol === false)).toBe(true);
     expect(runs.every((s) => s.smooth === false)).toBe(true);
   });
-  it('shows a dot only for a single-capture run', () => {
+  it('draws a single-capture run as a 6px dot', () => {
+    // Intentional: a line needs two points, so a lone capture would be invisible without a dot.
     const runs = seriesOf(build({ caps: [cap(0, 0)], gaps: [], nowAgeMin: 0 })).filter((s) => s.lineStyle?.width === 3);
     expect(runs).toHaveLength(1);
     expect(runs[0].showSymbol).toBe(true);
+    expect(runs[0].symbolSize).toBe(6);
   });
   it('joins each past gap with a dotted 2 4 bridge between the bounding captures', () => {
     const caps = [cap(0, 0), cap(3, 30), cap(6, 60), cap(30, 300), cap(33, 330)];
