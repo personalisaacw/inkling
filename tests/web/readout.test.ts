@@ -56,7 +56,7 @@ describe('pointReadout', () => {
   });
   it('notes the projected update time', () => {
     const at = Date.UTC(2026, 11, 8, 21, 41);
-    const r = pointReadout('split', cap(10, 100, { follower: 5, nonFollower: 95, projected: true, splitUpdateAt: at }), usual, 'en-US');
+    const r = pointReadout('split', cap(10, 100, { follower: 5, nonFollower: 95, projected: true, splitUpdateAt: at }), usual);
     expect(r).toMatchObject({ note: 'Projected from the 9:41 PM update' });
   });
   it('notes a missing split on the split view', () => {

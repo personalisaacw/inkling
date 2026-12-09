@@ -18,15 +18,16 @@ test('simulate new post shows the live card', async ({ page }) => {
   await expect(page.locator('main ul > li')).toHaveCount(9);
 });
 
-test('a new post opens on the 15m stage with later stages disabled', async ({ page }) => {
+test('a freshly simulated post shows the Just started tile', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Simulate new post' }).click();
   await expect(page.getByRole('heading', { name: /^Live/ })).toBeVisible({ timeout: 30_000 });
   await page.getByRole('link', { name: 'Open post' }).first().click();
   const panel = page.getByTestId('views-over-time');
   await expect(panel).toBeVisible();
-  // With fewer than two captures the tile says "Just started"; once there are two, it opens on 15m with later windows locked.
-  await expect(panel.getByTestId('vot-just-started').or(panel.getByRole('button', { name: '15m' }))).toBeVisible();
+  // The simulated post has fewer than two captures when it opens (the 15m / locked-window case is in views-over-time.spec.ts).
+  await expect(panel.getByTestId('vot-just-started')).toBeVisible();
+  await expect(panel.getByRole('group', { name: 'Time window' })).toHaveCount(0);
 });
 
 test('refresh button checks for new posts', async ({ page }) => {

@@ -1,5 +1,6 @@
 import type { Capture, ChartView, Gap } from '../../shared/viewsSeries';
 import { formatEstimate } from '../format';
+import { clockTime } from './splitSource';
 
 export type Readout =
   | { kind: 'idle-all'; views: number; ageMin: number; ratio: number | null }
@@ -34,16 +35,15 @@ export function idleReadout(view: ChartView, caps: Capture[], usualAt: UsualAt):
   return { kind: 'idle-all', views: last.views, ageMin: last.ageMin, ratio: usual && usual > 0 ? last.views / usual : null };
 }
 
-function projectedNote(at: number | null, locale?: string): string {
+function projectedNote(at: number | null): string {
   if (at === null) return 'Projected from the latest update';
-  const time = new Date(at).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
-  return `Projected from the ${time} update`;
+  return `Projected from the ${clockTime(at)} update`;
 }
 
-export function pointReadout(view: ChartView, pt: Capture, usualAt: UsualAt, locale?: string): Readout {
+export function pointReadout(view: ChartView, pt: Capture, usualAt: UsualAt): Readout {
   let note: string | null = null;
   if (pt.follower === null) note = 'No follower split yet';
-  else if (pt.projected) note = projectedNote(pt.splitUpdateAt, locale);
+  else if (pt.projected) note = projectedNote(pt.splitUpdateAt);
   return {
     kind: 'point',
     ageMin: pt.ageMin,

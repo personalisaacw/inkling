@@ -13,6 +13,8 @@ interface Opts {
   usual?: boolean;
   /** Only the first N captures exist (cold start). */
   only?: number;
+  /** Minute rows after this minute are projected, not measured. */
+  projectedFrom?: number;
 }
 
 const views = (m: number) => Math.round(30 * m + 0.05 * m * m);
@@ -44,7 +46,7 @@ async function fixture(page: Page, o: Opts, flags: string[] | 500 = []) {
       estFollower: 3,
       estNonFollower: 27,
       quality: 'ok',
-      split: 'measured',
+      split: o.projectedFrom !== undefined && m >= o.projectedFrom ? 'projected' : 'measured',
       splitUpdateAt: postedAt + 5 * MIN,
     }));
     body.gaps = [];
@@ -133,12 +135,40 @@ for (const vp of [
       for (const e of estimates) expect(e).not.toContain('.');
     });
 
+    test('a 5 minute old post: 15m is pressed, later windows are locked and ArrowRight stays', async ({ page }) => {
+      await fixture(page, { age: 5 });
+      await page.goto(`/posts/${SEED_ID}`);
+      const win = tile(page).getByRole('group', { name: 'Time window' });
+      const first = win.getByRole('button', { name: '15m', exact: true });
+      await expect(first).toHaveAttribute('aria-pressed', 'true');
+      for (const k of ['1h', '6h', '12h', '48h']) await expect(win.getByRole('button', { name: k, exact: true })).toBeDisabled();
+      await first.focus();
+      await page.keyboard.press('ArrowRight');
+      await expect(first).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    test('split view: the Projected legend item shows only when a projected stretch is on screen', async ({ page }) => {
+      const projected = tile(page).getByRole('listitem').filter({ hasText: 'Projected' });
+      await fixture(page, { age: 55 });
+      await page.goto(`/posts/${SEED_ID}`);
+      await tile(page).getByRole('button', { name: 'Follower vs Non-follower' }).click();
+      await expect(tile(page).getByRole('listitem').filter({ hasText: /^Followers$/ })).toBeVisible();
+      await expect(projected).toHaveCount(0);
+      await page.unrouteAll();
+      await fixture(page, { age: 55, projectedFrom: 30 });
+      await page.goto(`/posts/${SEED_ID}`);
+      await tile(page).getByRole('button', { name: 'Follower vs Non-follower' }).click();
+      await expect(projected).toBeVisible();
+      await tile(page).getByRole('button', { name: 'All', exact: true }).click();
+      await expect(projected).toHaveCount(0);
+    });
+
     test('live gap: band label, hint copy, Got it sends the PUT and hides the hint', async ({ page }) => {
       await fixture(page, { age: 40, lastCapture: 20 });
       await page.goto(`/posts/${SEED_ID}`);
       const hint = tile(page).getByTestId('gap-hint');
       await expect(hint).toContainText(/^Why the line stops/);
-      await expect(hint).toContainText("Instagram hasn't sent new numbers since");
+      await expect(hint).toContainText(/Instagram hasn't sent new numbers since \d{1,2}:\d{2} [AP]M\./);
       const put = page.waitForRequest((r) => r.method() === 'PUT' && r.url().endsWith('/api/me/flags/gap-hint'));
       await hint.getByRole('button', { name: 'Got it' }).click();
       await put;
@@ -148,7 +178,9 @@ for (const vp of [
 
     test('after reload with the flag set there is no hint', async ({ page }) => {
       await fixture(page, { age: 40, lastCapture: 20 }, ['gap-hint']);
+      const flagsLoaded = page.waitForResponse('**/api/me/flags');
       await page.goto(`/posts/${SEED_ID}`);
+      await flagsLoaded;
       await expect(plot(page)).toBeVisible();
       await expect(tile(page).getByTestId('gap-hint')).toHaveCount(0);
     });
@@ -158,7 +190,8 @@ for (const vp of [
         await fixture(page, { age: 40, lastCapture: 20 });
         await page.route('**/api/me/flags*', (route) => route.fulfill({ status, json: { error: 'x' } }));
         await page.goto(`/posts/${SEED_ID}`);
-        await expect(plot(page)).toBeVisible();
+        // Generous timeout: this case is the first to wait on the chart after a failing request and a loaded machine can be slow.
+        await expect(plot(page)).toBeVisible({ timeout: 15_000 });
         await expect(tile(page)).toContainText('views at');
         await page.waitForTimeout(500);
         await expect(tile(page).getByTestId('gap-hint')).toHaveCount(0);

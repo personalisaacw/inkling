@@ -3,6 +3,7 @@ import type { PostDetail } from '../../../shared/api-types';
 import type { Capture, ChartView, Gap, WindowKey } from '../../../shared/viewsSeries';
 import { WINDOWS } from '../../../shared/viewsSeries';
 import { formatExact } from '../../format';
+import { clockTime } from '../../charts/splitSource';
 import { formatAge, idleReadout, nearest, pointReadout, type Readout } from '../../charts/readout';
 import { plotMapper, plottedFor, usualAtFor, viewsOption, yMaxFor } from '../../charts/viewsOption';
 import { EChart } from './EChart';
@@ -23,7 +24,6 @@ export interface ViewsChartProps {
 
 type Active = { cap: Capture } | { gap: Gap; a: Capture; b: Capture; age: number } | null;
 
-const clock = (t: number) => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 const Dot = ({ color }: { color: string }) => <i className="inline-block size-2 rounded-full mr-1.5 align-[1px]" style={{ background: color }} />;
 const Num = ({ children }: { children: React.ReactNode }) => <b className="num font-semibold text-ink">{children}</b>;
 
@@ -50,7 +50,7 @@ export function ReadoutBody({ r, compact }: { r: Readout; compact: boolean }) {
   if (r.kind === 'point') {
     return (
       <>
-        <div className="text-[13px] text-ink-2">{formatAge(r.ageMin)} after posting · {clock(r.t)}</div>
+        <div className="text-[13px] text-ink-2">{formatAge(r.ageMin)} after posting · {clockTime(r.t)}</div>
         <div className={`num font-bold leading-[1.15] ${compact ? 'text-xl' : 'text-[28px]'}`}>
           {formatExact(r.views)} <span className="text-sm font-medium text-ink-2">views</span>
         </div>
