@@ -11,6 +11,7 @@ import {
   type WindowKey,
 } from '../../../shared/viewsSeries';
 import { formatAge } from '../../charts/readout';
+import { clockTime } from '../../charts/splitSource';
 import { plottedFor } from '../../charts/viewsOption';
 import { useFlags } from '../../flags';
 import { formatEstimate, formatExact } from '../../format';
@@ -26,8 +27,6 @@ interface Props {
   now: number;
 }
 
-// Some locales end the time with a full stop ("2:43 p.m."); the sentence adds its own.
-const clock = (t: number) => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }).replace(/\.$/, '');
 
 function InfoIcon() {
   return (
@@ -135,7 +134,7 @@ export function ViewsOverTime({ data, now }: Props) {
           </ul>
           {showHint && liveGap ? (
             <div className="mt-2.5 rounded-[14px] border border-line px-3 py-2.5 text-[13px] leading-[1.45] text-ink-2" data-testid="gap-hint">
-              <b className="text-ink">Why the line stops:</b> Instagram hasn't sent new numbers since {clock(post.postedAt + liveGap.fromMin * MIN_MS)}. The
+              <b className="text-ink">Why the line stops:</b> Instagram hasn't sent new numbers since {clockTime(post.postedAt + liveGap.fromMin * MIN_MS)}. The
               striped area is the time with no data. We keep trying every minute and fill the line in once it's back. You can find this again under (i).
               <br />
               <button
