@@ -39,11 +39,13 @@ function Parts({ r }: { r: { nonFollower: string; follower: string } }) {
 export function ReadoutBody({ r, compact }: { r: Readout; compact: boolean }) {
   const parts = 'flex flex-wrap gap-x-3 text-[13px] text-ink-2 mt-0.5';
   if (r.kind === 'gap') {
+    // Compact slot is 64px: two single lines, ellipsised; the dotted-line sentence is full-size only.
+    const clip = compact ? ' truncate' : '';
     return (
       <>
-        <div className="text-[13px] text-ink-2">{formatAge(r.fromMin)} – {formatAge(r.toMin)} after posting</div>
-        <div className="text-[15px] mt-1">No captures here.</div>
-        <div className={parts}>The dotted line joins the captures either side ({formatExact(r.a)} and {formatExact(r.b)} views).</div>
+        <div className={`text-[13px] text-ink-2${clip}`}>{formatAge(r.fromMin)} – {formatAge(r.toMin)} after posting</div>
+        <div className={`text-[15px] mt-1${clip}`}>No captures here.</div>
+        {compact ? null : <div className={parts}>The dotted line joins the captures either side ({formatExact(r.a)} and {formatExact(r.b)} views).</div>}
       </>
     );
   }

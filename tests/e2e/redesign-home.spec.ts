@@ -1,17 +1,18 @@
 import { expect, test } from '@playwright/test';
 
-test('home shows the your-usual chip and first-hour chart after Simulate', async ({ page }) => {
+test('home shows the your-usual chip and the views chart after Simulate', async ({ page }) => {
   test.setTimeout(150_000);
   await page.goto('/');
   await page.getByRole('button', { name: 'Simulate new post' }).click();
   await expect(page.getByRole('heading', { name: /^Live/ })).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole('img', { name: /first hour/i })).toBeVisible();
+  await expect(page.getByRole('img', { name: /^Views over time/ })).toBeVisible();
   // The CI demo server has no scheduler (the cron is only in `npm run demo`), so fire the second capture by hand.
   // The first capture is at age 0 with no views to compare, so the chip needs this one.
   await page.waitForTimeout(61_000);
   await page.request.post('/api/demo/tick');
   await page.reload();
-  await expect(page.getByText(/× your usual/)).toBeVisible({ timeout: 30_000 });
+  // The chip and the chart's idle readout both carry the ratio.
+  await expect(page.getByText(/× your usual/).first()).toBeVisible({ timeout: 30_000 });
 });
 
 test('home is a bento on desktop', async ({ page }) => {

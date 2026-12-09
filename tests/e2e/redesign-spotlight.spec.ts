@@ -21,6 +21,18 @@ const vars = (page: Page, i: number) =>
     return { edge: s.getPropertyValue('--edge'), fill: s.getPropertyValue('--fill'), lx: s.getPropertyValue('--lx') };
   });
 const raf = (page: Page) => page.evaluate(() => (window as unknown as { __raf: number }).__raf);
+/** Waits until the page stops requesting frames (the Home chart's 600ms ECharts draw-in uses rAF), so a baseline is steady. */
+async function frameQuiet(page: Page) {
+  let last = -1;
+  await expect
+    .poll(async () => {
+      const n = await raf(page);
+      const quiet = n === last;
+      last = n;
+      return quiet;
+    }, { intervals: [300] })
+    .toBe(true);
+}
 
 test('spotlight lights the tile under and near the pointer, then settles with no rAF', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -43,7 +55,7 @@ test('spotlight lights the tile under and near the pointer, then settles with no
 test('depth surface is inert: no vars written, no frames requested by pointer moves', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, 'depth');
-  await page.waitForTimeout(500);
+  await frameQuiet(page);
   const before = await raf(page);
   const box = (await page.locator('.tile').first().boundingBox())!;
   await page.mouse.move(box.x + 20, box.y + 20, { steps: 5 });

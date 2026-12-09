@@ -31,45 +31,36 @@ async function openBreakoutPost(page: Page) {
 }
 
 for (const width of [1440, 768]) {
-  test(`the Home chart line reaches minute 60 at rest (${width}px)`, async ({ page }) => {
+  test(`the Home chart fits its tile and draws at rest (${width}px)`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await seededPostsOnly(page);
     await page.goto('/');
-    const chart = page.getByRole('img', { name: /first hour/i });
+    const hero = page.locator('section[aria-labelledby="latest-heading"]');
+    const chart = hero.getByRole('img', { name: /^Views over time/ });
     await expect(chart).toBeVisible();
-    // The seeded newest post is older than an hour, so the chart is settled. Wait out the draw-in.
     await page.waitForTimeout(1200);
-    const m = await chart.evaluate((svg) => {
-      const lines = [...svg.querySelectorAll<SVGPathElement>('path.draw')];
-      const axis = svg.querySelector('line')!.getBoundingClientRect();
-      return {
-        n: lines.length,
-        dash: lines.map((l) => getComputedStyle(l).strokeDasharray),
-        rights: lines.map((l) => l.getBoundingClientRect().right),
-        plotRight: axis.right,
-      };
+    const box = (await chart.boundingBox())!;
+    const tile = (await hero.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(tile.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(tile.x + tile.width + 1);
+    // The canvas has drawn something: not every pixel is transparent.
+    const drawn = await chart.evaluate((el) => {
+      const c = el.querySelector('canvas')!;
+      const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+      for (let i = 3; i < d.length; i += 4) if (d[i] > 0) return true;
+      return false;
     });
-    expect(m.n).toBeGreaterThan(0);
-    // No dash pattern at rest: the stroke is solid all the way along.
-    for (const d of m.dash) expect(d).toBe('none');
-    for (const r of m.rights) expect(Math.abs(r - m.plotRight)).toBeLessThanOrEqual(2);
-    // And the reveal clip, at rest, is not scaled down.
-    const scale = await chart.evaluate((svg) => getComputedStyle(svg.querySelector('.draw-clip')!).transform);
-    expect(scale === 'none' || scale === 'matrix(1, 0, 0, 1, 0, 0)').toBe(true);
+    expect(drawn).toBe(true);
   });
 }
 
-test('the Home chart has a key that marks the split as estimated', async ({ page }) => {
+test('the Home chart is the All view: named for views and your usual, with no split key or chips', async ({ page }) => {
   await seededPostsOnly(page);
   await page.goto('/');
   const hero = page.locator('section[aria-labelledby="latest-heading"]');
-  await expect(hero.getByText('Non-followers (est.)')).toBeVisible();
-  await expect(hero.getByText('Followers (est.)', { exact: true })).toBeVisible();
-  await expect(hero.getByText('Your usual', { exact: true })).toBeVisible();
-  const name = await hero.getByRole('img', { name: /first hour/i }).getAttribute('aria-label');
-  expect(name).toMatch(/non-followers/i);
-  expect(name).toMatch(/followers/i);
-  expect(name).toMatch(/usual/i);
+  await expect(hero.getByRole('img', { name: /^Views over time\. [\d,]+ views at / })).toBeVisible();
+  await expect(hero.getByText('Non-followers (est.)')).toHaveCount(0);
+  await expect(hero.getByRole('group', { name: 'Time window' })).toHaveCount(0);
 });
 
 test.describe('touch long-press', () => {
