@@ -1,10 +1,12 @@
 import { Link, getRouteApi } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PostDetail } from '../../shared/api-types';
-import { ApiError, useNow, usePost } from '../api';
+import { ApiError, useAccountOverview, useNow, usePost } from '../api';
 import { gapReasonText, isWaiting, postStatus } from '../charts/quality';
-import { TractionPanel, TractionStrip } from '../components/charts/TractionPanel';
 import { EmptyState } from '../components/EmptyState';
+import { AudienceSoon } from '../components/post/AudienceSoon';
+import { DrivingPanel } from '../components/post/DrivingPanel';
+import { PostTabs, tabId, type PostTab } from '../components/post/PostTabs';
 import { MetricGrid } from '../components/post/MetricGrid';
 import { ViewsOverTime } from '../components/post/ViewsOverTime';
 import { SimilarPostPanel } from '../components/post/SimilarPost';
@@ -121,6 +123,9 @@ function Detail({ data, now, view }: { data: PostDetail; now: number; view: View
     () => viewsCurve(data.points, post.postedAt, Math.min(60, Math.floor(data.compareAgeMin ?? wholeMin))),
     [data.points, post.postedAt, data.compareAgeMin, wholeMin],
   );
+  const [tab, setTab] = useState<PostTab>('overview');
+  // Same source as Home's follower tile; null while loading or if it fails (the count line is then omitted).
+  const followers = useAccountOverview().data?.latestFollowers ?? null;
   const metrics = useMemo(
     () => (post.latest ? metricViews(post.latest, data.points, data.previous, view.mode === 'simple' ? 5 : view.range) : []),
     [post.latest, data.points, data.previous, view.mode, view.range],
@@ -140,32 +145,34 @@ function Detail({ data, now, view }: { data: PostDetail; now: number; view: View
   return (
     <div ref={armStagger} className="stagger">
       <Header post={post} now={now} asOf={view.asOf} toggle={<ViewToggle mode={view.mode} onChange={view.setMode} />} />
-      {post.latest && view.mode === 'simple' ? (
-        <StatsBand metrics={metrics} postId={post.id} />
-      ) : null}
-      {post.latest && view.mode === 'analytical' ? (
-        <MetricGrid
-          metrics={metrics}
-          postId={post.id}
-          range={view.range}
-          onRange={view.setRange}
-        />
-      ) : null}
-      <TractionStrip traction={data.traction} />
-      <div className="mt-6 grid gap-4 lg:gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <ViewsOverTime data={data} now={now} />
-        <TractionPanel traction={data.traction} />
-      </div>
-      <div className="mt-4 lg:mt-6 grid gap-4 lg:gap-6 lg:grid-cols-2">
-        <SimilarPostPanel similar={data.similar} mine={mine} />
-        <TopCommentsPanel comments={data.comments} now={now} />
-      </div>
-      <section className="mt-4 lg:mt-6 tile p-4 sm:p-5" aria-labelledby="gaps-heading">
-        <h2 id="gaps-heading" className="label mb-1">
-          Capture gaps
-        </h2>
-        <Gaps gaps={data.gaps} now={now} />
-      </section>
+      <PostTabs value={tab} onChange={setTab} />
+      {tab === 'overview' ? (
+        // No wrapper element: the stagger entrance applies to direct children of the page container.
+        <>
+          {post.latest && view.mode === 'simple' ? <StatsBand metrics={metrics} postId={post.id} /> : null}
+          {post.latest && view.mode === 'analytical' ? (
+            <MetricGrid metrics={metrics} postId={post.id} range={view.range} onRange={view.setRange} />
+          ) : null}
+          <div className="mt-4 lg:mt-6 grid gap-4 lg:gap-6 lg:items-start lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            <ViewsOverTime data={data} now={now} />
+            <DrivingPanel data={data} />
+          </div>
+          <div className="mt-4 lg:mt-6 grid gap-4 lg:gap-6 lg:grid-cols-2">
+            <SimilarPostPanel similar={data.similar} mine={mine} />
+            <TopCommentsPanel comments={data.comments} now={now} />
+          </div>
+          <section className="mt-4 lg:mt-6 tile p-4 sm:p-5" aria-labelledby="gaps-heading">
+            <h2 id="gaps-heading" className="label mb-1">
+              Capture gaps
+            </h2>
+            <Gaps gaps={data.gaps} now={now} />
+          </section>
+        </>
+      ) : (
+        <div role="tabpanel" aria-labelledby={tabId('audience')} className="mt-4">
+          <AudienceSoon followers={followers} />
+        </div>
+      )}
     </div>
   );
 }

@@ -59,11 +59,8 @@ export interface Bucket {
 }
 
 export interface Traction {
-  velocityPerMin: number | null;
   breakoutMinute: number | null;
   nonFollowerShare: number | null;
-  sharesSavesPer100Early: number | null;
-  sharesSavesPer100Late: number | null;
   reachViewRatio: number | null;
   followsPer1kNonFollower: number | null;
 }

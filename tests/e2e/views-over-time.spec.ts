@@ -15,6 +15,10 @@ interface Opts {
   only?: number;
   /** Minute rows after this minute are projected, not measured. */
   projectedFrom?: number;
+  /** Replaces `pace` in the response; defaults to 1.3× your usual over a 15 min stretch. */
+  pace?: { ratio: number | null; stretchMin: number; mine: number; usual: number | null; atAgeMin: number; final: boolean } | null;
+  /** Earlier posts' counts at the same age; defaults to none. */
+  previous?: { views: number; reach: number; shares: number; saved: number }[];
 }
 
 const views = (m: number) => Math.round(30 * m + 0.05 * m * m);
@@ -50,6 +54,13 @@ async function fixture(page: Page, o: Opts, flags: string[] | 500 = []) {
       splitUpdateAt: postedAt + 5 * MIN,
     }));
     body.gaps = [];
+    body.pace = o.pace !== undefined ? o.pace : { ratio: 1.34, stretchMin: 15, mine: 40, usual: 30, atAgeMin: o.age, final: false };
+    body.previous = (o.previous ?? []).map((v, i) => ({
+      id: `prev-${i}`,
+      postedAt: postedAt - (i + 1) * 86_400_000,
+      values: { views: v.views, reach: v.reach, likes: 0, comments: 0, shares: v.shares, saved: v.saved, follows: 0, profileVisits: 0 },
+    }));
+    body.traction = { breakoutMinute: 24, nonFollowerShare: 0.9, reachViewRatio: 0.7, followsPer1kNonFollower: 1.2 };
     body.usual = o.usual === false ? null : { ages: Array.from({ length: 193 }, (_, i) => i * 15), views: Array.from({ length: 193 }, (_, i) => views(i * 15) * 0.7) };
     await route.fulfill({ response: res, json: body });
   });
@@ -59,6 +70,16 @@ async function fixture(page: Page, o: Opts, flags: string[] | 500 = []) {
     return route.fulfill({ json: { flags } });
   });
 }
+
+/** Fixes the account's follower count for the Audience tab. */
+async function followers(page: Page, latestFollowers: number | null) {
+  await page.route('**/api/account/overview', (route) =>
+    route.fulfill({ json: { username: 'demo', followers: [], latestFollowers, mediaCount: 10, recentViews: null } }),
+  );
+}
+
+const driving = (page: Page) => page.getByTestId('driving-panel');
+const row = (page: Page, name: string) => driving(page).locator('div', { has: page.getByText(name, { exact: true }) }).last();
 
 const tile = (page: Page) => page.getByTestId('views-over-time');
 const plot = (page: Page) => tile(page).getByRole('group', { name: /Chart values/ });
@@ -237,6 +258,136 @@ for (const vp of [
       await expect(dlg.getByRole('columnheader', { name: 'Followers', exact: true })).toBeVisible();
       await expect(dlg.getByRole('columnheader', { name: 'Non-followers' })).toBeVisible();
       await expect(dlg.getByRole('cell', { name: /^~\d/ }).first()).toBeVisible();
+    });
+
+    test('tabs: Overview is the default, arrow keys switch, and the Overview content hides on Audience', async ({ page }) => {
+      await fixture(page, { age: 55 });
+      await followers(page, 57);
+      await page.goto(`/posts/${SEED_ID}`);
+      const tabs = page.getByRole('tablist');
+      const overview = tabs.getByRole('tab', { name: 'Overview' });
+      const audience = tabs.getByRole('tab', { name: /^Audience/ });
+      await expect(audience).toContainText('Soon');
+      await expect(overview).toHaveAttribute('aria-selected', 'true');
+      await expect(tile(page)).toBeVisible();
+      await overview.focus();
+      await page.keyboard.press('ArrowRight');
+      await expect(audience).toHaveAttribute('aria-selected', 'true');
+      await expect(audience).toBeFocused();
+      await expect(tile(page)).toHaveCount(0);
+      await expect(driving(page)).toHaveCount(0);
+      await page.keyboard.press('ArrowLeft');
+      await expect(overview).toHaveAttribute('aria-selected', 'true');
+      await expect(tile(page)).toBeVisible();
+    });
+
+    test('Audience tab: placeholder copy with the live follower count', async ({ page }) => {
+      await fixture(page, { age: 55 });
+      await followers(page, 57);
+      await page.goto(`/posts/${SEED_ID}`);
+      await page.getByRole('tab', { name: /^Audience/ }).click();
+      const aud = page.getByTestId('audience-soon');
+      await expect(aud).toContainText('Coming soon');
+      await expect(aud.getByRole('heading', { name: 'Where your viewers are from' })).toBeVisible();
+      await expect(aud).toContainText('Country, age and gender of the people watching. Instagram only shares this once an account has 100 followers.');
+      await expect(aud).toContainText('57 of 100 followers');
+    });
+
+    test('Audience tab: no count line when the follower count is unavailable, new copy at 100', async ({ page }) => {
+      await fixture(page, { age: 55 });
+      await followers(page, null);
+      await page.goto(`/posts/${SEED_ID}`);
+      await page.getByRole('tab', { name: /^Audience/ }).click();
+      await expect(page.getByTestId('audience-soon')).toContainText('Where your viewers are from');
+      await expect(page.getByTestId('audience-soon')).not.toContainText('of 100 followers');
+      await page.unrouteAll();
+      await fixture(page, { age: 55 });
+      await followers(page, 120);
+      await page.goto(`/posts/${SEED_ID}`);
+      await page.getByRole('tab', { name: /^Audience/ }).click();
+      await expect(page.getByTestId('audience-soon')).toContainText("You've reached 100 followers. Audience details are coming soon.");
+    });
+
+    test('the page has no Traction summary strip and no old Traction panel', async ({ page }) => {
+      await fixture(page, { age: 55 });
+      await page.goto(`/posts/${SEED_ID}`);
+      await expect(driving(page)).toBeVisible();
+      await expect(page.locator('[aria-label="Traction summary"]')).toHaveCount(0);
+      await expect(page.getByRole('heading', { name: 'Traction', exact: true })).toHaveCount(0);
+      await expect(page.getByText('How the first hour is going')).toHaveCount(0);
+    });
+
+    test("What's driving it: the six rows, with a Faster pace, after Views over time", async ({ page }) => {
+      await fixture(page, { age: 55 });
+      await page.goto(`/posts/${SEED_ID}`);
+      await expect(driving(page).getByRole('heading', { name: "What's driving it" })).toBeVisible();
+      await expect(driving(page)).toContainText('Compared with your usual post at the same age.');
+      const pace = row(page, 'Pace');
+      await expect(pace).toContainText('1.3×');
+      await expect(pace).toContainText('Faster');
+      for (const name of ['Breakout minute', 'Non-follower share', 'Shares + saves per 100 views', 'Reach / views', 'Follows per 1k non-follower views']) {
+        await expect(driving(page).getByRole('term').filter({ hasText: name })).toBeVisible();
+      }
+      const a = (await tile(page).boundingBox())!;
+      const b = (await driving(page).boundingBox())!;
+      expect(a.y < b.y || a.x < b.x).toBe(true);
+    });
+
+    test('pace Slower reads 0.8x in the neutral colour, not red', async ({ page }) => {
+      await fixture(page, { age: 55, pace: { ratio: 0.8, stretchMin: 15, mine: 24, usual: 30, atAgeMin: 55, final: false } });
+      await page.goto(`/posts/${SEED_ID}`);
+      const pace = row(page, 'Pace');
+      await expect(pace).toContainText('0.8×');
+      const verdict = pace.getByText('Slower', { exact: true });
+      await expect(verdict).toBeVisible();
+      const [r, g, b] = (await verdict.evaluate((el) => getComputedStyle(el).color)).match(/\d+/g)!.map(Number);
+      expect(r > 150 && g < 100 && b < 100).toBe(false);
+    });
+
+    test('pace cold start shows the raw gain with no × and no verdict', async ({ page }) => {
+      await fixture(page, { age: 55, pace: { ratio: null, stretchMin: 15, mine: 47, usual: null, atAgeMin: 55, final: false } });
+      await page.goto(`/posts/${SEED_ID}`);
+      const pace = row(page, 'Pace');
+      await expect(pace).toContainText('47 views in the last 15 min');
+      await expect(pace).not.toContainText('×');
+      await expect(pace).not.toContainText(/Faster|Slower/);
+    });
+
+    test('pace after capture has ended says "at 48 h"', async ({ page }) => {
+      await fixture(page, { age: 3000, lastCapture: 2880, pace: { ratio: 1.1, stretchMin: 360, mine: 100, usual: 90, atAgeMin: 2880, final: true } });
+      await page.goto(`/posts/${SEED_ID}`);
+      await expect(row(page, 'Pace')).toContainText('at 48 h');
+    });
+
+    test('verdicts need 3 earlier posts: Higher / Lower with them, none below, never on the other rows', async ({ page }) => {
+      // Mine: views 30 * 55 + 0.05 * 55^2, shares + saved from the seed's latest point; earlier posts have 0.2-0.4 shares per 100 and reach/views 0.9.
+      const earlier = (shares: number) => ({ views: 1000, reach: 900, shares, saved: 0 });
+      await fixture(page, { age: 55, previous: [earlier(2), earlier(3), earlier(4)] });
+      await page.goto(`/posts/${SEED_ID}`);
+      await expect(driving(page)).toBeVisible();
+      await expect(row(page, 'Shares + saves per 100 views')).toContainText(/Higher|Lower/);
+      await expect(row(page, 'Reach / views')).toContainText(/Higher|Lower/);
+      for (const name of ['Breakout minute', 'Non-follower share', 'Follows per 1k non-follower views']) {
+        await expect(row(page, name)).not.toContainText(/Higher|Lower/);
+      }
+      await page.unrouteAll();
+      await fixture(page, { age: 55, previous: [earlier(2), earlier(3)] });
+      await page.goto(`/posts/${SEED_ID}`);
+      await expect(driving(page)).toBeVisible();
+      await expect(row(page, 'Reach / views')).not.toContainText(/Higher|Lower/);
+      await expect(row(page, 'Shares + saves per 100 views')).not.toContainText(/Higher|Lower/);
+    });
+
+    test('the driving (i) sheet explains the rows and closes with Esc', async ({ page }) => {
+      await fixture(page, { age: 55 });
+      await page.goto(`/posts/${SEED_ID}`);
+      await driving(page).getByRole('button', { name: 'About these numbers' }).click();
+      const dlg = page.getByRole('dialog', { name: "What's driving it" });
+      await expect(dlg).toBeVisible();
+      await expect(dlg).toContainText('Pace');
+      await expect(dlg).toContainText('Higher / Lower');
+      await page.keyboard.press('Escape');
+      await expect(dlg).toBeHidden();
     });
   });
 }

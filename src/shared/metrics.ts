@@ -241,18 +241,6 @@ export function bucketSeries(
   return buckets;
 }
 
-function per100(rows: MinuteRow[], from: number, to: number): number | null {
-  let ss = 0;
-  let v = 0;
-  for (const r of rows) {
-    if (r.minute >= from && r.minute < to) {
-      ss += r.dSharesSaves;
-      v += r.dViews;
-    }
-  }
-  return v > 0 ? (ss / v) * 100 : null;
-}
-
 /**
  * A minute is a breakout when its views are at least this multiple of the trailing mean.
  * Provisional: tune against real data from the Phase 0 spike.
@@ -260,9 +248,6 @@ function per100(rows: MinuteRow[], from: number, to: number): number | null {
 export const BREAKOUT_MULTIPLIER = 1.5;
 
 export function traction(rows: MinuteRow[], latest: MediaPoint | null): Traction {
-  const live = rows.filter((r) => r.quality !== 'gap');
-  const velocityPerMin = live.length ? live.reduce((s, r) => s + r.dViews, 0) / live.length : null;
-
   let breakoutMinute: number | null = null;
   for (let i = 1; i < rows.length; i++) {
     // gap rows, and the backlog minute right after a gap, are not breakout candidates
@@ -294,11 +279,8 @@ export function traction(rows: MinuteRow[], latest: MediaPoint | null): Traction
   const followsPer1kNonFollower = follows !== null && nf > 0 ? (follows / nf) * 1000 : null;
 
   return {
-    velocityPerMin,
     breakoutMinute,
     nonFollowerShare,
-    sharesSavesPer100Early: per100(rows, 0, 15),
-    sharesSavesPer100Late: per100(rows, 15, 60),
     reachViewRatio,
     followsPer1kNonFollower,
   };
