@@ -80,7 +80,7 @@ export function ReadoutBody({ r, compact }: { r: Readout; compact: boolean }) {
     <>
       <div className="text-[15px] text-ink-2 pt-1.5 flex flex-wrap items-center gap-x-1.5">
         <span><Num>{formatExact(r.views)}</Num> views at {formatAge(r.ageMin)}</span>
-        {ratio === null ? null : (
+        {ratio === null || compact ? null : (
           <>
             <span aria-hidden>·</span>
             <span className={`inline-flex items-center rounded-pill px-2 py-0.5 text-xs font-semibold ${up ? 'bg-signal-soft text-signal-text' : 'bg-ink/8 text-ink-2'}`}>

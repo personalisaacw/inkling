@@ -17,6 +17,11 @@ describe('ReadoutBody', () => {
   it('full point readout keeps the note', () => {
     expect(html(point, false)).toContain('Projected from the 9:41 PM update');
   });
+  it('compact idle readout leaves the usual ratio to the hero chip', () => {
+    const idle: Readout = { kind: 'idle-all', views: 96, ageMin: 30, ratio: 1.4 };
+    expect(html(idle, true)).not.toContain('your usual');
+    expect(html(idle, false)).toContain('1.4× your usual');
+  });
   it('picks the pill style from the rounded ratio (spec 5.1)', () => {
     const idle = (ratio: number): Readout => ({ kind: 'idle-all', views: 96, ageMin: 30, ratio });
     const rounded = html(idle(0.96), false);
