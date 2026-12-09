@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import type { SimilarPost } from '../../../shared/api-types';
 import { formatRelative } from '../../format';
+import { downsample } from '../../charts/downsample';
 import { Thumb } from '../Thumb';
 
 const W = 500;
@@ -8,8 +9,12 @@ const H = 70;
 const MINUTES = 60;
 
 function points(curve: number[], max: number): string {
-  return curve
-    .map((v, t) => `${((t / MINUTES) * W).toFixed(1)},${(H - 4 - (v / max) * (H - 10)).toFixed(1)}`)
+  const pts = downsample(
+    curve.map((v, t) => ({ t, v })),
+    30,
+  );
+  return pts
+    .map((p) => `${((p.t / MINUTES) * W).toFixed(1)},${(H - 4 - (p.v / max) * (H - 10)).toFixed(1)}`)
     .join(' ');
 }
 
@@ -26,9 +31,9 @@ function CurveChart({ other, mine }: { other: number[]; mine: number[] }) {
         aria-label={`This post so far (solid) against the similar post over its first hour (dashed), up to minute ${Math.max(0, end)}`}
         className="block w-full overflow-visible"
       >
-        <polyline points={points(other, max)} fill="none" stroke="var(--color-ink-3)" strokeWidth="1.5" strokeDasharray="4 4" />
+        <polyline points={points(other, max)} fill="none" stroke="var(--color-ink-3)" strokeWidth="1.5" strokeDasharray="4 4" strokeLinejoin="round" strokeLinecap="round" />
         {mine.length > 1 ? (
-          <polyline points={points(mine, max)} fill="none" stroke="var(--signal)" strokeWidth="2" />
+          <polyline points={points(mine, max)} fill="none" stroke="var(--signal)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
         ) : null}
         {end >= 0 ? <circle cx={(end / MINUTES) * W} cy={endY} r="3.5" fill="var(--signal)" /> : null}
       </svg>
