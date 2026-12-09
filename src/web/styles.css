@@ -22,7 +22,7 @@
   --signal: #0A8478;
   --signal-soft: #DDF3F0;
   --signal-text: #08675E;
-  --series-follower: #828DA2;
+  --series-follower: #6D83D9;
   --series-nonfollower: var(--signal);
   --good: var(--ink-2);
   --warn: #B45309;
@@ -50,7 +50,7 @@
     --signal: #2DD4BF;
     --signal-soft: #0E2F2E;
     --signal-text: #5EEAD4;
-    --series-follower: #6E7B94;
+    --series-follower: #A5B4FC;
     --warn: #FBBF24;
     --bad: #F87171;
     --tile-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07), inset 0 1px 0 rgb(255 255 255 / 0.07), 0 10px 24px -12px rgb(0 0 0 / 0.6);

@@ -19,7 +19,7 @@ const differing: Record<string, [string, string]> = {
   signal: ["#0A8478", "#2DD4BF"],
   "signal-soft": ["#DDF3F0", "#0E2F2E"],
   "signal-text": ["#08675E", "#5EEAD4"],
-  "series-follower": ["#828DA2", "#6E7B94"],
+  "series-follower": ["#6D83D9", "#A5B4FC"],
   warn: ["#B45309", "#FBBF24"],
   bad: ["#B91C1C", "#F87171"],
 };
