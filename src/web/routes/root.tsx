@@ -21,6 +21,7 @@ function Shell() {
   return (
     <>
     <GlassBackdrop url={posts.data?.[0]?.thumbnailUrl ?? null} />
+    <PillNav inert={gallery} />
     <div
       ref={pageRef}
       className="page-root mx-auto w-full max-w-6xl px-4 sm:px-8 pb-16"
@@ -43,7 +44,6 @@ function Shell() {
         <Outlet />
       </main>
     </div>
-    <PillNav inert={gallery} />
     <SurfaceGallery open={gallery} onClose={() => setGallery(false)} />
     <SurfaceHint suppressed={gallery} />
     </>
