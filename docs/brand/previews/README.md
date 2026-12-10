@@ -2,6 +2,8 @@
 
 Screenshots of the HTML sketch sheets, sized for a phone, so they show directly on GitHub. They're static: starring, the home-screen switcher and the doodle test only work in the HTML on a computer.
 
+The HTML sketch sheets 14–35 no longer render since the old `mark.js` was removed (2026-12-10); use the PNGs here.
+
 Each card shows: the mark big; flat, soft light, soft dark, tinted and one-colour app tiles; 29 / 20 / 16 px; and the header lockup with the name.
 
 - [Glass home-screen icon: three strengths](#glass-home-screen-icon-three-strengths) (newest; `36-glass-home-icon.md`)

@@ -4,10 +4,10 @@ iOS shows a web shortcut's icon flat, so Safari and Settings look glossier than 
 
 ## The recipe (six parts)
 1. **Tile lit from above:** a soft light-to-dark vertical gradient.
-2. **Crisp rim light:** a thin, bright edge on the drop, strongest on the upper-left and fading by the middle, with a faint echo along the bottom. The main cue.
+2. **Crisp rim light:** a thin, bright edge on the drop, strongest on the upper-left and fading by the middle, with a faint echo along the bottom. The main cue. (soft strengths; crisp differs, see Decision)
 3. **Glass body:** each shape a little lighter at the top than at the bottom.
 4. **Soft contact shadow:** small, close and chromatic (deep teal), never a large drop shadow.
-5. **Tile-edge light:** a faint white band at the top of the tile. No stroke at the edge, because the iOS mask would clip it.
+5. **Tile-edge light:** a faint white band at the top of the tile. No stroke at the edge, because the iOS mask would clip it. (soft strengths; crisp differs, see Decision)
 6. **Live tilt:** not possible for a web shortcut, so we bake one still at the default light angle.
 
 Sources: [Apple HIG, App icons](https://developer.apple.com/design/human-interface-guidelines/app-icons), [WWDC25 session 220](https://developer.apple.com/videos/play/wwdc2025/220/), [Icon Composer](https://developer.apple.com/icon-composer/).
