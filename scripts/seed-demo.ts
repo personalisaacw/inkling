@@ -1,8 +1,9 @@
-// Seeds the LOCAL demo D1 database (ig-dashboard-demo) with 9 posts and their history.
+// Seeds the LOCAL demo D1 database (ig-dashboard-demo) with 9 recent posts, older posts for the weekly goal history, and their history.
 // Run via `npm run seed:demo`. Imports only pure modules from src/shared.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { CAPTURE_END_MIN, pacificMidnight } from '../src/shared/schedule';
+import { addDays, firstTrackedWeek, localDate, weekStart } from '../src/shared/goal';
 import { demoAccountViews, demoBatchCutoff, demoComments, demoFollowers, demoMediaTotals, isBreakout } from '../src/shared/demoCurves';
 
 const MIN = 60_000;
@@ -31,17 +32,60 @@ const BASE_PLAN = [
 ] as const;
 const PLAN = BASE_PLAN.map((p, i) => ({ ...p, ageH: p.ageH + (i % 3) * 0.37 }));
 
-const posts = PLAN.map((p, i) => ({
+const basePosts = PLAN.map((p, i) => ({
   id: `demo-seed-${i + 1}`,
   postedAt: Math.floor((now - p.ageH * HOUR) / MIN) * MIN,
   seed: p.seed,
   type: p.type,
   caption: p.caption,
 }));
+
+// Weekly goal history, relative to `now` so it holds on any weekday the demo is run. The account is 35 days old and
+// the goal is 3 a week from the first tracked week: the 3 latest finished weeks are met (one with a 2-post day), the
+// week before is missed (1 post), and the 2 weeks before the account existed are not tracked but still hold posts.
+const GOAL_TZ = 'America/Toronto';
+const ACCOUNT_CREATED_AT = now - 35 * DAY;
+const GOAL_TARGET = 3;
+const thisWeek = weekStart(localDate(now, GOAL_TZ));
+/** Local noon of a date in GOAL_TZ (tries both Toronto UTC offsets). */
+function localNoon(d: string): number {
+  const [y, m, day] = d.split('-').map(Number) as [number, number, number];
+  const hourFmt = new Intl.DateTimeFormat('en-US', { timeZone: GOAL_TZ, hour: '2-digit', hourCycle: 'h23' });
+  for (const off of [4, 5]) {
+    const t = Date.UTC(y, m - 1, day, 12 + off);
+    if (hourFmt.format(new Date(t)) === '12') return t;
+  }
+  throw new Error(`no local noon for ${d}`);
+}
+// [weeks before this week, weekday offset from Monday (0 = Mon), caption]
+const GOAL_PLAN: [number, number, string][] = [
+  [1, 0, 'Meal prep Monday, three lunches in one hour'],
+  [1, 2, 'The one editing shortcut I use every day'],
+  [1, 4, 'Friday favourites: what I am watching this weekend'],
+  [2, 1, 'Studio tour, finally tidy'],
+  [2, 3, 'Q&A: your questions about getting started'],
+  [2, 3, 'Q&A part two: the ones I almost skipped'],
+  [3, 0, 'Morning light and a slow start'],
+  [3, 2, 'Three small habits that stuck this year'],
+  [3, 5, 'Saturday market run'],
+  [4, 2, 'A quiet week, one post'],
+  [5, 1, 'Before the dashboard: early days'],
+  [5, 3, 'Still figuring out the camera'],
+  [6, 2, 'First ever post'],
+];
+const goalPosts = GOAL_PLAN.map(([weeksBack, dow, caption], i) => ({
+  id: `demo-goal-${i + 1}`,
+  postedAt: localNoon(addDays(thisWeek, -7 * weeksBack + dow)),
+  seed: [7, 9, 14, 21, 5, 11, 20, 13, 4][i % 9]!,
+  type: i % 2 ? ('FEED' as const) : ('REELS' as const),
+  caption,
+}));
+const posts = [...basePosts, ...goalPosts];
 if (!posts.some((p) => isBreakout(p.seed))) throw new Error('seed set needs a breakout post');
 
 const sql: string[] = [];
 for (const t of [
+  'weekly_goal',
   'media_comment',
   'capture_gap',
   'media_snapshot',
@@ -54,7 +98,8 @@ for (const t of [
   sql.push(`DELETE FROM ${t};`);
 }
 sql.push(
-  `INSERT INTO account (id, ig_user_id, username, created_at) VALUES (1, 'demo-ig-user', 'demo_creator', ${now - 15 * DAY});`,
+  `INSERT INTO account (id, ig_user_id, username, created_at, time_zone) VALUES (1, 'demo-ig-user', 'demo_creator', ${ACCOUNT_CREATED_AT}, ${q(GOAL_TZ)});`,
+  `INSERT INTO weekly_goal (account_id, effective_week, target, set_at) VALUES (1, ${q(firstTrackedWeek(ACCOUNT_CREATED_AT, GOAL_TZ))}, ${GOAL_TARGET}, ${ACCOUNT_CREATED_AT});`,
 );
 
 // Capture ends at 48 h (CAPTURE_END_MIN). Two posts are DELIBERATE backward-compatibility fixtures: they keep the
@@ -99,7 +144,7 @@ for (const p of posts) {
 // Account follow-type snapshots every minute around each post, like the collector writes them: the window is the
 // Pacific day (since = Pacific midnight), values land in 12-minute batches, and a Pacific midnight crossed gets a
 // closing snapshot of the previous day's window.
-const curvePosts = posts.map((p) => ({ postedAt: p.postedAt, seed: p.seed }));
+const curvePosts = basePosts.map((p) => ({ postedAt: p.postedAt, seed: p.seed }));
 // The second-newest post gets no account counts from posting until past the API's read window (+120 min), so no
 // update lands after it went up and its minutes read "Split unavailable". (A gap of only the first hour would leave
 // the first later update covering the whole hour as "measured".)
@@ -114,7 +159,7 @@ const inLateSplit = (t: number) => t >= lateSplitPost.postedAt - 120 * MIN && t 
 const inGap = (t: number) => t >= gapPost.postedAt && t <= gapPost.postedAt + 120 * MIN;
 const accountSnapshotSql = (t: number, windowSince: number, value: 'FOLLOWER' | 'NON_FOLLOWER', v: number | null) =>
   `INSERT OR IGNORE INTO account_snapshot (account_id, captured_at, capture_minute, window_since, window_until, metric, breakdown_value, value, raw) VALUES (1, ${t}, ${Math.floor(t / MIN)}, ${windowSince}, ${t}, 'views', ${q(value)}, ${n(v)}, ${RAW});`;
-for (const p of posts) {
+for (const p of basePosts) {
   for (let off = -120; off <= 120; off++) {
     const t = p.postedAt + off * MIN;
     if (t > now) break;
