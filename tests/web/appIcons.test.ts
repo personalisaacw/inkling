@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { brand } from '../../src/brand/brand';
 import assets from '../../src/brand/assets.generated.json';
+import { PNG } from 'pngjs';
 import { hashedName } from '../../scripts/brand/pure';
 
 const pub = (p: string) => join(process.cwd(), 'public', p);
@@ -52,5 +53,33 @@ describe('app icons', () => {
     const mapped = (d: string) => hashed.filter((p) => p.startsWith(`/${d}/`)).map((p) => p.split('/').pop()!).sort();
     expect(names('icons')).toEqual(mapped('icons'));
     expect(names('og')).toEqual(mapped('og'));
+  });
+
+  const luma = (path: string) => {
+    const png = PNG.sync.read(readFileSync(pub(path)));
+    const { width: w, height: h, data } = png;
+    const band = (r0: number, r1: number) => {
+      let sum = 0, n = 0;
+      for (let y = Math.round(h * r0); y < Math.round(h * r1); y++)
+        for (let x = Math.round(w * 0.1); x < Math.round(w * 0.9); x++) {
+          const i = (y * w + x) * 4;
+          sum += 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+          n++;
+        }
+      return sum / n;
+    };
+    return { top: band(0.02, 0.06), bottom: band(0.94, 0.98) };
+  };
+
+  it('apple-touch-icon is glazed: tile top lighter than bottom', () => {
+    const { top, bottom } = luma(assets.appleTouchIcon);
+    expect(top).toBeGreaterThan(bottom + 3);
+  });
+  it('icon-512 stays flat', () => {
+    const { top, bottom } = luma(assets.icon512);
+    expect(Math.abs(top - bottom)).toBeLessThan(1);
+  });
+  it('root apple-touch-icon equals the hashed one', () => {
+    expect(readFileSync(pub(assets.rootAppleTouchIcon)).equals(readFileSync(pub(assets.appleTouchIcon)))).toBe(true);
   });
 });

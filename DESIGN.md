@@ -91,6 +91,7 @@ Three styles change how panels and tiles separate from the page. Layout, type, c
 
 ## Brand
 Name: **Inkling**, a hunch you get early. It appears in the header lockup, the page title, the manifest and the link preview. Brand values live in `src/brand/brand.ts` and the logo geometry in `docs/brand/mark/inkling.js`; change them and run `npm run brand`. Run `npm run brand` on one machine (macOS): the preview card uses the system font and PNG bytes (hence the hashed names) can differ across OSes. See `docs/brand/08-name-decision.md` and `docs/brand/14-mark-system.html`.
+- iPhone home-screen icon only: baked glass (crisp, see docs/brand/36); every other surface flat.
 - **Mark (L5 "Surface dip"):** one ink line dipping under a teal drop, with no dashes or chart furniture. The line is `currentColor` (ink) with round caps and joins; the drop is `var(--mark-drop)`. Line width scales by size tier: 4.6 (48px and up), 5.52 (24-47px), 6.67 (under 24px). Geometry lives in `docs/brand/mark/inkling.js` and is generated into `src/web/components/brand/markPaths.ts` (the centring shift is baked into the path data) for `src/web/components/brand/Mark.tsx`; never redraw it by hand.
 - **Size tiers** (chosen by `size`): full at 48px and up (line width 4.6), small at 24-47px (5.52), favicon under 24px (6.67). No dashes at any tier. Use the header size of 24px as the smallest in-app size.
 - **Lockup:** the mark at 24px, an 8px gap, then "Inkling" in the system stack at weight 650, tracking -0.025em, in ink. It links to Home and has a 44px target.

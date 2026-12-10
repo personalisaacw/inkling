@@ -151,7 +151,7 @@ const k = CROP_PX / CROP_UNITS;
 const crop = `<div style="width:${CROP_PX}px;height:${Math.round(46 * k)}px;border-radius:12px;overflow:hidden;position:relative"><div style="position:absolute;left:${-14 * k}px;top:${-6 * k}px;width:${64 * k}px;height:${64 * k}px">${scaled(glassSvg(1024, "crisp"))}</div></div>`;
 panels.push(page(`
 <h1>Crisp light (iOS 27 style)</h1>
-<p>A thin, bright line on the top and bottom edges of each shape, fading out on the sides, instead of soft light spread across the edge. The shadows are tighter too. The line over the drop's upper edge also gets a hairline.</p>
+<p>A thin, bright line on the top and bottom edges of each shape, fading out on the sides, instead of soft light spread across the edge. The shadows are tighter too. The ink line gets thin light edges too.</p>
 <div class="grid">
 ${cell("Medium (soft)", "soft light", scaled(glassSvg(1024, "medium")), 180)}
 ${cell("Crisp", "thin bright line", scaled(glassSvg(1024, "crisp")), 180)}
