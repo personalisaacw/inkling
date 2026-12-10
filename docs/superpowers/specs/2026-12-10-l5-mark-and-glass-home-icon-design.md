@@ -67,7 +67,7 @@ On the 64-unit grid:
 - **Visual centre:** the whole mark is optically centred in the 64 box. Round 7 centred it from its bounding box; the builder computes a fixed `SHIFT` the same way.
 
 ### Mark source and consumers
-- A new file, `docs/brand/mark/inkling.js`, using the same UMD pattern as `mark.js`, exposes `svg(opts)` and `TIERS` with the options `size, tier, ink, drop, tile, tileRadius, inset`, plus `glass` (below). `MARK_SOURCE` points to it. `mark.js` and `export.cjs` stay as history and are unused by the app. This is my call: it keeps the old sketch sheets working.
+- A new file, `docs/brand/mark/inkling.js`, using the same UMD pattern as `mark.js`, exposes `svg(opts)` and `TIERS` with the options `size, tier, ink, drop, tile, tileRadius, inset`, plus `glass` (below). `MARK_SOURCE` points to it. **The old N13 files are deleted** (user, 2026-12-10: "if we needed them we can get it from git history"): `docs/brand/mark/mark.js`, `docs/brand/mark/export.cjs`, `docs/brand/mark/now/` and `docs/brand/mark/usual/`. The older sketch sheets that load `mark.js` in the browser (14–35) will no longer draw the N13 reference cards. Their PNG previews in `docs/brand/previews/` are unaffected and stay as the record. `glimpse-sl4.js` stays. Current docs that name `mark.js` (DESIGN.md, `brand.ts`, `README.md`) are updated; old specs and plans are left as dated history.
 - `markPaths.ts` is generated as `{ line, drop, lineWidth }` per tier. `Mark.tsx` draws the line with `currentColor` and the drop with `var(--mark-drop)`, with no furniture. Its accessibility props are unchanged.
 - The favicon, `.ico`, icon-192/512, maskable and the preview card keep their current pipelines and get L5 flat.
 
