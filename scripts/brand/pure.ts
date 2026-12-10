@@ -172,12 +172,12 @@ export const GLASS: Record<GlassStrength, GlassParams> = {
   // rimWidth is the visible width, rimLowOpacity the bottom edge's strength relative to the top's.
   crisp: {
     tileTop: "#FFFFFF", tileBottom: "#E4E9F0", topBandOpacity: 0.5, topBandHeight: 0.35,
-    dropTop: "#7BEBDC", dropBottom: "#17B29D", rimWidth: 0.55, rimOpacity: 0.95, rimLowOpacity: 0.8,
+    dropTop: "#7BEBDC", dropBottom: "#17B29D", rimWidth: 0.55, rimOpacity: 1, rimLowOpacity: 0.8,
     shadowDy: 0.6, shadowBlur: 0.35, shadowOpacity: 0.22, shadowColour: "#0B5F55",
     lineTop: "#323D52", lineRimOpacity: 0.55, lineShadowOpacity: 0.12,
     rimMode: "crisp",
-    edgeDarkColour: "#0F8C7C", edgeDarkOpacity: 0.35,
-    lineRimTopWidth: 0.45, lineRimBottomWidth: 0.3, lineRimBottomOpacity: 0.3,
+    edgeDarkColour: "#0F8C7C", edgeDarkOpacity: 0.18,
+    lineRimTopWidth: 0.45, lineRimBottomWidth: 0.3, lineRimBottomOpacity: 0.15,
     lineShadowDy: 0.4, lineShadowBlur: 0.3,
     tileRimOpacity: 0.9,
   },
@@ -265,10 +265,12 @@ function crispGlassSvg(b: Brand, px: number, g: GlassParams, idPrefix: string, x
 <linearGradient id="${id("band")}" x1="0" y1="0" x2="0" y2="${r(64 * g.topBandHeight)}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity="${g.topBandOpacity}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
 <linearGradient id="${id("line")}" x1="0" y1="${r(lineY0)}" x2="0" y2="${r(lineY1)}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${g.lineTop}"/><stop offset="1" stop-color="${c.ink.light}"/></linearGradient>
 <linearGradient id="${id("drop")}" x1="0" y1="${r(dropY0)}" x2="0" y2="${r(dropY1)}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${g.dropTop}"/><stop offset="0.5" stop-color="${c.markDrop}"/><stop offset="1" stop-color="${g.dropBottom}"/></linearGradient>
-<linearGradient id="${id("rimv")}" x1="0" y1="${r(dropY0)}" x2="0" y2="${r(dropY1)}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset="0.3" stop-color="#fff" stop-opacity="0"/><stop offset="0.7" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity="${g.rimLowOpacity}"/></linearGradient>
+<linearGradient id="${id("rimv")}" x1="0" y1="${r(dropY0)}" x2="0" y2="${r(dropY1)}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset="0.15" stop-color="#fff" stop-opacity="1"/><stop offset="0.3" stop-color="#fff" stop-opacity="0"/><stop offset="0.7" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity="${g.rimLowOpacity}"/></linearGradient>
+<linearGradient id="${id("edgev")}" x1="0" y1="${r(dropY0)}" x2="0" y2="${r(dropY1)}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="0.3" stop-color="#fff" stop-opacity="1"/><stop offset="0.7" stop-color="#fff" stop-opacity="1"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
 <linearGradient id="${id("tilev")}" x1="0" y1="0" x2="0" y2="64" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset="0.25" stop-color="#fff" stop-opacity="0"/><stop offset="0.75" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity="1"/></linearGradient>
 <clipPath id="${id("dropclip")}"><path d="${p.drop}"/></clipPath>
 ${m("rimmask", `<rect x="0" y="0" width="64" height="64" fill="${url("rimv")}"/>`)}
+${m("edgemask", `<rect x="0" y="0" width="64" height="64" fill="${url("edgev")}"/>`)}
 ${m("tilemask", `<rect x="0" y="0" width="64" height="64" fill="${url("tilev")}"/>`)}
 ${m("linetop", `<path d="${p.line}" ${lineAttrs} stroke="#fff"/><path d="${p.line}" ${lineAttrs} stroke="#000" transform="translate(0 ${tw})"/>`)}
 ${m("linebot", `<path d="${p.line}" ${lineAttrs} stroke="#fff"/><path d="${p.line}" ${lineAttrs} stroke="#000" transform="translate(0 ${-bw})"/>`)}
@@ -289,7 +291,7 @@ ${defs}
 <path d="${p.line}" ${lineAttrs} stroke="#fff" stroke-opacity="${g.lineRimOpacity}" mask="${url("linetop")}"/>
 <path d="${p.line}" ${lineAttrs} stroke="#fff" stroke-opacity="${g.lineRimBottomOpacity ?? 0.3}" mask="${url("linebot")}"/>
 <path d="${p.drop}" fill="${url("drop")}"/>
-<g clip-path="${url("dropclip")}">${dropStroke(`stroke="${g.edgeDarkColour ?? "#0F8C7C"}" stroke-opacity="${g.edgeDarkOpacity ?? 0}" stroke-width="0.7"`)}</g>
+<g clip-path="${url("dropclip")}"><g mask="${url("edgemask")}">${dropStroke(`stroke="${g.edgeDarkColour ?? "#0F8C7C"}" stroke-opacity="${g.edgeDarkOpacity ?? 0}" stroke-width="0.7"`)}</g></g>
 <g id="${id("rim")}" clip-path="${url("dropclip")}"><g mask="${url("rimmask")}">${dropStroke(`stroke="#fff" stroke-opacity="${g.rimOpacity}" stroke-width="${r(g.rimWidth * 2)}"`)}</g></g>
 </g>${tileRect}
 </svg>`;
