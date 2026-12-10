@@ -211,8 +211,8 @@ test.describe('shrink on scroll', () => {
     await page.waitForTimeout(400);
     for (const name of ['Home', 'Posts']) {
       const box = await nav(page).getByRole('link', { name, exact: true }).boundingBox();
-      expect(box!.height).toBeGreaterThanOrEqual(44 * 0.9 - 0.5);
-      expect(await nav(page).getByRole('link', { name, exact: true }).evaluate((el) => el.offsetHeight)).toBeGreaterThanOrEqual(44);
+      expect(box!.height).toBeGreaterThanOrEqual(44);
+      expect(box!.width).toBeGreaterThanOrEqual(44);
     }
     await scrollBy(page, -60, 2);
     await expect(nav(page)).not.toHaveAttribute('data-shrunk');
