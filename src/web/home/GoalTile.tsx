@@ -112,7 +112,11 @@ export function GoalTile({ cardRef }: { cardRef?: React.Ref<HTMLElement> }) {
         <>
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h2 className="label !text-ink-2">{m.label}</h2>
+              <h2 className="label !text-ink-2">
+                <Link to="/goal" className="goal-link" aria-label={m.aria}>
+                  {m.label}
+                </Link>
+              </h2>
               <p className="text-sm text-ink-2 mt-2">{m.sub}</p>
             </div>
             <Button variant="primary" className="goal-set" onClick={() => setOpen(true)}>
