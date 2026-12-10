@@ -25,6 +25,7 @@ import {
   lastProfileCapture,
   markComplete,
   recordGap,
+  refreshMediaThumbnails,
   replaceComments,
   setCommentsError,
   setTickStatus,
@@ -141,6 +142,12 @@ interface TickOutcome {
   /** Messages of soft failures (any non-hard failure of an account-level call). Hard failures are thrown out of tick. */
   soft: string[];
 }
+
+/** True on the one tick every 6 hours (UTC 00/06/12/18, minute 7) that refreshes all stored thumbnail links. */
+export const isThumbnailRefreshTime = (now: number): boolean => {
+  const d = new Date(now);
+  return d.getUTCHours() % 6 === 0 && d.getUTCMinutes() === 7;
+};
 
 // Hard failures stop the run at once and pause; anything else on an account-level call is soft.
 const isHardKind = (e: unknown, extra?: 'not_found') =>
@@ -323,6 +330,19 @@ async function tick(
       } catch {
         // Even recording the failure must not affect the tick.
       }
+    }
+  }
+
+  // Signed thumbnail links expire after a few days and change when a cover is edited: refresh every stored post. Last, as the least urgent work: it must not cost the snapshots above or push usage over the guard before them.
+  if (isThumbnailRefreshTime(now) && !skip()) {
+    try {
+      const thumbs = await client.mediaThumbnails();
+      seen(thumbs);
+      await refreshMediaThumbnails(db, thumbs.data);
+    } catch (e) {
+      if (isHardKind(e, 'not_found')) throw e;
+      outcome.soft.push(errMsg(e));
+      note(errMsg(e));
     }
   }
 }

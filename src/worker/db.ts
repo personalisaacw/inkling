@@ -60,7 +60,11 @@ export async function upsertAccount(
   return res.meta.last_row_id as number;
 }
 
-/** Inserts a new media row; returns true when it was new. Existing rows are left untouched. */
+/**
+ * Inserts a new media row and returns true; for an existing row returns false after refreshing its
+ * thumbnail, caption and permalink (CDN links expire and change when a cover is edited).
+ * Newness comes from the INSERT OR IGNORE change count: an ON CONFLICT DO UPDATE reports 1 change either way.
+ */
 export async function upsertMedia(
   db: D1Database,
   accountId: number,
@@ -84,7 +88,23 @@ export async function upsertMedia(
       detectedAt,
     )
     .run();
-  return (res.meta.changes ?? 0) > 0;
+  if ((res.meta.changes ?? 0) > 0) return true;
+  await refreshMediaThumbnails(db, [m]);
+  return false;
+}
+
+/** Updates thumbnail, caption and permalink of rows that already exist; unknown ids are ignored and unchanged rows are not written. Returns rows updated. */
+export async function refreshMediaThumbnails(
+  db: D1Database,
+  items: { id: string; caption: string | null; permalink: string | null; thumbnailUrl: string | null }[],
+): Promise<number> {
+  if (items.length === 0) return 0;
+  const stmt = db.prepare(
+    `UPDATE media SET thumbnail_url = COALESCE(?1, thumbnail_url), permalink = COALESCE(?2, permalink), caption = ?3
+     WHERE id = ?4 AND (thumbnail_url IS NOT COALESCE(?1, thumbnail_url) OR permalink IS NOT COALESCE(?2, permalink) OR caption IS NOT ?3)`,
+  );
+  const results = await db.batch(items.map((i) => stmt.bind(i.thumbnailUrl, i.permalink, i.caption, i.id)));
+  return results.reduce((n, r) => n + (r.meta.changes ?? 0), 0);
 }
 
 export async function insertMediaSnapshot(

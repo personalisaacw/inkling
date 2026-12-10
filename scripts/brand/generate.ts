@@ -3,7 +3,7 @@ import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { chromium } from "@playwright/test";
 import { brand } from "../../src/brand/brand";
-import { brandCss, faviconSvg, hashedName, iconHtml, icoFromPngs, inputsHash, markPathsSource, previewHtml } from "./pure";
+import { SHIPPED_GLASS, brandCss, faviconSvg, glassIconHtml, hashedName, iconHtml, icoFromPngs, inputsHash, markPathsSource, previewHtml } from "./pure";
 
 const root = path.resolve(import.meta.dirname, "../..");
 const out = (...p: string[]) => path.join(root, ...p);
@@ -34,7 +34,7 @@ try {
   };
 
   const favicon = written("icons", "favicon", "svg", Buffer.from(faviconSvg(brand)));
-  const touch = await render(iconHtml(brand, 1024, 0.66), 1024, 1024);
+  const touch = await render(glassIconHtml(brand, 1024, SHIPPED_GLASS), 1024, 1024);
   const appleTouchIcon = written("icons", "apple-touch-icon", "png", touch);
   const icon192 = written("icons", "icon-192", "png", await render(iconHtml(brand, 192, 0.66), 192, 192));
   const icon512 = written("icons", "icon-512", "png", await render(iconHtml(brand, 512, 0.66), 512, 512));
@@ -47,6 +47,8 @@ try {
     { size: 48, bytes: await render(iconHtml(brand, 48, 0.8, "small"), 48, 48) },
   ]);
   writeFileSync(out("public/favicon.ico"), ico);
+  const faviconIcoHashed = written("icons", "favicon", "ico", ico);
+  const favicon96 = written("icons", "favicon-96", "png", await render(iconHtml(brand, 96, 0.8, "full"), 96, 96));
 
   const preview = written("og", "preview", "png", await render(previewHtml(brand), 1200, 630));
 
@@ -60,6 +62,8 @@ try {
     icon512,
     iconMaskable512,
     faviconIco: "/favicon.ico",
+    faviconIcoHashed,
+    favicon96,
     rootAppleTouchIcon: "/apple-touch-icon.png",
     preview,
   };

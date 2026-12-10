@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inkling: mark sketches, round 7 (three ideas, many takes)</title>
+<style>
+:root{--bg:#F5F7FA;--card:#fff;--ink:#131A2A;--mute:#5F6878;--line:#E2E7EE;--acc:#2DD4BF}
+html.dark{--bg:#0E121A;--card:#161C27;--ink:#EEF2F8;--mute:#9AA3B5;--line:#262E3C}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
+main{max-width:1280px;margin:0 auto;padding:28px 20px 64px}
+h1{font-size:28px;letter-spacing:-.02em;margin:0 0 4px}
+h2{font-size:19px;margin:34px 0 2px;letter-spacing:-.01em}
+.sub{color:var(--mute);margin:0 0 12px;max-width:80ch}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0 6px;position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:3}
+button{font:inherit;font-size:13.5px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:5px 12px;border-radius:999px;cursor:pointer;min-height:32px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.top{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
+@media (max-width:900px){.top{grid-template-columns:1fr}}
+.top>div{min-width:0}
+.phone{max-width:340px}
+.strip{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;overflow-x:auto}
+.strip .row{display:flex;gap:10px;align-items:center;min-width:max-content;padding:6px 8px;border-radius:10px}
+.strip .row+.row{margin-top:4px}
+.strip .lab{width:74px;font-size:12px;flex:none}
+.strip .cell{display:flex;flex-direction:column;align-items:center;gap:2px;width:28px}
+.strip small{font-size:9.5px}
+.strip .lt{background:#fff;color:#5F6878}.strip .dk{background:#151B26;color:#9AA3B5;box-shadow:inset 0 0 0 1px #262E3C}
+/* home screen mock */
+.phone{border-radius:34px;padding:26px 18px 22px;background:linear-gradient(160deg,#c9d6e8,#e9e1d6 55%,#d7e3e0);box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+.phone.dkw{background:linear-gradient(160deg,#1b2433,#2a2230 55%,#14262a)}
+.home{display:grid;grid-template-columns:repeat(4,1fr);gap:16px 12px}
+.app{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10px;color:#1b2230}
+.phone.dkw .app{color:#e8ecf3}
+.ph{width:56px;height:56px;border-radius:13px}
+.pcap{font-size:12px;color:var(--mute);margin:6px 2px 0}
+/* cards */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-top:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;min-width:0}
+.card.ctl{outline:2px dashed var(--mute);outline-offset:-1px}
+.card.star{outline:2px solid var(--acc);outline-offset:-1px}
+.card header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}
+.card header b{font-size:14px}.card header span{font-size:12px;color:var(--mute)}
+.acts{display:flex;gap:6px}.acts button{font-size:12px;padding:3px 9px;min-height:28px}
+.big{display:flex;justify-content:center;padding:6px 0 10px}
+.tiles{display:flex;justify-content:space-between;gap:4px}
+.tc{display:flex;flex-direction:column;align-items:center;gap:3px}
+.lbl{font-size:10px;color:var(--mute);text-align:center;line-height:1.2}
+.smalls{display:flex;justify-content:space-around;align-items:flex-end;margin-top:10px;padding:8px;border-radius:10px;background:var(--bg)}
+.lock{display:flex;align-items:center;gap:8px;margin-top:10px;font-weight:650;letter-spacing:-.025em;font-size:17px}
+.why{font-size:12.5px;color:var(--mute);margin:8px 0 0;line-height:1.45}.why b{color:var(--ink);font-weight:600}
+.terr{border-left:3px solid var(--acc);padding-left:10px}
+.rules{font-size:13px;color:var(--mute);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;max-width:80ch}
+.rules b{color:var(--ink)}
+</style>
+</head>
+<body>
+<main>
+<h1>Inkling: mark sketches, round 7 · three ideas, many takes</h1>
+<p class="sub">Your three picks from round 6, each cycled through eight variations: <b>N · Evolve N13</b> (the ink and the line), <b>L · Landing</b> and <b>S · Spreading</b>. Colour stays: ink line, <code>#2DD4BF</code> drop. Star the ones worth keeping (saved in this browser), then filter to ★. Click <b>Home screen</b> on a card to see it among other icons.</p>
+<p class="rules"><b>Float rules applied (docs/brand/22):</b> marks are flat; the only depth is a gentle top-light gradient on the "soft" tiles; no baked shadow, bevel or glow (iOS adds its own glass); the mark sits at 66% of the tile, clear of the bottom edge. The real test is on an iPhone, in all four appearances, before we build.</p>
+
+<div class="bar">
+  <button id="dark" aria-pressed="false">Dark page</button>
+  <span style="color:var(--mute);font-size:13px;margin-left:4px">Show:</span>
+  <button class="f" data-t="all" aria-pressed="true">All</button>
+  <button class="f" data-t="N" aria-pressed="false">N · Evolve N13</button>
+  <button class="f" data-t="L" aria-pressed="false">L · Landing</button>
+  <button class="f" data-t="S" aria-pressed="false">S · Spreading</button>
+  <button class="f" data-t="star" aria-pressed="false">★ Starred</button>
+  <button id="doodle" style="margin-left:auto">Doodle test ▸</button>
+</div>
+
+<div class="top">
+  <div>
+    <h2 style="margin-top:8px">Squint test</h2>
+    <p class="sub">Every mark at 16 and 24 px. A mark that turns into a blob here fails.</p>
+    <div class="strip" id="strip"></div>
+  </div>
+  <div>
+    <h2 style="margin-top:8px">Home screen</h2>
+    <div class="phone" id="phone"><div class="home" id="home"></div></div>
+    <p class="pcap" id="pcap"></p>
+    <div style="display:flex;gap:6px;margin-top:6px"><button id="wall">Dark wallpaper</button><button id="htile">Tile: soft light</button></div>
+  </div>
+</div>
+
+<div id="routes"></div>
+</main>
+<div id="flash" style="position:fixed;inset:0;background:var(--bg);display:none;place-items:center;z-index:9;cursor:pointer"><div id="flashIn" style="text-align:center;color:var(--mute)"></div></div>
+
+<script src="mark/mark.js"></script>
+<script>
+const COL = { ink:'#131A2A', dink:'#EEF2F8', drop:'#2DD4BF', tint:'#F2C14E' };
+// Tiles: flat, plus the soft top-light gradients allowed by the float rules (about Material's 10% finish).
+const TILE = {
+  flat:  { fill:'#F5F7FA' },
+  soft:  { grad:['#FFFFFF','#EDF1F6'] },
+  dsoft: { grad:['#1E2532','#10151E'], dark:true },
+  tint:  { grad:['#1A1A1C','#0B0B0C'], tinted:true },
+  mono:  { fill:'#F5F7FA', mono:true },
+};
+const f = n => +n.toFixed(2);
+const tierOf = s => s >= 48 ? 'full' : s >= 24 ? 'small' : 'fav';
+const K = { full:1, small:1.2, fav:1.45 };
+let uid = 0;
+
+// ---- shape helpers (64-unit grid) ----
+function tear(cx, cy, r, h){ const m = cy - h + (h - r) * .45;
+  return `M${f(cx)} ${f(cy-h)} C${f(cx+r*.35)} ${f(m)} ${f(cx+r)} ${f(cy-r*.75)} ${f(cx+r)} ${f(cy)} A${f(r)} ${f(r)} 0 0 1 ${f(cx-r)} ${f(cy)} C${f(cx-r)} ${f(cy-r*.75)} ${f(cx-r*.35)} ${f(m)} ${f(cx)} ${f(cy-h)} Z`; }
+function arcP(cx, cy, r, a0, a1){ const p = a => [f(cx + r*Math.cos(a*Math.PI/180)), f(cy + r*Math.sin(a*Math.PI/180))];
+  const [x0,y0] = p(a0), [x1,y1] = p(a1); return `M${x0} ${y0} A${r} ${r} 0 ${a1-a0>180?1:0} 1 ${x1} ${y1}`; }
+// Lower (front) half of a flat ellipse, and upper (back) half: a ripple seen from the side.
+const front = (cx, cy, rx, ry) => `M${f(cx-rx)} ${f(cy)} A${f(rx)} ${f(ry)} 0 0 0 ${f(cx+rx)} ${f(cy)}`;
+const back  = (cx, cy, rx, ry) => `M${f(cx-rx)} ${f(cy)} A${f(rx)} ${f(ry)} 0 0 1 ${f(cx+rx)} ${f(cy)}`;
+const S = (d, c, w, extra='') => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${f(w)}" stroke-linecap="round" stroke-linejoin="round" ${extra}/>`;
+const F = (d, c, extra='') => `<path d="${d}" fill="${c}" ${extra}/>`;
+const C = (x, y, r, c) => `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${c}"/>`;
+const PL = pts => 'M' + pts.map(p => p.map(f).join(' ')).join(' L');
+// N13's swell: the line's own edges swell into a round drop past point b (ported from mark.js).
+function swell(a, b, w, r, k = 1.4){
+  const dx = b[0]-a[0], dy = b[1]-a[1], th = Math.atan2(dy, dx), cs = Math.cos(th), sn = Math.sin(th), h = w/2, L = k*r, c1 = L*.45, c2 = L*.5;
+  const P = (x, y) => `${f(b[0] + x*cs - y*sn)} ${f(b[1] + x*sn + y*cs)}`;
+  return `M${P(0,-h)} C${P(c1,-h)} ${P(L-c2,-r)} ${P(L,-r)} A${f(r)} ${f(r)} 0 0 1 ${P(L,r)} C${P(L-c2,r)} ${P(c1,h)} ${P(0,h)} Z`;
+}
+// A tapered stroke along a Catmull-Rom curve through pts, width w0 -> w1.
+function taper(pts, w0, w1){
+  const cr = (p0,p1,p2,p3,t) => { const t2=t*t, t3=t2*t; return [0,1].map(i => .5*((2*p1[i]) + (-p0[i]+p2[i])*t + (2*p0[i]-5*p1[i]+4*p2[i]-p3[i])*t2 + (-p0[i]+3*p1[i]-3*p2[i]+p3[i])*t3)); };
+  const P = [pts[0], ...pts, pts[pts.length-1]], samp = [];
+  for (let i = 0; i < pts.length-1; i++) for (let j = 0; j < 12; j++) samp.push(cr(P[i],P[i+1],P[i+2],P[i+3], j/12));
+  samp.push(pts[pts.length-1]);
+  const Lft = [], Rgt = [];
+  samp.forEach((p, i) => { const q = samp[Math.min(i+1, samp.length-1)], o = samp[Math.max(i-1, 0)];
+    const dx = q[0]-o[0], dy = q[1]-o[1], n = Math.hypot(dx, dy) || 1, w = (w0 + (w1-w0)*i/(samp.length-1))/2;
+    Lft.push([p[0]-dy/n*w, p[1]+dx/n*w]); Rgt.push([p[0]+dy/n*w, p[1]-dx/n*w]); });
+  return PL(Lft) + ' L' + Rgt.reverse().map(p => p.map(f).join(' ')).join(' L') + ' Z';
+}
+const inkInner = (dir, o) => Inkling.svg(dir, { size:64, tier:o.t, ink:o.ink, drop:o.drop }).replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
+
+// ---- the sketches: draw(o) -> SVG body, o = { ink, drop, t } ----
+const SK = {
+// N · Evolve N13: the ink line swelling into the drop
+N1:{ r:'N', name:'N13, bare', note:'No "now" dashes',
+  why:'<b>Take:</b> N13 exactly, minus the dashed line. The simplest step from what ships. <b>Watch:</b> the zig-zag is still the chart cliché.',
+  draw:o => inkInner('bare', o) },
+N2:{ r:'N', name:'Soft line', note:'Round joins, gentler rise',
+  why:'<b>Take:</b> the same idea with rounded corners, so it reads more like a stroke of ink than a chart. Rounder shapes catch iOS\'s light better.',
+  draw:o => { const k=K[o.t], w=6*k, p=[[9,49],[20,40],[28,45],[39,29]]; return S(PL(p), o.ink, w) + F(swell(p[2], p[3], w, 9*Math.min(k,1.15)), o.drop); } },
+N3:{ r:'N', name:'One dip', note:'A single dip, then up',
+  why:'<b>Take:</b> fewer turns: one small dip (the quiet first minutes), then the rise into the drop. Easier to doodle than N13.',
+  draw:o => { const k=K[o.t], w=6.2*k, p=[[9,42],[22,49],[38,30]]; return S(PL(p), o.ink, w) + F(swell(p[1], p[2], w, 9.5*Math.min(k,1.15)), o.drop); } },
+N4:{ r:'N', name:'Big drop', note:'The drop leads, the line follows',
+  why:'<b>Take:</b> the drop is the hero and the line is just its tail: the research says lead with the ink. Holds up best small.',
+  draw:o => { const k=K[o.t], w=6*k, p=[[8,52],[17,45],[24,48],[33,35]]; return S(PL(p), o.ink, w) + F(swell(p[2], p[3], w, 12.5*Math.min(k,1.1), 1.25), o.drop); } },
+N5:{ r:'N', name:'Pen stroke', note:'The line tapers like ink',
+  why:'<b>Take:</b> the line is drawn like a nib stroke: hairline at the start, full at the end, ending in the drop. Most "written"; the hairline vanishes at 16 px (on purpose).',
+  draw:o => { const k=K[o.t]; const p=[[8,50],[19,42],[27,46],[37,31]]; return F(taper(p, 1.2*k, 7*k), o.ink) + C(41.5, 24.5, 10*Math.min(k,1.15), o.drop); } },
+N6:{ r:'N', name:'Quiet, then up', note:'Flat, then a lift',
+  why:'<b>Take:</b> nothing, nothing, then it lifts: the hunch. <b>Watch:</b> a flat-then-up line is the "hockey stick", a growth cliché.',
+  draw:o => { const k=K[o.t], w=6.2*k, p=[[8,47],[25,47],[39,30]]; return S(PL(p), o.ink, w) + F(swell(p[1], p[2], w, 9.5*Math.min(k,1.15)), o.drop); } },
+N7:{ r:'N', name:'Now, bold', note:'N13 with two bold dashes',
+  why:'<b>Take:</b> keep the "now" line but always at its bold small-size weight, so it never turns to fuzz. Closest to what ships.',
+  draw:o => inkInner('now', { ...o, t: o.t === 'fav' ? 'fav' : 'small' }) },
+N8:{ r:'N', name:'Ink trail', note:'The line made of droplets',
+  why:'<b>Take:</b> the line is a trail of little drops growing into the big one: ink, "-ling" (small, then more) and the rise in one. <b>Watch:</b> can read as a scatter chart.',
+  draw:o => { const g = o.t==='fav' ? 1.5 : o.t==='small' ? 1.2 : 1; return [[10,50,2.4],[18,44,3],[26,46,3.6]].map(([x,y,r]) => C(x,y,r*g,o.ink)).join('') + F(tear(40,36,11.5,25), o.drop); } },
+
+// L · Landing: the drop has just landed
+L1:{ r:'L', name:'Landing', note:'Round 6\'s A1, bigger drop',
+  why:'<b>Take:</b> A1 with a bigger drop and wider ripple, so the drop carries more of the tile.',
+  draw:o => { const k=K[o.t]; return S(front(32,50,22,6.5), o.ink, 4.6*k) + F(tear(32,32,12.5,26), o.drop); } },
+L2:{ r:'L', name:'Short ripple', note:'A shallow, narrow ring',
+  why:'<b>Take:</b> the ripple is just a small smile under the drop: quieter, more "just started".',
+  draw:o => { const k=K[o.t]; return S(front(32,51,14,4.2), o.ink, 4.8*k) + F(tear(32,31,12.5,26), o.drop); } },
+L3:{ r:'L', name:'Splash', note:'Ripple split either side',
+  why:'<b>Take:</b> the ripple breaks into two strokes either side, as if the drop just pierced the surface. More motion, a little busier.',
+  draw:o => { const k=K[o.t]; return S('M7 47 Q12 54 22 54', o.ink, 4.6*k) + S('M42 54 Q52 54 57 47', o.ink, 4.6*k) + F(tear(32,35,12,26), o.drop); } },
+L4:{ r:'L', name:'Falling bead', note:'Rounder drop, still in the air',
+  why:'<b>Take:</b> the drop hasn\'t landed yet; the ripple is waiting. The gap is the hunch: it\'s about to happen.',
+  draw:o => { const k=K[o.t]; return S(front(32,52,19,5.5), o.ink, 4.6*k) + F(tear(32,30,12.5,21), o.drop); } },
+L5:{ r:'L', name:'Surface dip', note:'A line that dips under the drop',
+  why:'<b>Take:</b> one ink line across, bent by the drop\'s weight. It\'s a surface and a chart line at once, so it joins N and L.',
+  draw:o => { const k=K[o.t]; return S('M5 45 C17 45 21 53 32 53 C43 53 47 45 59 45', o.ink, 4.6*k) + F(tear(32,35,11.5,25), o.drop); } },
+L6:{ r:'L', name:'In the ring', note:'Full ring, in perspective',
+  why:'<b>Take:</b> the drop sits inside a whole ring seen at an angle: more 3D, which suits the float idea. <b>Watch:</b> the back half is thin, and drops out at 16 px.',
+  draw:o => { const k=K[o.t]; return (o.t==='fav' ? '' : S(back(32,49,21,6.5), o.ink, 3*k, 'opacity=".6"')) + F(tear(32,40,11.5,26), o.drop) + S(front(32,49,21,6.5), o.ink, 4.6*k); } },
+L7:{ r:'L', name:'Two flecks', note:'Ripple plus two tiny splashes',
+  why:'<b>Take:</b> two small flecks jump at the ripple\'s ends: playful, very "ink". <b>Watch:</b> flecks are fussy; they merge at 16 px.',
+  draw:o => { const k=K[o.t]; return S(front(32,50,20,6), o.ink, 4.6*k) + (o.t==='fav' ? '' : C(9,42,2.4*k,o.ink) + C(55,42,2.4*k,o.ink)) + F(tear(32,32,12,26), o.drop); } },
+L8:{ r:'L', name:'Slanted fall', note:'The drop falls at an angle',
+  why:'<b>Take:</b> a tilted drop lands off-centre and the ripple trails right: motion and direction (forward, up). Less calm than L1.',
+  draw:o => { const k=K[o.t]; return S(front(35,51,20,5.8), o.ink, 4.6*k) + `<g transform="rotate(18 30 30)">${F(tear(30,32,12,26), o.drop)}</g>`; } },
+
+// S · Spreading: the ripples grow
+S1:{ r:'S', name:'Spreading', note:'Round 6\'s A3, refined',
+  why:'<b>Take:</b> A3 with a bigger drop; the outer ripple is lighter, so it reads as further away.',
+  draw:o => { const k=K[o.t]; let s = S(front(32,47,17,4.8), o.ink, 4.2*k); if (o.t!=='fav') s += S(front(32,54,26,6.5), o.ink, 3.2*k, 'opacity=".5"'); return s + F(tear(32,29,11.5,24), o.drop); } },
+S2:{ r:'S', name:'Two equal', note:'Both ripples full weight',
+  why:'<b>Take:</b> both ripples at full ink, so it still works in one colour and in tinted mode (opacity doesn\'t survive tinting well).',
+  draw:o => { const k=K[o.t]; let s = S(front(32,46,15,4.4), o.ink, 4.2*k); if (o.t!=='fav') s += S(front(32,54,25,6.4), o.ink, 4.2*k); return s + F(tear(32,28,11,23), o.drop); } },
+S3:{ r:'S', name:'Three rings', note:'Small drop, three ripples',
+  why:'<b>Take:</b> a small drop with three widening ripples: the spread is the story, not the drop. <b>Watch:</b> the drop gets small; the rings start to look like a signal icon.',
+  draw:o => { const k=K[o.t]; const n = o.t==='fav' ? 1 : o.t==='small' ? 2 : 3; let s=''; [[41,12,3.4,4],[48,19,5,3.5],[55,26,6.6,3]].slice(0,n).forEach(([y,rx,ry,w]) => s += S(front(32,y,rx,ry), o.ink, w*k)); return s + F(tear(32,27,9.5,21), o.drop); } },
+S4:{ r:'S', name:'Rings around', note:'Rings in perspective, drop in the middle',
+  why:'<b>Take:</b> two whole rings around the drop\'s base, seen at an angle; the outer ring\'s back half is missing, so it\'s still spreading. The most 3D take.',
+  draw:o => { const k=K[o.t]; const inner = o.t==='fav' ? '' : S(back(32,47,13,3.8), o.ink, 2.8*k, 'opacity=".6"');
+    return inner + F(tear(32,39,10.5,24), o.drop) + S(front(32,47,13,3.8), o.ink, 4*k) + (o.t==='fav' ? '' : S(front(32,53,25,6.5), o.ink, 3.6*k)); } },
+S5:{ r:'S', name:'From above', note:'Drop and two open rings',
+  why:'<b>Take:</b> seen from above: the drop, then two rings moving out, each opened at a different angle so they spread rather than target. <b>Watch:</b> radar.',
+  draw:o => { const k=K[o.t]; return C(32,32,8.5*Math.min(k,1.2),o.drop) + S(arcP(32,32,16,-20,250), o.ink, 4*k) + (o.t==='fav' ? '' : S(arcP(32,32,25.5,60,330), o.ink, 3.4*k)); } },
+S6:{ r:'S', name:'Spreading forward', note:'Ripples on one side only',
+  why:'<b>Take:</b> the ripples only spread to the right, the way the app reads time: something starting and moving forward. <b>Watch:</b> close to a Wi-Fi / broadcast symbol.',
+  draw:o => { const k=K[o.t]; return F(tear(22,40,11,24), o.drop) + S(arcP(22,30,17,-45,45), o.ink, 4.2*k) + (o.t==='fav' ? '' : S(arcP(22,30,27,-40,40), o.ink, 3.6*k)); } },
+S7:{ r:'S', name:'Forming', note:'Outer ripple still dotted',
+  why:'<b>Take:</b> the inner ripple is solid; the outer one is only dotted, still forming. A hunch: you can see where it\'s going before it\'s there.',
+  draw:o => { const k=K[o.t]; let s = S(front(32,46,15,4.4), o.ink, 4.2*k); if (o.t!=='fav') s += S(front(32,54,25,6.4), o.ink, 4.2*k, `stroke-dasharray="0 ${o.t==='small'?7.5:6.5}"`); return s + F(tear(32,28,11,23), o.drop); } },
+S8:{ r:'S', name:'Ripple that rises', note:'Outer ripple lifts to the right',
+  why:'<b>Take:</b> the outer ripple tilts up to the right, so the spread is also a rise: Spreading and the N13 line in one shape.',
+  draw:o => { const k=K[o.t]; let s = S(front(30,46,15,4.4), o.ink, 4.2*k); s += S('M6 52 C14 60 36 61 58 42', o.ink, 4.2*k); return s + F(tear(30,28,11,23), o.drop); } },
+
+CTL:{ r:'CTL', name:'N13 "now" (control)', note:'Ships today', ctl:true,
+  why:'What ships today, for comparison.' },
+};
+const ROUTES = {
+  N:['N · Evolve N13','The ink and the line: the data line swells into the drop. Variations on how much line, what kind of line, and how big the drop is.'],
+  L:['L · Landing','The drop has just landed: one drop, one ripple. Variations on the ripple, the drop\'s timing and angle.'],
+  S:['S · Spreading','The ripples grow: it\'s starting and it will spread. Variations on how many ripples, which way, and how they form.'],
+  CTL:['Control','For comparison.'] };
+
+// ---- render ----
+function rawBody(key, o){ return SK[key].ctl ? inkInner('now', o) : SK[key].draw(o); }
+// Centre each mark on the grid by its real bounds (cached per mark and size tier), lifted 1 unit so it sits
+// optically centred and clear of the tile's bottom edge (float rules). The control keeps its shipped position.
+const OFF = {}, probe = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+probe.setAttribute('style', 'position:absolute;left:-9999px;width:64px;height:64px'); document.documentElement.appendChild(probe);
+function body(key, o){
+  const b = rawBody(key, o); if (SK[key].ctl) return b;
+  const ck = key + o.t;
+  if (!OFF[ck]){ probe.innerHTML = `<g>${rawBody(key, { ink:'#000', drop:'#000', t:o.t })}</g>`; const bb = probe.firstChild.getBBox();
+    OFF[ck] = [f(32 - (bb.x + bb.width/2)), f(31 - (bb.y + bb.height/2))]; }
+  return `<g transform="translate(${OFF[ck][0]} ${OFF[ck][1]})">${b}</g>`;
+}
+function svg(key, size, o = {}){
+  const tl = o.tile ? TILE[o.tile] : null, inset = .66;
+  const t = tierOf(tl ? size * inset : size);
+  let ink = o.ink || COL.ink, drop = o.drop || COL.drop;
+  if (tl && tl.dark) ink = COL.dink;
+  if (tl && tl.tinted) ink = drop = COL.tint;
+  if (tl && tl.mono) drop = ink;
+  let b = body(key, { ink, drop, t });
+  if (tl){ const id = 'g' + (uid++), off = 32 * (1 - inset);
+    const fill = tl.grad ? `url(#${id})` : tl.fill;
+    const defs = tl.grad ? `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${tl.grad[0]}"/><stop offset="1" stop-color="${tl.grad[1]}"/></linearGradient></defs>` : '';
+    b = defs + `<rect x=".25" y=".25" width="63.5" height="63.5" rx="${o.rx ?? 14.2}" fill="${fill}" stroke="rgba(128,140,160,.3)" stroke-width=".5"/><g transform="translate(${f(off)} ${f(off)}) scale(${inset})">${b}</g>`; }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 64 64" role="img" aria-label="${SK[key].name}">${b}</svg>`;
+}
+const dk = () => document.documentElement.classList.contains('dark');
+const pageInk = () => dk() ? COL.dink : COL.ink;
+const stars = new Set(JSON.parse(localStorage.getItem('ink-r7-stars') || '[]'));
+let homeKey = 'L1', wallDark = false, homeTile = 'soft';
+
+function renderStrip(){
+  const keys = Object.keys(SK);
+  const cell = (k, s, ink) => `<div class="cell">${svg(k, s, { ink })}<small>${k}</small></div>`;
+  document.getElementById('strip').innerHTML =
+    [16, 24].map(s => `<div class="row lt"><span class="lab">${s} px, light</span>${keys.map(k => cell(k, s, COL.ink)).join('')}</div>`).join('') +
+    [16, 24].map(s => `<div class="row dk"><span class="lab">${s} px, dark</span>${keys.map(k => cell(k, s, COL.dink)).join('')}</div>`).join('');
+}
+// Generic neighbours: plain coloured tiles with simple shapes (no real app logos).
+const NEIGH = [['#FF3B30','circle'],['#34C759','sq'],['#0A84FF','tri'],['#FFCC00','circle'],['#5856D6','sq'],['#FF9500','tri'],['#8E8E93','circle'],['#FF2D55','sq'],
+  ['#30B0C7','tri'],['#1C1C1E','circle'],['#AF52DE','sq'],['#64D2FF','tri'],['#32D74B','circle'],['#FFFFFF','sq'],['#FF6482','tri']];
+function neighbour([c, s], i){
+  const g = s==='circle' ? '<circle cx="32" cy="32" r="13" fill="rgba(255,255,255,.9)"/>' : s==='sq' ? '<rect x="20" y="20" width="24" height="24" rx="6" fill="rgba(255,255,255,.9)"/>' : '<path d="M32 18 L46 44 L18 44 Z" fill="rgba(255,255,255,.9)"/>';
+  const fix = c === '#FFFFFF' ? g.replace('rgba(255,255,255,.9)', '#8E8E93') : g;
+  return `<div class="app"><svg class="ph" viewBox="0 0 64 64"><defs><linearGradient id="n${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset="1" stop-color="#000" stop-opacity=".06"/></linearGradient></defs><rect width="64" height="64" rx="14.4" fill="${c}"/><rect width="64" height="64" rx="14.4" fill="url(#n${i})"/>${fix}</svg><span>App</span></div>`;
+}
+function renderHome(){
+  const cells = NEIGH.map(neighbour);
+  cells.splice(5, 0, `<div class="app">${svg(homeKey, 56, { tile: wallDark && homeTile==='soft' ? 'dsoft' : homeTile, rx: 13 })}<span>Inkling</span></div>`);
+  document.getElementById('home').innerHTML = cells.join('');
+  document.getElementById('phone').classList.toggle('dkw', wallDark);
+  document.getElementById('pcap').textContent = `Showing ${homeKey} · ${SK[homeKey].name}. Neighbours are generic tiles, not real apps.`;
+}
+function renderCards(){
+  const keys = Object.keys(SK), filt = document.querySelector('.f[aria-pressed=true]').dataset.t;
+  const show = k => filt === 'all' || SK[k].r === filt || SK[k].r === 'CTL' || (filt === 'star' && stars.has(k));
+  document.getElementById('routes').innerHTML = Object.keys(ROUTES).map(r => {
+    const ks = keys.filter(k => SK[k].r === r && show(k)); if (!ks.length) return '';
+    return `<h2 class="terr">${ROUTES[r][0]}</h2><p class="sub">${ROUTES[r][1]}</p><div class="grid">${ks.map(k => `
+      <article class="card${SK[k].ctl ? ' ctl' : ''}${stars.has(k) ? ' star' : ''}">
+        <header><b>${k} · ${SK[k].name}</b><span class="acts">
+          <button data-star="${k}" aria-pressed="${stars.has(k)}" aria-label="Star ${k}">★</button>
+          <button data-home="${k}">Home screen</button></span></header>
+        <div class="lbl" style="text-align:left">${SK[k].note}</div>
+        <div class="big">${svg(k, 128, { ink: pageInk() })}</div>
+        <div class="tiles">
+          <div class="tc">${svg(k, 52, { tile:'flat' })}<span class="lbl">flat</span></div>
+          <div class="tc">${svg(k, 52, { tile:'soft' })}<span class="lbl">soft light</span></div>
+          <div class="tc">${svg(k, 52, { tile:'dsoft' })}<span class="lbl">soft dark</span></div>
+          <div class="tc">${svg(k, 52, { tile:'tint' })}<span class="lbl">tinted</span></div>
+          <div class="tc">${svg(k, 52, { tile:'mono' })}<span class="lbl">one colour</span></div>
+        </div>
+        <div class="smalls">${[29, 20, 16].map(s => `<div class="tc">${svg(k, s, { ink: pageInk() })}<span class="lbl">${s}</span></div>`).join('')}
+          <div class="tc">${svg(k, 16, { ink: pageInk(), drop: pageInk() })}<span class="lbl">16 mono</span></div></div>
+        <div class="lock">${svg(k, 24, { ink: pageInk() })}Inkling</div>
+        <p class="why">${SK[k].why}</p>
+      </article>`).join('')}</div>`; }).join('') || '<p class="sub">Nothing starred yet. Star a few cards first.</p>';
+}
+function render(){ renderStrip(); renderHome(); renderCards(); }
+document.getElementById('dark').onclick = e => { e.target.setAttribute('aria-pressed', document.documentElement.classList.toggle('dark')); render(); };
+document.querySelectorAll('.f').forEach(b => b.onclick = () => { document.querySelectorAll('.f').forEach(x => x.setAttribute('aria-pressed', x === b)); renderCards(); });
+document.getElementById('routes').addEventListener('click', e => {
+  const s = e.target.closest('[data-star]'), h = e.target.closest('[data-home]');
+  if (s){ const k = s.dataset.star; stars.has(k) ? stars.delete(k) : stars.add(k); localStorage.setItem('ink-r7-stars', JSON.stringify([...stars])); renderCards(); }
+  if (h){ homeKey = h.dataset.home; renderHome(); document.getElementById('phone').scrollIntoView({ behavior:'smooth', block:'center' }); }
+});
+document.getElementById('wall').onclick = e => { wallDark = !wallDark; e.target.textContent = wallDark ? 'Light wallpaper' : 'Dark wallpaper'; renderHome(); };
+const TCYC = ['soft', 'flat', 'tint'], TNAME = { soft:'soft light', flat:'flat', tint:'tinted' };
+document.getElementById('htile').onclick = e => { homeTile = TCYC[(TCYC.indexOf(homeTile) + 1) % TCYC.length]; e.target.textContent = 'Tile: ' + TNAME[homeTile]; renderHome(); };
+
+// Doodle test: each mark (starred ones, if any) for 2 seconds, then blank.
+const flash = document.getElementById('flash'), fin = document.getElementById('flashIn');
+let order = [], step = 0, timer;
+function next(){ clearTimeout(timer);
+  if (step >= order.length){ fin.innerHTML = '<p>Done. Compare the drawings with the marks. Tap to close.</p>'; step++; return; }
+  const k = order[step];
+  fin.innerHTML = `${svg(k, 200, { ink: pageInk() })}<p>Inkling</p>`;
+  timer = setTimeout(() => { fin.innerHTML = `<p>Mark ${step + 1} of ${order.length}: draw it from memory, and say what it feels like.<br>Tap to continue.</p>`; step++; }, 2000);
+}
+document.getElementById('doodle').onclick = () => { const pool = stars.size ? [...stars] : Object.keys(SK); order = pool.sort(() => Math.random() - .5); step = 0; flash.style.display = 'grid'; next(); };
+flash.onclick = () => { if (step > order.length) { flash.style.display = 'none'; return; } next(); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { clearTimeout(timer); flash.style.display = 'none'; } });
+render();
+</script>
+</body>
+</html>

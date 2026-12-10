@@ -1,4 +1,4 @@
-# Product: Gram Dash
+# Product: Inkling
 
 ## Register
 Product UI (Operate mode): a private analytics tool, not a marketing surface.

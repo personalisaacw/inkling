@@ -1,4 +1,4 @@
-// Seeds the LOCAL demo D1 database (ig-dashboard-demo) with 9 recent posts, older posts for the weekly goal history, and their history.
+// Seeds the LOCAL demo D1 database (inkling-demo) with 9 recent posts, older posts for the weekly goal history, and their history.
 // Run via `npm run seed:demo`. Imports only pure modules from src/shared.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -186,7 +186,7 @@ writeFileSync('.wrangler/seed-demo.sql', sql.join('\n') + '\n');
 console.log(`Wrote .wrangler/seed-demo.sql (${sql.length} statements)`);
 execFileSync(
   'npx',
-  ['wrangler', 'd1', 'execute', 'ig-dashboard-demo', '--local', '--env', 'demo', '--file', '.wrangler/seed-demo.sql'],
+  ['wrangler', 'd1', 'execute', 'inkling-demo', '--local', '--env', 'demo', '--file', '.wrangler/seed-demo.sql'],
   // On Windows `npx` is `npx.cmd`, which Node can only start through a shell. Args are constants, so this is safe.
   { stdio: 'inherit', shell: process.platform === 'win32' },
 );

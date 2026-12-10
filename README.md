@@ -1,4 +1,4 @@
-# Gram Dash
+# Inkling
 
 A private Instagram creator analytics dashboard that runs on Cloudflare's free tier. It captures each new post's counters minute by minute during the first hour, estimates the follower versus non-follower split of its views, and shows it in a phone-friendly web app only you can open.
 
@@ -32,5 +32,5 @@ To deploy it for real with your own Instagram account, follow [docs/SETUP.md](do
 - A cron trigger runs every minute and captures posts on a schedule: every minute for the first hour, then every 5 minutes to 12 hours, then hourly to 60 hours.
 - Data lives in D1 (SQLite); an Instagram client talks to the Graph API, with a fake client used in demo mode.
 - Cloudflare Access guards `/api/*` and `/signin` (the app shell, icons and link previews are public); the Worker also verifies the Access JWT on every API request. Signed-out visitors see a **Sign in** button that goes to `/signin` and returns them to the same page.
-- To change the logo, name or colours: edit `src/brand/brand.ts` (or `docs/brand/mark/mark.js`), run `npm run brand`, commit the outputs. See `DESIGN.md` for detail.
+- To change the logo, name or colours: edit `src/brand/brand.ts` (or `docs/brand/mark/inkling.js`), run `npm run brand`, commit the outputs. See `DESIGN.md` for detail.
 - Pure logic (schedule, deltas, follower split, traction) lives in `src/shared` and is shared by the Worker and the UI.
