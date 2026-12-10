@@ -42,7 +42,7 @@ test('home stacks on mobile', async ({ page }) => {
   const tiles = page.locator('[data-tile="support"]');
   await expect(tiles.first()).toBeVisible();
   const n = await tiles.count();
-  expect(n).toBeGreaterThanOrEqual(4);
+  expect(n).toBeGreaterThanOrEqual(2);
   for (let i = 0; i < n; i++) {
     const b = (await tiles.nth(i).boundingBox())!;
     expect(h.y).toBeLessThan(b.y);
@@ -54,5 +54,15 @@ test('home shows "Chart unavailable" when the post detail fails', async ({ page 
   await page.route('**/api/posts/*', (route) => route.fulfill({ status: 500, json: { error: 'boom' } }));
   await page.goto('/');
   await expect(page.getByText('Chart unavailable')).toBeVisible({ timeout: 15_000 });
-  await expect(page.locator('[data-tile="support"]').first()).toContainText('–');
+});
+
+test('home support tiles no longer carry the per-post Non-followers or Capture metrics', async ({ page }) => {
+  await page.goto('/');
+  const support = page.locator('[data-tile="support"]');
+  await expect(support.first()).toBeVisible();
+  await expect(support.getByText('Capture', { exact: true })).toHaveCount(0);
+  // The Audience tile's own "Non-followers" breakdown label is separate; the standalone metric tile is gone.
+  await expect(page.locator('[data-tile="support"] .label', { hasText: /^Non-followers$/ })).toHaveCount(
+    await page.locator('[data-tile="support"] .border-series-nonfollower .label').count(),
+  );
 });
