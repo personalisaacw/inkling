@@ -47,3 +47,12 @@ describe("schema: back-off", () => {
     expect(cols).toContain("views_breakdown");
   });
 });
+
+describe("schema: weekly goal", () => {
+  it("has weekly_goal and account.time_zone", async () => {
+    const { results } = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table'").all<{ name: string }>();
+    expect(results.map((r) => r.name)).toContain("weekly_goal");
+    const cols = (await env.DB.prepare("PRAGMA table_info(account)").all<{ name: string }>()).results.map((r) => r.name);
+    expect(cols).toContain("time_zone");
+  });
+});

@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { signinHandler } from './signin';
 import type {
   AccountOverview,
+  GoalSaveBody,
   PreviousPost,
   SimilarPost,
   HealthResponse,
@@ -33,6 +34,8 @@ import {
 } from './db';
 import { CAPTURE_END_MIN, pacificMidnight } from '../shared/schedule';
 import type { AppEnv } from './env';
+import { goalMonthResponse, goalResponse, loadGoalContext, saveGoal } from './goal';
+import { isValidTimeZone } from '../shared/goal';
 
 const MIN_MS = 60_000;
 const DAY_MS = 86_400_000;
@@ -340,6 +343,31 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
       },
     };
     return c.json(body);
+  });
+
+  app.get('/api/goal', async (c) => {
+    const l = await loadGoalContext(c.env.DB, c.req.query('tz') ?? null, Date.now());
+    return c.json(goalResponse(l));
+  });
+
+  app.get('/api/goal/month', async (c) => {
+    const l = await loadGoalContext(c.env.DB, c.req.query('tz') ?? null, Date.now());
+    const m = c.req.query('m') ?? l.ctx.today.slice(0, 7);
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(m)) return c.json({ error: 'bad_month' }, 400);
+    return c.json(goalMonthResponse(l, m));
+  });
+
+  app.put('/api/goal', async (c) => {
+    const body = (await c.req.json().catch(() => null)) as Partial<GoalSaveBody> | null;
+    const target = body?.target;
+    if (typeof target !== 'number' || !Number.isInteger(target) || target < 1 || target > 21) {
+      return c.json({ error: 'bad_target' }, 400);
+    }
+    const timeZone = body?.timeZone;
+    if (typeof timeZone !== 'string' || !isValidTimeZone(timeZone)) return c.json({ error: 'bad_time_zone' }, 400);
+    const now = Date.now();
+    if (!(await saveGoal(c.env.DB, { target, timeZone }, now))) return c.json({ error: 'no_account' }, 409);
+    return c.json(goalResponse(await loadGoalContext(c.env.DB, null, now)));
   });
 
   app.get('/api/account/overview', async (c) => {
