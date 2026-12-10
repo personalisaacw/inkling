@@ -254,6 +254,16 @@ test.describe('weekly goal: phone mini capsule', () => {
     await expect.poll(() => shown(page)).toBe(0);
   });
 
+  test('glass surface on phones: the capsule has no glass of its own', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('gd-surface', 'glass'));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await expect(page.locator('.stagger[data-staggered]')).toBeAttached();
+    await page.evaluate((v) => window.scrollTo(0, v + 10), await tileBottom(page));
+    await expect(page.locator(capsule)).toHaveClass(/is-shown/);
+    expect(await page.locator(capsule).evaluate((el) => getComputedStyle(el).backdropFilter)).toBe('none');
+  });
+
   test('clicking it opens the calendar', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
