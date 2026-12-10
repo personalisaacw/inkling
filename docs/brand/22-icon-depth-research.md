@@ -31,3 +31,6 @@ Date: 2026-12-07. Question **[from you]**: YouTube, Safari, Instagram, Discord, 
 
 ## Decision (2026-12-07)
 **[from you]** Agreed. These rules apply to every sketch from round 7 on: flat mark, at most a gentle top-light gradient on the tile, no baked shadow, bevel or glow, mark at about 66% of the tile and clear of the bottom edge, bolder and rounder shapes. The chosen icon is **tested on a real iPhone, in all four appearances, before implementation**.
+
+## Exception (2026-12-10)
+Glass is baked into the iPhone home-screen icon only, because iOS shows web-shortcut icons flat; see [36](36-glass-home-icon.md). Everything above still applies to every other icon and to the in-app mark.
