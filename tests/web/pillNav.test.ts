@@ -59,4 +59,27 @@ describe('pill.css', () => {
     expect(block).toContain('.scroll-edge');
     expect(block.slice(block.indexOf('.scroll-edge'))).toContain('backdrop-filter: none');
   });
+  it('suppresses the iOS link callout on the glass', () => {
+    const i = css.indexOf('.pill-glass {');
+    expect(css.slice(i, css.indexOf('}', i))).toContain('-webkit-touch-callout: none');
+  });
+  it('gives the active bubble a ring under more contrast, also while lifted', () => {
+    const i = css.indexOf('@media (prefers-contrast: more) {');
+    const block = css.slice(i, css.indexOf('@media (prefers-reduced-motion', i));
+    expect(block).toMatch(/\.pill-bubble \{[^}]*inset 0 0 0 1\.5px var\(--color-ink-2\)/);
+    expect(block).toMatch(/\.pill-bubble::after \{[^}]*inset 0 0 0 1\.5px var\(--color-ink-2\)/);
+  });
+  it('only applies tab hover where hover exists', () => {
+    const i = css.indexOf('@media (hover: hover)');
+    expect(i).toBeGreaterThan(-1);
+    expect(css.slice(i, css.indexOf('}', css.indexOf('}', i) + 1))).toContain('.pill-tab:hover');
+  });
+  it('keeps the pill out of the route view-transition crossfade', () => {
+    expect(css).toContain('view-transition-name: pill-nav');
+    expect(css).toContain('::view-transition-old(pill-nav) { display: none; }');
+    expect(css).toContain('::view-transition-new(pill-nav) { animation: none; }');
+  });
+  it('desktop pill respects the top safe area', () => {
+    expect(css).toContain('top: max(8px, env(safe-area-inset-top))');
+  });
 });
