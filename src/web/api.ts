@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { SessionExpiredError, classifyFailure, classifyResponse } from './apiResponse';
-import type { AccountOverview, HealthResponse, PostDetail, PostSummary, RefreshResponse } from '../shared/api-types';
+import type { AccountOverview, GoalMonthResponse, GoalResponse, GoalSaveBody, HealthResponse, PostDetail, PostSummary, RefreshResponse } from '../shared/api-types';
 import { BACKSTOP_MS, detailRefetchInterval } from './refresh';
 
 export class ApiError extends Error {
@@ -100,6 +100,43 @@ export function useRefresh() {
   return useMutation({
     mutationFn: () => request<RefreshResponse>('/api/refresh', { method: 'POST' }),
     onSettled: () => qc.invalidateQueries(),
+  });
+}
+
+export function deviceTimeZone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
+
+export function useGoal() {
+  return useQuery({
+    queryKey: ['goal'],
+    queryFn: () => request<GoalResponse>(`/api/goal?tz=${encodeURIComponent(deviceTimeZone())}`),
+    ...LIST,
+  });
+}
+
+export function useGoalMonth(month: string | undefined) {
+  return useQuery({
+    queryKey: ['goal-month', month ?? 'current'],
+    queryFn: () => {
+      const q = new URLSearchParams({ tz: deviceTimeZone() });
+      if (month) q.set('m', month);
+      return request<GoalMonthResponse>(`/api/goal/month?${q}`);
+    },
+    ...LIST,
+  });
+}
+
+export function useSaveGoal() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: GoalSaveBody) =>
+      request<unknown>('/api/goal', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
+    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ['goal'] }), qc.invalidateQueries({ queryKey: ['goal-month'] })]),
   });
 }
 
