@@ -37,5 +37,11 @@ describe('pill.css', () => {
     expect(i).toBeGreaterThan(-1);
     expect(css.slice(i, i + 400)).toContain('backdrop-filter: none');
   });
+  it('has a shrunk state that a 640px block resets', () => {
+    expect(css).toContain('.pill-nav[data-shrunk]');
+    const i = css.indexOf('@media (min-width: 640px)');
+    expect(i).toBeGreaterThan(-1);
+    expect(css.slice(i, css.indexOf('@media (prefers-color-scheme', i))).toContain('.pill-nav[data-shrunk]');
+  });
   it('has a reduced-motion block', () => expect(css).toContain('prefers-reduced-motion: reduce'));
 });

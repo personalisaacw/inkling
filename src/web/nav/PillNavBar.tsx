@@ -1,8 +1,8 @@
-import { useCallback, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import { Icon } from '../components/Icon';
 import { HOLD_MS, nearestEnabled, startsDrag, tryCapture } from '../components/segmented';
-import { NAV_TABS, activeTabIndex } from './pillNav';
+import { NAV_TABS, activeTabIndex, nextShrunk } from './pillNav';
 
 interface Press {
   id: number;
@@ -22,6 +22,7 @@ export function PillNav({ inert }: { inert?: boolean }) {
   const lastX = useRef<number | null>(null); // bubble centre while lifted, px from the glass's left
   const swallowClick = useRef(false);
   const [lifted, setLifted] = useState(false);
+  const [shrunk, setShrunk] = useState(false);
   const active = activeTabIndex(pathname);
 
   const tabs = () => Array.from(glassRef.current?.querySelectorAll<HTMLElement>('.pill-tab') ?? []);
@@ -46,6 +47,28 @@ export function PillNav({ inert }: { inert?: boolean }) {
     ro.observe(glass);
     return () => ro.disconnect();
   }, [measure]);
+
+  // Phones only: scrolling down hides the labels; scrolling up, the top of the page, a width change or focus restore them.
+  useEffect(() => {
+    const phone = window.matchMedia('(max-width: 639.98px)');
+    let lastY = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      const dy = y - lastY;
+      lastY = y;
+      if (!phone.matches) return;
+      setShrunk((prev) => nextShrunk(prev, y, dy));
+    };
+    const onWidth = () => {
+      if (!phone.matches) setShrunk(false);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    phone.addEventListener('change', onWidth);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      phone.removeEventListener('change', onWidth);
+    };
+  }, []);
 
   // The bubble centre follows the pointer, clamped to the glass's inner box (its 4px padding).
   const follow = (clientX: number) => {
@@ -122,7 +145,17 @@ export function PillNav({ inert }: { inert?: boolean }) {
   };
 
   return (
-    <nav aria-label="Primary" className="pill-nav" inert={inert}>
+    <nav
+      aria-label="Primary"
+      className="pill-nav"
+      inert={inert}
+      data-shrunk={shrunk ? '' : undefined}
+      onFocus={() => setShrunk(false)}
+      onTransitionEnd={(e) => {
+        // The tabs have finished resizing: settle the bubble on the final geometry.
+        if ((e.target as HTMLElement).classList.contains('pill-tab')) measure();
+      }}
+    >
       <div
         className="pill-glass"
         ref={glassRef}
