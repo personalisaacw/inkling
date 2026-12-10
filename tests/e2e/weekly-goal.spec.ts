@@ -2,6 +2,20 @@ import { expect, test } from '@playwright/test';
 
 const hero = 'section[aria-labelledby="latest-heading"]';
 
+test.describe('weekly goal: console', () => {
+  test('no console errors or warnings on Home and /goal', async ({ page }) => {
+    const logs: string[] = [];
+    page.on('console', (m) => (m.type() === 'error' || m.type() === 'warning') && logs.push(m.text()));
+    page.on('pageerror', (e) => logs.push(e.message));
+    await page.goto('/');
+    await expect(page.locator('[data-goal-tile]')).toBeVisible();
+    await expect(page.locator('.stagger[data-staggered]')).toBeAttached();
+    await page.goto('/goal');
+    await expect(page.getByText(/of \d+ finished/)).toBeVisible();
+    expect(logs).toEqual([]);
+  });
+});
+
 test.describe('weekly goal: Home tile', () => {
   test('desktop: first in the right column, beside the hero', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });

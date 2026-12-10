@@ -74,6 +74,17 @@ describe("GET /api/goal with no goal", () => {
     expect(b.week.days[1].count).toBe(2);
   });
 
+  it("buckets in UTC when no zone is saved and tz is missing or invalid", async () => {
+    await addAccount();
+    // 2026-12-08 02:00 UTC is still Mon 7 Dec in Toronto but Tue 8 Dec in UTC.
+    await addPost("a", Date.UTC(2026, 11, 8, 2, 0));
+    for (const path of ["/api/goal", "/api/goal?tz=Not/AZone"]) {
+      const b = (await (await get(path)).json()) as GoalResponse;
+      expect(b.week.days[1].count, path).toBe(1);
+      expect(b.week.days[0].count, path).toBe(0);
+    }
+  });
+
   it("works with no account row", async () => {
     const res = await get("/api/goal");
     expect(res.status).toBe(200);

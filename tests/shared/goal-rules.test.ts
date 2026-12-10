@@ -95,6 +95,12 @@ describe('streak', () => {
   it('stops at a missed week', () => {
     expect(streak(ctx({ ...base, perDay: { '2026-11-16': 3, '2026-11-23': 2, '2026-11-30': 3, '2026-12-07': 2 } }))).toBe(1);
   });
+  it('never counts a not-tracked week, even one with enough posts to meet the target', () => {
+    // 2026-11-09 is before firstTracked and has 3 posts; it must not extend the streak.
+    const c = ctx({ ...base, perDay: { '2026-11-09': 3, ...metWeeks, '2026-12-07': 2 } });
+    expect(summariseWeek('2026-11-09', c).status).toBe('not_tracked');
+    expect(streak(c)).toBe(3);
+  });
   it('stops at a no-goal week', () => {
     const c = ctx({ firstTracked: '2026-11-16', goals: [{ effectiveWeek: '2026-11-23', target: 3 }], perDay: { ...metWeeks, '2026-12-07': 2 } });
     expect(streak(c)).toBe(2);

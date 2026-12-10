@@ -87,3 +87,35 @@ describe('isValidTimeZone', () => {
     expect(isValidTimeZone('')).toBe(false);
   });
 });
+
+describe('weeks across a DST change', () => {
+  const LON = 'Europe/London';
+  const weekOf = (t: number, tz: string) => weekStart(localDate(t, tz));
+  const sevenDates = (w: string) => new Set(Array.from({ length: 7 }, (_, i) => addDays(w, i)));
+
+  it('Toronto spring-forward week (Sun 8 Mar 2026): Sun 23:30 and Mon 00:30 fall in different weeks', () => {
+    // EDT is UTC-4 from 02:00 on 8 March.
+    const sunLate = Date.UTC(2026, 2, 9, 3, 30); // Sun 8 Mar 23:30 local
+    const monEarly = Date.UTC(2026, 2, 9, 4, 30); // Mon 9 Mar 00:30 local
+    expect(localDate(sunLate, TOR)).toBe('2026-03-08');
+    expect(localDate(monEarly, TOR)).toBe('2026-03-09');
+    expect(weekOf(sunLate, TOR)).toBe('2026-03-02');
+    expect(weekOf(monEarly, TOR)).toBe('2026-03-09');
+    expect(sevenDates('2026-03-02').size).toBe(7);
+    expect([...countByDay([sunLate, monEarly], TOR).entries()].sort()).toEqual([
+      ['2026-03-08', 1],
+      ['2026-03-09', 1],
+    ]);
+  });
+
+  it('London fall-back week (Sun 25 Oct 2026): Sun 23:30 and Mon 00:30 fall in different weeks', () => {
+    // GMT (UTC+0) from 01:00 BST on 25 October.
+    const sunLate = Date.UTC(2026, 9, 25, 23, 30);
+    const monEarly = Date.UTC(2026, 9, 26, 0, 30);
+    expect(localDate(sunLate, LON)).toBe('2026-10-25');
+    expect(localDate(monEarly, LON)).toBe('2026-10-26');
+    expect(weekOf(sunLate, LON)).toBe('2026-10-19');
+    expect(weekOf(monEarly, LON)).toBe('2026-10-26');
+    expect(sevenDates('2026-10-19').size).toBe(7);
+  });
+});
