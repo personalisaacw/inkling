@@ -56,4 +56,25 @@ test.describe('weekly goal: Home tile', () => {
     await page.mouse.click(b.x + b.width / 2, b.y + b.height - 12);
     await expect(page).toHaveURL(/\/goal$/);
   });
+
+  test('press feedback: pressing the tile body scales it, pressing Edit goal does not', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    const tile = page.locator('[data-goal-tile]');
+    await expect(page.locator('.stagger[data-staggered]')).toBeAttached();
+    const scale = () => tile.evaluate((el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).a);
+    const b = (await tile.boundingBox())!;
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height - 12);
+    await page.mouse.down();
+    await expect.poll(scale).toBeCloseTo(0.97, 2);
+    await page.mouse.move(0, 0);
+    await page.mouse.up();
+    await expect.poll(scale).toBe(1);
+    const e = (await tile.getByRole('button', { name: 'Edit goal' }).boundingBox())!;
+    await page.mouse.move(e.x + e.width / 2, e.y + e.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(400);
+    expect(await scale()).toBe(1);
+    await page.mouse.up();
+  });
 });
