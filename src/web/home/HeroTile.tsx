@@ -42,7 +42,7 @@ export function HeroTile({
 }) {
   const model = heroModel(post, detail, now, { latest });
   return (
-    <section aria-labelledby={headingId} data-shared className={`tile flex flex-col p-5 sm:p-8 ${className}`.trim()}>
+    <section aria-labelledby={`${headingId} ${headingId}-caption`} data-shared className={`tile flex flex-col p-5 sm:p-8 ${className}`.trim()}>
       <div className="flex items-center gap-2">
         {model.live ? <LiveRing /> : null}
         <h2 id={headingId} className="label !text-ink-2">
@@ -50,9 +50,10 @@ export function HeroTile({
         </h2>
       </div>
       <div className="mt-3 flex items-start gap-3">
-        <Thumb url={post.thumbnailUrl} type={post.mediaProductType} size={56} />
+        <Thumb url={post.thumbnailUrl} type={post.mediaProductType} size={56} transitionName={vtName('th', post.id)} />
         <div className="min-w-0">
           <p
+            id={`${headingId}-caption`}
             className="text-lg font-medium leading-snug line-clamp-2"
             style={{ viewTransitionName: vtName('tt', post.id) }}
             title={post.caption ?? undefined}
@@ -61,7 +62,7 @@ export function HeroTile({
           </p>
           <p className="text-sm text-ink-2 mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
             <span title={formatAbsolute(post.postedAt)}>Posted {formatRelative(post.postedAt, now)}</span>
-            {model.live ? null : <StatusBadge kind="health" value={postStatus(post, now)} />}
+            {model.live || !latest ? null : <StatusBadge kind="health" value={postStatus(post, now)} />}
           </p>
         </div>
       </div>
@@ -96,6 +97,7 @@ export function HeroTile({
         <Link
           to="/posts/$id"
           params={{ id: post.id }}
+          aria-describedby={`${headingId}-caption`}
           className="inline-flex items-center min-h-11 text-sm font-semibold text-signal-text"
         >
           Open post →

@@ -82,10 +82,8 @@ function HomePage() {
             armStagger(el);
           }}
           className="stagger grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5 lg:items-start">
-          <div className="lg:col-span-8">
-            <TrackingPosts posts={tracked} now={now} />
-          </div>
-          <div className="flex flex-col gap-4 lg:gap-5 lg:col-span-4 lg:sticky lg:top-20">
+          <TrackingPosts posts={tracked} now={now} />
+          <div className="stagger-panel flex flex-col gap-4 lg:gap-5 lg:col-span-4 lg:sticky lg:top-20">
             <FollowersTile data={overview.data} error={overview.isError ? overview.error : null} />
             <AudienceTile data={overview.data} now={now} />
           </div>

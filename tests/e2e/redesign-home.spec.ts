@@ -13,13 +13,13 @@ test('home shows the your-usual chip and the views chart after Simulate', async 
   await page.reload();
   await expect(page.getByText(/× your usual/)).toBeVisible({ timeout: 30_000 });
   // The compact readout leaves the ratio to the chip above it.
-  await expect(page.locator('section[aria-labelledby="latest-heading"] [aria-live]')).not.toContainText('your usual');
+  await expect(page.locator('section[aria-labelledby^="latest-heading"] [aria-live]')).not.toContainText('your usual');
 });
 
 test('home is a bento on desktop', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
-  const hero = page.locator('section[aria-labelledby="latest-heading"]');
+  const hero = page.locator('section[aria-labelledby^="latest-heading"]');
   const first = page.locator('[data-tile="support"]').first();
   await expect(hero).toBeVisible();
   await expect(first).toBeVisible();
@@ -34,7 +34,7 @@ test('home is a bento on desktop', async ({ page }) => {
 test('home stacks on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  const hero = page.locator('section[aria-labelledby="latest-heading"]');
+  const hero = page.locator('section[aria-labelledby^="latest-heading"]');
   await expect(hero).toBeVisible();
   // Measure after the entrance stagger has finished (tiles are mid-rise before that).
   await expect(page.locator('.stagger[data-staggered]')).toBeAttached();
