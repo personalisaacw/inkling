@@ -83,6 +83,13 @@ describe('pill.css', () => {
     expect(css).toContain('::view-transition-old(pill-nav) { display: none; }');
     expect(css).toContain('::view-transition-new(pill-nav) { animation: none; }');
   });
+  it('centres the pill without a percentage translate (Safari resolves it against the old width mid-transition)', () => {
+    expect(css).not.toContain('translate: -50%');
+    const nav = css.indexOf('.pill-nav {');
+    const rule = css.slice(nav, css.indexOf('}', nav));
+    expect(rule).toContain('width: max-content');
+    expect(rule).toContain('margin-inline: auto');
+  });
   it('desktop pill respects the top safe area', () => {
     expect(css).toContain('top: max(8px, env(safe-area-inset-top))');
   });
