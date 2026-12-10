@@ -1,5 +1,5 @@
 import { createRoute } from '@tanstack/react-router';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import type { HealthResponse } from '../../shared/api-types';
 import { useAccountOverview, useHealth, useNow, usePost, usePosts, useSimulatePost } from '../api';
 import { Button } from '../components/Button';
@@ -9,6 +9,7 @@ import { QueryError } from '../components/QueryError';
 import { HomeSkeleton } from '../components/Skeleton';
 import { StatusBadge } from '../components/StatusBadge';
 import { formatAbsolute, formatRelative } from '../format';
+import { GoalCapsule } from '../home/GoalCapsule';
 import { GoalTile } from '../home/GoalTile';
 import { HeroTile } from '../home/HeroTile';
 import { AudienceTile, CaptureTile, FollowersTile, NonFollowerTile } from '../home/SupportTiles';
@@ -35,6 +36,7 @@ function HealthStrip({ health, now }: { health: HealthResponse | undefined; now:
 function HomePage() {
   const health = useHealth();
   const gridRef = useRef<HTMLDivElement>(null);
+  const [goalTile, setGoalTile] = useState<HTMLElement | null>(null);
   useSpotlight(gridRef);
   const posts = usePosts();
   const overview = useAccountOverview();
@@ -67,6 +69,7 @@ function HomePage() {
   return (
     <>
       <h1 className="sr-only">Home</h1>
+      <GoalCapsule tile={goalTile} />
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 mb-5">
         <HealthStrip health={health.data} now={now} />
         <div className="flex flex-wrap items-center gap-3">
@@ -89,7 +92,7 @@ function HomePage() {
             now={now}
             className="home-hero col-span-2 lg:col-span-8 lg:self-stretch"
           />
-          <GoalTile />
+          <GoalTile cardRef={setGoalTile} />
           <NonFollowerTile detail={detail.data} className="lg:col-span-4" />
           <CaptureTile post={newest} health={health.data} now={now} className="lg:col-span-4" />
           <FollowersTile
