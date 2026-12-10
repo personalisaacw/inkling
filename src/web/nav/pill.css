@@ -2,9 +2,15 @@
 .pill-nav {
   position: fixed;
   z-index: 40; /* below the tooltip (50) */
-  left: 50%;
+  /* Centred with auto margins, not left:50% + translate:-50%. Safari resolves a percentage translate against the
+     pre-transition width, so the pill drifted off-centre while it shrank and grew. width: max-content keeps the
+     fixed box pill-sized so it does not swallow taps beside it. */
+  left: 0;
+  right: 0;
+  width: max-content;
+  margin-inline: auto;
   bottom: calc(1rem + env(safe-area-inset-bottom));
-  translate: -50% 0;
+  translate: 0 0;
   transition: translate 320ms var(--ease-out);
 }
 /* The route view transition must not crossfade the pill (it would show a ghost bubble): show only the live one.
@@ -78,7 +84,7 @@ html[data-surface="glass"] .scroll-edge { background: none; }
 .pill-label { transition: opacity 200ms var(--ease-out); }
 
 /* Shrunk while scrolling down (phones, set by PillNav): icons only. The labels stay in the DOM for their names. */
-.pill-nav[data-shrunk] { translate: -50% 6px; }
+.pill-nav[data-shrunk] { translate: 0 6px; }
 .pill-nav[data-shrunk] .pill-tab { height: 44px; min-width: 64px; padding: 0 14px; }
 .pill-nav[data-shrunk] .pill-label { opacity: 0; position: absolute; }
 @media (hover: hover) {
@@ -138,7 +144,7 @@ html[data-surface="glass"] .scroll-edge { background: none; }
   html[data-surface="glass"] .scroll-edge { background: linear-gradient(to bottom, color-mix(in srgb, var(--color-paper) 88%, transparent) 64px, transparent); }
   .pill-tab { flex-direction: row; gap: 8px; height: 44px; min-width: 0; padding: 0 18px; font-size: 0.875rem; }
   .pill-tab svg { width: 16px; height: 16px; }
-  .pill-nav[data-shrunk] { translate: -50% 0; }
+  .pill-nav[data-shrunk] { translate: 0 0; }
   .pill-nav[data-shrunk] .pill-tab { height: 44px; min-width: 0; padding: 0 18px; }
   .pill-nav[data-shrunk] .pill-label { opacity: 1; position: static; }
 }

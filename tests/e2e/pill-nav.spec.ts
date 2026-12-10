@@ -218,6 +218,60 @@ test.describe('shrink on scroll', () => {
     await expect(nav(page)).not.toHaveAttribute('data-shrunk');
   });
 
+  // Safari resolves a percentage translate against the pre-transition width, so the pill drifted off-centre while
+  // it resized. Sample the centre on every frame across both transitions.
+  const sampleCentres = async (page: Page, dy: number, times: number) => {
+    await page.evaluate(() => {
+      const w = window as unknown as { __centres: number[]; __stop: boolean };
+      w.__centres = [];
+      w.__stop = false;
+      const tick = () => {
+        const r = document.querySelector('.pill-nav')!.getBoundingClientRect();
+        w.__centres.push(r.left + r.width / 2);
+        if (!w.__stop) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    await scrollBy(page, dy, times);
+    await page.waitForTimeout(500);
+    return page.evaluate(() => {
+      const w = window as unknown as { __centres: number[]; __stop: boolean };
+      w.__stop = true;
+      return { centres: w.__centres, mid: document.documentElement.clientWidth / 2 };
+    });
+  };
+
+  test('pill stays centred on every frame while it shrinks', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/posts');
+    await expect(page.locator('main a[href^="/posts/"]').first()).toBeVisible();
+    const { centres, mid } = await sampleCentres(page, 60, 6);
+    await expect(nav(page)).toHaveAttribute('data-shrunk', '');
+    expect(centres.length).toBeGreaterThan(10);
+    for (const c of centres) expect(Math.abs(c - mid)).toBeLessThanOrEqual(1);
+  });
+
+  test('pill stays centred on every frame while it grows back', async ({ page }) => {
+    await shrink(page);
+    await page.waitForTimeout(400);
+    const { centres, mid } = await sampleCentres(page, -60, 2);
+    await expect(nav(page)).not.toHaveAttribute('data-shrunk');
+    expect(centres.length).toBeGreaterThan(10);
+    for (const c of centres) expect(Math.abs(c - mid)).toBeLessThanOrEqual(1);
+  });
+
+  test('the pill box does not swallow taps beside it', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/posts');
+    await expect(page.locator('main a[href^="/posts/"]').first()).toBeVisible();
+    const insideNav = await page.evaluate(() => {
+      const r = document.querySelector('.pill-nav')!.getBoundingClientRect();
+      const el = document.elementFromPoint(r.left - 20, r.top + r.height / 2);
+      return !!el?.closest('.pill-nav');
+    });
+    expect(insideNav).toBe(false);
+  });
+
   test('focus expands a shrunk pill', async ({ page }) => {
     await shrink(page);
     await nav(page).getByRole('link', { name: 'Home', exact: true }).focus();
