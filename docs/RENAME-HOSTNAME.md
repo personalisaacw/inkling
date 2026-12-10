@@ -2,7 +2,19 @@
 
 Written 2026-12-07 while the name was undecided; picked up 2026-12-10 once Inkling was final, so `<name>` below is `inkling`.
 
-**Status 2026-12-10:** repo step (3) done on branch `rename-inkling`. In the same pass: the GitHub repo became `personalisaacw/inkling`, and the package name and the local demo D1 (`inkling-demo`) were renamed. Kept on purpose: the live D1 database stays `ig-dashboard` (D1 can't be renamed; nobody sees the name, the binding uses the id), and the local folder stays `gram dash` (renaming it would break the worktrees and the Claude memory path).
+**Status: done 2026-12-10.** All five steps below are complete and the change is merged to `main` (commit `68d40a7`). Live at https://inkling.isaacw.workers.dev. Checks after deploy:
+- The home page returns 200.
+- `/api/*` and `/signin` redirect signed-out visitors to Access for `inkling.isaacw.workers.dev`.
+- `og:image` and `twitter:image` point at the new host and load.
+- The old `ig-dashboard.isaacw.workers.dev` returns 404 (error 1042).
+- The `ig-dashboard` Worker no longer exists, so the schedule runs once.
+- Signing in from the re-added Home Screen app works.
+
+In the same pass, the GitHub repo became `personalisaacw/inkling`, and the package name and the local demo D1 (`inkling-demo`) were renamed.
+
+Kept on purpose: the live D1 database stays `ig-dashboard`, because D1 can't be renamed, nobody sees the name, and the binding uses the id. The local folder stays `gram dash`, because renaming it would break the worktrees and the Claude memory path.
+
+The sections below are the plan as written, with `<name>` = `inkling`.
 
 ## Goal
 
@@ -11,7 +23,7 @@ Move from `ig-dashboard.isaacw.workers.dev` to `<name>.isaacw.workers.dev`, for 
 ## Findings (checked 2026-12-07, reuse these, don't redo them)
 
 - A Workers URL is `<worker-name>.<account-subdomain>.workers.dev`. Both parts can be changed for free:
-  - **Worker name**: `"name"` in `wrangler.jsonc` (currently `ig-dashboard`). This is the option chosen.
+  - **Worker name**: `"name"` in `wrangler.jsonc` (was `ig-dashboard`). This is the option chosen.
   - **Account subdomain** (`isaacw`): Dashboard → Workers & Pages → subdomain → Change. This changes every Worker on the account. It must be unique across all of Cloudflare, so the name you want may be taken. Combined with the Worker name it could give e.g. `app.<name>.workers.dev`. Not chosen, but still available.
 - **Free third-party subdomains (is-a.dev and similar) don't work.** Workers only accept custom domains whose DNS is managed in your own Cloudflare account, and a CNAME to workers.dev is rejected. eu.org gives a real domain but approval takes weeks to months.
 - **Cheapest URL with no `workers.dev`:** your own domain. At-cost through Cloudflare Registrar (about $10/yr for `.com`), then attach it to the Worker as a Custom Domain on the free plan. If you buy a domain, skip the rename and do this instead: the Access app and `siteUrl` steps below still apply.
@@ -24,7 +36,7 @@ Move from `ig-dashboard.isaacw.workers.dev` to `<name>.isaacw.workers.dev`, for 
 
 | Keep | Change | Add | Remove |
 |---|---|---|---|
-| D1 database names (`ig-dashboard`, `ig-dashboard-demo`): renaming them isn't needed, they're bound by id. The secrets, the schedule and the Access sign-in token check (same Access app, so the same AUD) also stay. | Worker `"name"` → `<name>`. `siteUrl` → `https://<name>.isaacw.workers.dev`, then run `npm run brand`. The URL line in `docs/SETUP.md`. | Nothing | The old `ig-dashboard.isaacw.workers.dev` URL. It stops working, with no redirect. |
+| The live D1 database name `ig-dashboard`: renaming it isn't needed, it's bound by id. The secrets, the schedule and the Access sign-in token check (same Access app, so the same AUD) also stay. | Worker `"name"` → `<name>`. `siteUrl` → `https://<name>.isaacw.workers.dev`, then run `npm run brand`. The URL line in `docs/SETUP.md`. Also done in the same pass: package name → `inkling`, local demo D1 `ig-dashboard-demo` → `inkling-demo`, and "Gram Dash" → "Inkling" in README, PRODUCT.md and SETUP.md. | Nothing | The old `ig-dashboard.isaacw.workers.dev` URL. It stops working, with no redirect. |
 
 ## Steps (in this order)
 
