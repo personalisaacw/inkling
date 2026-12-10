@@ -186,3 +186,55 @@ test.describe('hold and slide', () => {
     expect(await left()).toBeGreaterThanOrEqual(atRelease - 1);
   });
 });
+
+test.describe('shrink on scroll', () => {
+  const scrollBy = async (page: Page, dy: number, times: number) => {
+    for (let i = 0; i < times; i++) {
+      await page.evaluate((d) => window.scrollBy(0, d), dy);
+      await page.waitForTimeout(40);
+    }
+  };
+  const shrink = async (page: Page) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/posts');
+    await expect(page.locator('main a[href^="/posts/"]').first()).toBeVisible();
+    await scrollBy(page, 60, 6);
+    await expect(nav(page)).toHaveAttribute('data-shrunk', '');
+  };
+
+  test('shrinks on scroll down and restores on scroll up', async ({ page }) => {
+    await shrink(page);
+    await expect.poll(() => page.locator('.pill-label').first().evaluate((el) => getComputedStyle(el).opacity)).toBe('0');
+    for (const l of await page.locator('.pill-label').all()) {
+      expect(await l.evaluate((el) => getComputedStyle(el).opacity)).toBe('0');
+    }
+    await page.waitForTimeout(400);
+    for (const name of ['Home', 'Posts']) {
+      const box = await nav(page).getByRole('link', { name, exact: true }).boundingBox();
+      expect(box!.height).toBeGreaterThanOrEqual(44 * 0.9 - 0.5);
+      expect(await nav(page).getByRole('link', { name, exact: true }).evaluate((el) => el.offsetHeight)).toBeGreaterThanOrEqual(44);
+    }
+    await scrollBy(page, -60, 2);
+    await expect(nav(page)).not.toHaveAttribute('data-shrunk');
+  });
+
+  test('focus expands a shrunk pill', async ({ page }) => {
+    await shrink(page);
+    await nav(page).getByRole('link', { name: 'Home', exact: true }).focus();
+    await expect(nav(page)).not.toHaveAttribute('data-shrunk');
+  });
+
+  test('widening past 640px un-shrinks', async ({ page }) => {
+    await shrink(page);
+    await page.setViewportSize({ width: 800, height: 844 });
+    await expect(nav(page)).not.toHaveAttribute('data-shrunk');
+  });
+
+  test('never shrinks on desktop', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/posts');
+    await expect(page.locator('main a[href^="/posts/"]').first()).toBeVisible();
+    await scrollBy(page, 100, 6);
+    await expect(nav(page)).not.toHaveAttribute('data-shrunk');
+  });
+});
