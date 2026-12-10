@@ -71,3 +71,177 @@ export function countByDay(postTimes: number[], tz: string): Map<LocalDate, numb
   }
   return counts;
 }
+
+// ---- Rules ----
+
+export type WeekStatus = 'not_tracked' | 'future' | 'no_goal' | 'in_progress' | 'met' | 'missed';
+
+export interface GoalRow {
+  effectiveWeek: LocalDate;
+  target: number;
+}
+
+export interface DaySummary {
+  date: LocalDate;
+  count: number;
+  future: boolean;
+  today: boolean;
+  tracked: boolean;
+  /** True outside month views. */
+  inMonth: boolean;
+}
+
+export interface WeekSummary {
+  start: LocalDate;
+  days: DaySummary[];
+  total: number;
+  target: number | null;
+  status: WeekStatus;
+}
+
+export interface GoalContext {
+  counts: Map<LocalDate, number>;
+  goals: GoalRow[];
+  today: LocalDate;
+  firstTracked: LocalDate;
+}
+
+export function buildContext(i: {
+  postTimes: number[];
+  goals: GoalRow[];
+  tz: string;
+  trackingStart: number;
+  now: number;
+}): GoalContext {
+  return {
+    counts: countByDay(i.postTimes, i.tz),
+    goals: [...i.goals].sort((a, b) => a.effectiveWeek.localeCompare(b.effectiveWeek)),
+    today: localDate(i.now, i.tz),
+    firstTracked: firstTrackedWeek(i.trackingStart, i.tz),
+  };
+}
+
+/** The target in force for `week`: the row with the greatest effectiveWeek <= week, or null. */
+export function targetFor(week: LocalDate, goals: GoalRow[]): number | null {
+  let target: number | null = null;
+  let best = '';
+  for (const g of goals) {
+    if (g.effectiveWeek <= week && g.effectiveWeek >= best) {
+      best = g.effectiveWeek;
+      target = g.target;
+    }
+  }
+  return target;
+}
+
+export function summariseWeek(week: LocalDate, ctx: GoalContext, month?: string): WeekSummary {
+  const tracked = week >= ctx.firstTracked;
+  const days: DaySummary[] = [];
+  let total = 0;
+  for (let i = 0; i < 7; i++) {
+    const date = addDays(week, i);
+    const count = ctx.counts.get(date) ?? 0;
+    total += count;
+    days.push({
+      date,
+      count,
+      future: date > ctx.today,
+      today: date === ctx.today,
+      tracked,
+      inMonth: month === undefined ? true : date.startsWith(month),
+    });
+  }
+  const target = targetFor(week, ctx.goals);
+  const current = weekStart(ctx.today);
+  let status: WeekStatus;
+  if (!tracked) status = 'not_tracked';
+  else if (week > ctx.today) status = 'future';
+  else if (target === null) status = 'no_goal';
+  else if (total >= target) status = 'met';
+  else status = week === current ? 'in_progress' : 'missed';
+  return { start: week, days, total, target, status };
+}
+
+/** Consecutive met weeks back from the last finished week, plus the current week if already met. */
+export function streak(ctx: GoalContext): number {
+  const thisWeek = weekStart(ctx.today);
+  let n = 0;
+  let w = addDays(thisWeek, -7);
+  while (w >= ctx.firstTracked && summariseWeek(w, ctx).status === 'met') {
+    n++;
+    w = addDays(w, -7);
+  }
+  if (summariseWeek(thisWeek, ctx).status === 'met') n++;
+  return n;
+}
+
+export function summariseMonth(
+  month: string,
+  ctx: GoalContext,
+): { weeks: WeekSummary[]; summary: { posts: number; weeksMet: number; weeksCounted: number } } {
+  const first = `${month}-01`;
+  const [y, m] = month.split('-').map(Number);
+  const last = fromUtc(Date.UTC(y, m, 0));
+  const weeks: WeekSummary[] = [];
+  for (let w = weekStart(first); w <= weekStart(last); w = addDays(w, 7)) {
+    weeks.push(summariseWeek(w, ctx, month));
+  }
+  let posts = 0;
+  let weeksMet = 0;
+  let weeksCounted = 0;
+  const current = weekStart(ctx.today);
+  for (const w of weeks) {
+    for (const d of w.days) if (d.inMonth) posts += d.count;
+    if (monthOfWeek(w.start) !== month || w.start >= current) continue;
+    if (w.status === 'met' || w.status === 'missed') {
+      weeksCounted++;
+      if (w.status === 'met') weeksMet++;
+    }
+  }
+  return { weeks, summary: { posts, weeksMet, weeksCounted } };
+}
+
+export function monthNav(
+  month: string,
+  ctx: GoalContext,
+  earliestPost: LocalDate | null,
+): { prev: string | null; next: string | null } {
+  const current = ctx.today.slice(0, 7);
+  let earliest = ctx.firstTracked.slice(0, 7);
+  if (earliestPost && earliestPost.slice(0, 7) < earliest) earliest = earliestPost.slice(0, 7);
+  const shift = (mo: string, by: number) => {
+    const [y, m] = mo.split('-').map(Number);
+    return fromUtc(Date.UTC(y, m - 1 + by, 1)).slice(0, 7);
+  };
+  return {
+    prev: month <= earliest ? null : shift(month, -1),
+    next: month >= current ? null : shift(month, 1),
+  };
+}
+
+export function pendingGoal(ctx: GoalContext): { target: number; from: LocalDate } | null {
+  const current = weekStart(ctx.today);
+  let pending: GoalRow | null = null;
+  for (const g of ctx.goals) if (g.effectiveWeek > current) pending = g;
+  return pending ? { target: pending.target, from: pending.effectiveWeek } : null;
+}
+
+export function planGoalEdit(
+  target: number,
+  ctx: GoalContext,
+): { upsert: GoalRow | null; deleteWeeks: LocalDate[] } {
+  const current = weekStart(ctx.today);
+  const hasCurrent = ctx.goals.some((g) => g.effectiveWeek <= current);
+  if (!hasCurrent) {
+    const effectiveWeek = current >= ctx.firstTracked ? current : ctx.firstTracked;
+    return {
+      upsert: { effectiveWeek, target },
+      deleteWeeks: ctx.goals.filter((g) => g.effectiveWeek !== effectiveWeek).map((g) => g.effectiveWeek),
+    };
+  }
+  const next = addDays(current, 7);
+  if (target === targetFor(current, ctx.goals)) {
+    return { upsert: null, deleteWeeks: ctx.goals.some((g) => g.effectiveWeek === next) ? [next] : [] };
+  }
+  return { upsert: { effectiveWeek: next, target }, deleteWeeks: [] };
+}
