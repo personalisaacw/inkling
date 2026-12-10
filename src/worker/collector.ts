@@ -25,6 +25,7 @@ import {
   lastProfileCapture,
   markComplete,
   recordGap,
+  refreshMediaThumbnails,
   replaceComments,
   setCommentsError,
   setTickStatus,
@@ -142,6 +143,12 @@ interface TickOutcome {
   soft: string[];
 }
 
+/** True on the one tick every 6 hours (UTC 00/06/12/18, minute 7) that refreshes all stored thumbnail links. */
+export const isThumbnailRefreshTime = (now: number): boolean => {
+  const d = new Date(now);
+  return d.getUTCHours() % 6 === 0 && d.getUTCMinutes() === 7;
+};
+
 // Hard failures stop the run at once and pause; anything else on an account-level call is soft.
 const isHardKind = (e: unknown, extra?: 'not_found') =>
   e instanceof IgError && (e.kind === 'token' || e.kind === 'permission' || e.kind === 'rate_limit' || e.kind === extra);
@@ -192,6 +199,19 @@ async function tick(
       for (const m of recent.data) {
         if (await upsertMedia(db, accountId, m, now)) report.newMedia.push(m.id);
       }
+    } catch (e) {
+      if (isHardKind(e, 'not_found')) throw e;
+      outcome.soft.push(errMsg(e));
+      note(errMsg(e));
+    }
+  }
+
+  // Signed thumbnail links expire after a few days and change when a cover is edited: refresh every stored post.
+  if (isThumbnailRefreshTime(now) && !skip()) {
+    try {
+      const thumbs = await client.mediaThumbnails();
+      seen(thumbs);
+      await refreshMediaThumbnails(db, thumbs.data);
     } catch (e) {
       if (isHardKind(e, 'not_found')) throw e;
       outcome.soft.push(errMsg(e));
