@@ -22,14 +22,14 @@ function zones(current: string): string[] {
 
 export function GoalSheet({ open, onClose, goal }: Props) {
   const initialTz = goal.timeZone ?? deviceTimeZone();
-  const [target, setTarget] = useState(goal.target ?? goal.pending?.target ?? 3);
+  const [target, setTarget] = useState(goal.pending?.target ?? goal.target ?? 3);
   const [tz, setTz] = useState(initialTz);
   const save = useSaveGoal();
 
   // Reset the form each time the sheet opens, not on every background refetch.
   useEffect(() => {
     if (!open) return;
-    setTarget(goal.target ?? goal.pending?.target ?? 3);
+    setTarget(goal.pending?.target ?? goal.target ?? 3);
     setTz(goal.timeZone ?? deviceTimeZone());
     save.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -176,6 +176,13 @@ describe('sheetHelper', () => {
     ).toBe('Applies from Mon 14 Dec.');
     expect(sheetHelper(goal(), 4)).toBe('Applies from Mon 14 Dec. This week stays at 3.');
   });
+
+  it('says so when the entered value cancels a pending change', () => {
+    const g = goal({ target: 3, pending: { target: 4, from: '2026-12-14' } });
+    expect(sheetHelper(g, 3)).toBe('Cancels the change to 4.');
+    expect(sheetHelper(g, 4)).toBe('Applies from Mon 14 Dec. This week stays at 3.');
+    expect(sheetHelper(goal({ pending: null }), 3)).not.toMatch(/Cancels/);
+  });
 });
 
 describe('copy guard', () => {
