@@ -7,6 +7,22 @@
   translate: -50% 0;
   transition: translate 320ms var(--ease-out);
 }
+/* Soft fade under the pill so content dissolves instead of cutting off. Static; never takes clicks. */
+.scroll-edge {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(110px + env(safe-area-inset-bottom));
+  z-index: 35; /* over content, under the header (38) and the pill (40) */
+  pointer-events: none;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  background: linear-gradient(to top, color-mix(in srgb, var(--color-paper) 70%, transparent), transparent);
+  -webkit-mask-image: linear-gradient(to top, #000 35%, transparent);
+  mask-image: linear-gradient(to top, #000 35%, transparent);
+}
+html[data-surface="glass"] .scroll-edge { background: none; }
 .pill-glass {
   position: relative;
   display: flex;
@@ -100,6 +116,15 @@
 
 @media (min-width: 640px) {
   .pill-nav { top: 8px; bottom: auto; }
+  .scroll-edge {
+    top: 0;
+    bottom: auto;
+    height: 72px;
+    background: linear-gradient(to bottom, color-mix(in srgb, var(--color-paper) 90%, transparent) 30%, transparent);
+    -webkit-mask-image: linear-gradient(to bottom, #000 40%, transparent);
+    mask-image: linear-gradient(to bottom, #000 40%, transparent);
+  }
+  html[data-surface="glass"] .scroll-edge { background: none; }
   .pill-tab { flex-direction: row; gap: 8px; height: 44px; min-width: 0; padding: 0 18px; font-size: 0.875rem; }
   .pill-tab svg { width: 16px; height: 16px; }
   .pill-nav[data-shrunk] { translate: -50% 0; }
@@ -126,6 +151,15 @@
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
+  .scroll-edge {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: linear-gradient(to top, var(--color-paper) 30%, transparent);
+  }
+  html[data-surface="glass"] .scroll-edge { background: linear-gradient(to top, var(--color-paper) 30%, transparent); }
+}
+@media (prefers-reduced-transparency: reduce) and (min-width: 640px), (prefers-contrast: more) and (min-width: 640px) {
+  .scroll-edge, html[data-surface="glass"] .scroll-edge { background: linear-gradient(to bottom, var(--color-paper) 40%, transparent); }
 }
 @media (prefers-contrast: more) {
   .pill-glass { box-shadow: 0 0 0 1px var(--color-ink-2); }

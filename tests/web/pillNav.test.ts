@@ -44,4 +44,19 @@ describe('pill.css', () => {
     expect(css.slice(i, css.indexOf('@media (prefers-color-scheme', i))).toContain('.pill-nav[data-shrunk]');
   });
   it('has a reduced-motion block', () => expect(css).toContain('prefers-reduced-motion: reduce'));
+  it('has a scroll-edge fade: 6px blur, mask, no animation', () => {
+    const i = css.indexOf('.scroll-edge {');
+    expect(i).toBeGreaterThan(-1);
+    const block = css.slice(i, css.indexOf('}', i));
+    expect(block).toContain('blur(6px)');
+    expect(block).toContain('mask-image');
+    expect(block).toContain('pointer-events: none');
+    expect(block).not.toContain('transition');
+  });
+  it('drops the scroll-edge blur in the solid fallback', () => {
+    const i = css.indexOf('@media (prefers-reduced-transparency: reduce), (prefers-contrast: more)');
+    const block = css.slice(i, css.indexOf('@media (prefers-contrast: more)', i));
+    expect(block).toContain('.scroll-edge');
+    expect(block.slice(block.indexOf('.scroll-edge'))).toContain('backdrop-filter: none');
+  });
 });

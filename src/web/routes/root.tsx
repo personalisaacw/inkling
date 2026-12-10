@@ -27,7 +27,7 @@ function Shell() {
       data-gallery={gallery ? 'open' : undefined}
       inert={gallery}
     >
-      <header className="controls-header flex items-center sm:min-h-16 justify-between gap-4 border-b border-line pt-[max(0.5rem,env(safe-area-inset-top))]">
+      <header className="controls-header flex items-center sm:min-h-16 sm:sticky sm:top-0 sm:z-[38] sm:border-b-0 justify-between gap-4 border-b border-line pt-[max(0.5rem,env(safe-area-inset-top))]">
         <Link
           to="/"
           className="inline-flex items-center gap-2 min-h-11 text-ink no-underline font-[650] tracking-[-0.025em]"
