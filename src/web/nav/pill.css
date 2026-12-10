@@ -119,12 +119,13 @@ html[data-surface="glass"] .scroll-edge { background: none; }
   .scroll-edge {
     top: 0;
     bottom: auto;
-    height: 72px;
-    background: linear-gradient(to bottom, color-mix(in srgb, var(--color-paper) 90%, transparent) 30%, transparent);
-    -webkit-mask-image: linear-gradient(to bottom, #000 40%, transparent);
-    mask-image: linear-gradient(to bottom, #000 40%, transparent);
+    height: 96px;
+    /* Near-opaque paper through the 64px header row so the lockup and menu read cleanly, then a fade out by 96px. Glass keeps the tint too: blur alone does not make text legible. */
+    background: linear-gradient(to bottom, color-mix(in srgb, var(--color-paper) 92%, transparent) 64px, transparent);
+    -webkit-mask-image: linear-gradient(to bottom, #000 64px, transparent);
+    mask-image: linear-gradient(to bottom, #000 64px, transparent);
   }
-  html[data-surface="glass"] .scroll-edge { background: none; }
+  html[data-surface="glass"] .scroll-edge { background: linear-gradient(to bottom, color-mix(in srgb, var(--color-paper) 88%, transparent) 64px, transparent); }
   .pill-tab { flex-direction: row; gap: 8px; height: 44px; min-width: 0; padding: 0 18px; font-size: 0.875rem; }
   .pill-tab svg { width: 16px; height: 16px; }
   .pill-nav[data-shrunk] { translate: -50% 0; }
@@ -159,7 +160,7 @@ html[data-surface="glass"] .scroll-edge { background: none; }
   html[data-surface="glass"] .scroll-edge { background: linear-gradient(to top, var(--color-paper) 30%, transparent); }
 }
 @media (prefers-reduced-transparency: reduce) and (min-width: 640px), (prefers-contrast: more) and (min-width: 640px) {
-  .scroll-edge, html[data-surface="glass"] .scroll-edge { background: linear-gradient(to bottom, var(--color-paper) 40%, transparent); }
+  .scroll-edge, html[data-surface="glass"] .scroll-edge { background: linear-gradient(to bottom, var(--color-paper) 64px, transparent); }
 }
 @media (prefers-contrast: more) {
   .pill-glass { box-shadow: 0 0 0 1px var(--color-ink-2); }
