@@ -5,10 +5,12 @@ interface Props {
   onClose: () => void;
   title: string;
   children: ReactNode;
+  /** Omit the built-in Done button when the content has its own actions. */
+  hideDone?: boolean;
 }
 
 /** Modal sheet on a native <dialog>: focus trap and Esc come from showModal(). */
-export function BottomSheet({ open, onClose, title, children }: Props) {
+export function BottomSheet({ open, onClose, title, children, hideDone = false }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const openRef = useRef(open);
@@ -50,9 +52,11 @@ export function BottomSheet({ open, onClose, title, children }: Props) {
         </button>
       </div>
       {children}
-      <button type="button" className="sheet-close" onClick={() => ref.current?.close()}>
-        Done
-      </button>
+      {!hideDone && (
+        <button type="button" className="sheet-close" onClick={() => ref.current?.close()}>
+          Done
+        </button>
+      )}
     </dialog>
   );
 }

@@ -89,7 +89,7 @@ export function tileModel(g: GoalResponse): TileModel {
   const pendingLine = g.pending ? `${g.pending.target} from ${formatDay(g.pending.from)}` : null;
   const base = { metric, pendingLine, days };
   if (g.target === null && g.pending === null) {
-    return { ...base, kind: 'no_goal', unit: 'posts', sub: 'No goal set', aria: `Posts this week: ${metric}. No goal set. Open calendar`, showCapsule: false };
+    return { ...base, kind: 'no_goal', unit: 'Weekly posting goal', sub: "Set a target to see each week's count.", aria: `Posts this week: ${metric}. Set a target to see each week's count. Open calendar`, showCapsule: false };
   }
   if (g.week.status === 'not_tracked') {
     const sub = `Counting starts ${formatDay(g.firstTrackedWeek)}`;

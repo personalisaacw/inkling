@@ -35,18 +35,20 @@ export function GoalSheet({ open, onClose, goal }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
+  const valid = Number.isInteger(target) && target >= MIN && target <= MAX;
   const step = 'inline-flex items-center justify-center size-11 rounded-control border border-line text-lg font-semibold text-ink cursor-pointer disabled:opacity-40 disabled:cursor-default';
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    save.mutate({ target: clamp(target), timeZone: tz }, { onSuccess: onClose });
+    if (!valid) return;
+    save.mutate({ target, timeZone: tz }, { onSuccess: onClose });
   };
 
   return (
-    <BottomSheet open={open} onClose={onClose} title="Weekly posting goal">
+    <BottomSheet open={open} onClose={onClose} title="Weekly posting goal" hideDone>
       <form onSubmit={submit} className="flex flex-col gap-4">
         <div className="flex items-center gap-2">
-          <button type="button" className={step} aria-label="Decrease goal" disabled={target <= MIN} onClick={() => setTarget(clamp(target - 1))}>
+          <button type="button" className={step} aria-label="Decrease goal" disabled={target <= MIN} onClick={() => setTarget(clamp((Number.isNaN(target) ? 1 : target) - 1))}>
             −
           </button>
           <input
@@ -60,11 +62,12 @@ export function GoalSheet({ open, onClose, goal }: Props) {
             onChange={(e) => setTarget(e.target.value === '' ? NaN : Number(e.target.value))}
             className="w-20 min-h-11 text-center text-xl font-semibold tabular-nums bg-transparent text-ink border border-line rounded-control"
           />
-          <button type="button" className={step} aria-label="Increase goal" disabled={target >= MAX} onClick={() => setTarget(clamp(target + 1))}>
+          <button type="button" className={step} aria-label="Increase goal" disabled={target >= MAX} onClick={() => setTarget(clamp((Number.isNaN(target) ? 1 : target) + 1))}>
             +
           </button>
           <span className="text-sm text-ink-2">posts per week</span>
         </div>
+        {!valid && <p className="text-sm text-ink-2">Enter a number from 1 to 21.</p>}
         <label className="flex flex-col gap-1 text-sm text-ink-2">
           Time zone
           <select
@@ -79,15 +82,15 @@ export function GoalSheet({ open, onClose, goal }: Props) {
             ))}
           </select>
         </label>
-        <p>Changing the time zone regroups all past posts into that zone&apos;s days and weeks.</p>
-        <p>{sheetHelper(goal, Number.isNaN(target) ? MIN : clamp(target))}</p>
+        <p className="text-sm text-ink-2">Changing the time zone regroups all past posts into that zone&apos;s days and weeks.</p>
+        <p className="text-sm text-ink-2">{sheetHelper(goal, valid ? target : MIN)}</p>
         {save.error && (
           <p role="alert" style={{ color: 'var(--bad)' }}>
             {save.error.message}
           </p>
         )}
         <div className="flex gap-2">
-          <Button type="submit" variant="primary" disabled={save.isPending || Number.isNaN(target)}>
+          <Button type="submit" variant="primary" disabled={save.isPending || !valid}>
             {save.isPending ? 'Saving…' : 'Save'}
           </Button>
           <Button type="button" onClick={onClose} disabled={save.isPending}>
