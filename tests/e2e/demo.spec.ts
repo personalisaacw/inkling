@@ -5,9 +5,9 @@ test('home loads with the demo badge', async ({ page }) => {
   await expect(page.getByText('Demo data')).toBeVisible();
 });
 
-test('posts list shows 9 seeded posts', async ({ page }) => {
+test('posts list shows 22 seeded posts', async ({ page }) => {
   await page.goto('/posts');
-  await expect(page.locator('main ul > li')).toHaveCount(9);
+  await expect(page.locator('main ul > li')).toHaveCount(22); // 9 recent posts + 13 older posts seeded for the weekly goal history
 });
 
 test('simulate new post shows the live card', async ({ page }) => {
@@ -15,7 +15,7 @@ test('simulate new post shows the live card', async ({ page }) => {
   await page.getByRole('button', { name: 'Simulate new post' }).click();
   await expect(page.getByRole('heading', { name: /^Live/ })).toBeVisible({ timeout: 30_000 });
   await page.goto('/posts');
-  await expect(page.locator('main ul > li')).toHaveCount(10);
+  await expect(page.locator('main ul > li')).toHaveCount(23); // 22 seeded + the simulated one
 });
 
 test('a freshly simulated post shows the Just started tile', async ({ page }) => {
