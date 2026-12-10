@@ -110,7 +110,7 @@ export function iconHtml(b: Brand, px: number, inset: number, tier: "full" | "sm
   return `<body style="margin:0">${svg}</body>`;
 }
 
-export type GlassStrength = "subtle" | "medium" | "strong";
+export type GlassStrength = "subtle" | "medium" | "strong" | "crisp";
 
 export interface GlassParams {
   tileTop: string;
@@ -129,6 +129,20 @@ export interface GlassParams {
   lineTop: string;
   lineRimOpacity: number;
   lineShadowOpacity: number;
+  /** "soft" is the original fading rim; "crisp" is the iOS 27 hairline on the top and bottom edges. */
+  rimMode: "soft" | "crisp";
+  /** Crisp only: the darker edge line on the drop (colour, opacity; width 0.35 visible). */
+  edgeDarkColour?: string;
+  edgeDarkOpacity?: number;
+  /** Crisp only: the lines' hairline bands (visible width) and the bottom band's opacity. */
+  lineRimTopWidth?: number;
+  lineRimBottomWidth?: number;
+  lineRimBottomOpacity?: number;
+  /** Crisp only: line shadow offset and blur (otherwise derived from the drop's). */
+  lineShadowDy?: number;
+  lineShadowBlur?: number;
+  /** Crisp only: white hairline inset in the tile itself (0 = none). */
+  tileRimOpacity?: number;
 }
 
 /** Starting values on the 64 grid; tuned after the comparison sheet. */
@@ -138,18 +152,34 @@ export const GLASS: Record<GlassStrength, GlassParams> = {
     dropTop: "#5EE6D3", dropBottom: "#1FBFA9", rimWidth: 0.9, rimOpacity: 0.55, rimLowOpacity: 0.15,
     shadowDy: 1.2, shadowBlur: 1.0, shadowOpacity: 0.18, shadowColour: "#0B5F55",
     lineTop: "#2A3446", lineRimOpacity: 0.18, lineShadowOpacity: 0.1,
+    rimMode: "soft",
   },
   medium: {
     tileTop: "#FFFFFF", tileBottom: "#E4E9F0", topBandOpacity: 0.5, topBandHeight: 0.35,
     dropTop: "#7BEBDC", dropBottom: "#17B29D", rimWidth: 1.1, rimOpacity: 0.75, rimLowOpacity: 0.25,
     shadowDy: 1.5, shadowBlur: 1.4, shadowOpacity: 0.26, shadowColour: "#0B5F55",
     lineTop: "#323D52", lineRimOpacity: 0.28, lineShadowOpacity: 0.16,
+    rimMode: "soft",
   },
   strong: {
     tileTop: "#FFFFFF", tileBottom: "#DCE2EB", topBandOpacity: 0.65, topBandHeight: 0.4,
     dropTop: "#9AF0E4", dropBottom: "#11A38F", rimWidth: 1.3, rimOpacity: 0.9, rimLowOpacity: 0.35,
     shadowDy: 1.8, shadowBlur: 1.8, shadowOpacity: 0.34, shadowColour: "#0B5F55",
     lineTop: "#3A465D", lineRimOpacity: 0.38, lineShadowOpacity: 0.22,
+    rimMode: "soft",
+  },
+  // iOS 27 style: thin, bright, sharp light on the top and bottom edges; tight shadows.
+  // rimWidth is the visible width, rimLowOpacity the bottom edge's strength relative to the top's.
+  crisp: {
+    tileTop: "#FFFFFF", tileBottom: "#E4E9F0", topBandOpacity: 0.5, topBandHeight: 0.35,
+    dropTop: "#7BEBDC", dropBottom: "#17B29D", rimWidth: 0.55, rimOpacity: 0.95, rimLowOpacity: 0.8,
+    shadowDy: 0.6, shadowBlur: 0.35, shadowOpacity: 0.22, shadowColour: "#0B5F55",
+    lineTop: "#323D52", lineRimOpacity: 0.55, lineShadowOpacity: 0.12,
+    rimMode: "crisp",
+    edgeDarkColour: "#0F8C7C", edgeDarkOpacity: 0.35,
+    lineRimTopWidth: 0.45, lineRimBottomWidth: 0.3, lineRimBottomOpacity: 0.3,
+    lineShadowDy: 0.4, lineShadowBlur: 0.3,
+    tileRimOpacity: 0.9,
   },
 };
 
@@ -190,7 +220,8 @@ export function glassIconSvg(b: Brand, px: number, strength: GlassStrength, idPr
 <filter id="${id("dropblur")}" filterUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><feGaussianBlur stdDeviation="${g.shadowBlur}"/></filter>
 <filter id="${id("lineblur")}" filterUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><feGaussianBlur stdDeviation="${+(g.shadowBlur * 0.6).toFixed(3)}"/></filter>
 </defs>`;
-  const lineDy = +(g.shadowDy * 0.6).toFixed(3);
+  const lineDy = +(g.lineShadowDy ?? g.shadowDy * 0.6).toFixed(3);
+  if (g.rimMode === "crisp") return crispGlassSvg(b, px, g, idPrefix, { p, lineAttrs, lineY0, lineY1, dropY0, dropY1, lineDy, t });
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 64 64">
 ${defs}
 <rect x="0" y="0" width="64" height="64" fill="${url("tile")}"/>
@@ -204,6 +235,63 @@ ${defs}
 <g clip-path="${url("dropclip")}"><g mask="${url("rimmask")}"><path d="${p.drop}" fill="none" stroke="#fff" stroke-width="${r(g.rimWidth * 2)}" stroke-linejoin="round"/></g></g>
 <g clip-path="${url("dropclip")}"><g mask="${url("lowmask")}"><path d="${p.drop}" fill="none" stroke="#fff" stroke-width="${r(g.rimWidth * 2)}" stroke-linejoin="round"/></g></g>
 </g>
+</svg>`;
+}
+
+interface CrispCtx {
+  p: { line: string; drop: string; lineWidth: number };
+  lineAttrs: string;
+  lineY0: number; lineY1: number; dropY0: number; dropY1: number;
+  lineDy: number;
+  t: string;
+}
+
+/** The crisp variant of the glass icon: hairline light on the top and bottom edges, tight shadows. */
+function crispGlassSvg(b: Brand, px: number, g: GlassParams, idPrefix: string, x: CrispCtx): string {
+  const c = b.colours;
+  const { p, lineAttrs, lineY0, lineY1, dropY0, dropY1, lineDy, t } = x;
+  const r = (n: number) => +n.toFixed(3);
+  const id = (n: string) => `${idPrefix}-${n}`;
+  const url = (n: string) => `url(#${id(n)})`;
+  const m = (name: string, inner: string) =>
+    `<mask id="${id(name)}" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">${inner}</mask>`;
+  const lineBlur = g.lineShadowBlur ?? g.shadowBlur * 0.6;
+  const tw = g.lineRimTopWidth ?? 0.45;
+  const bw = g.lineRimBottomWidth ?? 0.3;
+  const tileRim = g.tileRimOpacity ?? 0;
+  const dropStroke = (extra: string) => `<path d="${p.drop}" fill="none" stroke-linejoin="round" ${extra}/>`;
+  const defs = `<defs>
+<linearGradient id="${id("tile")}" x1="0" y1="0" x2="0" y2="64" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${g.tileTop}"/><stop offset="1" stop-color="${g.tileBottom}"/></linearGradient>
+<linearGradient id="${id("band")}" x1="0" y1="0" x2="0" y2="${r(64 * g.topBandHeight)}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity="${g.topBandOpacity}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<linearGradient id="${id("line")}" x1="0" y1="${r(lineY0)}" x2="0" y2="${r(lineY1)}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${g.lineTop}"/><stop offset="1" stop-color="${c.ink.light}"/></linearGradient>
+<linearGradient id="${id("drop")}" x1="0" y1="${r(dropY0)}" x2="0" y2="${r(dropY1)}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${g.dropTop}"/><stop offset="0.5" stop-color="${c.markDrop}"/><stop offset="1" stop-color="${g.dropBottom}"/></linearGradient>
+<linearGradient id="${id("rimv")}" x1="0" y1="${r(dropY0)}" x2="0" y2="${r(dropY1)}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset="0.3" stop-color="#fff" stop-opacity="0"/><stop offset="0.7" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity="${g.rimLowOpacity}"/></linearGradient>
+<linearGradient id="${id("tilev")}" x1="0" y1="0" x2="0" y2="64" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset="0.25" stop-color="#fff" stop-opacity="0"/><stop offset="0.75" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity="1"/></linearGradient>
+<clipPath id="${id("dropclip")}"><path d="${p.drop}"/></clipPath>
+${m("rimmask", `<rect x="0" y="0" width="64" height="64" fill="${url("rimv")}"/>`)}
+${m("tilemask", `<rect x="0" y="0" width="64" height="64" fill="${url("tilev")}"/>`)}
+${m("linetop", `<path d="${p.line}" ${lineAttrs} stroke="#fff"/><path d="${p.line}" ${lineAttrs} stroke="#000" transform="translate(0 ${tw})"/>`)}
+${m("linebot", `<path d="${p.line}" ${lineAttrs} stroke="#fff"/><path d="${p.line}" ${lineAttrs} stroke="#000" transform="translate(0 ${-bw})"/>`)}
+<filter id="${id("dropblur")}" filterUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><feGaussianBlur stdDeviation="${g.shadowBlur}"/></filter>
+<filter id="${id("lineblur")}" filterUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><feGaussianBlur stdDeviation="${r(lineBlur)}"/></filter>
+</defs>`;
+  const tileRect = tileRim > 0
+    ? `\n<rect x="0.9" y="0.9" width="62.2" height="62.2" rx="13.4" fill="none" stroke="#fff" stroke-width="0.5" stroke-opacity="${tileRim}" mask="${url("tilemask")}"/>`
+    : "";
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 64 64">
+${defs}
+<rect x="0" y="0" width="64" height="64" fill="${url("tile")}"/>
+<rect x="0" y="0" width="64" height="${r(64 * g.topBandHeight)}" fill="${url("band")}"/>
+<g transform="translate(${t} ${t}) scale(${MARK_INSET})">
+<path d="${p.line}" ${lineAttrs} stroke="${g.shadowColour}" stroke-opacity="${g.lineShadowOpacity}" transform="translate(0 ${lineDy})" filter="${url("lineblur")}"/>
+<path d="${p.drop}" fill="${g.shadowColour}" fill-opacity="${g.shadowOpacity}" transform="translate(0 ${g.shadowDy})" filter="${url("dropblur")}"/>
+<path d="${p.line}" ${lineAttrs} stroke="${url("line")}"/>
+<path d="${p.line}" ${lineAttrs} stroke="#fff" stroke-opacity="${g.lineRimOpacity}" mask="${url("linetop")}"/>
+<path d="${p.line}" ${lineAttrs} stroke="#fff" stroke-opacity="${g.lineRimBottomOpacity ?? 0.3}" mask="${url("linebot")}"/>
+<path d="${p.drop}" fill="${url("drop")}"/>
+<g clip-path="${url("dropclip")}">${dropStroke(`stroke="${g.edgeDarkColour ?? "#0F8C7C"}" stroke-opacity="${g.edgeDarkOpacity ?? 0}" stroke-width="0.7"`)}</g>
+<g id="${id("rim")}" clip-path="${url("dropclip")}"><g mask="${url("rimmask")}">${dropStroke(`stroke="#fff" stroke-opacity="${g.rimOpacity}" stroke-width="${r(g.rimWidth * 2)}"`)}</g></g>
+</g>${tileRect}
 </svg>`;
 }
 

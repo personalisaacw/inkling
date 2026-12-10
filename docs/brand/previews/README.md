@@ -19,6 +19,10 @@ Background: `19` name-to-mark research · `20` hunch word map · `22` icon depth
 
 The L5 icon flat, then with three strengths of baked glass (subtle, medium, strong), next to generic compass and gear tiles drawn with the same recipe. Corners use CSS 22.37%, an approximation of the iOS mask. The reference tiles are style references, not Apple's artwork. Notes: `36-glass-home-icon.md`. **Review the images yourself before choosing.**
 
+### Crisp light (iOS 27 style), the revised medium
+A thin, bright line on the top and bottom edges of each shape instead of soft light, with tighter shadows. Medium (soft) next to crisp, at 60 pt on light and dark wallpaper, and a close-up of the mark.
+![Crisp light](l5-glass-04.png)
+
 ### The four icons
 ![The four icons](l5-glass-00.png)
 

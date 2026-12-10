@@ -1,8 +1,9 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { brand } from '../../src/brand/brand';
 import { faviconSvg, GLASS, glassIconHtml, glassIconSvg, iconHtml, loadMark, previewHtml, type GlassStrength } from '../../scripts/brand/pure';
 
-const strengths: GlassStrength[] = ['subtle', 'medium', 'strong'];
+const strengths: GlassStrength[] = ['subtle', 'medium', 'strong', 'crisp'];
 
 describe('glass apple-touch icon', () => {
   for (const s of strengths) {
@@ -70,5 +71,35 @@ describe('glass apple-touch icon', () => {
     expect(GLASS.medium.rimOpacity).toBeLessThan(GLASS.strong.rimOpacity);
     expect(GLASS.subtle.shadowOpacity).toBeLessThan(GLASS.medium.shadowOpacity);
     expect(GLASS.medium.shadowOpacity).toBeLessThan(GLASS.strong.shadowOpacity);
+  });
+  it('existing strengths unchanged (byte-identical to pre-crisp output)', () => {
+    const sha = (x: string) => createHash('sha256').update(x).digest('hex');
+    expect(sha(glassIconSvg(brand, 1024, 'subtle'))).toBe('d38c1a78d3df2616057e0f958e7fb351e7515a6f5345b1b89f1f72f38eb82f60');
+    expect(sha(glassIconSvg(brand, 1024, 'medium'))).toBe('e05e9a914bc34e8040f3d7f6f2928f5bea5720c31b3d7fd2a28f716b8fcbd3e3');
+    expect(sha(glassIconSvg(brand, 1024, 'strong'))).toBe('0837b4994e0db363422b84b13d1c91c69a8ae91c912dca03fff3acaf58c7cc3a');
+  });
+  describe('crisp', () => {
+    const svg = glassIconSvg(brand, 1024, 'crisp', 'c');
+    it('has a sharp rim', () => {
+      expect(GLASS.crisp.rimMode).toBe('crisp');
+      const m = svg.match(/<g id="c-rim"[^>]*>[\s\S]*?<\/g>/)![0];
+      expect(m).not.toContain('filter=');
+      const sw = Number(m.match(/stroke-width="([\d.]+)"/)![1]);
+      expect(sw).toBeLessThanOrEqual(1.2);
+      const grad = svg.match(/<linearGradient id="c-rimv"[\s\S]*?<\/linearGradient>/)![0];
+      const stops = [...grad.matchAll(/offset="([\d.]+)" stop-color="#fff" stop-opacity="([\d.]+)"/g)].map((x) => [Number(x[1]), Number(x[2])]);
+      expect(stops.find((s) => s[0] === 0)![1]).toBeGreaterThan(0.9);
+      expect(stops.find((s) => s[0] === 1)![1]).toBeGreaterThan(0.5);
+      expect(stops.some((s) => s[0] >= 0.3 && s[0] <= 0.7 && s[1] === 0)).toBe(true);
+    });
+    it('draws a tile-edge rim inside the tile', () => {
+      const outside = svg.replace(/<g transform="translate[\s\S]*<\/g>\n<\/svg>/, '').replace(/<defs>[\s\S]*?<\/defs>/, '');
+      const rect = outside.match(/<rect\b[^>]*stroke="#fff"[^>]*>/)![0];
+      expect(Number(rect.match(/ x="([\d.]+)"/)![1])).toBeGreaterThanOrEqual(0.5);
+    });
+    it('shadows are tight', () => {
+      expect(GLASS.crisp.shadowBlur).toBeLessThanOrEqual(0.5);
+      expect(GLASS.crisp.shadowBlur).toBeLessThan(GLASS.medium.shadowBlur);
+    });
   });
 });
