@@ -138,3 +138,28 @@ export function sheetHelper(g: GoalResponse, _target: number): string {
   const from = formatDay(addDays(g.week.start, 7));
   return g.target === null ? `Applies from ${from}.` : `Applies from ${from}. This week stays at ${g.target}.`;
 }
+
+/** "Tuesday 8 December, 2 posts" */
+export function dayAria(d: DaySummary): string {
+  const [y, m, day] = d.date.split('-').map(Number);
+  const name = DAY_NAMES[(new Date(Date.UTC(y, m - 1, day)).getUTCDay() + 6) % 7];
+  return `${name} ${dayMonth(d.date)}, ${posts(d.count)}`;
+}
+
+/** Ink tint step of a day cell: 0 posts, 1 post, 2 or more. */
+export function tintOf(count: number): 0 | 1 | 2 {
+  return count <= 0 ? 0 : count === 1 ? 1 : 2;
+}
+
+/** The calendar header button: "Goal 3 a week · 4 from Mon 14 Dec · Edit", or "Set goal". */
+export function goalButtonLabel(g: GoalResponse): string {
+  const pending = g.pending ? `${g.pending.target} from ${formatDay(g.pending.from)}` : null;
+  if (g.target === null && pending === null) return 'Set goal';
+  const head = g.target === null ? `Goal ${pending}` : `Goal ${g.target} a week${pending ? ` · ${pending}` : ''}`;
+  return `${head} · Edit`;
+}
+
+/** The status in words, for the table view. */
+export function weekStatusWords(w: WeekSummary): string {
+  return weekResult(w).pill ?? 'Upcoming';
+}

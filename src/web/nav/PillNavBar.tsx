@@ -178,13 +178,15 @@ export function PillNav({ inert }: { inert?: boolean }) {
         }}
       >
         <span className="pill-bubble" aria-hidden="true" />
-        {NAV_TABS.map((tab) => (
+        {NAV_TABS.map((tab, i) => (
           <Link
             key={tab.to}
             to={tab.to}
             draggable={false}
             className="pill-tab"
             activeOptions={tab.to === '/' ? { exact: true } : undefined}
+            // Home sub-screens (the goal calendar) are not the exact route, so mark the tab by hand.
+            inactiveProps={i === active ? { 'data-status': 'active', 'aria-current': 'page' } : undefined}
           >
             <Icon name={tab.icon} />
             <span className="pill-label">{tab.label}</span>

@@ -3,6 +3,7 @@
 @import "./surface/surfaces.css";
 @import "./surface/switcher.css";
 @import "./nav/pill.css";
+@import "./goal/calendar.css";
 
 /* Tokens: see DESIGN.md. Light by default, dark via prefers-color-scheme. */
 :root {

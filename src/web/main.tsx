@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createRouter } from '@tanstack/react-router';
 import { registerSW } from 'virtual:pwa-register';
+import { goalRoute } from './routes/goal';
 import { indexRoute } from './routes/index';
 import { postRoute } from './routes/post';
 import { postsRoute } from './routes/posts';
@@ -11,7 +12,7 @@ import { prefersReducedMotion, trackViewTransitions } from './motion';
 import { queryClient } from './queryClient';
 import './styles.css';
 
-const routeTree = rootRoute.addChildren([indexRoute, postsRoute, postRoute]);
+const routeTree = rootRoute.addChildren([indexRoute, postsRoute, postRoute, goalRoute]);
 // The router feature-detects document.startViewTransition. It is switched on only once the first load has
 // resolved: a transition on the initial load has nothing to morph from and would block the pointer for 420ms.
 const router = createRouter({ routeTree });

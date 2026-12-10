@@ -11,6 +11,7 @@ describe('activeTabIndex', () => {
   it('home', () => expect(activeTabIndex('/')).toBe(0));
   it('posts', () => expect(activeTabIndex('/posts')).toBe(1));
   it('under posts', () => expect(activeTabIndex('/posts/abc')).toBe(1));
+  it('the goal calendar keeps Home selected', () => expect(activeTabIndex('/goal')).toBe(0));
   it('not a prefix match', () => expect(activeTabIndex('/postsx')).toBe(-1));
   it('unknown', () => expect(activeTabIndex('/nope')).toBe(-1));
 });
