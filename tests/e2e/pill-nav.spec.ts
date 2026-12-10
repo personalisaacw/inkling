@@ -170,4 +170,19 @@ test.describe('hold and slide', () => {
     await expect(link(page, 'Home')).toHaveAttribute('draggable', 'false');
     await expect(link(page, 'Posts')).toHaveAttribute('draggable', 'false');
   });
+
+  test('bubble does not spring back toward Home after release', async ({ page }) => {
+    await page.goto('/');
+    const home = await centre(page, 'Home');
+    const posts = await centre(page, 'Posts');
+    await page.mouse.move(home.x, home.y);
+    await page.mouse.down();
+    await page.waitForTimeout(250);
+    await page.mouse.move(posts.x, posts.y, { steps: 6 });
+    const left = async () => (await page.locator('.pill-bubble').boundingBox())!.x;
+    const atRelease = await left();
+    await page.mouse.up();
+    await page.waitForTimeout(100);
+    expect(await left()).toBeGreaterThanOrEqual(atRelease - 1);
+  });
 });
