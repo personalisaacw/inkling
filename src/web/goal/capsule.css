@@ -1,0 +1,48 @@
+/* Phone mini capsule (DESIGN.md "Goal capsule"). Same glass as the nav pill: the recipe lives in pill.css as --pill-glass-*.
+   Centred with auto margins, not translate, for the same Safari reason as .pill-nav. */
+.goal-capsule {
+  position: fixed;
+  z-index: 40; /* with the pill, below the tooltip (50) */
+  top: calc(env(safe-area-inset-top) + 10px);
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  width: max-content;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  border-radius: 999px;
+  color: var(--color-ink);
+  text-decoration: none;
+  font-size: 0.8125rem;
+  line-height: 1;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  background: var(--pill-glass-bg);
+  -webkit-backdrop-filter: var(--pill-glass-filter);
+  backdrop-filter: var(--pill-glass-filter);
+  box-shadow: var(--pill-glass-shadow);
+  transition: opacity 320ms var(--ease-out), translate 320ms var(--ease-out), scale 120ms var(--ease-out);
+}
+/* 44px hit area around the 40px capsule, transparent. */
+.goal-capsule::before { content: ""; position: absolute; inset: -2px; border-radius: 999px; }
+.goal-capsule.is-hidden { opacity: 0; translate: 0 -8px; pointer-events: none; }
+.goal-capsule.is-shown { opacity: 1; translate: 0 0; }
+.goal-capsule:active { scale: 0.97; }
+.goal-capsule:focus-visible { outline: 2px solid var(--color-signal); outline-offset: 2px; }
+.goal-capsule-count { font-variant-numeric: tabular-nums; color: var(--color-ink-2); }
+.goal-capsule-count b { font-size: 0.9375rem; font-weight: 650; color: var(--color-ink); }
+.goal-capsule-segs { display: flex; width: 36px; }
+.goal-capsule-segs > span { flex: 1; height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--color-ink) 16%, transparent); }
+.goal-capsule-segs > span[data-filled] { background: var(--color-ink); }
+.goal-capsule-bar { display: block; width: 36px; height: 6px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--color-ink) 16%, transparent); }
+.goal-capsule-bar > span { display: block; height: 100%; border-radius: 999px; background: var(--color-ink); }
+.goal-capsule-label { color: var(--color-ink-2); font-weight: 500; }
+@media (prefers-contrast: more) {
+  .goal-capsule { box-shadow: 0 0 0 1px var(--color-line); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .goal-capsule, .goal-capsule:active { transition: none; scale: 1; }
+}

@@ -1,3 +1,23 @@
+/* Glass recipe shared by the nav pill and the goal capsule (src/web/goal/capsule.css). Change it here only. */
+:root {
+  --pill-glass-bg: color-mix(in srgb, var(--color-surface) 45%, transparent);
+  --pill-glass-filter: blur(7px) saturate(180%);
+  --pill-glass-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.85),
+    inset 0 0 0 1px rgb(255 255 255 / 0.45),
+    0 0 0 1px color-mix(in srgb, var(--color-ink) 9%, transparent),
+    0 2px 6px -2px color-mix(in srgb, var(--color-ink) 14%, transparent),
+    0 14px 34px -12px color-mix(in srgb, var(--color-ink) 32%, transparent);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --pill-glass-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.16),
+      inset 0 0 0 1px rgb(255 255 255 / 0.1),
+      0 0 0 1px rgb(0 0 0 / 0.55),
+      0 14px 34px -12px rgb(0 0 0 / 0.7);
+  }
+}
 /* Floating glass capsule nav (DESIGN.md "Navigation"). Phones: bottom centre. From 640px: top centre. */
 .pill-nav {
   position: fixed;
@@ -47,15 +67,10 @@ html[data-surface="glass"] .scroll-edge { background: none; }
   touch-action: none;
   transition: scale 200ms var(--ease-out);
   /* Same glass in every surface style: the fill decides contrast, the blur calms what is behind. */
-  background: color-mix(in srgb, var(--color-surface) 45%, transparent);
-  -webkit-backdrop-filter: blur(7px) saturate(180%);
-  backdrop-filter: blur(7px) saturate(180%);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.85),
-    inset 0 0 0 1px rgb(255 255 255 / 0.45),
-    0 0 0 1px color-mix(in srgb, var(--color-ink) 9%, transparent),
-    0 2px 6px -2px color-mix(in srgb, var(--color-ink) 14%, transparent),
-    0 14px 34px -12px color-mix(in srgb, var(--color-ink) 32%, transparent);
+  background: var(--pill-glass-bg);
+  -webkit-backdrop-filter: var(--pill-glass-filter);
+  backdrop-filter: var(--pill-glass-filter);
+  box-shadow: var(--pill-glass-shadow);
 }
 .pill-tab {
   position: relative;
@@ -150,19 +165,13 @@ html[data-surface="glass"] .scroll-edge { background: none; }
 }
 
 @media (prefers-color-scheme: dark) {
-  .pill-glass {
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.16),
-      inset 0 0 0 1px rgb(255 255 255 / 0.1),
-      0 0 0 1px rgb(0 0 0 / 0.55),
-      0 14px 34px -12px rgb(0 0 0 / 0.7);
-  }
   .pill-bubble { background: rgb(255 255 255 / 0.12); }
   .pill-bubble::after { background: rgb(255 255 255 / 0.22); }
 }
 
 /* Solid fallbacks */
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root { --pill-glass-bg: var(--color-surface); --pill-glass-filter: none; } /* the capsule reads these */
   .pill-glass {
     background: var(--color-surface);
     -webkit-backdrop-filter: none;

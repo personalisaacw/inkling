@@ -220,3 +220,94 @@ test.describe('weekly goal: calendar', () => {
     await expect(page.getByText(/of \d+ finished/)).toBeVisible({ timeout: 10_000 });
   });
 });
+
+test.describe('weekly goal: phone mini capsule', () => {
+  const capsule = '[data-goal-capsule]';
+  const tileBottom = (page: import('@playwright/test').Page) =>
+    page.locator('[data-goal-tile]').evaluate((el) => el.getBoundingClientRect().bottom + window.scrollY);
+  const shown = (page: import('@playwright/test').Page) =>
+    page.locator(capsule).evaluate((el) => Number(getComputedStyle(el).opacity));
+
+  test('hidden at the top, shown after the tile leaves, hidden again at the top', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await expect(page.locator('.stagger[data-staggered]')).toBeAttached();
+    const c = page.locator(capsule);
+    await expect(c).toHaveClass(/is-hidden/);
+    expect(await shown(page)).toBe(0);
+    await expect(c).toHaveAttribute('aria-hidden', 'true');
+    expect(await c.evaluate((el) => el.hasAttribute('inert'))).toBe(true);
+
+    const y = await tileBottom(page);
+    await page.evaluate((v) => window.scrollTo(0, v + 10), y);
+    await expect(c).toHaveClass(/is-shown/);
+    await expect.poll(() => shown(page), { timeout: 500 }).toBe(1);
+    expect(await c.evaluate((el) => el.hasAttribute('inert'))).toBe(false);
+    await expect(c).not.toHaveAttribute('aria-hidden', 'true');
+    const b = (await c.boundingBox())!;
+    expect(Math.abs(b.x - (390 - (b.x + b.width)))).toBeLessThanOrEqual(1);
+    expect(b.y).toBeLessThanOrEqual(10 + 1 + 1);
+    expect(b.y).toBeGreaterThanOrEqual(0);
+
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(c).toHaveClass(/is-hidden/);
+    await expect.poll(() => shown(page)).toBe(0);
+  });
+
+  test('clicking it opens the calendar', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await expect(page.locator('.stagger[data-staggered]')).toBeAttached();
+    await page.evaluate((v) => window.scrollTo(0, v + 10), await tileBottom(page));
+    await expect.poll(() => shown(page)).toBe(1);
+    await page.locator(capsule).click();
+    await expect(page).toHaveURL(/\/goal$/);
+  });
+
+  test('short page: never shows', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 2000 });
+    await page.goto('/');
+    await expect(page.locator('.stagger[data-staggered]')).toBeAttached();
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await page.waitForTimeout(500);
+    expect(await shown(page)).toBe(0);
+  });
+
+  test('wide screen: not shown', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    await expect(page.locator('.stagger[data-staggered]')).toBeAttached();
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await page.waitForTimeout(500);
+    expect(await page.locator(capsule).count()).toBe(0);
+  });
+
+  test('no goal: never shows', async ({ page }) => {
+    const goal = (await (await page.request.get('/api/goal?tz=America/Toronto')).json()) as object;
+    await page.route('**/api/goal?*', (r) => r.fulfill({ json: { ...goal, target: null, pending: null, streak: 0 } }));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await expect(page.locator('.stagger[data-staggered]')).toBeAttached();
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await page.waitForTimeout(500);
+    expect(await page.locator(capsule).count()).toBe(0);
+  });
+
+  test('leaving Home removes it', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await expect(page.locator(capsule)).toBeAttached();
+    await page.goto('/posts');
+    await expect(page.locator(capsule)).toHaveCount(0);
+  });
+
+  test('reduced motion: the transition is instant', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await expect(page.locator('.stagger[data-staggered]')).toBeAttached();
+    await page.evaluate((v) => window.scrollTo(0, v + 10), await tileBottom(page));
+    await expect(page.locator(capsule)).toHaveClass(/is-shown/);
+    expect(await page.locator(capsule).evaluate((el) => getComputedStyle(el).transitionDuration)).toBe('0s');
+  });
+});
