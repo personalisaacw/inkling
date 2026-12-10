@@ -38,7 +38,7 @@ test('transition names are unique on every page', async ({ page }) => {
     return all;
   };
   await page.goto('/');
-  await expect(page.getByRole('link', { name: 'Open post' })).toBeVisible();
+  await expect(page.locator('section[aria-labelledby^="latest-heading"]').getByRole('link', { name: 'Open post' })).toBeVisible();
   const home = await unique('home');
   expect(home.length).toBeGreaterThan(0);
   await page.goto('/posts');
@@ -61,10 +61,12 @@ test('no console errors during navigation', async ({ page }) => {
   });
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/');
-  await page.getByRole('link', { name: 'Open post' }).click();
+  await page.locator('section[aria-labelledby^="latest-heading"]').getByRole('link', { name: 'Open post' }).click();
   await expect(page.getByTestId('views-over-time')).toBeVisible();
   await page.goBack();
-  await expect(page.getByRole('link', { name: 'Open post' })).toBeVisible();
+  await expect(page.locator('section[aria-labelledby^="latest-heading"]').getByRole('link', { name: 'Open post' })).toBeVisible();
+  // Let the back transition finish; a click mid-transition skips it and logs an AbortError.
+  await page.waitForFunction(() => document.getAnimations().every((an) => !String((an.effect as KeyframeEffect | null)?.pseudoElement ?? '').startsWith('::view-transition')));
   await page.getByRole('link', { name: 'Posts', exact: true }).first().click();
   await page.locator('main ul > li a').first().click();
   await expect(page.getByTestId('views-over-time')).toBeVisible();
@@ -87,9 +89,9 @@ async function countTransitions(page: Page) {
 test('navigation runs a view transition, the first load does not', async ({ page }) => {
   const count = await countTransitions(page);
   await page.goto('/');
-  await expect(page.getByRole('link', { name: 'Open post' })).toBeVisible();
+  await expect(page.locator('section[aria-labelledby^="latest-heading"]').getByRole('link', { name: 'Open post' })).toBeVisible();
   expect(await count()).toBe(0);
-  await page.getByRole('link', { name: 'Open post' }).click();
+  await page.locator('section[aria-labelledby^="latest-heading"]').getByRole('link', { name: 'Open post' }).click();
   await expect(page.getByTestId('views-over-time')).toBeVisible();
   expect(await count()).toBeGreaterThan(0);
 });
@@ -159,7 +161,7 @@ test.describe('reduced motion', () => {
   test('navigation is instant: no view transition', async ({ page }) => {
     const count = await countTransitions(page);
     await page.goto('/');
-    await page.getByRole('link', { name: 'Open post' }).click();
+    await page.locator('section[aria-labelledby^="latest-heading"]').getByRole('link', { name: 'Open post' }).click();
     await expect(page.getByTestId('views-over-time')).toBeVisible();
     expect(await count()).toBe(0);
   });

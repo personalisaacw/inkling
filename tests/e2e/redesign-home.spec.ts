@@ -4,14 +4,14 @@ test('home shows the your-usual chip and the views chart after Simulate', async 
   test.setTimeout(150_000);
   await page.goto('/');
   await page.getByRole('button', { name: 'Simulate new post' }).click();
-  await expect(page.getByRole('heading', { name: /^Live/ })).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole('img', { name: /^Views over time/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Live/ }).first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('section[aria-labelledby^="latest-heading"]').getByRole('img', { name: /^Views over time/ })).toBeVisible();
   // The CI demo server has no scheduler (the cron is only in `npm run demo`), so fire the second capture by hand.
   // The first capture is at age 0 with no views to compare, so the chip needs this one.
   await page.waitForTimeout(61_000);
   await page.request.post('/api/demo/tick');
   await page.reload();
-  await expect(page.getByText(/× your usual/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('section[aria-labelledby^="latest-heading"]').getByText(/× your usual/)).toBeVisible({ timeout: 30_000 });
   // The compact readout leaves the ratio to the chip above it.
   await expect(page.locator('section[aria-labelledby^="latest-heading"] [aria-live]')).not.toContainText('your usual');
 });
@@ -53,7 +53,7 @@ test('home stacks on mobile', async ({ page }) => {
 test('home shows "Chart unavailable" when the post detail fails', async ({ page }) => {
   await page.route('**/api/posts/*', (route) => route.fulfill({ status: 500, json: { error: 'boom' } }));
   await page.goto('/');
-  await expect(page.getByText('Chart unavailable')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('Chart unavailable').first()).toBeVisible({ timeout: 15_000 });
 });
 
 test('home support tiles no longer carry the per-post Non-followers or Capture metrics', async ({ page }) => {

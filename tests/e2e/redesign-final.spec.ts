@@ -156,7 +156,7 @@ test('an unknown route shows the styled not-found state with a link home', async
   await page.goto('/no/such/page');
   await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
   await page.getByRole('link', { name: 'Back to Home' }).click();
-  await expect(page.getByRole('heading', { name: /^Live|Latest post/ })).toBeVisible();
+  await expect(page.locator('#latest-heading')).toBeVisible();
 });
 
 test('the hero number has one accessible name, not digit by digit', async ({ page }) => {

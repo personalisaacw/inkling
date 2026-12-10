@@ -7,7 +7,7 @@ const running = (page: Page) =>
 async function liveHome(page: Page) {
   await page.goto('/');
   await page.getByRole('button', { name: 'Simulate new post' }).click();
-  await expect(page.getByRole('heading', { name: /^Live/ })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('heading', { name: /^Live/ }).first()).toBeVisible({ timeout: 30_000 });
   await expect(page.locator('.live-ring').first()).toBeVisible();
 }
 
@@ -49,7 +49,7 @@ test.describe('reduced motion: nothing animates', () => {
 
 test('motion on: tiles stagger', async ({ page }) => {
   await page.goto('/');
-  const kids = page.locator('.stagger > *');
+  const kids = page.locator('.stagger .stagger-panel > *');
   await expect(kids.nth(1)).toBeVisible();
   const delays = await kids.evaluateAll((els) => els.slice(0, 2).map((e) => getComputedStyle(e).animationDelay));
   expect(delays[0]).not.toBe(delays[1]);
@@ -128,7 +128,7 @@ test('motion on: the post chart line draws in progressively on a stage change', 
 test('motion on: a pressed button scales, and the Home chart is drawn', async ({ page }) => {
   await liveHome(page);
   // The Home chart is the shared ECharts canvas now (its draw-in is ECharts' own, covered by tests/web/motion.test.ts).
-  await expect(page.getByRole('img', { name: /^Views over time/ }).locator('canvas')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('section[aria-labelledby^="latest-heading"]').getByRole('img', { name: /^Views over time/ }).locator('canvas')).toBeVisible({ timeout: 30_000 });
   const btn = page.getByRole('button', { name: 'Refresh' });
   const box = (await btn.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
