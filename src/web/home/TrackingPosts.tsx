@@ -19,7 +19,7 @@ function TrackedCard({ post, now, first }: { post: PostSummary; now: number; fir
 /** One hero card per tracked post, newest first. Each card fetches its own detail. */
 export function TrackingPosts({ posts, now }: { posts: PostSummary[]; now: number }) {
   return (
-    <div className="flex flex-col gap-4 lg:gap-5">
+    <div className="stagger-panel flex flex-col gap-4 lg:gap-5 lg:col-span-8">
       {posts.map((post, i) => (
         <TrackedCard key={post.id} post={post} now={now} first={i === 0} />
       ))}
