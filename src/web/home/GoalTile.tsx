@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useGoal } from '../api';
 import { Button } from '../components/Button';
@@ -51,9 +52,9 @@ function ActiveTile({ goal, onEdit }: { goal: GoalResponse; onEdit: () => void }
     <>
       <div className="flex items-start justify-between gap-3">
         <h2 className="label !text-ink-2">
-          <a href="/goal" className="goal-link" aria-label={m.aria}>
+          <Link to="/goal" className="goal-link" aria-label={m.aria}>
             {m.label}
-          </a>
+          </Link>
         </h2>
         <Button className="goal-edit" onClick={onEdit}>
           Edit goal

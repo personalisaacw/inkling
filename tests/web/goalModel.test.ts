@@ -3,13 +3,17 @@ import type { DaySummary, GoalResponse, WeekSummary } from '../../src/shared/api
 import { addDays } from '../../src/shared/goal';
 import {
   capsuleModel,
+  dayAria,
   dayDots,
+  goalButtonLabel,
   formatDay,
   monthTitle,
   segments,
   sheetHelper,
   tileModel,
+  tintOf,
   weekResult,
+  weekStatusWords,
 } from '../../src/web/goal/goalModel';
 
 function week(start: string, counts: number[], over: Partial<WeekSummary> = {}, todayIdx = 3): WeekSummary {
@@ -194,5 +198,29 @@ describe('copy guard', () => {
       strings.push(r.pill ?? '', r.text, r.short, r.aria);
     }
     for (const s of strings) expect(s).not.toMatch(BAD_COPY);
+  });
+});
+
+describe('calendar helpers', () => {
+  const d = (count: number): DaySummary => ({ date: '2026-12-08', count, future: false, today: false, tracked: true, inMonth: true });
+  it('dayAria names the day and the count', () => {
+    expect(dayAria(d(2))).toBe('Tuesday 8 December, 2 posts');
+    expect(dayAria(d(1))).toBe('Tuesday 8 December, 1 post');
+    expect(dayAria(d(0))).toBe('Tuesday 8 December, no posts');
+  });
+  it('tintOf buckets 0, 1 and 2+', () => {
+    expect([0, 1, 2, 5].map(tintOf)).toEqual([0, 1, 2, 2]);
+  });
+  it('goalButtonLabel covers set, pending and none', () => {
+    expect(goalButtonLabel(goal())).toBe('Goal 3 a week · Edit');
+    expect(goalButtonLabel(goal({ pending: { target: 4, from: '2026-12-14' } }))).toBe('Goal 3 a week · 4 from Mon 14 Dec · Edit');
+    expect(goalButtonLabel(goal({ target: null }))).toBe('Set goal');
+  });
+  it('weekStatusWords gives words for every status', () => {
+    const words = (status: WeekSummary['status']) => weekStatusWords(week('2026-12-07', [0, 0, 0, 0, 0, 0, 0], { status }));
+    expect(words('met')).toBe('Met');
+    expect(words('in_progress')).toBe('In progress');
+    expect(words('future')).toBe('Upcoming');
+    expect(words('no_goal')).toBe('No goal');
   });
 });

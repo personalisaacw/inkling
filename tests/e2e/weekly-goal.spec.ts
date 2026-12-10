@@ -94,3 +94,129 @@ test.describe('weekly goal: Home tile', () => {
     await page.mouse.up();
   });
 });
+
+function monthKey(offset = 0): string {
+  const d = new Date();
+  const t = new Date(d.getFullYear(), d.getMonth() + offset, 1);
+  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}`;
+}
+const titleOf = (key: string) => {
+  const [y, m] = key.split('-').map(Number);
+  return new Date(y, m - 1, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+};
+
+test.describe('weekly goal: calendar', () => {
+  test('default month: heading is the current month, next is disabled', async ({ page }) => {
+    await page.goto('/goal');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(titleOf(monthKey()));
+    await expect(page.getByRole('button', { name: 'Next month' })).toBeDisabled();
+    await expect(page.getByRole('link', { name: 'Home', exact: true }).first()).toBeVisible();
+  });
+
+  test('nav pill keeps Home selected', async ({ page }) => {
+    await page.goto('/goal');
+    await expect(page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  test('header goal button and summary row', async ({ page }) => {
+    await page.goto('/goal');
+    await expect(page.getByRole('button', { name: /^Goal \d+ a week/ })).toBeVisible();
+    await expect(page.getByText('Weeks met in a row')).toBeVisible();
+    await expect(page.getByText('Posts this month')).toBeVisible();
+    await expect(page.getByText('Weeks met this month')).toBeVisible();
+    await expect(page.getByText(/of \d+ finished/)).toBeVisible();
+  });
+
+  test('header goal button opens the edit sheet', async ({ page }) => {
+    await page.goto('/goal');
+    await page.getByRole('button', { name: /^Goal \d+ a week/ }).click();
+    await expect(page.getByRole('dialog', { name: 'Weekly posting goal' })).toBeVisible();
+  });
+
+  test('previous month updates the URL', async ({ page }) => {
+    await page.goto('/goal');
+    await page.getByRole('button', { name: 'Previous month' }).click();
+    await expect(page).toHaveURL(new RegExp(`m=${monthKey(-1)}`));
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(titleOf(monthKey(-1)));
+  });
+
+  test('not tracked: weeks before capture read Not tracked with a dashed outline', async ({ page }) => {
+    const g = (await (await page.request.get('/api/goal?tz=America/Toronto')).json()) as { firstTrackedWeek: string };
+    const [y, m, d] = g.firstTrackedWeek.split('-').map(Number);
+    const before = new Date(Date.UTC(y, m - 1, d - 7));
+    const key = `${before.getUTCFullYear()}-${String(before.getUTCMonth() + 1).padStart(2, '0')}`;
+    await page.goto(`/goal?m=${key}`);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(titleOf(key));
+    await expect(page.getByRole('cell', { name: /^Week of \d+ \w+: not tracked$/ }).first()).toBeVisible();
+    const cell = page.locator('td[data-tracked="false"]').first();
+    await expect(cell).toBeVisible();
+    const style = await cell.evaluate((el) => `${getComputedStyle(el).outlineStyle} ${getComputedStyle(el).borderStyle}`);
+    expect(style).toContain('dashed');
+  });
+
+  test('show as table: one row per week with the status in words', async ({ page }) => {
+    await page.goto('/goal');
+    await expect(page.locator('table[data-view="grid"] tbody tr').first()).toBeVisible();
+    const weeks = await page.locator('table[data-view="grid"] tbody tr').count();
+    await page.getByRole('button', { name: 'Show as table' }).click();
+    const rows = page.locator('table[data-view="table"] tbody tr');
+    await expect(rows).toHaveCount(weeks);
+    await expect(page.locator('table[data-view="table"]')).toContainText(/Met|In progress|Missed|Upcoming|No goal|Not tracked/);
+    await page.getByRole('button', { name: 'Show as calendar' }).click();
+    await expect(page.locator('table[data-view="grid"]')).toBeVisible();
+  });
+
+  test('accessible names: day cells and week results', async ({ page }) => {
+    await page.goto('/goal?m=' + monthKey());
+    await expect(page.getByRole('cell', { name: /^\w+day \d+ \w+, \d+ posts?$/ }).first()).toBeVisible();
+    await expect(page.getByRole('cell', { name: /^Week of \d+ \w+: /, exact: false }).first()).toBeVisible();
+    await expect(page.getByRole('columnheader', { name: 'Monday' })).toBeVisible();
+  });
+
+  test('bad month: shows the error with a retry, not a crash', async ({ page }) => {
+    await page.goto('/goal?m=2026-13');
+    await expect(page.getByRole('button', { name: /retry|try again/i })).toBeVisible({ timeout: 15_000 });
+  });
+
+  test('copy guard: no streak wording or exclamation marks', async ({ page }) => {
+    await page.goto('/goal');
+    await expect(page.getByText(/of \d+ finished/)).toBeVisible();
+    expect(await page.locator('main').innerText()).not.toMatch(/streak|!/i);
+  });
+
+  test('phone: pill above N/T, no horizontal overflow in grid or table', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/goal');
+    await expect(page.getByText(/of \d+ finished/)).toBeVisible();
+    const res = page.locator('[data-week-result]:has(.cal-pill:not(:empty)):has(.cal-short:not(:empty))').first();
+    const pill = (await res.locator('.cal-pill').boundingBox())!;
+    const short = (await res.locator('.cal-short').boundingBox())!;
+    expect(pill.y + pill.height).toBeLessThanOrEqual(short.y + 1);
+    const fits = (sel: string) => page.locator(sel).evaluate((el) => el.scrollWidth <= el.clientWidth);
+    expect(await fits('table[data-view="grid"]')).toBe(true);
+    await page.getByRole('button', { name: 'Show as table' }).click();
+    expect(await fits('table[data-view="table"]')).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  });
+
+  test('no goal ever set: grid shows No goal and the header says Set goal', async ({ page }) => {
+    const base = (await (await page.request.get('/api/goal/month?tz=America/Toronto')).json()) as { weeks: { total: number; target: number | null; status: string }[] };
+    const weeks = base.weeks.map((w) => ({ ...w, target: null, status: w.status === 'not_tracked' || w.status === 'future' ? w.status : 'no_goal' }));
+    await page.route('**/api/goal/month*', (r) => r.fulfill({ json: { ...base, weeks, summary: { posts: 0, weeksMet: 0, weeksCounted: 0 }, streak: 0 } }));
+    const goal = (await (await page.request.get('/api/goal?tz=America/Toronto')).json()) as object;
+    await page.route('**/api/goal?*', (r) => r.fulfill({ json: { ...goal, target: null, pending: null, streak: 0 } }));
+    await page.goto('/goal');
+    await expect(page.getByRole('button', { name: 'Set goal' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: /: no goal$/ }).first()).toBeVisible();
+  });
+
+  test('loading: a skeleton shows while the month loads', async ({ page }) => {
+    await page.route('**/api/goal/month*', async (r) => {
+      await new Promise((res) => setTimeout(res, 1500));
+      await r.continue();
+    });
+    await page.goto('/goal');
+    await expect(page.getByRole('status').getByText('Loading')).toBeAttached();
+    await expect(page.getByText(/of \d+ finished/)).toBeVisible({ timeout: 10_000 });
+  });
+});

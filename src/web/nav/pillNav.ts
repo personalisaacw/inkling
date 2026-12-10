@@ -4,7 +4,8 @@ export const NAV_TABS = [
 ] as const satisfies readonly { to: '/' | '/posts'; label: 'Home' | 'Posts'; icon: 'home' | 'posts' }[];
 
 export function activeTabIndex(pathname: string): number {
-  if (pathname === '/') return 0;
+  // The goal calendar is a Home sub-screen, so Home stays selected.
+  if (pathname === '/' || pathname === '/goal') return 0;
   if (pathname === '/posts' || pathname.startsWith('/posts/')) return 1;
   return -1;
 }
