@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-surface="depth">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Inkling: floating glass pill demo</title>
+<link rel="icon" href="data:,">
+<!--
+  Throwaway design demo for the Home / Posts floating glass pill.
+  Reference: docs/research/floating-glass-pill.md
+  URL params (for screenshots): theme=light|dark  surface=depth|glass  page=home|posts
+    tint=0..100 (pill fill %)  blur=px  edge=0|1 (scroll edge fade)  min=0|1 (minimise on scroll)
+    rt=1 (reduce transparency)  panel=0 (hide demo controls)
+-->
+<style>
+  :root {
+    --paper:#F5F7FA; --surface:#FFFFFF; --ink:#131A2A; --ink-2:#4A5468; --ink-3:#636D82;
+    --line:#E2E7EE; --signal:#0A8478; --signal-soft:#DDF3F0; --signal-text:#08675E;
+    --follower:#6D83D9; --mark-drop:#2DD4BF;
+    --ease-out:cubic-bezier(.22,1,.36,1);
+    --spring:linear(0, 0.062, 0.204, 0.376, 0.548, 0.699, 0.821, 0.913, 0.976, 1.016, 1.037, 1.045, 1.045, 1.04, 1.032, 1.024, 1.017, 1.011, 1.006, 1.002, 1, 0.999, 0.998, 0.998, 0.998, 0.998, 1);
+    /* pill knobs (demo controls write these) */
+    --tint:45%;            /* pill fill: surface mixed with transparent */
+    --blur:7px;
+    color-scheme: light;
+  }
+  [data-theme="dark"] {
+    --paper:#0B101B; --surface:#141B29; --ink:#EEF2F8; --ink-2:#AAB4C5; --ink-3:#8390A5;
+    --line:#253046; --signal:#2DD4BF; --signal-soft:#0E2F2E; --signal-text:#5EEAD4;
+    --follower:#A5B4FC;
+    color-scheme: dark;
+  }
+  * { box-sizing:border-box; }
+  html { -webkit-text-size-adjust:100%; }
+  body {
+    margin:0; background:var(--paper); color:var(--ink);
+    font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .num { font-variant-numeric:tabular-nums; font-weight:700; letter-spacing:-.045em; line-height:1.02; }
+  .label { font-size:.75rem; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-3); font-weight:500; }
+
+  /* ---------- glass page backdrop (glass surface style only) ---------- */
+  .backdrop { position:fixed; inset:0; z-index:-1; display:none; overflow:hidden; }
+  [data-surface="glass"] .backdrop { display:block; }
+  .backdrop .img { position:absolute; inset:-10%; background:var(--thumb-1); filter:blur(60px) saturate(140%); transform:scale(1.2); }
+  [data-theme="dark"] .backdrop .img { filter:blur(60px) saturate(140%) brightness(.7); }
+  .backdrop::after { content:""; position:absolute; inset:0; background:color-mix(in srgb, var(--paper) 55%, transparent); }
+
+  /* ---------- layout ---------- */
+  header.top {
+    max-width:72rem; margin:0 auto; padding:12px 16px; display:flex; align-items:center; justify-content:space-between;
+    border-bottom:1px solid var(--line);
+  }
+  .lockup { display:flex; align-items:center; gap:8px; font-weight:650; letter-spacing:-.025em; color:var(--ink); text-decoration:none; min-height:44px; }
+  .iconbtn { width:44px; height:44px; display:grid; place-items:center; border:0; background:none; color:var(--ink-2); border-radius:8px; }
+  main { max-width:72rem; margin:0 auto; padding:16px 16px calc(112px + env(safe-area-inset-bottom)); }
+  @media (min-width:640px) {
+    header.top { padding:12px 32px; }
+    main { padding:24px 32px 64px; }
+  }
+
+  .tile {
+    background:var(--surface); border-radius:16px; padding:20px;
+    box-shadow:0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent), 0 1px 2px color-mix(in srgb, var(--ink) 6%, transparent), 0 8px 24px -12px color-mix(in srgb, var(--ink) 18%, transparent);
+  }
+  [data-surface="glass"] .tile {
+    background:color-mix(in srgb, var(--surface) 67%, transparent);
+    -webkit-backdrop-filter:blur(24px) saturate(170%); backdrop-filter:blur(24px) saturate(170%);
+    box-shadow:0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent), inset 0 1px 0 rgb(255 255 255/.75), 0 8px 24px -12px color-mix(in srgb, var(--ink) 20%, transparent);
+  }
+  [data-theme="dark"][data-surface="glass"] .tile { background:color-mix(in srgb, var(--surface) 72%, transparent); box-shadow:inset 0 0 0 1px rgb(255 255 255/.1), inset 0 1px 0 rgb(255 255 255/.12); }
+
+  .status { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:.875rem; color:var(--ink-2); margin-bottom:12px; }
+  .status span::before { content:""; display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--ink-2); margin-right:6px; vertical-align:1px; }
+  .actions { display:flex; gap:12px; margin-bottom:16px; }
+  .btn { min-height:44px; padding:0 16px; border-radius:8px; font:inherit; font-size:.9375rem; font-weight:600; border:1px solid var(--line); background:var(--surface); color:var(--ink); }
+  .btn.primary { background:var(--ink); color:var(--paper); border-color:var(--ink); }
+
+  .bento { display:grid; gap:16px; grid-template-columns:1fr 1fr; }
+  .bento .hero { grid-column:1 / -1; }
+  @media (min-width:900px) { .bento { grid-template-columns:2fr 1fr 1fr; } .bento .hero { grid-column:1; grid-row:1 / span 2; } }
+  .hero h2 { font-size:1.25rem; line-height:1.3; margin:8px 0 4px; font-weight:650; }
+  .meta { font-size:.875rem; color:var(--ink-2); }
+  .bignum { font-size:3.25rem; }
+  .pillchip { display:inline-block; padding:4px 10px; border-radius:999px; background:color-mix(in srgb, var(--ink) 8%, transparent); color:var(--ink-2); font-size:.875rem; font-weight:600; vertical-align:middle; margin-left:8px; }
+  .chart { width:100%; height:auto; display:block; margin-top:16px; }
+  .legend { display:flex; flex-wrap:wrap; gap:4px 16px; font-size:.8125rem; color:var(--ink-2); margin-top:8px; }
+  .metric { font-size:2rem; margin-top:6px; }
+  .tile p { margin:4px 0 0; font-size:.875rem; color:var(--ink-2); }
+  .thumbstrip { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:12px; }
+  .thumbstrip div { aspect-ratio:1; border-radius:8px; }
+
+  /* posts list */
+  .posts { list-style:none; margin:0; padding:0; display:grid; gap:12px; }
+  .posts li { display:flex; gap:14px; align-items:center; padding:12px; }
+  .posts .thumb { width:72px; height:72px; border-radius:8px; flex:none; }
+  .posts .t { font-weight:600; line-height:1.3; }
+  .posts .v { margin-left:auto; text-align:right; }
+  .posts .v .num { font-size:1.25rem; }
+  .pagehead { font-size:1.25rem; font-weight:650; margin:4px 0 16px; }
+
+  /* content thumbnails: stand-ins for bright, busy post photos (content colours, not UI) */
+  :root {
+    --thumb-1: radial-gradient(circle at 20% 25%, #ff9f1c 0 18%, transparent 40%), radial-gradient(circle at 75% 30%, #2ec4b6 0 15%, transparent 42%), radial-gradient(circle at 55% 80%, #e71d36 0 16%, transparent 45%), linear-gradient(135deg,#ffbf69,#3a86ff);
+    --thumb-2: radial-gradient(circle at 70% 20%, #ffd60a 0 20%, transparent 45%), radial-gradient(circle at 25% 75%, #003566 0 25%, transparent 55%), linear-gradient(160deg,#ffc300,#0077b6);
+    --thumb-3: radial-gradient(circle at 30% 30%, #f72585 0 18%, transparent 44%), radial-gradient(circle at 75% 70%, #4cc9f0 0 20%, transparent 50%), linear-gradient(45deg,#7209b7,#fefae0);
+    --thumb-4: radial-gradient(circle at 50% 40%, #fff 0 10%, transparent 30%), linear-gradient(180deg,#90e0ef,#023e8a 60%,#001219);
+    --thumb-5: radial-gradient(circle at 35% 60%, #38b000 0 22%, transparent 50%), linear-gradient(120deg,#f4d35e,#ee964b,#f95738);
+    --thumb-6: linear-gradient(90deg,#000 0 50%,#fff 50% 100%);
+  }
+  .th1{background:var(--thumb-1)} .th2{background:var(--thumb-2)} .th3{background:var(--thumb-3)}
+  .th4{background:var(--thumb-4)} .th5{background:var(--thumb-5)} .th6{background:var(--thumb-6)}
+
+  [hidden] { display:none !important; }
+
+  /* ================= THE FLOATING GLASS PILL ================= */
+  .pillnav {
+    position:fixed; z-index:30; left:50%;
+    bottom:calc(16px + env(safe-area-inset-bottom));
+    translate:-50% 0;
+    transition:translate 420ms var(--spring), scale 420ms var(--spring);
+  }
+  .pillnav .glass {
+    position:relative; display:flex; padding:4px; border-radius:999px;
+    touch-action:none; user-select:none; -webkit-user-select:none;
+    /* tint decides contrast; blur calms whatever is behind */
+    background:color-mix(in srgb, var(--surface) var(--tint), transparent);
+    -webkit-backdrop-filter:blur(var(--blur)) saturate(180%); backdrop-filter:blur(var(--blur)) saturate(180%);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255/.85),                                  /* top specular */
+      inset 0 0 0 1px rgb(255 255 255/.45),                                /* inner rim */
+      0 0 0 1px color-mix(in srgb, var(--ink) 9%, transparent),            /* edge (iOS 27-style definition) */
+      0 2px 6px -2px color-mix(in srgb, var(--ink) 14%, transparent),
+      0 14px 34px -12px color-mix(in srgb, var(--ink) 32%, transparent);
+  }
+  [data-theme="dark"] .pillnav .glass {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255/.16),
+      inset 0 0 0 1px rgb(255 255 255/.10),
+      0 0 0 1px rgb(0 0 0/.55),                                            /* darkened edge */
+      0 14px 34px -12px rgb(0 0 0/.7);
+  }
+  .pillnav a {
+    position:relative; z-index:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+    min-width:92px; height:52px; padding:0 18px; border-radius:999px;
+    color:var(--ink-2); text-decoration:none; font-size:.75rem; font-weight:600; letter-spacing:.01em;
+    transition:color 200ms var(--ease-out), height 320ms var(--ease-out), min-width 320ms var(--ease-out), padding 320ms var(--ease-out);
+    -webkit-tap-highlight-color:transparent;
+  }
+  .pillnav a[aria-current="page"] { color:var(--ink); }
+  .pillnav a svg { width:20px; height:20px; transition:scale 200ms var(--ease-out); }
+  .pillnav a .lbl { transition:opacity 200ms var(--ease-out); }
+  .pillnav a:focus-visible { outline:2px solid var(--signal); outline-offset:2px; }
+
+  /* selection bubble: slides on the spring, lifts while held */
+  .bubble {
+    position:absolute; top:4px; bottom:4px; left:0; width:0; border-radius:999px; z-index:0;
+    background:color-mix(in srgb, var(--ink) 9%, transparent);
+    box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--ink) 4%, transparent);
+    transition:translate 420ms var(--spring), width 420ms var(--spring), scale 200ms var(--ease-out), background 200ms, box-shadow 200ms;
+  }
+  [data-theme="dark"] .bubble { background:rgb(255 255 255/.12); }
+  .glass.lifted .bubble {
+    scale:1.14; transition:width 420ms var(--spring), scale 200ms var(--ease-out), background 200ms, box-shadow 200ms;
+    background:color-mix(in srgb, var(--surface) 70%, transparent);
+    box-shadow:inset 0 1px 0 rgb(255 255 255/.9), 0 0 0 1px color-mix(in srgb, var(--ink) 10%, transparent), 0 8px 20px -6px color-mix(in srgb, var(--ink) 35%, transparent);
+  }
+  .glass:active:not(.lifted) { scale:.98; transition:scale 120ms var(--ease-out); }
+  .glass { transition:scale 200ms var(--ease-out); }
+
+  /* minimised while scrolling down (phones): labels go, the pill shrinks */
+  .pillnav.min { scale:.9; translate:-50% 6px; }
+  .pillnav.min a { height:44px; min-width:64px; padding:0 14px; }
+  .pillnav.min a .lbl { opacity:0; position:absolute; }
+
+  /* scroll edge: content softly blurs and fades under the pill */
+  .edge {
+    position:fixed; left:0; right:0; bottom:0; height:calc(110px + env(safe-area-inset-bottom)); z-index:20; pointer-events:none;
+    -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
+    background:linear-gradient(to top, color-mix(in srgb, var(--paper) 70%, transparent), transparent);
+    -webkit-mask-image:linear-gradient(to top, #000 35%, transparent); mask-image:linear-gradient(to top, #000 35%, transparent);
+  }
+  [data-surface="glass"] .edge { background:none; }
+  body:not(.edge-on) .edge { display:none; }
+
+  /* desktop: the pill floats at the top centre over the header line */
+  @media (min-width:640px) {
+    .pillnav { top:10px; bottom:auto; }
+    .pillnav a { flex-direction:row; gap:8px; height:40px; min-width:0; padding:0 18px; font-size:.875rem; }
+    .pillnav a svg { width:16px; height:16px; }
+    .pillnav.min { scale:1; translate:-50% 0; }
+    .pillnav.min a { height:40px; padding:0 18px; }
+    .pillnav.min a .lbl { opacity:1; position:static; }
+    header.top { position:sticky; top:0; z-index:25; background:color-mix(in srgb, var(--paper) 0%, transparent); border-bottom-color:transparent; }
+    .edge { top:0; bottom:auto; height:72px;
+      background:linear-gradient(to bottom, color-mix(in srgb, var(--paper) 90%, transparent) 30%, transparent);
+      -webkit-mask-image:linear-gradient(to bottom, #000 40%, transparent); mask-image:linear-gradient(to bottom, #000 40%, transparent); }
+  }
+
+  /* solid fallbacks */
+  .rt .pillnav .glass,
+  .rt .tile { -webkit-backdrop-filter:none !important; backdrop-filter:none !important; background:var(--surface) !important; }
+  .rt .edge { -webkit-backdrop-filter:none; backdrop-filter:none; background:linear-gradient(to top, var(--paper) 30%, transparent); }
+  @media (min-width:640px) { .rt .edge { background:linear-gradient(to bottom, var(--paper) 40%, transparent); } }
+  @media (prefers-reduced-transparency: reduce) {
+    .pillnav .glass, [data-surface="glass"] .tile { -webkit-backdrop-filter:none; backdrop-filter:none; background:var(--surface); }
+  }
+  @media (prefers-contrast: more) {
+    .pillnav .glass { background:var(--surface); -webkit-backdrop-filter:none; backdrop-filter:none; box-shadow:0 0 0 1px var(--ink-2); }
+    .pillnav a { color:var(--ink); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pillnav, .bubble, .glass, .pillnav a { transition:none !important; }
+    .glass.lifted .bubble { scale:1; }
+  }
+
+  /* ---------- demo controls (not part of the design) ---------- */
+  .demo {
+    position:fixed; z-index:50; right:12px; top:12px; width:260px; max-width:calc(100vw - 24px);
+    background:#111; color:#eee; border-radius:12px; padding:12px 14px; font-size:13px; line-height:1.3;
+    box-shadow:0 10px 30px rgb(0 0 0/.35);
+  }
+  .demo summary { cursor:pointer; font-weight:600; }
+  .demo .row { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:10px; }
+  .demo input[type=range] { width:120px; }
+  .demo select, .demo button { font:inherit; }
+  .demo small { color:#aaa; display:block; margin-top:10px; }
+  @media (max-width:639px) { .demo { top:auto; bottom:auto; top:64px; } .demo:not([open]) { width:auto; } }
+  .nopanel .demo { display:none; }
+</style>
+</head>
+<body class="edge-on">
+<div class="backdrop" aria-hidden="true"><div class="img"></div></div>
+
+<header class="top">
+  <a class="lockup" href="#home">
+    <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 19 L8 12 L12 15 L18 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="miter"/><circle cx="19" cy="5.5" r="3.2" fill="var(--mark-drop)"/></svg>
+    Inkling
+  </a>
+  <button class="iconbtn" aria-label="Menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
+</header>
+
+<!-- ============ the pill ============ -->
+<nav class="pillnav" aria-label="Primary">
+  <div class="glass">
+    <span class="bubble" aria-hidden="true"></span>
+    <a href="#home" data-page="home" aria-current="page" draggable="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20h-5v-6H9v6H4z"/></svg>
+      <span class="lbl">Home</span>
+    </a>
+    <a href="#posts" data-page="posts" draggable="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg>
+      <span class="lbl">Posts</span>
+    </a>
+  </div>
+</nav>
+<div class="edge" aria-hidden="true"></div>
+
+<main>
+  <section id="page-home">
+    <div class="status"><span>Demo data</span><span>Capture healthy</span></div>
+    <div class="actions"><button class="btn primary">Simulate new post</button><button class="btn">Refresh</button></div>
+    <div class="bento">
+      <article class="tile hero">
+        <div class="label">Latest post</div>
+        <h2>Behind the scenes of this week’s shoot</h2>
+        <div class="meta">Posted 1 d ago · Tracking</div>
+        <div style="margin-top:20px" class="label">Views</div>
+        <div><span class="num bignum">7.2K</span><span class="pillchip">0.9× your usual</span></div>
+        <svg class="chart" viewBox="0 0 320 120" aria-hidden="true">
+          <path d="M0 115 C60 70 140 40 320 28" fill="none" stroke="var(--ink-3)" stroke-width="1.5" stroke-dasharray="4 4"/>
+          <path d="M0 115 C50 80 140 55 320 45 L320 120 L0 120Z" fill="color-mix(in srgb, var(--signal) 14%, transparent)"/>
+          <path d="M0 115 C50 80 140 55 320 45" fill="none" stroke="var(--signal)" stroke-width="2.5"/>
+          <path d="M0 115 C60 90 150 72 320 66" fill="none" stroke="var(--follower)" stroke-width="2"/>
+        </svg>
+        <div class="legend"><span>— Non-followers (est.)</span><span>— Followers (est.)</span><span>- - Your usual</span></div>
+      </article>
+      <article class="tile"><div class="label">Non-followers</div><div class="num metric">26%</div><p>of views</p></article>
+      <article class="tile"><div class="label">Capture</div><div class="num metric" style="font-size:1.5rem">No gaps</div><p>Every 5 min</p></article>
+      <article class="tile"><div class="label">Followers</div><div class="num metric">14.7K</div><p>+112 over 30 days</p></article>
+      <article class="tile"><div class="label">Reach</div><div class="num metric">41.3K</div><p>accounts, 30 days</p></article>
+      <article class="tile" style="grid-column:1 / -1">
+        <div class="label">Recent posts</div>
+        <div class="thumbstrip"><div class="th1"></div><div class="th2"></div><div class="th3"></div><div class="th4"></div><div class="th5"></div><div class="th6"></div></div>
+      </article>
+      <article class="tile" style="grid-column:1 / -1"><div class="label">Account views by audience</div><div class="num metric">3.8K <span style="color:var(--ink-3);font-size:.5em;letter-spacing:0">followers</span> · 1.4K <span style="color:var(--ink-3);font-size:.5em;letter-spacing:0">non-followers</span></div><p>All content, as reported by Instagram, since 1 d ago. This line of body text is here so the pill passes over text while you scroll.</p></article>
+    </div>
+  </section>
+
+  <section id="page-posts" hidden>
+    <div class="pagehead">Posts</div>
+    <ul class="posts">
+      <li class="tile"><div class="thumb th1"></div><div><div class="t">Behind the scenes of this week’s shoot</div><div class="meta">1 d ago · Reel</div></div><div class="v"><div class="num">7.2K</div><div class="meta">views</div></div></li>
+      <li class="tile"><div class="thumb th2"></div><div><div class="t">Golden hour on the pier</div><div class="meta">3 d ago · Photo</div></div><div class="v"><div class="num">12.9K</div><div class="meta">views</div></div></li>
+      <li class="tile"><div class="thumb th3"></div><div><div class="t">Neon test, round two</div><div class="meta">5 d ago · Carousel</div></div><div class="v"><div class="num">4.1K</div><div class="meta">views</div></div></li>
+      <li class="tile"><div class="thumb th4"></div><div><div class="t">Underwater housing first dive</div><div class="meta">6 d ago · Reel</div></div><div class="v"><div class="num">22.4K</div><div class="meta">views</div></div></li>
+      <li class="tile"><div class="thumb th5"></div><div><div class="t">Market colours</div><div class="meta">8 d ago · Photo</div></div><div class="v"><div class="num">6.6K</div><div class="meta">views</div></div></li>
+      <li class="tile"><div class="thumb th6"></div><div><div class="t">High contrast: black and white split</div><div class="meta">10 d ago · Photo</div></div><div class="v"><div class="num">3.0K</div><div class="meta">views</div></div></li>
+      <li class="tile"><div class="thumb th1"></div><div><div class="t">Studio lighting rig tour</div><div class="meta">12 d ago · Reel</div></div><div class="v"><div class="num">9.8K</div><div class="meta">views</div></div></li>
+      <li class="tile"><div class="thumb th3"></div><div><div class="t">A very long post title that wraps onto a second line to check spacing</div><div class="meta">14 d ago · Photo</div></div><div class="v"><div class="num">1.2K</div><div class="meta">views</div></div></li>
+      <li class="tile"><div class="thumb th2"></div><div><div class="t">Last post in the list</div><div class="meta">20 d ago · Photo</div></div><div class="v"><div class="num">880</div><div class="meta">views</div></div></li>
+    </ul>
+  </section>
+</main>
+
+<details class="demo" open>
+  <summary>Demo controls</summary>
+  <div class="row"><label for="c-theme">Theme</label><select id="c-theme"><option value="light">Light</option><option value="dark">Dark</option></select></div>
+  <div class="row"><label for="c-surface">Surface</label><select id="c-surface"><option value="depth">Soft depth</option><option value="glass">Frosted glass</option></select></div>
+  <div class="row"><label for="c-tint">Clear ↔ tinted <output id="o-tint"></output></label><input id="c-tint" type="range" min="0" max="100" step="1"></div>
+  <div class="row"><label for="c-blur">Blur <output id="o-blur"></output></label><input id="c-blur" type="range" min="0" max="60" step="1"></div>
+  <div class="row"><label><input id="c-edge" type="checkbox"> Scroll edge fade</label></div>
+  <div class="row"><label><input id="c-min" type="checkbox"> Minimise on scroll (phone)</label></div>
+  <div class="row"><label><input id="c-rt" type="checkbox"> Reduce transparency</label></div>
+  <small>Tap a tab, or press and hold the pill and slide. Scroll to pass content under it. Press D to hide this panel.</small>
+</details>
+
+<script>
+(() => {
+  const html = document.documentElement, body = document.body;
+  const q = new URLSearchParams(location.search);
+  const state = {
+    theme: q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
+    surface: q.get('surface') || 'depth',
+    tint: null, /* set below: 78 light / 72 dark unless ?tint= is given */
+    blur: +(q.get('blur') ?? 7),
+    edge: q.get('edge') !== '0',
+    min: q.get('min') !== '0',
+    rt: q.get('rt') === '1',
+  };
+  /* defaults set by contrast: smallest tint keeping ink-2 labels >= 4.5:1 over the worst measured backdrop */
+  const defaultTint = t => 45; /* user pick 2026-12-09 */
+  let tintTouched = q.has('tint');
+  state.tint = tintTouched ? +q.get('tint') : defaultTint(state.theme);
+  if (q.get('panel') === '0') body.classList.add('nopanel');
+
+  const $ = id => document.getElementById(id);
+  function apply() {
+    html.dataset.theme = state.theme;
+    html.dataset.surface = state.surface;
+    html.style.setProperty('--tint', state.tint + '%');
+    html.style.setProperty('--blur', state.blur + 'px');
+    body.classList.toggle('edge-on', state.edge);
+    body.classList.toggle('rt', state.rt);
+    $('c-theme').value = state.theme; $('c-surface').value = state.surface;
+    $('c-tint').value = state.tint; $('o-tint').textContent = state.tint + '%';
+    $('c-blur').value = state.blur; $('o-blur').textContent = state.blur + 'px';
+    $('c-edge').checked = state.edge; $('c-min').checked = state.min; $('c-rt').checked = state.rt;
+    if (!state.min) nav.classList.remove('min');
+  }
+  $('c-theme').onchange = e => { state.theme = e.target.value; if (!tintTouched) state.tint = defaultTint(state.theme); apply(); };
+  $('c-surface').onchange = e => { state.surface = e.target.value; apply(); };
+  $('c-tint').oninput = e => { tintTouched = true; state.tint = +e.target.value; apply(); };
+  $('c-blur').oninput = e => { state.blur = +e.target.value; apply(); };
+  $('c-edge').onchange = e => { state.edge = e.target.checked; apply(); };
+  $('c-min').onchange = e => { state.min = e.target.checked; apply(); };
+  $('c-rt').onchange = e => { state.rt = e.target.checked; apply(); };
+  addEventListener('keydown', e => { if (e.key === 'd' || e.key === 'D') body.classList.toggle('nopanel'); });
+
+  /* ---------- pages + bubble ---------- */
+  const nav = document.querySelector('.pillnav');
+  const glass = nav.querySelector('.glass');
+  const bubble = nav.querySelector('.bubble');
+  const tabs = [...nav.querySelectorAll('a')];
+  let current = q.get('page') === 'posts' ? 1 : 0;
+
+  function placeBubble(i, x) {
+    const t = tabs[i];
+    bubble.style.width = t.offsetWidth + 'px';
+    bubble.style.translate = (x ?? t.offsetLeft) + 'px 0';
+  }
+  function select(i, push = true) {
+    current = i;
+    tabs.forEach((t, j) => j === i ? t.setAttribute('aria-current', 'page') : t.removeAttribute('aria-current'));
+    $('page-home').hidden = i !== 0; $('page-posts').hidden = i !== 1;
+    placeBubble(i);
+    if (push) { history.replaceState(null, '', '#' + tabs[i].dataset.page); scrollTo({ top: 0 }); }
+  }
+
+  /* hold-and-slide, after the iOS 26 tab bar (same contract as SegmentedControl) */
+  let press = null;
+  glass.addEventListener('pointerdown', e => {
+    const i = tabs.findIndex(t => t.contains(e.target));
+    press = { id: e.pointerId, x0: e.clientX, i, lifted: false, timer: setTimeout(() => lift(e.clientX), 180) };
+    glass.setPointerCapture(e.pointerId);
+  });
+  function lift(x) {
+    if (!press || press.lifted) return;
+    press.lifted = true; glass.classList.add('lifted'); follow(x);
+  }
+  function follow(x) {
+    const r = glass.getBoundingClientRect(), w = tabs[current].offsetWidth;
+    const left = Math.max(4, Math.min(r.width - w - 4, x - r.left - w / 2));
+    bubble.style.width = w + 'px'; bubble.style.translate = left + 'px 0';
+    const c = left + w / 2;
+    tabs.forEach(t => t.style.color = (c > t.offsetLeft && c < t.offsetLeft + t.offsetWidth) ? 'var(--ink)' : '');
+  }
+  glass.addEventListener('pointermove', e => {
+    if (!press || e.pointerId !== press.id) return;
+    if (!press.lifted && Math.abs(e.clientX - press.x0) > 6) lift(e.clientX);
+    if (press.lifted) follow(e.clientX);
+  });
+  function end(e, cancel) {
+    if (!press || e.pointerId !== press.id) return;
+    clearTimeout(press.timer);
+    tabs.forEach(t => t.style.color = '');
+    let target = press.i;
+    if (press.lifted) {
+      const r = glass.getBoundingClientRect(), x = e.clientX - r.left;
+      target = tabs.reduce((best, t, j) => Math.abs(t.offsetLeft + t.offsetWidth / 2 - x) < Math.abs(tabs[best].offsetLeft + tabs[best].offsetWidth / 2 - x) ? j : best, 0);
+      glass.classList.remove('lifted');
+    }
+    if (cancel) target = current;
+    press = null;
+    if (target >= 0 && target !== current) select(target); else placeBubble(current);
+  }
+  glass.addEventListener("dragstart", e => e.preventDefault());
+  glass.addEventListener('pointerup', e => end(e, false));
+  glass.addEventListener('pointercancel', e => end(e, true));
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', e => e.preventDefault());
+    t.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(i); }
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { const n = (i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length; tabs[n].focus(); select(n); }
+    });
+  });
+
+  /* minimise on scroll down, expand on scroll up (phones only) */
+  let lastY = scrollY;
+  addEventListener('scroll', () => {
+    const y = scrollY, dy = y - lastY;
+    if (state.min && innerWidth < 640) {
+      if (dy > 6 && y > 80) nav.classList.add('min');
+      else if (dy < -6 || y < 40) nav.classList.remove('min');
+    }
+    lastY = y;
+  }, { passive: true });
+  /* re-measure after the minimise size change and on resize */
+  nav.addEventListener('transitionend', () => placeBubble(current));
+  new ResizeObserver(() => placeBubble(current)).observe(glass);
+
+  apply();
+  select(current, false);
+  if (location.hash === '#posts') select(1, false);
+})();
+</script>
+</body>
+</html>
