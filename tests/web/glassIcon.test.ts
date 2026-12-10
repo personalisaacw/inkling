@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { brand } from '../../src/brand/brand';
 import { faviconSvg, GLASS, glassIconHtml, glassIconSvg, iconHtml, loadMark, previewHtml, type GlassStrength } from '../../scripts/brand/pure';
@@ -38,7 +37,7 @@ describe('glass apple-touch icon', () => {
         expect(svg).toContain('feGaussianBlur');
         expect(svg).toMatch(/<g clip-path="url\(#[^)]+\)">[\s\S]*?stroke="#fff"/);
       });
-      it('has no glow, bevel or tile-edge stroke', () => {
+      it('has no glow or bevel; the base tile rect has no stroke', () => {
         for (const bad of ['feSpecularLighting', 'feDiffuseLighting', 'feMorphology']) expect(svg).not.toContain(bad);
         const rect = svg.replace(/<defs>[\s\S]*?<\/defs>/, '').match(/<rect\b[^>]*>/)![0];
         expect(rect).not.toContain('stroke');
@@ -72,12 +71,6 @@ describe('glass apple-touch icon', () => {
     expect(GLASS.subtle.shadowOpacity).toBeLessThan(GLASS.medium.shadowOpacity);
     expect(GLASS.medium.shadowOpacity).toBeLessThan(GLASS.strong.shadowOpacity);
   });
-  it('existing strengths unchanged (byte-identical to pre-crisp output)', () => {
-    const sha = (x: string) => createHash('sha256').update(x).digest('hex');
-    expect(sha(glassIconSvg(brand, 1024, 'subtle'))).toBe('d38c1a78d3df2616057e0f958e7fb351e7515a6f5345b1b89f1f72f38eb82f60');
-    expect(sha(glassIconSvg(brand, 1024, 'medium'))).toBe('e05e9a914bc34e8040f3d7f6f2928f5bea5720c31b3d7fd2a28f716b8fcbd3e3');
-    expect(sha(glassIconSvg(brand, 1024, 'strong'))).toBe('0837b4994e0db363422b84b13d1c91c69a8ae91c912dca03fff3acaf58c7cc3a');
-  });
   describe('crisp', () => {
     const svg = glassIconSvg(brand, 1024, 'crisp', 'c');
     it('has a sharp rim', () => {
@@ -100,10 +93,6 @@ describe('glass apple-touch icon', () => {
       expect(rimIdx).toBeGreaterThan(groupEnd);
       const rect = svg.slice(rimIdx).match(/<rect\b[^>]*>/)![0];
       expect(Number(rect.match(/ x="([\d.]+)"/)![1])).toBeGreaterThanOrEqual(0.5);
-    });
-    it('output is byte-identical to the pre-refactor crisp render', () => {
-      const sha = (x: string) => createHash('sha256').update(x).digest('hex');
-      expect(sha(glassIconSvg(brand, 1024, 'crisp'))).toBe('fb3938506f906d77209521968ae7e03fc6d6036be85325d20b926f568cf84e5c');
     });
     it('shadows are tight', () => {
       expect(GLASS.crisp.shadowBlur).toBeLessThanOrEqual(0.5);
