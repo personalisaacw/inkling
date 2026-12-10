@@ -4,7 +4,8 @@ Screenshots of the HTML sketch sheets, sized for a phone, so they show directly 
 
 Each card shows: the mark big; flat, soft light, soft dark, tinted and one-colour app tiles; 29 / 20 / 16 px; and the header lockup with the name.
 
-- [Inkling vs Glimpse across the app](#inkling-vs-glimpse-across-the-app) (newest; `35-inkling-vs-glimpse.html`)
+- [Glass home-screen icon: three strengths](#glass-home-screen-icon-three-strengths) (newest; `36-glass-home-icon.md`)
+- [Inkling vs Glimpse across the app](#inkling-vs-glimpse-across-the-app) ( `35-inkling-vs-glimpse.html`)
 - [Glimpse round 4: sightline and passing by](#glimpse-round-4-sightline-and-passing-by) (`33-mark-sketches-glimpse-r4.html`)
 - [Glimpse round 3: a mark of its own](#glimpse-round-3-a-mark-of-its-own) (`31-mark-sketches-glimpse-r3.html`)
 - [Glimpse round 2](#glimpse-round-2-taking-a-glimpse) (superseded; `29-mark-sketches-glimpse.html`)
@@ -12,7 +13,23 @@ Each card shows: the mark big; flat, soft light, soft dark, tinted and one-colou
 - [Inkling round 7](#inkling-round-7) (`24-mark-sketches-round7.html`)
 - [Inkling round 6](#inkling-round-6) (`21-mark-sketches-round6.html`)
 
-Background: `19` name-to-mark research · `20` hunch word map · `22` icon depth (float) · `23` drop colour · `25` names read for feeling · `26` Glimpse / Ascent word maps · `28` the feeling of a glimpse · `30` Glimpse as its own concept · `32` sightline and passing by · `34` Inkling vs Glimpse.
+Background: `19` name-to-mark research · `20` hunch word map · `22` icon depth (float) · `23` drop colour · `25` names read for feeling · `26` Glimpse / Ascent word maps · `28` the feeling of a glimpse · `30` Glimpse as its own concept · `32` sightline and passing by · `34` Inkling vs Glimpse · `36` glass home-screen icon.
+
+## Glass home-screen icon: three strengths
+
+The L5 icon flat, then with three strengths of baked glass (subtle, medium, strong), next to generic compass and gear tiles drawn with the same recipe. Corners use CSS 22.37%, an approximation of the iOS mask. The reference tiles are style references, not Apple's artwork. Notes: `36-glass-home-icon.md`. **Review the images yourself before choosing.**
+
+### The four icons
+![The four icons](l5-glass-00.png)
+
+### At home-screen size, light and dark wallpaper
+![At home-screen size](l5-glass-01.png)
+
+### The look we are imitating
+![Reference tiles](l5-glass-02.png)
+
+### Close up at full size
+![Close up](l5-glass-03.png)
 
 ## Inkling vs Glimpse across the app
 
