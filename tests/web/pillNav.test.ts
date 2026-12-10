@@ -75,7 +75,11 @@ describe('pill.css', () => {
     expect(css.slice(i, css.indexOf('}', css.indexOf('}', i) + 1))).toContain('.pill-tab:hover');
   });
   it('keeps the pill out of the route view-transition crossfade', () => {
-    expect(css).toContain('view-transition-name: pill-nav');
+    const glass = css.indexOf('.pill-glass {');
+    expect(css.slice(glass, css.indexOf('}', glass))).toContain('view-transition-name: pill-nav');
+    const nav = css.indexOf('.pill-nav {');
+    expect(css.slice(nav, css.indexOf('}', nav))).not.toContain('view-transition-name');
+    expect(css).toContain('::view-transition-group(pill-nav) { animation: none; }');
     expect(css).toContain('::view-transition-old(pill-nav) { display: none; }');
     expect(css).toContain('::view-transition-new(pill-nav) { animation: none; }');
   });

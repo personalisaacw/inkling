@@ -335,13 +335,10 @@ test.describe('scroll edge and desktop header', () => {
 });
 
 test.describe('keyboard order and fix round', () => {
-  test('Home gets focus within 3 Tabs and Enter on Posts navigates', async ({ page }) => {
+  test('the first Tab focuses Home and Enter on Posts navigates', async ({ page }) => {
     await page.goto('/');
     const home = nav(page).getByRole('link', { name: 'Home', exact: true });
-    for (let i = 0; i < 3; i++) {
-      await page.keyboard.press('Tab');
-      if (await home.evaluate((el) => el === document.activeElement)) break;
-    }
+    await page.keyboard.press('Tab');
     await expect(home).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(nav(page).getByRole('link', { name: 'Posts', exact: true })).toBeFocused();
@@ -360,8 +357,84 @@ test.describe('keyboard order and fix round', () => {
   test('active bubble has a ring under more contrast', async ({ page }) => {
     await page.emulateMedia({ contrast: 'more' });
     await page.goto('/');
-    const shadow = await page.locator('.pill-bubble').evaluate((el) => getComputedStyle(el).boxShadow);
-    expect(shadow).not.toBe('none');
-    expect(shadow).toContain('inset');
+    const ring = await page.evaluate(() => {
+      const probe = document.createElement('i');
+      probe.style.color = 'var(--color-ink-2)';
+      document.body.appendChild(probe);
+      const ink2 = getComputedStyle(probe).color;
+      probe.remove();
+      const bubble = document.querySelector('.pill-bubble')!;
+      const rest = getComputedStyle(bubble).boxShadow;
+      document.querySelector('.pill-glass')!.setAttribute('data-lifted', '');
+      const lifted = getComputedStyle(bubble, '::after').boxShadow;
+      return { ink2, rest, lifted };
+    });
+    expect(ring.rest).toContain('1.5px');
+    expect(ring.rest).toContain(ring.ink2);
+    expect(ring.lifted).toContain('1.5px');
+    expect(ring.lifted).toContain(ring.ink2);
+  });
+});
+
+test.describe('glass blur at rest', () => {
+  test('backdrop blur works: stripes under the pill are smoothed, and no ancestor breaks the backdrop', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    await expect(nav(page)).toBeVisible();
+    await page.evaluate(() => {
+      const d = document.createElement('div');
+      d.id = 'blur-stripes';
+      d.style.cssText =
+        'position:fixed;left:200px;top:0;width:1040px;height:90px;z-index:39;pointer-events:none;background:repeating-linear-gradient(90deg,#000 0 2px,#ffe600 2px 4px)';
+      document.body.appendChild(d);
+    });
+    await page.mouse.move(5, 500);
+    await page.waitForTimeout(500);
+    const box = (await page.locator('.pill-glass').boundingBox())!;
+    const inside = { x: box.x + 4, y: box.y + 4, width: box.width - 8, height: box.height - 8 };
+    const outside = { ...inside, x: box.x - box.width - 10 };
+    const spread = async (clip: typeof inside) => {
+      const b64 = (await page.screenshot({ clip })).toString('base64');
+      return page.evaluate(async (data) => {
+        const img = new Image();
+        img.src = `data:image/png;base64,${data}`;
+        await img.decode();
+        const c = document.createElement('canvas');
+        c.width = img.width;
+        c.height = img.height;
+        const g = c.getContext('2d')!;
+        g.drawImage(img, 0, 0);
+        const px = g.getImageData(0, 0, c.width, c.height).data;
+        const lum: number[] = [];
+        for (let i = 0; i < px.length; i += 4) lum.push(0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]);
+        const mean = lum.reduce((a, b) => a + b, 0) / lum.length;
+        return Math.sqrt(lum.reduce((a, b) => a + (b - mean) ** 2, 0) / lum.length);
+      }, b64);
+    };
+    const sdOutside = await spread(outside);
+    const sdInside = await spread(inside);
+    expect(sdOutside).toBeGreaterThan(60);
+    expect(sdInside).toBeLessThan(sdOutside * 0.4);
+
+    const bad = await page.evaluate(() => {
+      const out: string[] = [];
+      for (let el = document.querySelector('.pill-glass')!.parentElement; el && el !== document.documentElement; el = el.parentElement) {
+        const s = getComputedStyle(el);
+        const tag = `${el.tagName}.${el.className}`;
+        if (s.viewTransitionName !== 'none') out.push(`${tag} view-transition-name ${s.viewTransitionName}`);
+        if (s.opacity !== '1') out.push(`${tag} opacity ${s.opacity}`);
+        if (s.filter !== 'none') out.push(`${tag} filter`);
+        if (s.transform !== 'none') out.push(`${tag} transform`);
+        if (s.maskImage !== 'none') out.push(`${tag} mask`);
+        if (s.backdropFilter !== 'none') out.push(`${tag} backdrop-filter`);
+      }
+      return out;
+    });
+    expect(bad).toEqual([]);
+
+    await page.screenshot({
+      path: 'docs/superpowers/specs/assets/2026-12-09-floating-pill-nav/after/final-blur-stripes.png',
+      clip: { x: 360, y: 0, width: 720, height: 100 },
+    });
   });
 });
