@@ -6,7 +6,7 @@ const names = (page: Page) =>
     [...document.querySelectorAll<HTMLElement>('body *')]
       .filter((e) => e.getClientRects().length > 0)
       .map((e) => getComputedStyle(e).viewTransitionName)
-      .filter((n) => n && n !== 'none'),
+      .filter((n) => n && n !== 'none' && n !== 'pill-nav'), // pill-nav is chrome, not a shared element
   );
 
 const firstRowId = async (page: Page) => {
