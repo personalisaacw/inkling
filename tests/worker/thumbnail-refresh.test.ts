@@ -183,3 +183,67 @@ describe("collector thumbnail refresh", () => {
     expect(r.accountCaptured).toBe(true);
   });
 });
+
+describe("collector thumbnail refresh ordering and guards", () => {
+  const prodEnv: Env = { ...(baseEnv as Env), DEMO_MODE: undefined, IG_ACCESS_TOKEN: "A" };
+  const setup = async () => {
+    await db.prepare("DELETE FROM account").run();
+    await db.prepare("INSERT INTO account (id, ig_user_id, username, created_at) VALUES (1, 'u', 'u', 0)").run();
+    await db.prepare("INSERT INTO demo_media (id, posted_at, seed, media_product_type, caption) VALUES ('p1', ?, 7, 'REELS', 'x')").bind(SCHEDULED - 2 * MIN).run();
+  };
+  const mk = (thumbs: () => Promise<any>, recentUsage = 5) => {
+    const fake = new FakeInstagramClient(db, () => SCHEDULED);
+    const client = Object.create(fake) as InstagramClient;
+    const calls = { n: 0 };
+    client.recentMedia = async (n) => ({ ...(await fake.recentMedia(n)), usagePct: recentUsage });
+    client.mediaThumbnails = async () => {
+      calls.n++;
+      return thumbs();
+    };
+    return { client, calls };
+  };
+
+  it("a hard error from the refresh still leaves the tick's snapshot captured and starts back-off", async () => {
+    await setup();
+    const { client } = mk(async () => {
+      throw new IgError("rate_limit", "slow down", 4);
+    });
+    const r = await runTick(prodEnv, SCHEDULED, client);
+    expect(r.mediaCaptured).toEqual(["p1"]);
+    expect((await db.prepare("SELECT COUNT(*) n FROM media_snapshot WHERE media_id='p1'").first<any>()).n).toBe(1);
+    const a = await db.prepare("SELECT backoff_step, last_error FROM account").first<any>();
+    expect(a.backoff_step).toBe(1);
+    expect(a.last_error).toContain("slow down");
+  });
+
+  it("a token error from the refresh starts back-off", async () => {
+    await setup();
+    const { client, calls } = mk(async () => {
+      throw new IgError("token", "Error validating access token", 190);
+    });
+    await runTick(prodEnv, SCHEDULED, client);
+    expect(calls.n).toBe(1);
+    expect((await db.prepare("SELECT backoff_step FROM account").first<any>()).backoff_step).toBe(1);
+  });
+
+  it("is skipped, and counted, when usage is over the rate-limit guard", async () => {
+    await setup();
+    const { client, calls } = mk(async () => ({ data: [], raw: {}, usagePct: 1 }), 80);
+    const r = await runTick(env, SCHEDULED, client);
+    expect(calls.n).toBe(0);
+    expect(r.skippedForRateLimit).toBeGreaterThan(0);
+  });
+});
+
+describe("no-op refresh", () => {
+  it("upsert with identical values changes nothing; a changed thumbnail still updates", async () => {
+    await upsertMedia(db, 1, media(), 5000);
+    const same = await refreshMediaThumbnails(db, [{ id: "m1", caption: "cap", permalink: "https://i/p/m1", thumbnailUrl: "https://cdn/old.jpg" }]);
+    expect(same).toBe(0);
+    const nulls = await refreshMediaThumbnails(db, [{ id: "m1", caption: "cap", permalink: null, thumbnailUrl: null }]);
+    expect(nulls).toBe(0);
+    const changed = await refreshMediaThumbnails(db, [{ id: "m1", caption: "cap", permalink: "https://i/p/m1", thumbnailUrl: "https://cdn/new.jpg" }]);
+    expect(changed).toBe(1);
+    expect(await upsertMedia(db, 1, media({ thumbnailUrl: "https://cdn/new.jpg" }), 6000)).toBe(false);
+  });
+});

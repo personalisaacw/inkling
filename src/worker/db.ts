@@ -93,14 +93,15 @@ export async function upsertMedia(
   return false;
 }
 
-/** Updates thumbnail, caption and permalink of rows that already exist; unknown ids are ignored. Returns rows updated. */
+/** Updates thumbnail, caption and permalink of rows that already exist; unknown ids are ignored and unchanged rows are not written. Returns rows updated. */
 export async function refreshMediaThumbnails(
   db: D1Database,
   items: { id: string; caption: string | null; permalink: string | null; thumbnailUrl: string | null }[],
 ): Promise<number> {
   if (items.length === 0) return 0;
   const stmt = db.prepare(
-    `UPDATE media SET thumbnail_url = COALESCE(?, thumbnail_url), permalink = COALESCE(?, permalink), caption = ? WHERE id = ?`,
+    `UPDATE media SET thumbnail_url = COALESCE(?1, thumbnail_url), permalink = COALESCE(?2, permalink), caption = ?3
+     WHERE id = ?4 AND (thumbnail_url IS NOT COALESCE(?1, thumbnail_url) OR permalink IS NOT COALESCE(?2, permalink) OR caption IS NOT ?3)`,
   );
   const results = await db.batch(items.map((i) => stmt.bind(i.thumbnailUrl, i.permalink, i.caption, i.id)));
   return results.reduce((n, r) => n + (r.meta.changes ?? 0), 0);
