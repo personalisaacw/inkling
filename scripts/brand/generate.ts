@@ -47,6 +47,8 @@ try {
     { size: 48, bytes: await render(iconHtml(brand, 48, 0.8, "small"), 48, 48) },
   ]);
   writeFileSync(out("public/favicon.ico"), ico);
+  const faviconIcoHashed = written("icons", "favicon", "ico", ico);
+  const favicon96 = written("icons", "favicon-96", "png", await render(iconHtml(brand, 96, 0.8, "full"), 96, 96));
 
   const preview = written("og", "preview", "png", await render(previewHtml(brand), 1200, 630));
 
@@ -60,6 +62,8 @@ try {
     icon512,
     iconMaskable512,
     faviconIco: "/favicon.ico",
+    faviconIcoHashed,
+    favicon96,
     rootAppleTouchIcon: "/apple-touch-icon.png",
     preview,
   };

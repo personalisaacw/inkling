@@ -12,7 +12,7 @@ const size = (p: string) => {
   const b = readFileSync(pub(p));
   return [b.readUInt32BE(16), b.readUInt32BE(20)];
 };
-const hashed = [assets.favicon, assets.appleTouchIcon, assets.icon192, assets.icon512, assets.iconMaskable512, assets.preview];
+const hashed = [assets.favicon, assets.appleTouchIcon, assets.icon192, assets.icon512, assets.iconMaskable512, assets.faviconIcoHashed, assets.favicon96, assets.preview];
 
 describe('app icons', () => {
   it('apple-touch-icon is 1024x1024', () => expect(size(assets.appleTouchIcon)).toEqual([1024, 1024]));
@@ -36,6 +36,13 @@ describe('app icons', () => {
   it('favicon.ico declares 3 PNG images', () => {
     const b = readFileSync(pub(assets.faviconIco));
     expect([...b.subarray(0, 4)]).toEqual([0, 0, 1, 0]);
+    expect(b.readUInt16LE(4)).toBe(3);
+  });
+
+  it('favicon-96 is 96x96', () => expect(size(assets.favicon96)).toEqual([96, 96]));
+  it('hashed favicon ico equals public/favicon.ico and declares 3 images', () => {
+    const b = readFileSync(pub(assets.faviconIcoHashed));
+    expect(b.equals(readFileSync(pub(assets.faviconIco)))).toBe(true);
     expect(b.readUInt16LE(4)).toBe(3);
   });
 
@@ -77,6 +84,10 @@ describe('app icons', () => {
   });
   it('icon-512 stays flat', () => {
     const { top, bottom } = luma(assets.icon512);
+    expect(Math.abs(top - bottom)).toBeLessThan(1);
+  });
+  it('favicon-96 stays flat', () => {
+    const { top, bottom } = luma(assets.favicon96);
     expect(Math.abs(top - bottom)).toBeLessThan(1);
   });
   it('root apple-touch-icon equals the hashed one', () => {

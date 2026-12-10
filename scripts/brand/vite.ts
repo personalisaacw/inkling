@@ -15,6 +15,8 @@ export function brandHeadTags(b: Brand, a: Assets): HtmlTagDescriptor[] {
     meta({ name: "theme-color", content: b.colours.paper.light, media: "(prefers-color-scheme: light)" }),
     meta({ name: "theme-color", content: b.colours.paper.dark, media: "(prefers-color-scheme: dark)" }),
     meta({ name: "apple-mobile-web-app-title", content: b.name }),
+    { tag: "link", attrs: { rel: "icon", href: a.faviconIcoHashed, sizes: "48x48" } },
+    { tag: "link", attrs: { rel: "icon", type: "image/png", sizes: "96x96", href: a.favicon96 } },
     { tag: "link", attrs: { rel: "icon", type: "image/svg+xml", href: a.favicon } },
     { tag: "link", attrs: { rel: "apple-touch-icon", href: a.appleTouchIcon } },
     meta({ property: "og:type", content: "website" }),
