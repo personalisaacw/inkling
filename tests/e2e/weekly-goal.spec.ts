@@ -284,6 +284,21 @@ test.describe('weekly goal: phone mini capsule', () => {
     expect(await page.locator(capsule).evaluate((el) => getComputedStyle(el).backdropFilter)).toBe('none');
   });
 
+  test('glass surface on a 320px phone: the capsule clears the wordmark', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('gd-surface', 'glass'));
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto('/');
+    await expect(page.locator('.stagger[data-staggered]')).toBeAttached();
+    await page.evaluate((v) => window.scrollTo(0, v + 10), await tileBottom(page));
+    await expect(page.locator(capsule)).toHaveClass(/is-shown/);
+    await expect.poll(() => shown(page)).toBe(1);
+    await expect(page.locator(`${capsule} .goal-capsule-label`)).toBeHidden();
+    const c = (await page.locator(capsule).boundingBox())!;
+    const l = (await page.locator('header a[href="/"]').boundingBox())!;
+    const overlap = c.x < l.x + l.width && l.x < c.x + c.width && c.y < l.y + l.height && l.y < c.y + c.height;
+    expect(overlap).toBe(false);
+  });
+
   test('clicking it opens the calendar', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');

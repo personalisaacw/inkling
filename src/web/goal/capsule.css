@@ -49,6 +49,11 @@
     box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-ink) 12%, transparent);
   }
 }
+/* Narrow phones: the transparent capsule would sit over the wordmark, so it takes the band's solid surface and drops its visible label (the accessible name keeps "this week"). */
+@media (max-width: 379.98px) {
+  html[data-surface="glass"] .goal-capsule { background: var(--color-surface); }
+  html[data-surface="glass"] .goal-capsule-label { display: none; }
+}
 @media (prefers-contrast: more) {
   .goal-capsule, html[data-surface="glass"] .goal-capsule { box-shadow: 0 0 0 1px var(--color-line); }
 }
