@@ -104,3 +104,70 @@ test.describe('pill', () => {
     await bubbleOverPosts(page);
   });
 });
+
+test.describe('hold and slide', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+  const link = (page: Page, name: string) => nav(page).getByRole('link', { name, exact: true });
+  const centre = async (page: Page, name: string) => {
+    const b = (await link(page, name).boundingBox())!;
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  };
+
+  test('hold and slide from Home to Posts navigates', async ({ page }) => {
+    await page.goto('/');
+    const home = await centre(page, 'Home');
+    const posts = await centre(page, 'Posts');
+    await page.mouse.move(home.x, home.y);
+    await page.mouse.down();
+    await page.waitForTimeout(250);
+    await expect(page.locator('.pill-glass')).toHaveAttribute('data-lifted', '');
+    await page.mouse.move(posts.x, posts.y, { steps: 6 });
+    await page.mouse.up();
+    await expect(page).toHaveURL(/\/posts$/);
+    await expect(link(page, 'Posts')).toHaveAttribute('data-status', 'active');
+  });
+
+  test('pointercancel keeps the route', async ({ page }) => {
+    await page.goto('/');
+    const home = await centre(page, 'Home');
+    const posts = await centre(page, 'Posts');
+    await page.mouse.move(home.x, home.y);
+    await page.mouse.down();
+    await page.waitForTimeout(250);
+    await page.mouse.move((home.x + posts.x) / 2, home.y, { steps: 3 });
+    await page.locator('.pill-glass').dispatchEvent('pointercancel', { pointerId: 1, pointerType: 'mouse', isPrimary: true });
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.locator('.pill-glass')).not.toHaveAttribute('data-lifted', /.*/);
+    await page.mouse.up();
+  });
+
+  test('hold and release on the same tab does nothing', async ({ page }) => {
+    await page.goto('/');
+    await page.evaluate(() => ((window as unknown as { __mark: number }).__mark = 1));
+    const home = await centre(page, 'Home');
+    await page.mouse.move(home.x, home.y);
+    await page.mouse.down();
+    await page.waitForTimeout(250);
+    await page.mouse.up();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.locator('.page-root')).not.toHaveAttribute('data-gallery', 'open');
+    expect(await page.evaluate(() => (window as unknown as { __mark: number }).__mark)).toBe(1);
+  });
+
+  test('modified click opens a new tab', async ({ page, context }) => {
+    await page.goto('/');
+    const [popup] = await Promise.all([
+      context.waitForEvent('page'),
+      link(page, 'Posts').click({ modifiers: ['ControlOrMeta'] }),
+    ]);
+    await popup.waitForLoadState();
+    expect(popup.url()).toMatch(/\/posts$/);
+    expect(page.url()).toMatch(/\/$/);
+  });
+
+  test('native link drag cannot cancel the gesture', async ({ page }) => {
+    await page.goto('/');
+    await expect(link(page, 'Home')).toHaveAttribute('draggable', 'false');
+    await expect(link(page, 'Posts')).toHaveAttribute('draggable', 'false');
+  });
+});
