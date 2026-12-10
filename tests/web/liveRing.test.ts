@@ -20,10 +20,9 @@ describe('LiveRing', () => {
     expect(rm.slice(0, 300)).toContain('.live-ring');
     expect(css).not.toContain('live-dot');
   });
-  it('shares one tab bar height variable', () => {
-    expect(css).toContain('--tabbar-h');
-    expect(css).toContain('calc(var(--tabbar-h) + 1px + env(safe-area-inset-bottom))');
-    expect(css).not.toContain('3.5rem + env');
-    expect(readFileSync('src/web/routes/root.tsx', 'utf8')).not.toContain('min-h-14');
+  it('shares one pill height variable', () => {
+    expect(css).toContain('--pill-h');
+    expect(css).toContain('calc(var(--pill-h) + 1.5rem + env(safe-area-inset-bottom))');
+    expect(readFileSync('src/web/routes/root.tsx', 'utf8')).not.toContain('navClass');
   });
 });

@@ -36,17 +36,20 @@ test('tab bar never covers main content at 390', async ({ page }) => {
   expect(lastBox!.y + lastBox!.height).toBeLessThanOrEqual(navBox!.y);
 });
 
-test('Primary nav is a bottom bar on mobile and in the header on desktop', async ({ page }) => {
+test('Primary nav floats: bottom on phones, top centre on desktop', async ({ page }) => {
   const nav = page.locator('nav[aria-label="Primary"]');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await page.waitForLoadState('networkidle');
   const m = await nav.boundingBox();
-  expect(m!.y + m!.height).toBeGreaterThanOrEqual(844 - 1);
-  expect(m!.y).toBeGreaterThan(700);
+  expect(m!.y + m!.height).toBeLessThanOrEqual(844 - 16);
+  expect(m!.x).toBeGreaterThanOrEqual(16);
+  expect(m!.x + m!.width).toBeLessThanOrEqual(390 - 16);
+  expect(Math.abs(m!.x + m!.width / 2 - 195)).toBeLessThanOrEqual(1);
   await page.setViewportSize({ width: 1440, height: 900 });
   const h = await nav.boundingBox();
   const header = await page.locator('header').boundingBox();
-  expect(h!.y).toBeGreaterThanOrEqual(header!.y);
+  expect(h!.y).toBeGreaterThanOrEqual(0);
   expect(h!.y + h!.height).toBeLessThanOrEqual(header!.y + header!.height + 1);
+  expect(Math.abs(h!.x + h!.width / 2 - 720)).toBeLessThanOrEqual(1);
 });

@@ -52,13 +52,13 @@ html[data-surface="glass"] .btn-secondary {
   background: color-mix(in srgb, var(--surface) 55%, transparent);
 }
 
-/* ---------- Glass controls layer: header and (phone) tab bar, content scrolls beneath ---------- */
+/* ---------- Glass controls layer: header, content scrolls beneath (the nav pill has its own glass) ---------- */
 html[data-surface="glass"] .controls-header {
   position: sticky;
   top: 0;
   z-index: 30;
 }
-/* The glass is a pseudo-element: a backdrop-filter on the header itself would become the containing block of the fixed tab bar. */
+/* The glass is a pseudo-element: a backdrop-filter on the header itself would become the containing block of fixed descendants. */
 html[data-surface="glass"] .controls-header::before {
   content: "";
   position: absolute;
@@ -71,16 +71,8 @@ html[data-surface="glass"] .controls-header::before {
 }
 /* 100vw includes a classic scrollbar; clip so the full-bleed band never adds a horizontal scrollbar. */
 html[data-surface="glass"] body { overflow-x: clip; }
-@media (max-width: 639.98px) {
-  html[data-surface="glass"] .controls-nav {
-    background: color-mix(in srgb, var(--surface) var(--glass-fill), transparent);
-    -webkit-backdrop-filter: blur(24px) saturate(170%);
-    backdrop-filter: blur(24px) saturate(170%);
-  }
-}
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  html[data-surface="glass"] .controls-header::before,
-  html[data-surface="glass"] .controls-nav {
+  html[data-surface="glass"] .controls-header::before {
     background: var(--surface);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
@@ -92,7 +84,7 @@ html[data-surface="glass"] body { overflow-x: clip; }
   --veil: 55%;
   position: fixed;
   inset: 0;
-  z-index: -1; /* behind content; the tab bar (z-40) and tooltip (z-50) stay above */
+  z-index: -1; /* behind content; the nav pill (z-40) and tooltip (z-50) stay above */
   overflow: hidden;
   pointer-events: none;
   background: var(--paper);

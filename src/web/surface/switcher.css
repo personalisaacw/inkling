@@ -1,6 +1,6 @@
 /* Style switcher (DESIGN.md "Switching styles"): hold feedback, page zoom, gallery, previews, hint. Tokens only. */
 
-/* ---------- Page: hold shrink and gallery zoom (main content only, so the fixed tab bar stays put) ---------- */
+/* ---------- Page: hold shrink and gallery zoom (main content only, so the fixed nav pill stays put) ---------- */
 .page-root main {
   transform-origin: 50% 0;
   /* Linear on purpose: the hold shrink reads as progress (the one exception to "never linear"). */
@@ -166,7 +166,7 @@
   --fill: 1;
 }
 
-/* ---------- Hint toast: above the tab bar on phones, bottom-left on desktop ---------- */
+/* ---------- Hint toast: above the nav pill on phones, bottom-left on desktop ---------- */
 @keyframes hint-in {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: none; }
@@ -176,7 +176,7 @@
   z-index: 45;
   left: 0.75rem;
   right: 0.75rem;
-  bottom: calc(var(--tabbar-h) + 1px + env(safe-area-inset-bottom) + 0.5rem);
+  bottom: calc(var(--pill-h) + 1.5rem + env(safe-area-inset-bottom));
   display: flex;
   align-items: center;
   justify-content: space-between;
