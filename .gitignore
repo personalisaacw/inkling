@@ -9,3 +9,6 @@ spike-output/
 test-results/
 playwright-report/
 .claude/worktrees/
+
+# Brainstorm mockups (superpowers visual companion)
+.superpowers/
