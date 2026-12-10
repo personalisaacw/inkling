@@ -3,6 +3,7 @@ import type { PostDetail, PostSummary } from '../../shared/api-types';
 import { postStatus } from '../charts/quality';
 import { LiveRing } from '../components/LiveRing';
 import { MetricCard } from '../components/MetricCard';
+import { Thumb } from '../components/Thumb';
 import { Skeleton } from '../components/Skeleton';
 import { StatusBadge } from '../components/StatusBadge';
 import { vtName } from '../motion';
@@ -28,33 +29,42 @@ export function HeroTile({
   detailError = false,
   now,
   className = '',
+  headingId = 'latest-heading',
+  latest = true,
 }: {
   post: PostSummary;
   detail: PostDetail | undefined;
   detailError?: boolean;
   now: number;
   className?: string;
+  headingId?: string;
+  latest?: boolean;
 }) {
-  const model = heroModel(post, detail, now);
+  const model = heroModel(post, detail, now, { latest });
   return (
-    <section aria-labelledby="latest-heading" data-shared className={`tile flex flex-col p-5 sm:p-8 ${className}`.trim()}>
+    <section aria-labelledby={headingId} data-shared className={`tile flex flex-col p-5 sm:p-8 ${className}`.trim()}>
       <div className="flex items-center gap-2">
         {model.live ? <LiveRing /> : null}
-        <h2 id="latest-heading" className="label !text-ink-2">
+        <h2 id={headingId} className="label !text-ink-2">
           {model.heading}
         </h2>
       </div>
-      <p
-        className="mt-3 text-lg font-medium leading-snug line-clamp-2"
-        style={{ viewTransitionName: vtName('tt', post.id) }}
-        title={post.caption ?? undefined}
-      >
-        {post.caption || 'No caption'}
-      </p>
-      <p className="text-sm text-ink-2 mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
-        <span title={formatAbsolute(post.postedAt)}>Posted {formatRelative(post.postedAt, now)}</span>
-        {model.live ? null : <StatusBadge kind="health" value={postStatus(post, now)} />}
-      </p>
+      <div className="mt-3 flex items-start gap-3">
+        <Thumb url={post.thumbnailUrl} type={post.mediaProductType} size={56} />
+        <div className="min-w-0">
+          <p
+            className="text-lg font-medium leading-snug line-clamp-2"
+            style={{ viewTransitionName: vtName('tt', post.id) }}
+            title={post.caption ?? undefined}
+          >
+            {post.caption || 'No caption'}
+          </p>
+          <p className="text-sm text-ink-2 mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span title={formatAbsolute(post.postedAt)}>Posted {formatRelative(post.postedAt, now)}</span>
+            {model.live ? null : <StatusBadge kind="health" value={postStatus(post, now)} />}
+          </p>
+        </div>
+      </div>
 
       {model.waiting || post.latest === null ? (
         <p className="mt-6 text-ink-2">Waiting for first capture. The first numbers arrive within a minute.</p>
