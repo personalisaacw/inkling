@@ -26,6 +26,17 @@ describe("brand head tags", () => {
   it("icon links point at the hashed assets", () => {
     expect(find("link", { rel: "icon", type: "image/svg+xml" })?.attrs?.href).toBe(assets.favicon);
     expect(find("link", { rel: "apple-touch-icon" })?.attrs?.href).toBe(assets.appleTouchIcon);
+    expect(find("link", { rel: "icon", sizes: "48x48" })?.attrs?.href).toBe(assets.faviconIcoHashed);
+    expect(find("link", { rel: "icon", type: "image/png", sizes: "96x96" })?.attrs?.href).toBe(assets.favicon96);
+  });
+
+  it("icon links are ordered ICO, PNG, SVG, apple-touch", () => {
+    const at = (href: string) => tags.findIndex((t) => t.tag === "link" && t.attrs?.href === href);
+    const [ico, png, svg, touch] = [assets.faviconIcoHashed, assets.favicon96, assets.favicon, assets.appleTouchIcon].map(at);
+    expect(ico).toBeGreaterThanOrEqual(0);
+    expect(ico).toBeLessThan(png);
+    expect(png).toBeLessThan(svg);
+    expect(svg).toBeLessThan(touch);
   });
 
   it("open graph and twitter preview tags", () => {
