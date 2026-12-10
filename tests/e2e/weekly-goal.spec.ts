@@ -230,6 +230,23 @@ test.describe('weekly goal: calendar', () => {
     await expect(page.getByRole('cell', { name: /: no goal$/ }).first()).toBeVisible();
   });
 
+  test('no goal ever set: the Home tile body still opens the calendar, Set goal opens the sheet', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const goal = (await (await page.request.get('/api/goal?tz=America/Toronto')).json()) as object;
+    await page.route('**/api/goal?*', (r) => r.fulfill({ json: { ...goal, target: null, pending: null, streak: 0 } }));
+    await page.goto('/');
+    const tile = page.locator('[data-goal-tile]');
+    await expect(tile.getByRole('link', { name: /Open calendar$/ })).toBeVisible();
+    await expect(page.locator('.stagger[data-staggered]')).toBeAttached();
+    await tile.getByRole('button', { name: 'Set goal' }).click();
+    await expect(page.getByRole('dialog', { name: 'Weekly posting goal' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: 'Weekly posting goal' })).toBeHidden();
+    const b = (await tile.boundingBox())!;
+    await page.mouse.click(b.x + b.width / 2, b.y + b.height - 8);
+    await expect(page).toHaveURL(/\/goal$/);
+  });
+
   test('loading: a skeleton shows while the month loads', async ({ page }) => {
     await page.route('**/api/goal/month*', async (r) => {
       await new Promise((res) => setTimeout(res, 1500));
