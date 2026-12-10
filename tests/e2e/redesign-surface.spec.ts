@@ -39,11 +39,12 @@ test('glass backdrop falls back without a thumbnail', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('gd-surface', 'glass'));
   const seen = await mockFirstPost(page, null);
   await page.goto('/');
+  // The fallback shows while posts are still loading, so wait for the mocked response to be handled.
+  await expect.poll(() => seen.length).toBeGreaterThan(0);
   const backdrop = page.locator('.backdrop-fallback');
   await expect(backdrop).toBeVisible();
   await expect(backdrop).toHaveAttribute('aria-hidden', 'true');
   // The mock really served a null thumbnail for the first post.
-  expect(seen.length).toBeGreaterThan(0);
   expect(seen.every((u) => u === null)).toBe(true);
   await expect(page.locator('.glass-backdrop img')).toHaveCount(0);
 });
@@ -53,8 +54,9 @@ test('glass backdrop falls back when the thumbnail 404s', async ({ page }) => {
   const seen = await mockFirstPost(page, '/missing-thumb.png');
   await page.route('**/missing-thumb.png', (route) => route.fulfill({ status: 404, body: 'nope' }));
   await page.goto('/');
+  // Wait for the mocked posts response to be handled (the fallback is also visible while loading).
+  await expect.poll(() => seen[0]).toBe('/missing-thumb.png');
   await expect(page.locator('.backdrop-fallback')).toBeVisible();
-  expect(seen[0]).toBe('/missing-thumb.png');
   await expect(page.locator('.glass-backdrop img')).toHaveCount(0);
 });
 
@@ -176,9 +178,16 @@ test('switching away from spotlight clears the light and applies live', async ({
   await page.addInitScript(() => localStorage.setItem('gd-surface', 'spotlight'));
   await page.goto('/');
   const tile = page.locator('.tile').first();
-  const box = (await tile.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 });
-  await expect.poll(() => tile.evaluate((el) => (el as HTMLElement).style.getPropertyValue('--edge'))).not.toBe('');
+  await expect(tile).toBeVisible();
+  // Re-aim on every attempt: the tile can still be laying out when first measured.
+  await expect
+    .poll(async () => {
+      const box = await tile.boundingBox();
+      if (!box) return '';
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 });
+      return tile.evaluate((el) => (el as HTMLElement).style.getPropertyValue('--edge'));
+    })
+    .not.toBe('');
   await page.getByRole('button', { name: 'Display options' }).click();
   await page.getByRole('menuitem', { name: 'Style…' }).click();
   await page.getByRole('radio', { name: 'Soft depth' }).click();
