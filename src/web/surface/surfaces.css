@@ -52,26 +52,28 @@ html[data-surface="glass"] .btn-secondary {
   background: color-mix(in srgb, var(--surface) 55%, transparent);
 }
 
-/* ---------- Glass controls layer: header, content scrolls beneath (the nav pill has its own glass) ---------- */
-html[data-surface="glass"] .controls-header {
-  position: sticky;
-  top: 0;
-  z-index: 30;
-}
-/* The glass is a pseudo-element: a backdrop-filter on the header itself would become the containing block of fixed descendants. */
-html[data-surface="glass"] .controls-header::before {
-  content: "";
-  position: absolute;
-  inset-block: 0;
-  inset-inline: calc(50% - 50vw); /* full viewport width */
-  z-index: -1;
-  background: color-mix(in srgb, var(--surface) var(--glass-fill), transparent);
-  -webkit-backdrop-filter: blur(24px) saturate(170%);
-  backdrop-filter: blur(24px) saturate(170%);
+/* ---------- Glass controls layer: phone header band only. From 640px the header is bare (sticky and borderless in root.tsx), so the nav pill never stacks glass on glass. ---------- */
+@media (max-width: 639.98px) {
+  html[data-surface="glass"] .controls-header {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+  }
+  /* The glass is a pseudo-element: a backdrop-filter on the header itself would become the containing block of fixed descendants. */
+  html[data-surface="glass"] .controls-header::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline: calc(50% - 50vw); /* full viewport width */
+    z-index: -1;
+    background: color-mix(in srgb, var(--surface) var(--glass-fill), transparent);
+    -webkit-backdrop-filter: blur(24px) saturate(170%);
+    backdrop-filter: blur(24px) saturate(170%);
+  }
 }
 /* 100vw includes a classic scrollbar; clip so the full-bleed band never adds a horizontal scrollbar. */
 html[data-surface="glass"] body { overflow-x: clip; }
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+@media (max-width: 639.98px) and ((prefers-reduced-transparency: reduce) or (prefers-contrast: more)) {
   html[data-surface="glass"] .controls-header::before {
     background: var(--surface);
     -webkit-backdrop-filter: none;

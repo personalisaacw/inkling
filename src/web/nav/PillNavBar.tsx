@@ -145,6 +145,8 @@ export function PillNav({ inert }: { inert?: boolean }) {
   };
 
   return (
+    <>
+    <div className="scroll-edge" aria-hidden="true" />
     <nav
       aria-label="Primary"
       className="pill-nav"
@@ -190,5 +192,6 @@ export function PillNav({ inert }: { inert?: boolean }) {
         ))}
       </div>
     </nav>
+    </>
   );
 }

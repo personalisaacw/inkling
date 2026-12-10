@@ -238,3 +238,53 @@ test.describe('shrink on scroll', () => {
     await expect(nav(page)).not.toHaveAttribute('data-shrunk');
   });
 });
+
+test.describe('scroll edge and desktop header', () => {
+  test('edge fade only at the pill edge', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/posts');
+    const edge = page.locator('.scroll-edge');
+    const m = await edge.boundingBox();
+    expect(Math.round(m!.y + m!.height)).toBe(844);
+    expect(m!.height).toBeLessThanOrEqual(110 + 50);
+    expect(await edge.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe('none');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const d = await edge.boundingBox();
+    expect(d!.y).toBe(0);
+    expect(d!.height).toBe(72);
+  });
+
+  test('desktop header stays crisp and sticky', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/posts');
+    await expect(page.locator('main a[href^="/posts/"]').first()).toBeVisible();
+    await page.mouse.wheel(0, 600);
+    await page.waitForTimeout(300);
+    const header = page.locator('.controls-header');
+    expect((await header.boundingBox())!.y).toBe(0);
+    expect(await header.evaluate((el) => getComputedStyle(el).borderBottomWidth)).toBe('0px');
+    const hit = await page.evaluate(() => {
+      const a = document.querySelector('.controls-header a')!.getBoundingClientRect();
+      const el = document.elementFromPoint(a.x + a.width / 2, a.y + a.height / 2)!;
+      return { edge: !!el.closest('.scroll-edge'), link: !!el.closest('.controls-header a') };
+    });
+    expect(hit).toEqual({ edge: false, link: true });
+  });
+
+  test('no glass band behind the desktop pill in glass style', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('gd-surface', 'glass'));
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/posts');
+    const r = await page.locator('.controls-header').evaluate((el) => {
+      const s = getComputedStyle(el, '::before');
+      return { content: s.content, bf: s.backdropFilter };
+    });
+    expect(r.content === 'none' || r.bf === 'none').toBe(true);
+  });
+
+  test('phone header unchanged', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/posts');
+    expect(await page.locator('.controls-header').evaluate((el) => getComputedStyle(el).borderBottomWidth)).toBe('1px');
+  });
+});
