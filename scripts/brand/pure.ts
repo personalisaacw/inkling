@@ -183,6 +183,9 @@ export const GLASS: Record<GlassStrength, GlassParams> = {
   },
 };
 
+/** The strength the user picked for the iPhone home-screen icon (docs/brand/36-glass-home-icon.md). */
+export const SHIPPED_GLASS: GlassStrength = "crisp";
+
 const MARK_INSET = 0.66;
 
 /** The apple-touch icon with a baked still of the iOS glass look: opaque full-bleed tile, mark inset like the flat icon. */
@@ -255,10 +258,17 @@ function crispGlassSvg(b: Brand, px: number, g: GlassParams, idPrefix: string, x
   const url = (n: string) => `url(#${id(n)})`;
   const m = (name: string, inner: string) =>
     `<mask id="${id(name)}" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">${inner}</mask>`;
-  const lineBlur = g.lineShadowBlur ?? g.shadowBlur * 0.6;
-  const tw = g.lineRimTopWidth ?? 0.45;
-  const bw = g.lineRimBottomWidth ?? 0.3;
-  const tileRim = g.tileRimOpacity ?? 0;
+  const need = <T,>(v: T | undefined, name: string): T => {
+    if (v === undefined) throw new Error(`crisp glass needs ${name}`);
+    return v;
+  };
+  const lineBlur = need(g.lineShadowBlur, "lineShadowBlur");
+  const tw = need(g.lineRimTopWidth, "lineRimTopWidth");
+  const bw = need(g.lineRimBottomWidth, "lineRimBottomWidth");
+  const lineRimBottomOpacity = need(g.lineRimBottomOpacity, "lineRimBottomOpacity");
+  const edgeDarkColour = need(g.edgeDarkColour, "edgeDarkColour");
+  const edgeDarkOpacity = need(g.edgeDarkOpacity, "edgeDarkOpacity");
+  const tileRim = need(g.tileRimOpacity, "tileRimOpacity");
   const dropStroke = (extra: string) => `<path d="${p.drop}" fill="none" stroke-linejoin="round" ${extra}/>`;
   const defs = `<defs>
 <linearGradient id="${id("tile")}" x1="0" y1="0" x2="0" y2="64" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${g.tileTop}"/><stop offset="1" stop-color="${g.tileBottom}"/></linearGradient>
@@ -289,9 +299,9 @@ ${defs}
 <path d="${p.drop}" fill="${g.shadowColour}" fill-opacity="${g.shadowOpacity}" transform="translate(0 ${g.shadowDy})" filter="${url("dropblur")}"/>
 <path d="${p.line}" ${lineAttrs} stroke="${url("line")}"/>
 <path d="${p.line}" ${lineAttrs} stroke="#fff" stroke-opacity="${g.lineRimOpacity}" mask="${url("linetop")}"/>
-<path d="${p.line}" ${lineAttrs} stroke="#fff" stroke-opacity="${g.lineRimBottomOpacity ?? 0.3}" mask="${url("linebot")}"/>
+<path d="${p.line}" ${lineAttrs} stroke="#fff" stroke-opacity="${lineRimBottomOpacity}" mask="${url("linebot")}"/>
 <path d="${p.drop}" fill="${url("drop")}"/>
-<g clip-path="${url("dropclip")}"><g mask="${url("edgemask")}">${dropStroke(`stroke="${g.edgeDarkColour ?? "#0F8C7C"}" stroke-opacity="${g.edgeDarkOpacity ?? 0}" stroke-width="0.7"`)}</g></g>
+<g clip-path="${url("dropclip")}"><g mask="${url("edgemask")}">${dropStroke(`stroke="${edgeDarkColour}" stroke-opacity="${edgeDarkOpacity}" stroke-width="0.7"`)}</g></g>
 <g id="${id("rim")}" clip-path="${url("dropclip")}"><g mask="${url("rimmask")}">${dropStroke(`stroke="#fff" stroke-opacity="${g.rimOpacity}" stroke-width="${r(g.rimWidth * 2)}"`)}</g></g>
 </g>${tileRect}
 </svg>`;

@@ -92,10 +92,18 @@ describe('glass apple-touch icon', () => {
       expect(stops.find((s) => s[0] === 1)![1]).toBeGreaterThan(0.5);
       expect(stops.some((s) => s[0] >= 0.3 && s[0] <= 0.7 && s[1] === 0)).toBe(true);
     });
-    it('draws a tile-edge rim inside the tile', () => {
-      const outside = svg.replace(/<g transform="translate[\s\S]*<\/g>\n<\/svg>/, '').replace(/<defs>[\s\S]*?<\/defs>/, '');
-      const rect = outside.match(/<rect\b[^>]*stroke="#fff"[^>]*>/)![0];
+    it('draws a tile-edge rim inside the tile, outside the mark group', () => {
+      const groupEnd = svg.lastIndexOf('</g>');
+      const groupStart = svg.indexOf('<g transform="translate');
+      expect(groupStart).toBeGreaterThan(-1);
+      const rimIdx = svg.search(/<rect\b[^>]*stroke="#fff"[^>]*>/);
+      expect(rimIdx).toBeGreaterThan(groupEnd);
+      const rect = svg.slice(rimIdx).match(/<rect\b[^>]*>/)![0];
       expect(Number(rect.match(/ x="([\d.]+)"/)![1])).toBeGreaterThanOrEqual(0.5);
+    });
+    it('output is byte-identical to the pre-refactor crisp render', () => {
+      const sha = (x: string) => createHash('sha256').update(x).digest('hex');
+      expect(sha(glassIconSvg(brand, 1024, 'crisp'))).toBe('fb3938506f906d77209521968ae7e03fc6d6036be85325d20b926f568cf84e5c');
     });
     it('shadows are tight', () => {
       expect(GLASS.crisp.shadowBlur).toBeLessThanOrEqual(0.5);
