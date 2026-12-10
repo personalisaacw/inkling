@@ -132,7 +132,8 @@ export function weekResult(w: WeekSummary): { pill: Pill | null; text: string; s
 }
 
 /** When a saved goal takes effect. `target` is the value being entered. */
-export function sheetHelper(g: GoalResponse, _target: number): string {
+export function sheetHelper(g: GoalResponse, target: number): string {
+  if (g.target !== null && g.pending && target === g.target) return `Cancels the change to ${g.pending.target}.`;
   if (g.week.status === 'not_tracked') return `Applies from ${formatDay(g.firstTrackedWeek)}.`;
   if (g.target === null && g.pending === null) return 'Applies from this week.';
   const from = formatDay(addDays(g.week.start, 7));

@@ -47,6 +47,26 @@ test.describe('weekly goal: Home tile', () => {
     await expect(tile.getByText(/^\d+ from Mon \d+ \w+$/)).toBeVisible();
   });
 
+  test('editing: opening the sheet shows the pending target and Save keeps it', async ({ page }) => {
+    await page.goto('/');
+    const tile = page.locator('[data-goal-tile]');
+    const dialog = page.getByRole('dialog', { name: 'Weekly posting goal' });
+    const pending = tile.getByText(/^\d+ from Mon \d+ \w+$/);
+    if (!(await pending.isVisible())) {
+      await tile.getByRole('button', { name: 'Edit goal' }).click();
+      await dialog.getByRole('button', { name: 'Increase goal' }).click();
+      await dialog.getByRole('button', { name: 'Save' }).click();
+      await expect(dialog).toBeHidden();
+    }
+    await expect(pending).toBeVisible();
+    const before = await pending.innerText();
+    await tile.getByRole('button', { name: 'Edit goal' }).click();
+    await expect(dialog.getByLabel('Posts per week')).toHaveValue(before.split(' ')[0]);
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(pending).toHaveText(before);
+  });
+
   test('navigation: the tile body opens the calendar', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
