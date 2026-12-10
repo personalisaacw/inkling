@@ -28,4 +28,7 @@ The numbers live in `GLASS` in `scripts/brand/pure.ts`. The sheet is produced by
 - Is the rim a crisp edge, with no gloss half-moon, glow or bevel?
 - Does it sit comfortably beside the compass and gear style references?
 
-## Decision: pending.
+## Decision
+The user picked **medium**, with one change: the light should look like iOS 27's. In iOS 27 icons the light is a thin, bright, sharp line hugging the edge of each shape, brightest on the top and bottom edges and fading out on the sides, not a soft glow. Shadows are tight and barely blurred, and some shapes carry a thin darker edge line (iOS 27 fixed the highlight, centred it on tops and bottoms, made speculars brighter and darkened the glass edge).
+
+This is the new `crisp` entry in `GLASS` (panel `l5-glass-04`): same tile, band and gradients as medium; a 0.55-unit white hairline on the drop's top and bottom edges with no blur; a 0.35-unit deep-teal edge under it; a hairline on the line's top (0.55) and bottom (0.3) edges; shadows at dy 0.6 / blur 0.35; and a white hairline inset 0.9 unit from the tile edge, so the iOS corner mask cannot clip it. The subtle, medium and strong entries are unchanged for the record.

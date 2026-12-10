@@ -1,5 +1,5 @@
 // Dev tool (not run by `npm run brand`): renders the glass comparison panels to
-// docs/brand/previews/l5-glass-00..03.png at a 430 px phone viewport, 2x.
+// docs/brand/previews/l5-glass-00..04.png at a 430 px phone viewport, 2x.
 import path from "node:path";
 import { chromium } from "@playwright/test";
 import { brand } from "../../src/brand/brand";
@@ -139,6 +139,29 @@ panels.push(page(`
 <p>Each strength drawn at 1024 and scaled to fit, so the light edge and the shadow can be judged. Look for: a thin bright edge on the drop's upper left, a small soft shadow under it, and no gloss, glow or bevel.</p>
 ${STRENGTHS.map((s) => `<div class="cell" style="margin-bottom:16px">${tile(scaled(glassSvg(1024, s)), 398)}<b>${s[0].toUpperCase() + s.slice(1)}</b></div>`).join("")}`));
 
+// 04: crisp light
+const crispWall = (cls: string) => {
+  const t = (label: string, svg: string) => `<div>${tile(svg, 60)}<div class="lab">${label}</div></div>`;
+  return `<div class="wall ${cls}"><div class="row">${t("Flat", scaled(flatSvg(1024)))}${t("Medium", scaled(glassSvg(1024, "medium")))}${t("Crisp", scaled(glassSvg(1024, "crisp")))}${t("Compass-style", scaled(refSvg("compass", 1024)))}</div></div>`;
+};
+// close-up: the mark region of the 1024 render, magnified (crop shows x 14..50, y 6..52 of the 64 grid)
+const CROP_UNITS = 36;
+const CROP_PX = 398;
+const k = CROP_PX / CROP_UNITS;
+const crop = `<div style="width:${CROP_PX}px;height:${Math.round(46 * k)}px;border-radius:12px;overflow:hidden;position:relative"><div style="position:absolute;left:${-14 * k}px;top:${-6 * k}px;width:${64 * k}px;height:${64 * k}px">${scaled(glassSvg(1024, "crisp"))}</div></div>`;
+panels.push(page(`
+<h1>Crisp light (iOS 27 style)</h1>
+<p>A thin, bright line on the top and bottom edges of each shape, fading out on the sides, instead of soft light spread across the edge. The shadows are tighter too. The line over the drop's upper edge also gets a hairline.</p>
+<div class="grid">
+${cell("Medium (soft)", "soft light", scaled(glassSvg(1024, "medium")), 180)}
+${cell("Crisp", "thin bright line", scaled(glassSvg(1024, "crisp")), 180)}
+</div>
+<h1 style="margin-top:18px">At 60 pt</h1>
+${crispWall("light")}${crispWall("dark")}
+<h1>Close up</h1>
+<p>The mark magnified from the 1024 render, so the hairlines on the drop and the line are visible.</p>
+${crop}`));
+
 const browser = await chromium.launch();
 try {
   for (let i = 0; i < panels.length; i++) {
@@ -152,4 +175,4 @@ try {
 } finally {
   await browser.close();
 }
-console.log("wrote l5-glass-00..03.png");
+console.log("wrote l5-glass-00..04.png");
