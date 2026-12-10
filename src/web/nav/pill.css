@@ -6,11 +6,13 @@
   bottom: calc(1rem + env(safe-area-inset-bottom));
   translate: -50% 0;
   transition: translate 320ms var(--ease-out);
-  view-transition-name: pill-nav;
 }
-/* The route view transition must not crossfade the pill (it would show a ghost bubble): show only the live one. */
+/* The route view transition must not crossfade the pill (it would show a ghost bubble): show only the live one.
+   The name lives on .pill-glass, the element that owns the backdrop-filter. Any ancestor with a view-transition-name
+   becomes a backdrop root and kills the blur at rest. During the ~420ms transition the snapshot has no live backdrop; accepted. */
 ::view-transition-old(pill-nav) { display: none; }
 ::view-transition-new(pill-nav) { animation: none; }
+::view-transition-group(pill-nav) { animation: none; }
 /* Soft fade under the pill so content dissolves instead of cutting off. Static; never takes clicks. */
 .scroll-edge {
   position: fixed;
@@ -35,6 +37,7 @@ html[data-surface="glass"] .scroll-edge { background: none; }
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+  view-transition-name: pill-nav;
   touch-action: none;
   transition: scale 200ms var(--ease-out);
   /* Same glass in every surface style: the fill decides contrast, the blur calms what is behind. */
