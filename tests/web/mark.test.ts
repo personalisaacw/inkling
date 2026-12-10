@@ -14,17 +14,28 @@ const m = {
 runInNewContext(readFileSync('docs/brand/mark/inkling.js', 'utf8'), { module: m, globalThis: {} });
 const dValues = (s: string) => [...s.matchAll(/ d="([^"]+)"/g)].map((x) => x[1]);
 
-/** Every coordinate pair of a path; arc radii, rotation and flags are skipped. */
-function coords(d: string): Array<[number, number]> {
+/** Densely sampled outline of an absolute M/C/A/Z path (A is a semicircle, sweep 1). Stroke excluded. */
+function sample(d: string): Array<[number, number]> {
   const out: Array<[number, number]> = [];
+  let cur: [number, number] = [0, 0];
   for (const seg of d.match(/[A-Za-z][^A-Za-z]*/g) ?? []) {
     const n = (seg.slice(1).match(/-?\d*\.?\d+/g) ?? []).map(Number);
-    const cmd = seg[0];
-    const skip = cmd === 'A' ? 5 : 0;
-    const step = cmd === 'A' ? 7 : 2;
-    for (let i = skip; i + 1 < n.length + (cmd === 'A' ? 0 : 0); i += step) {
-      if (n[i + 1] === undefined) break;
-      out.push([n[i], n[i + 1]]);
+    if (seg[0] === 'M') { cur = [n[0], n[1]]; out.push(cur); }
+    else if (seg[0] === 'C') {
+      for (let i = 0; i < n.length; i += 6) {
+        const [p0, p1, p2, p3] = [cur, [n[i], n[i + 1]], [n[i + 2], n[i + 3]], [n[i + 4], n[i + 5]]];
+        for (let k = 0; k <= 400; k++) {
+          const t = k / 400, u = 1 - t;
+          out.push([0, 1].map((j) => u ** 3 * p0[j] + 3 * u * u * t * p1[j] + 3 * u * t * t * p2[j] + t ** 3 * p3[j]) as [number, number]);
+        }
+        cur = p3 as [number, number];
+      }
+    } else if (seg[0] === 'A') {
+      const end: [number, number] = [n[5], n[6]], r = n[0];
+      const c = [(cur[0] + end[0]) / 2, (cur[1] + end[1]) / 2];
+      const a0 = Math.atan2(cur[1] - c[1], cur[0] - c[0]);
+      for (let k = 0; k <= 400; k++) out.push([c[0] + r * Math.cos(a0 + (Math.PI * k) / 400), c[1] + r * Math.sin(a0 + (Math.PI * k) / 400)]);
+      cur = end;
     }
   }
   return out;
@@ -50,16 +61,15 @@ describe('Mark', () => {
     expect(m.exports.paths('small').lineWidth).toBeCloseTo(5.52, 2);
     expect(m.exports.paths('fav').lineWidth).toBeCloseTo(6.67, 2);
   });
-  it('mark is optically centred', () => {
-    const p = m.exports.paths('full');
-    const h = p.lineWidth / 2;
-    const pts = [...coords(p.line), ...coords(p.drop)];
-    expect(pts.length).toBeGreaterThan(8);
-    const xs = pts.flatMap(([x]) => [x - h, x + h]);
-    const ys = pts.flatMap(([, y]) => [y - h, y + h]);
-    expect(Math.abs((Math.min(...xs) + Math.max(...xs)) / 2 - 32)).toBeLessThan(0.75);
-    expect(Math.abs((Math.min(...ys) + Math.max(...ys)) / 2 - 31)).toBeLessThan(0.75);
-  });
+  for (const tier of ['full', 'small', 'fav']) {
+    it(`geometric bounding box (stroke excluded) is centred at (32, 31), matching round 7 (${tier})`, () => {
+      const p = m.exports.paths(tier);
+      const pts = [...sample(p.line), ...sample(p.drop)];
+      const xs = pts.map(([x]) => x), ys = pts.map(([, y]) => y);
+      expect(Math.abs((Math.min(...xs) + Math.max(...xs)) / 2 - 32)).toBeLessThan(0.25);
+      expect(Math.abs((Math.min(...ys) + Math.max(...ys)) / 2 - 31)).toBeLessThan(0.25);
+    });
+  }
   it('is decorative unless titled', () => {
     expect(renderToStaticMarkup(createElement(Mark, { size: 24 }))).toContain('aria-hidden="true"');
     const t = renderToStaticMarkup(createElement(Mark, { size: 24, title: 'Inkling' }));
