@@ -148,7 +148,7 @@ const curvePosts = basePosts.map((p) => ({ postedAt: p.postedAt, seed: p.seed })
 // The second-newest post gets no account counts from posting until past the API's read window (+120 min), so no
 // update lands after it went up and its minutes read "Split unavailable". (A gap of only the first hour would leave
 // the first later update covering the whole hour as "measured".)
-const byNewest = [...posts].sort((x, y) => y.postedAt - x.postedAt);
+const byNewest = [...basePosts].sort((x, y) => y.postedAt - x.postedAt);
 const gapPost = byNewest[1]!;
 // The split-gap fixture post: nothing at all (not even the 120 min before posting) until minute 40, so the first update
 // covers only from minute 40 on. Keeping the pre-post snapshots would let that first update stretch back over the whole hour.
