@@ -232,7 +232,7 @@ export function GoalCalendar({ month }: { month: string | undefined }) {
   return (
     <section className="goal-cal" aria-label="Posting calendar">
       <Link to="/" className="cal-home">
-        <Chevron dir="left" /> Home
+        <span aria-hidden="true">←</span> Home
       </Link>
       <div className="tile cal-card">
         {!data ? (
