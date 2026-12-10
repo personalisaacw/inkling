@@ -1,4 +1,4 @@
-# Gram Dash
+# Inkling
 
 A private Instagram creator analytics dashboard that runs on Cloudflare's free tier. It captures each new post's counters minute by minute during the first hour, estimates the follower versus non-follower split of its views, and shows it in a phone-friendly web app only you can open.
 
