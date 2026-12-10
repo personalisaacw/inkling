@@ -77,4 +77,20 @@ test.describe('weekly goal: Home tile', () => {
     expect(await scale()).toBe(1);
     await page.mouse.up();
   });
+
+  test('reduced motion: pressing the tile does not scale or transition it', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    const tile = page.locator('[data-goal-tile]');
+    await expect(tile).toBeVisible();
+    await expect(page.locator('.stagger[data-staggered]')).toBeAttached();
+    const b = (await tile.boundingBox())!;
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height - 12);
+    await page.mouse.down();
+    await page.waitForTimeout(400);
+    expect(await tile.evaluate((el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).a)).toBe(1);
+    expect(await tile.evaluate((el) => getComputedStyle(el).transitionDuration)).toBe('0s');
+    await page.mouse.up();
+  });
 });

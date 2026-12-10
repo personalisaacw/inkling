@@ -329,6 +329,9 @@ button:active:not(:disabled),
   transform: scale(0.97);
 }
 .is-link { transition: transform var(--dur-press) var(--ease-out); }
+/* Goal tile press feedback; its reduced-motion override is in the block below, after these rules. */
+.goal-tile { transition: transform var(--dur-press) var(--ease-out); }
+.goal-tile:has(.goal-link:active):not(:has(.goal-edit:active)) { transform: scale(0.97); }
 /* Hover lift (one shadow step, depth mode) is for whole-link tiles only; there are none today, so no rule. */
 
 /* Shared-element view transitions (the router calls document.startViewTransition). */
@@ -362,8 +365,7 @@ button:active:not(:disabled),
 }
 
 /* Weekly goal tile (DESIGN.md Components: Goal tile). */
-.goal-tile { position: relative; transition: transform var(--dur-press) var(--ease-out); }
-.goal-tile:has(.goal-link:active):not(:has(.goal-edit:active)) { transform: scale(0.97); }
+.goal-tile { position: relative; }
 .goal-tile .goal-link { color: inherit; text-decoration: none; }
 .goal-tile .goal-link::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 .goal-tile .goal-edit { position: relative; z-index: 1; min-height: 44px; margin: -6px 0 -6px; white-space: nowrap; }
