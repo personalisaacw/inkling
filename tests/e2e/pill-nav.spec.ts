@@ -61,3 +61,46 @@ test.describe('keep', () => {
     expect(h!.y + h!.height).toBeLessThanOrEqual(n!.y);
   });
 });
+
+test.describe('pill', () => {
+  for (const style of ['depth', 'glass', 'spotlight']) {
+    test(`glass in every surface style: ${style}`, async ({ page }) => {
+      await page.addInitScript((v) => localStorage.setItem('gd-surface', v), style);
+      await page.goto('/');
+      const bf = await page.locator('.pill-glass').evaluate((el) => getComputedStyle(el).backdropFilter);
+      expect(bf).toContain('blur(7px)');
+    });
+  }
+
+  test('solid under more contrast', async ({ page }) => {
+    await page.emulateMedia({ contrast: 'more' });
+    await page.goto('/');
+    const bf = await page.locator('.pill-glass').evaluate((el) => getComputedStyle(el).backdropFilter);
+    expect(bf).toBe('none');
+  });
+
+  async function bubbleOverPosts(page: Page) {
+    const b = await page.locator('.pill-bubble').boundingBox();
+    const l = await nav(page).getByRole('link', { name: 'Posts', exact: true }).boundingBox();
+    const overlap = Math.min(b!.x + b!.width, l!.x + l!.width) - Math.max(b!.x, l!.x);
+    expect(overlap / l!.width).toBeGreaterThanOrEqual(0.9);
+  }
+
+  test('bubble sits under the active tab', async ({ page }) => {
+    await page.goto('/posts');
+    await page.waitForTimeout(600);
+    await bubbleOverPosts(page);
+    await page.locator('main a[href^="/posts/"]').first().click();
+    await page.waitForURL(/\/posts\/[^/]+$/);
+    await page.waitForTimeout(600);
+    await bubbleOverPosts(page);
+  });
+
+  test('bubble re-measures across 640px', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/posts');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(500);
+    await bubbleOverPosts(page);
+  });
+});

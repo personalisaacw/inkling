@@ -91,7 +91,8 @@ const plot = (page: Page) => tile(page).getByRole('group', { name: /Chart values
 
 /** Moves the mouse to `age` minutes on the plot of a chart whose window is `maxMin` long. */
 async function hoverAt(page: Page, age: number, maxMin: number) {
-  await plot(page).scrollIntoViewIfNeeded();
+  // Centre it: the floating nav pill sits over the bottom edge of a phone viewport.
+  await plot(page).evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const box = (await plot(page).boundingBox())!;
   await page.mouse.move(box.x + 40 + (age / maxMin) * (box.width - 52), box.y + box.height / 2);
 }

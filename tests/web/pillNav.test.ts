@@ -1,3 +1,5 @@
+/// <reference types="node" />
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { NAV_TABS, activeTabIndex, nextShrunk } from '../../src/web/nav/pillNav';
 
@@ -20,4 +22,20 @@ describe('nextShrunk', () => {
   it('expands near the top', () => expect(nextShrunk(true, 30, 2)).toBe(false));
   it('keeps shrunk on jitter', () => expect(nextShrunk(true, 300, 3)).toBe(true));
   it('keeps expanded on jitter', () => expect(nextShrunk(false, 300, -3)).toBe(false));
+});
+
+describe('pill.css', () => {
+  const css = readFileSync('src/web/nav/pill.css', 'utf8');
+  it('is glass: 7px blur, saturate, webkit prefix, 45% fill', () => {
+    expect(css).toContain('blur(7px) saturate(180%)');
+    expect(css).toContain('-webkit-backdrop-filter');
+    expect(css).toContain('var(--color-surface) 45%');
+  });
+  it('is a capsule', () => expect(css).toContain('border-radius: 999px'));
+  it('goes solid under reduced transparency or more contrast', () => {
+    const i = css.indexOf('@media (prefers-reduced-transparency: reduce), (prefers-contrast: more)');
+    expect(i).toBeGreaterThan(-1);
+    expect(css.slice(i, i + 400)).toContain('backdrop-filter: none');
+  });
+  it('has a reduced-motion block', () => expect(css).toContain('prefers-reduced-motion: reduce'));
 });

@@ -1,0 +1,97 @@
+/* Floating glass capsule nav (DESIGN.md "Navigation"). Phones: bottom centre. From 640px: top centre. */
+.pill-nav {
+  position: fixed;
+  z-index: 40; /* below the tooltip (50) */
+  left: 50%;
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  translate: -50% 0;
+}
+.pill-glass {
+  position: relative;
+  display: flex;
+  padding: 4px;
+  border-radius: 999px;
+  user-select: none;
+  -webkit-user-select: none;
+  /* Same glass in every surface style: the fill decides contrast, the blur calms what is behind. */
+  background: color-mix(in srgb, var(--color-surface) 45%, transparent);
+  -webkit-backdrop-filter: blur(7px) saturate(180%);
+  backdrop-filter: blur(7px) saturate(180%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.85),
+    inset 0 0 0 1px rgb(255 255 255 / 0.45),
+    0 0 0 1px color-mix(in srgb, var(--color-ink) 9%, transparent),
+    0 2px 6px -2px color-mix(in srgb, var(--color-ink) 14%, transparent),
+    0 14px 34px -12px color-mix(in srgb, var(--color-ink) 32%, transparent);
+}
+.pill-tab {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 92px;
+  height: 52px;
+  padding: 0 18px;
+  border-radius: 999px;
+  color: var(--color-ink-2);
+  text-decoration: none;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 200ms var(--ease-out);
+}
+.pill-tab[data-status="active"] { color: var(--color-ink); }
+.pill-tab svg { width: 20px; height: 20px; }
+.pill-tab:focus-visible { outline: 2px solid var(--color-signal); outline-offset: 2px; border-radius: 999px; }
+
+/* Selection bubble: slides on the spring. Position comes from --bubble-x / --bubble-w, set by PillNav. */
+.pill-bubble {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 0;
+  z-index: 0;
+  width: var(--bubble-w, 0px);
+  translate: var(--bubble-x, 0px) 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-ink) 9%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-ink) 4%, transparent);
+  transition: translate 420ms var(--spring), width 420ms var(--spring);
+}
+
+@media (min-width: 640px) {
+  .pill-nav { top: 8px; bottom: auto; }
+  .pill-tab { flex-direction: row; gap: 8px; height: 44px; min-width: 0; padding: 0 18px; font-size: 0.875rem; }
+  .pill-tab svg { width: 16px; height: 16px; }
+}
+
+@media (prefers-color-scheme: dark) {
+  .pill-glass {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.16),
+      inset 0 0 0 1px rgb(255 255 255 / 0.1),
+      0 0 0 1px rgb(0 0 0 / 0.55),
+      0 14px 34px -12px rgb(0 0 0 / 0.7);
+  }
+  .pill-bubble { background: rgb(255 255 255 / 0.12); }
+}
+
+/* Solid fallbacks */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .pill-glass {
+    background: var(--color-surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (prefers-contrast: more) {
+  .pill-glass { box-shadow: 0 0 0 1px var(--color-ink-2); }
+  .pill-tab { color: var(--color-ink); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pill-bubble, .pill-tab { transition: none; }
+}
