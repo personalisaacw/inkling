@@ -103,6 +103,8 @@ describe('tileModel', () => {
   it('handles no goal', () => {
     const t = tileModel(goal({ target: null }, { target: null, status: 'no_goal' }));
     expect(t.kind).toBe('no_goal');
+    expect(t.unit).toBe('Weekly posting goal');
+    expect(t.sub).toBe("Set a target to see each week's count.");
     expect(t.showCapsule).toBe(false);
   });
   it('handles a first goal in an untracked week', () => {
@@ -141,6 +143,7 @@ describe('weekResult', () => {
     });
     expect(weekResult(w('missed', 1, 3)).aria).toBe('Week of 16 November: missed, 1 of 3');
     expect(weekResult(w('in_progress', 2, 3)).pill).toBe('In progress');
+    expect(weekResult(week('2026-12-07', [1, 1, 0, 0, 0, 0, 0], { status: 'in_progress', total: 2, target: 3 })).aria).toBe('Week of 7 December: in progress, 2 of 3');
     const nt = weekResult(week('2026-11-02', [0, 0, 0, 0, 0, 0, 0], { status: 'not_tracked', total: 0, target: null }));
     expect(nt).toMatchObject({ pill: 'Not tracked', text: '' });
     expect(nt.aria).toBe('Week of 2 November: not tracked');

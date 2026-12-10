@@ -22,4 +22,10 @@ describe('BottomSheet', () => {
     expect(html).toContain('<p>Body</p>');
     expect(html).toMatch(/<button[^>]*>Done<\/button>/);
   });
+  it('omits the Done button when hideDone is set', () => {
+    const h = renderToStaticMarkup(
+      createElement(BottomSheet, { open: false, onClose: () => {}, title: 'T', hideDone: true, children: createElement('p', {}, 'Body') }),
+    );
+    expect(h).not.toContain('Done');
+  });
 });
