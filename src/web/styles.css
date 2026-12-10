@@ -358,3 +358,25 @@ button:active:not(:disabled),
   /* View transitions: the router already skips them under reduced motion; this covers a mid-session switch. */
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none; }
 }
+
+/* Weekly goal tile (DESIGN.md Components: Goal tile). */
+.goal-tile { position: relative; }
+.goal-tile .goal-link { color: inherit; text-decoration: none; }
+.goal-tile .goal-link::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.goal-tile .goal-edit { position: relative; z-index: 1; min-height: 44px; margin: -6px 0 -6px; white-space: nowrap; }
+.goal-tile .goal-set { white-space: nowrap; flex: none; }
+.goal-segments { display: flex; margin-top: 12px; }
+.goal-segments > span { flex: 1; height: 8px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.goal-segments > span[data-filled] { background: var(--ink); }
+.goal-bar { margin-top: 12px; height: 8px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 10%, transparent); overflow: hidden; }
+.goal-bar > span { display: block; height: 100%; border-radius: 999px; background: var(--ink); }
+.goal-strip { display: grid; grid-template-columns: repeat(7, 1fr); margin: 12px 0 0; padding: 12px 0 0; list-style: none; border-top: 1px solid var(--line); }
+.goal-day { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; }
+.goal-dots { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; min-height: 30px; }
+.goal-dot { display: block; width: 8px; height: 8px; border-radius: 999px; background: var(--ink); }
+.goal-dot-future { width: 6px; height: 6px; background: none; border: 1px dashed var(--ink-3); }
+.goal-extra { font-size: 11px; font-weight: 600; line-height: 1; color: var(--ink-2); }
+.goal-letter { font-size: 11px; line-height: 14px; color: var(--ink-3); }
+.goal-day[data-today] .goal-letter { color: var(--ink); font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 1023.98px) { .goal-tile { order: -1; } }
+@media (min-width: 1024px) { .home-hero { grid-row: span 5 / span 5; } }

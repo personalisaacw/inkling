@@ -9,6 +9,7 @@ import { QueryError } from '../components/QueryError';
 import { HomeSkeleton } from '../components/Skeleton';
 import { StatusBadge } from '../components/StatusBadge';
 import { formatAbsolute, formatRelative } from '../format';
+import { GoalTile } from '../home/GoalTile';
 import { HeroTile } from '../home/HeroTile';
 import { AudienceTile, CaptureTile, FollowersTile, NonFollowerTile } from '../home/SupportTiles';
 import { armStagger } from '../motion';
@@ -86,8 +87,9 @@ function HomePage() {
             detail={detail.data}
             detailError={detail.isError}
             now={now}
-            className="col-span-2 lg:col-span-8 lg:row-span-4 lg:self-stretch"
+            className="home-hero col-span-2 lg:col-span-8 lg:self-stretch"
           />
+          <GoalTile />
           <NonFollowerTile detail={detail.data} className="lg:col-span-4" />
           <CaptureTile post={newest} health={health.data} now={now} className="lg:col-span-4" />
           <FollowersTile

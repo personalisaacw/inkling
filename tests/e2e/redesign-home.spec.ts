@@ -39,7 +39,8 @@ test('home stacks on mobile', async ({ page }) => {
   // Measure after the entrance stagger has finished (tiles are mid-rise before that).
   await expect(page.locator('.stagger[data-staggered]')).toBeAttached();
   const h = (await hero.boundingBox())!;
-  const tiles = page.locator('[data-tile="support"]');
+  // The goal tile is pinned above the hero on phones (see weekly-goal.spec.ts); the other tiles follow it.
+  const tiles = page.locator('[data-tile="support"]:not([data-goal-tile])');
   await expect(tiles.first()).toBeVisible();
   const n = await tiles.count();
   expect(n).toBeGreaterThanOrEqual(4);
@@ -54,5 +55,5 @@ test('home shows "Chart unavailable" when the post detail fails', async ({ page 
   await page.route('**/api/posts/*', (route) => route.fulfill({ status: 500, json: { error: 'boom' } }));
   await page.goto('/');
   await expect(page.getByText('Chart unavailable')).toBeVisible({ timeout: 15_000 });
-  await expect(page.locator('[data-tile="support"]').first()).toContainText('–');
+  await expect(page.locator('[data-tile="support"]:not([data-goal-tile])').first()).toContainText('–');
 });

@@ -50,6 +50,7 @@ export interface TileDay {
 }
 
 interface TileBase {
+  label: string;
   metric: string;
   unit: string;
   sub: string;
@@ -89,16 +90,16 @@ export function tileModel(g: GoalResponse): TileModel {
   const pendingLine = g.pending ? `${g.pending.target} from ${formatDay(g.pending.from)}` : null;
   const base = { metric, pendingLine, days };
   if (g.target === null && g.pending === null) {
-    return { ...base, kind: 'no_goal', unit: 'Weekly posting goal', sub: "Set a target to see each week's count.", aria: `Posts this week: ${metric}. Set a target to see each week's count. Open calendar`, showCapsule: false };
+    return { ...base, kind: 'no_goal', label: 'Weekly posting goal', unit: '', sub: "Set a target to see each week's count.", aria: `Posts this week: ${metric}. Set a target to see each week's count. Open calendar`, showCapsule: false };
   }
   if (g.week.status === 'not_tracked') {
     const sub = `Counting starts ${formatDay(g.firstTrackedWeek)}`;
-    return { ...base, kind: 'not_yet_tracked', unit: 'posts', sub, aria: `Posts this week: ${metric}. ${sub}. Open calendar`, showCapsule: false };
+    return { ...base, kind: 'not_yet_tracked', label: 'Posts this week', unit: 'posts', sub, aria: `Posts this week: ${metric}. ${sub}. Open calendar`, showCapsule: false };
   }
   const sub = streakText(g.streak);
   const unit = g.target === null ? 'posts' : `of ${g.target}`;
   const lead = g.target === null ? metric : `${metric} of ${g.target}`;
-  return { ...base, kind: 'active', unit, sub, aria: `Posts this week: ${lead}. ${sub}. Open calendar`, showCapsule: g.target !== null };
+  return { ...base, kind: 'active', label: 'Posts this week', unit, sub, aria: `Posts this week: ${lead}. ${sub}. Open calendar`, showCapsule: g.target !== null };
 }
 
 export function capsuleModel(g: GoalResponse): { n: number; target: number; segments: SegmentsModel; aria: string } | null {
