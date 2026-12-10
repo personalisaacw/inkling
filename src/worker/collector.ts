@@ -206,19 +206,6 @@ async function tick(
     }
   }
 
-  // Signed thumbnail links expire after a few days and change when a cover is edited: refresh every stored post.
-  if (isThumbnailRefreshTime(now) && !skip()) {
-    try {
-      const thumbs = await client.mediaThumbnails();
-      seen(thumbs);
-      await refreshMediaThumbnails(db, thumbs.data);
-    } catch (e) {
-      if (isHardKind(e, 'not_found')) throw e;
-      outcome.soft.push(errMsg(e));
-      note(errMsg(e));
-    }
-  }
-
   const tracking = await trackingMedia(db);
   for (const m of tracking) {
     const ageMin = (now - m.posted_at) / MIN_MS;
@@ -343,6 +330,19 @@ async function tick(
       } catch {
         // Even recording the failure must not affect the tick.
       }
+    }
+  }
+
+  // Signed thumbnail links expire after a few days and change when a cover is edited: refresh every stored post. Last, as the least urgent work: it must not cost the snapshots above or push usage over the guard before them.
+  if (isThumbnailRefreshTime(now) && !skip()) {
+    try {
+      const thumbs = await client.mediaThumbnails();
+      seen(thumbs);
+      await refreshMediaThumbnails(db, thumbs.data);
+    } catch (e) {
+      if (isHardKind(e, 'not_found')) throw e;
+      outcome.soft.push(errMsg(e));
+      note(errMsg(e));
     }
   }
 }
