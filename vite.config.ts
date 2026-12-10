@@ -14,7 +14,7 @@ export default defineConfig({
     brandPlugin(),
     VitePWA({
       registerType: "autoUpdate",
-      includeAssets: [assets.favicon, assets.appleTouchIcon, assets.faviconIco, assets.rootAppleTouchIcon, assets.iconMaskable512].map((p) => p.slice(1)),
+      includeAssets: [assets.favicon, assets.appleTouchIcon, assets.faviconIco, assets.faviconIcoHashed, assets.favicon96, assets.rootAppleTouchIcon, assets.iconMaskable512].map((p) => p.slice(1)),
       manifest: brandManifest(brand, assets),
       workbox: {
         // App shell only. Never serve or cache the API or the demo/scheduled hooks.

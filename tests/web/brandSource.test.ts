@@ -1,13 +1,18 @@
 /// <reference types="node" />
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { brand } from "../../src/brand/brand";
+import { brand, MARK_SOURCE } from "../../src/brand/brand";
 import { brandCss, inputsHash, markPathsSource, previewHtml } from "../../scripts/brand/pure";
 import assets from "../../src/brand/assets.generated.json";
 
 describe("brand source", () => {
-  it("markPaths.ts is generated from mark.js", () => {
+  it("markPaths.ts is generated from inkling.js", () => {
     expect(readFileSync("src/web/components/brand/markPaths.ts", "utf8"), "run npm run brand").toBe(markPathsSource());
+  });
+
+  it("MARK_SOURCE is the L5 source", () => {
+    expect(MARK_SOURCE).toBe("docs/brand/mark/inkling.js");
+    expect(existsSync("docs/brand/mark/mark.js")).toBe(false);
   });
 
   it("brand CSS is generated from brand.ts", () => {

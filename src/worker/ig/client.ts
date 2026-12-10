@@ -12,6 +12,14 @@ export interface IgMedia {
   thumbnailUrl: string | null;
 }
 
+/** The fields refreshed on an existing post. */
+export interface IgThumb {
+  id: string;
+  caption: string | null;
+  permalink: string | null;
+  thumbnailUrl: string | null;
+}
+
 export interface IgResult<T> {
   data: T;
   raw: unknown;
@@ -72,6 +80,8 @@ export interface IgComment {
 export interface InstagramClient {
   me(): Promise<IgResult<IgProfile>>;
   recentMedia(limit: number): Promise<IgResult<IgMedia[]>>;
+  /** Up to `maxPages` pages (50 each) of the newest posts, for refreshing expiring thumbnail links. */
+  mediaThumbnails(maxPages?: number): Promise<IgResult<IgThumb[]>>;
   mediaInsights(mediaId: string, productType: string): Promise<IgResult<IgMediaInsights>>;
   /** One page (the 50 newest comments); no paging. */
   mediaComments(mediaId: string): Promise<IgResult<IgComment[]>>;
@@ -241,7 +251,7 @@ export class RealInstagramClient implements InstagramClient {
   private async get(
     path: string,
     params: Record<string, string>,
-  ): Promise<{ body: any; usagePct: number }> {
+  ): Promise<{ body: any; usagePct: number; after: string | null }> {
     const qs = new URLSearchParams({ ...params, access_token: this.token });
     return this.parse(await this.request(`${GRAPH_BASE}${path}?${qs.toString()}`), path.endsWith('/insights'));
   }
@@ -254,7 +264,7 @@ export class RealInstagramClient implements InstagramClient {
     }
   }
 
-  private async parse(res: Response, insights = false): Promise<{ body: any; usagePct: number }> {
+  private async parse(res: Response, insights = false): Promise<{ body: any; usagePct: number; after: string | null }> {
     const text = await res.text();
     let body: any = null;
     try {
@@ -273,9 +283,10 @@ export class RealInstagramClient implements InstagramClient {
     if (body === null || typeof body !== 'object' || Array.isArray(body)) {
       throw new IgError('other', 'Instagram returned a non-JSON-object response');
     }
-    // The client never follows paging, and paging URLs embed the access token: drop them before anything is stored.
+    // Paging URLs embed the access token: keep only the next cursor (when there is a next page), drop the rest before anything is stored.
+    const after = body.paging?.next && typeof body.paging?.cursors?.after === 'string' ? body.paging.cursors.after : null;
     delete body.paging;
-    return { body, usagePct: parseUsage(res.headers) };
+    return { body, usagePct: parseUsage(res.headers), after };
   }
 
   async me(): Promise<IgResult<IgProfile>> {
@@ -312,6 +323,32 @@ export class RealInstagramClient implements InstagramClient {
       thumbnailUrl: m.thumbnail_url ?? null,
     }));
     return { data, raw: body, usagePct };
+  }
+
+  async mediaThumbnails(maxPages = 4): Promise<IgResult<IgThumb[]>> {
+    const { id } = await this.userId();
+    const data: IgThumb[] = [];
+    const raw: unknown[] = [];
+    let usagePct = 0;
+    let after: string | null = null;
+    for (let page = 0; page < maxPages; page++) {
+      const params: Record<string, string> = { fields: 'id,caption,permalink,thumbnail_url', limit: '50' };
+      if (after) params.after = after;
+      const res = await this.get(`/${id}/media`, params);
+      usagePct = Math.max(usagePct, res.usagePct);
+      raw.push(res.body);
+      for (const m of (res.body.data ?? []) as any[]) {
+        data.push({
+          id: String(m.id),
+          caption: m.caption ?? null,
+          permalink: m.permalink ?? null,
+          thumbnailUrl: m.thumbnail_url ?? null,
+        });
+      }
+      after = res.after;
+      if (!after) break;
+    }
+    return { data, raw, usagePct };
   }
 
   async mediaInsights(mediaId: string, productType: string): Promise<IgResult<IgMediaInsights>> {

@@ -6,7 +6,7 @@ function tierFor(size: number): MarkTier {
   return 'fav';
 }
 
-/** The Inkling mark: a data line swelling into a drop, with a dashed "now" line. Line is currentColor, the drop is the logo teal (--mark-drop). */
+/** The Inkling mark: an ink line dipping under a teal drop. Line is currentColor, the drop is the logo teal (--mark-drop). */
 export function Mark({ size, title }: { size: number; title?: string }) {
   const p = MARK_PATHS[tierFor(size)];
   return (
@@ -19,17 +19,13 @@ export function Mark({ size, title }: { size: number; title?: string }) {
       focusable="false"
     >
       {title ? <title>{title}</title> : null}
-      {p.furniture ? (
-        <path d={p.furniture} fill="none" stroke="currentColor" strokeWidth={p.furnitureWidth} strokeLinecap="round" />
-      ) : null}
       <path
         d={p.line}
         fill="none"
         stroke="currentColor"
         strokeWidth={p.lineWidth}
         strokeLinecap="round"
-        strokeLinejoin="miter"
-        strokeMiterlimit={10}
+        strokeLinejoin="round"
       />
       <path d={p.drop} fill="var(--mark-drop)" />
     </svg>

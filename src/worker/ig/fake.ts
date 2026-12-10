@@ -7,6 +7,7 @@ import {
   type IgMedia,
   type IgMediaInsights,
   type IgProfile,
+  type IgThumb,
   type IgResult,
   type InstagramClient,
 } from './client';
@@ -50,6 +51,20 @@ export class FakeInstagramClient implements InstagramClient {
       timestamp: r.posted_at,
       mediaType: r.media_product_type === 'REELS' ? 'VIDEO' : 'IMAGE',
       mediaProductType: r.media_product_type,
+      caption: r.caption,
+      permalink: `https://www.instagram.com/p/${r.id}/`,
+      thumbnailUrl: null,
+    }));
+    return { data, raw: { demo: true }, usagePct: USAGE_PCT };
+  }
+
+  async mediaThumbnails(_maxPages?: number): Promise<IgResult<IgThumb[]>> {
+    const { results } = await this.db
+      .prepare('SELECT id, caption FROM demo_media WHERE posted_at <= ? ORDER BY posted_at DESC')
+      .bind(this.now())
+      .all<{ id: string; caption: string | null }>();
+    const data = results.map((r) => ({
+      id: r.id,
       caption: r.caption,
       permalink: `https://www.instagram.com/p/${r.id}/`,
       thumbnailUrl: null,

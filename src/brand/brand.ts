@@ -9,7 +9,7 @@ export const brand = {
     imageAlt: "Inkling: know in the first hour whether a post is taking off",
     cta: "Sign in to see your posts",
   },
-  siteUrl: "https://ig-dashboard.isaacw.workers.dev",
+  siteUrl: "https://inkling.isaacw.workers.dev",
   colours: {
     paper: { light: "#F5F7FA", dark: "#0B101B" },
     ink: { light: "#131A2A", dark: "#EEF2F8" },
@@ -21,4 +21,4 @@ export const brand = {
 export type Brand = typeof brand;
 
 /** The logo geometry source, relative to the repo root. */
-export const MARK_SOURCE = "docs/brand/mark/mark.js";
+export const MARK_SOURCE = "docs/brand/mark/inkling.js";

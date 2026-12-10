@@ -1,4 +1,4 @@
-# Gram Dash setup guide
+# Inkling setup guide
 
 This guide takes you from a fresh clone to a deployed, locked-down dashboard on your own Cloudflare account, reading your own Instagram account. Nothing here needs a paid plan to start.
 
@@ -130,13 +130,13 @@ npx wrangler secret put IG_ACCESS_TOKEN     # paste the token when prompted
 npm run deploy
 ```
 
-`wrangler secret put` may ask to create the Worker the first time; say yes. After `npm run deploy`, note the URL it prints: `https://ig-dashboard.<your-subdomain>.workers.dev`.
+`wrangler secret put` may ask to create the Worker the first time; say yes. After `npm run deploy`, note the URL it prints: `https://inkling.<your-subdomain>.workers.dev`.
 
 The cron trigger (every minute) is created by the deploy from the `triggers` entry in `wrangler.jsonc`; there is nothing to schedule by hand. (If that entry holds `"crons": []`, the schedule is paused and the Worker only runs when you press **Refresh** on the home page.) Once the schedule is on, within a minute or two, the home page shows the last capture. `https://<your-url>/api/health` returns 503 until section 6 is done; after that it needs a browser session that has logged in through Access (curl gets a 302 to Access).
 
 **Free plan limits.** One run per minute is 1,440 cron runs a day, well within the free plan. Each run is kept small to stay under the free CPU limit. If you see "Exceeded CPU Time Limits" errors in the Worker's Metrics or in `npx wrangler tail`, upgrade to Workers Paid ($5/month); no code changes are needed.
 
-**D1 free-plan rows-read limit (5 million rows read per day).** Every capture and every page load reads rows from D1, and the free plan stops queries once the daily count is used up. Gram Dash's queries all go through the primary key or an index (the `0003_indexes.sql` migration adds the extra indexes, and a test fails if a hot query would scan a whole table), so normal use stays far below the cap. The web app keeps reads low on purpose: the posts list, status and account overview reload when you open or refocus the page, when you press **Refresh**, and every 15 minutes as a backstop; a post page refreshes every minute only while that post is under an hour old. Detection of new posts runs every minute in the background regardless. To check usage: Cloudflare dashboard, **Storage & Databases, then D1, then your database, then Metrics** *(label may differ)*, and look at "Rows read" per day. If it ever approaches 5M, move to Workers Paid.
+**D1 free-plan rows-read limit (5 million rows read per day).** Every capture and every page load reads rows from D1, and the free plan stops queries once the daily count is used up. Inkling's queries all go through the primary key or an index (the `0003_indexes.sql` migration adds the extra indexes, and a test fails if a hot query would scan a whole table), so normal use stays far below the cap. The web app keeps reads low on purpose: the posts list, status and account overview reload when you open or refocus the page, when you press **Refresh**, and every 15 minutes as a backstop; a post page refreshes every minute only while that post is under an hour old. Detection of new posts runs every minute in the background regardless. To check usage: Cloudflare dashboard, **Storage & Databases, then D1, then your database, then Metrics** *(label may differ)*, and look at "Rows read" per day. If it ever approaches 5M, move to Workers Paid.
 
 ## 6. Lock it down with Cloudflare Access
 
