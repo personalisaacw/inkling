@@ -93,6 +93,11 @@ describe('tileModel', () => {
     g.week.days[0].count = 0;
     expect(tileModel(g).days[0].aria).toBe('Monday, no posts');
   });
+  it('labels active and untracked tiles', () => {
+    expect(tileModel(goal()).label).toBe('Posts this week');
+    expect(tileModel(goal()).unit).toBe('of 3');
+    expect(tileModel(goal({ target: null, pending: { target: 3, from: '2026-12-14' } }, { status: 'not_tracked' })).label).toBe('Posts this week');
+  });
   it('words the streak', () => {
     expect(tileModel(goal({ streak: 0 })).sub).toBe('No weeks met yet');
     expect(tileModel(goal({ streak: 1 })).sub).toBe('1 week met in a row');
@@ -103,7 +108,8 @@ describe('tileModel', () => {
   it('handles no goal', () => {
     const t = tileModel(goal({ target: null }, { target: null, status: 'no_goal' }));
     expect(t.kind).toBe('no_goal');
-    expect(t.unit).toBe('Weekly posting goal');
+    expect(t.label).toBe('Weekly posting goal');
+    expect(t.unit).toBe('');
     expect(t.sub).toBe("Set a target to see each week's count.");
     expect(t.showCapsule).toBe(false);
   });
