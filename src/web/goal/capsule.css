@@ -55,7 +55,7 @@
   html[data-surface="glass"] .goal-capsule-label { display: none; }
 }
 @media (prefers-contrast: more) {
-  .goal-capsule, html[data-surface="glass"] .goal-capsule { box-shadow: 0 0 0 1px var(--color-line); }
+  .goal-capsule, html[data-surface="glass"] .goal-capsule { box-shadow: 0 0 0 1px var(--color-ink-2); }
 }
 @media (prefers-reduced-motion: reduce) {
   .goal-capsule, .goal-capsule:active { transition: none; scale: 1; }
