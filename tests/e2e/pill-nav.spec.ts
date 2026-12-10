@@ -333,3 +333,35 @@ test.describe('scroll edge and desktop header', () => {
     expect(await page.locator('.controls-header').evaluate((el) => getComputedStyle(el).borderBottomWidth)).toBe('1px');
   });
 });
+
+test.describe('keyboard order and fix round', () => {
+  test('Home gets focus within 3 Tabs and Enter on Posts navigates', async ({ page }) => {
+    await page.goto('/');
+    const home = nav(page).getByRole('link', { name: 'Home', exact: true });
+    for (let i = 0; i < 3; i++) {
+      await page.keyboard.press('Tab');
+      if (await home.evaluate((el) => el === document.activeElement)) break;
+    }
+    await expect(home).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(nav(page).getByRole('link', { name: 'Posts', exact: true })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await page.waitForURL(/\/posts$/);
+  });
+
+  test('middle-click on Posts opens a new page and keeps the route', async ({ page, context }) => {
+    await page.goto('/');
+    const opened = context.waitForEvent('page');
+    await nav(page).getByRole('link', { name: 'Posts', exact: true }).click({ button: 'middle' });
+    await opened;
+    expect(new URL(page.url()).pathname).toBe('/');
+  });
+
+  test('active bubble has a ring under more contrast', async ({ page }) => {
+    await page.emulateMedia({ contrast: 'more' });
+    await page.goto('/');
+    const shadow = await page.locator('.pill-bubble').evaluate((el) => getComputedStyle(el).boxShadow);
+    expect(shadow).not.toBe('none');
+    expect(shadow).toContain('inset');
+  });
+});
