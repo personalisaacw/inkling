@@ -1,5 +1,5 @@
 {
-  "name": "ig-dashboard",
+  "name": "inkling",
   "main": "src/worker/index.ts",
   // 2026-08-01 is deliberate: the local workerd bundled with wrangler supports dates up to 2026-08-22,
   // so a newer date would fail locally. Bump it only together with wrangler/workerd.
@@ -28,8 +28,8 @@
       "d1_databases": [
         {
           "binding": "DB",
-          "database_name": "ig-dashboard-demo",
-          // SETUP: replace with the id from `wrangler d1 create ig-dashboard-demo`
+          "database_name": "inkling-demo",
+          // SETUP: replace with the id from `wrangler d1 create inkling-demo`
           "database_id": "00000000-0000-0000-0000-000000000001",
           "migrations_dir": "migrations"
         }
