@@ -11,6 +11,7 @@ const read = (rel: string) => readFileSync(path.join(root, rel), "utf8");
 interface Mark {
   svg(opts: object): string;
   paths(tier: string): { line: string; drop: string; lineWidth: number };
+  SHIFT: [number, number];
 }
 
 export function loadMark(): Mark {
@@ -107,6 +108,107 @@ export function iconHtml(b: Brand, px: number, inset: number, tier: "full" | "sm
     inset,
   });
   return `<body style="margin:0">${svg}</body>`;
+}
+
+export type GlassStrength = "subtle" | "medium" | "strong";
+
+export interface GlassParams {
+  tileTop: string;
+  tileBottom: string;
+  topBandOpacity: number;
+  topBandHeight: number;
+  dropTop: string;
+  dropBottom: string;
+  rimWidth: number;
+  rimOpacity: number;
+  rimLowOpacity: number;
+  shadowDy: number;
+  shadowBlur: number;
+  shadowOpacity: number;
+  shadowColour: string;
+  lineTop: string;
+  lineRimOpacity: number;
+  lineShadowOpacity: number;
+}
+
+/** Starting values on the 64 grid; tuned after the comparison sheet. */
+export const GLASS: Record<GlassStrength, GlassParams> = {
+  subtle: {
+    tileTop: "#FBFCFD", tileBottom: "#EBEFF4", topBandOpacity: 0.35, topBandHeight: 0.3,
+    dropTop: "#5EE6D3", dropBottom: "#1FBFA9", rimWidth: 0.9, rimOpacity: 0.55, rimLowOpacity: 0.15,
+    shadowDy: 1.2, shadowBlur: 1.0, shadowOpacity: 0.18, shadowColour: "#0B5F55",
+    lineTop: "#2A3446", lineRimOpacity: 0.18, lineShadowOpacity: 0.1,
+  },
+  medium: {
+    tileTop: "#FFFFFF", tileBottom: "#E4E9F0", topBandOpacity: 0.5, topBandHeight: 0.35,
+    dropTop: "#7BEBDC", dropBottom: "#17B29D", rimWidth: 1.1, rimOpacity: 0.75, rimLowOpacity: 0.25,
+    shadowDy: 1.5, shadowBlur: 1.4, shadowOpacity: 0.26, shadowColour: "#0B5F55",
+    lineTop: "#323D52", lineRimOpacity: 0.28, lineShadowOpacity: 0.16,
+  },
+  strong: {
+    tileTop: "#FFFFFF", tileBottom: "#DCE2EB", topBandOpacity: 0.65, topBandHeight: 0.4,
+    dropTop: "#9AF0E4", dropBottom: "#11A38F", rimWidth: 1.3, rimOpacity: 0.9, rimLowOpacity: 0.35,
+    shadowDy: 1.8, shadowBlur: 1.8, shadowOpacity: 0.34, shadowColour: "#0B5F55",
+    lineTop: "#3A465D", lineRimOpacity: 0.38, lineShadowOpacity: 0.22,
+  },
+};
+
+const MARK_INSET = 0.66;
+
+/** The apple-touch icon with a baked still of the iOS glass look: opaque full-bleed tile, mark inset like the flat icon. */
+export function glassIconSvg(b: Brand, px: number, strength: GlassStrength, idPrefix = "g"): string {
+  const c = b.colours;
+  const g = GLASS[strength];
+  const mark = loadMark();
+  const p = mark.paths("full");
+  const [, sy] = mark.SHIFT;
+  const r = (n: number) => +n.toFixed(3);
+  const id = (n: string) => `${idPrefix}-${n}`;
+  const url = (n: string) => `url(#${id(n)})`;
+  const t = (32 * (1 - MARK_INSET)).toFixed(3).replace(/\.?0+$/, "");
+  // Vertical extents of the mark in group space (the shift is already in the paths).
+  const lineY0 = 45 - p.lineWidth / 2 + sy;
+  const lineY1 = 53 + p.lineWidth / 2 + sy;
+  const dropY0 = 10 + sy;
+  const dropY1 = 46.5 + sy;
+  const lineMid = (lineY0 + lineY1) / 2;
+  const dropMid = (dropY0 + dropY1) / 2;
+  const lineAttrs = `fill="none" stroke-width="${p.lineWidth}" stroke-linecap="round" stroke-linejoin="round"`;
+  const dropBottomBand = dropY0 + (dropY1 - dropY0) * 0.75;
+  const defs = `<defs>
+<linearGradient id="${id("tile")}" x1="0" y1="0" x2="0" y2="64" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${g.tileTop}"/><stop offset="1" stop-color="${g.tileBottom}"/></linearGradient>
+<linearGradient id="${id("band")}" x1="0" y1="0" x2="0" y2="${r(64 * g.topBandHeight)}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity="${g.topBandOpacity}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<linearGradient id="${id("line")}" x1="0" y1="${r(lineY0)}" x2="0" y2="${r(lineY1)}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${g.lineTop}"/><stop offset="1" stop-color="${c.ink.light}"/></linearGradient>
+<linearGradient id="${id("drop")}" x1="0" y1="${r(dropY0)}" x2="0" y2="${r(dropY1)}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${g.dropTop}"/><stop offset="0.5" stop-color="${c.markDrop}"/><stop offset="1" stop-color="${g.dropBottom}"/></linearGradient>
+<linearGradient id="${id("rimfade")}" x1="22" y1="${r(dropY0)}" x2="32" y2="${r(dropMid)}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity="${g.rimOpacity}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<clipPath id="${id("dropclip")}"><path d="${p.drop}"/></clipPath>
+<linearGradient id="${id("linefade")}" x1="0" y1="${r(lineY0)}" x2="0" y2="${r(lineMid)}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<linearGradient id="${id("lowfade")}" x1="0" y1="${r(dropBottomBand)}" x2="0" y2="${r(dropY1)}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity="${g.rimLowOpacity}"/></linearGradient>
+<mask id="${id("linemask")}" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><rect x="0" y="0" width="64" height="64" fill="${url("linefade")}"/></mask>
+<mask id="${id("rimmask")}" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><rect x="0" y="0" width="64" height="64" fill="${url("rimfade")}"/></mask>
+<mask id="${id("lowmask")}" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><rect x="0" y="${r(dropBottomBand)}" width="64" height="${r(64 - dropBottomBand)}" fill="${url("lowfade")}"/></mask>
+<filter id="${id("dropblur")}" filterUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><feGaussianBlur stdDeviation="${g.shadowBlur}"/></filter>
+<filter id="${id("lineblur")}" filterUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><feGaussianBlur stdDeviation="${+(g.shadowBlur * 0.6).toFixed(3)}"/></filter>
+</defs>`;
+  const lineDy = +(g.shadowDy * 0.6).toFixed(3);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 64 64">
+${defs}
+<rect x="0" y="0" width="64" height="64" fill="${url("tile")}"/>
+<rect x="0" y="0" width="64" height="${r(64 * g.topBandHeight)}" fill="${url("band")}"/>
+<g transform="translate(${t} ${t}) scale(${MARK_INSET})">
+<path d="${p.line}" ${lineAttrs} stroke="${g.shadowColour}" stroke-opacity="${g.lineShadowOpacity}" transform="translate(0 ${lineDy})" filter="${url("lineblur")}"/>
+<path d="${p.drop}" fill="${g.shadowColour}" fill-opacity="${g.shadowOpacity}" transform="translate(0 ${g.shadowDy})" filter="${url("dropblur")}"/>
+<path d="${p.line}" ${lineAttrs} stroke="${url("line")}"/>
+<g mask="${url("linemask")}"><path d="${p.line}" ${lineAttrs} stroke="#fff" stroke-opacity="${g.lineRimOpacity}"/></g>
+<path d="${p.drop}" fill="${url("drop")}"/>
+<g clip-path="${url("dropclip")}"><g mask="${url("rimmask")}"><path d="${p.drop}" fill="none" stroke="#fff" stroke-width="${r(g.rimWidth * 2)}" stroke-linejoin="round"/></g></g>
+<g clip-path="${url("dropclip")}"><g mask="${url("lowmask")}"><path d="${p.drop}" fill="none" stroke="#fff" stroke-width="${r(g.rimWidth * 2)}" stroke-linejoin="round"/></g></g>
+</g>
+</svg>`;
+}
+
+export function glassIconHtml(b: Brand, px: number, strength: GlassStrength): string {
+  return `<body style="margin:0">${glassIconSvg(b, px, strength)}</body>`;
 }
 
 /** The 1200x630 link-preview card, direction "2 · Dark". */
