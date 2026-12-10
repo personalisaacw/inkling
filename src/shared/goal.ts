@@ -104,6 +104,8 @@ export interface GoalContext {
   goals: GoalRow[];
   today: LocalDate;
   firstTracked: LocalDate;
+  /** The local date tracking began; may precede `firstTracked` (the first full week). */
+  trackingStartDate: LocalDate;
 }
 
 export function buildContext(i: {
@@ -118,6 +120,7 @@ export function buildContext(i: {
     goals: [...i.goals].sort((a, b) => a.effectiveWeek.localeCompare(b.effectiveWeek)),
     today: localDate(i.now, i.tz),
     firstTracked: firstTrackedWeek(i.trackingStart, i.tz),
+    trackingStartDate: localDate(i.trackingStart, i.tz),
   };
 }
 
@@ -208,6 +211,7 @@ export function monthNav(
 ): { prev: string | null; next: string | null } {
   const current = ctx.today.slice(0, 7);
   let earliest = ctx.firstTracked.slice(0, 7);
+  if (ctx.trackingStartDate.slice(0, 7) < earliest) earliest = ctx.trackingStartDate.slice(0, 7);
   if (earliestPost && earliestPost.slice(0, 7) < earliest) earliest = earliestPost.slice(0, 7);
   const shift = (mo: string, by: number) => {
     const [y, m] = mo.split('-').map(Number);

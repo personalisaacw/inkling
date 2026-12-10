@@ -15,6 +15,7 @@ import {
 function ctx(i: {
   today?: LocalDate;
   firstTracked: LocalDate;
+  trackingStartDate?: LocalDate;
   goals: GoalRow[];
   perDay?: Record<LocalDate, number>;
 }): GoalContext {
@@ -23,6 +24,7 @@ function ctx(i: {
     goals: [...i.goals].sort((a, b) => a.effectiveWeek.localeCompare(b.effectiveWeek)),
     today: i.today ?? '2026-12-10',
     firstTracked: i.firstTracked,
+    trackingStartDate: i.trackingStartDate ?? i.firstTracked,
   };
 }
 
@@ -135,6 +137,12 @@ describe('monthNav', () => {
     expect(monthNav('2026-10', c, null).prev).toBeNull();
     const c2 = ctx({ firstTracked: '2026-11-16', goals: [] });
     expect(monthNav('2026-11', c2, '2026-09-01').prev).toBe('2026-10');
+  });
+  it('prev is also reachable back to the month tracking started, even when the first tracked week is later', () => {
+    // Tracking starts Wed 28 Oct; the first tracked week is Mon 2 Nov.
+    const c = ctx({ firstTracked: '2026-11-02', trackingStartDate: '2026-10-28', goals: [] });
+    expect(monthNav('2026-11', c, null).prev).toBe('2026-10');
+    expect(monthNav('2026-10', c, null).prev).toBeNull();
   });
 });
 
