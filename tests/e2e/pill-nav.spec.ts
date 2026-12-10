@@ -251,7 +251,7 @@ test.describe('scroll edge and desktop header', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const d = await edge.boundingBox();
     expect(d!.y).toBe(0);
-    expect(d!.height).toBe(72);
+    expect(d!.height).toBe(96);
   });
 
   test('desktop header stays crisp and sticky', async ({ page }) => {
@@ -270,6 +270,51 @@ test.describe('scroll edge and desktop header', () => {
     });
     expect(hit).toEqual({ edge: false, link: true });
   });
+
+  for (const style of ['depth', 'glass']) {
+    test(`header row sits on near-opaque paper over scrolled content: ${style}`, async ({ page }) => {
+      await page.addInitScript((v) => localStorage.setItem('gd-surface', v), style);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto('/posts');
+      await page.locator('main a[href^="/posts/"]').first().click();
+      await page.waitForURL(/\/posts\/[^/]+$/);
+      await page.waitForTimeout(800);
+      await page.mouse.wheel(0, 600);
+      await page.waitForTimeout(400);
+      await page.addStyleTag({ content: '.controls-header > * { visibility: hidden !important; }' });
+      const paper = await page.evaluate(() => {
+        const p = document.createElement('div');
+        p.style.background = 'var(--paper)';
+        document.body.appendChild(p);
+        const c = getComputedStyle(p).backgroundColor;
+        p.remove();
+        return c;
+      });
+      const png = await page.screenshot({ clip: { x: 170, y: 20, width: 90, height: 30 } });
+      const maxDist = await page.evaluate(
+        async ({ b64, bg }) => {
+          const img = new Image();
+          img.src = 'data:image/png;base64,' + b64;
+          await img.decode();
+          const cv = document.createElement('canvas');
+          cv.width = img.width; cv.height = img.height;
+          const ctx = cv.getContext('2d')!;
+          ctx.fillStyle = bg; ctx.fillRect(0, 0, 1, 1);
+          const want = ctx.getImageData(0, 0, 1, 1).data;
+          ctx.clearRect(0, 0, 1, 1);
+          ctx.drawImage(img, 0, 0);
+          const d = ctx.getImageData(0, 0, cv.width, cv.height).data;
+          let max = 0;
+          for (let i = 0; i < d.length; i += 4) {
+            max = Math.max(max, Math.abs(d[i] - want[0]), Math.abs(d[i + 1] - want[1]), Math.abs(d[i + 2] - want[2]));
+          }
+          return max;
+        },
+        { b64: png.toString('base64'), bg: paper },
+      );
+      expect(maxDist).toBeLessThanOrEqual(24);
+    });
+  }
 
   test('no glass band behind the desktop pill in glass style', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('gd-surface', 'glass'));
