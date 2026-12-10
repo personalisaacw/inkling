@@ -108,11 +108,17 @@ export function PillNav({ inert }: { inert?: boolean }) {
     // The click that follows a drag must not reach the Link underneath.
     swallowClick.current = true;
     window.setTimeout(() => (swallowClick.current = false), 0);
-    measure();
-    if (cancelled || x === null) return;
     const centres = tabs().map((t) => t.offsetLeft + t.offsetWidth / 2);
-    const idx = nearestEnabled(centres, NONE_DISABLED, x);
-    if (idx >= 0 && idx !== active) navigate({ to: NAV_TABS[idx].to });
+    const idx = cancelled || x === null ? -1 : nearestEnabled(centres, NONE_DISABLED, x);
+    if (idx < 0 || idx === active) {
+      measure();
+      return;
+    }
+    // Settle the bubble on the target tab before the route resolves, so it never springs back to the old one.
+    const tab = tabs()[idx];
+    glass?.style.setProperty('--bubble-x', `${tab.offsetLeft}px`);
+    glass?.style.setProperty('--bubble-w', `${tab.offsetWidth}px`);
+    navigate({ to: NAV_TABS[idx].to });
   };
 
   return (

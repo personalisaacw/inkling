@@ -63,19 +63,28 @@
   border-radius: 999px;
   background: color-mix(in srgb, var(--color-ink) 9%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-ink) 4%, transparent);
-  transition: translate 420ms var(--spring), width 420ms var(--spring);
+  transition: translate 420ms var(--spring), width 420ms var(--spring), scale 200ms var(--ease-out);
 }
-
-/* Lifted (hold 180ms or move 6px): the bubble grows, turns to glass and follows the pointer with no lag. */
-.pill-glass[data-lifted] .pill-bubble {
-  scale: 1.14;
-  transition: scale 200ms var(--ease-out), background 200ms, box-shadow 200ms;
+.pill-bubble::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: 0;
   background: color-mix(in srgb, var(--color-surface) 70%, transparent);
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.9),
     0 0 0 1px color-mix(in srgb, var(--color-ink) 10%, transparent),
     0 8px 20px -6px color-mix(in srgb, var(--color-ink) 35%, transparent);
+  transition: opacity 200ms var(--ease-out);
 }
+
+/* Lifted (hold 180ms or move 6px): the bubble grows, turns to glass and follows the pointer with no lag. */
+.pill-glass[data-lifted] .pill-bubble {
+  scale: 1.14;
+  transition: scale 200ms var(--ease-out); /* position and width are not listed, so the bubble tracks the pointer with no lag */
+}
+.pill-glass[data-lifted] .pill-bubble::after { opacity: 1; }
 .pill-glass:active:not([data-lifted]) { scale: 0.98; transition: scale 120ms var(--ease-out); }
 
 @media (min-width: 640px) {
@@ -93,7 +102,7 @@
       0 14px 34px -12px rgb(0 0 0 / 0.7);
   }
   .pill-bubble { background: rgb(255 255 255 / 0.12); }
-  .pill-glass[data-lifted] .pill-bubble { background: rgb(255 255 255 / 0.22); }
+  .pill-bubble::after { background: rgb(255 255 255 / 0.22); }
 }
 
 /* Solid fallbacks */
@@ -109,7 +118,7 @@
   .pill-tab { color: var(--color-ink); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pill-bubble, .pill-tab { transition: none; }
+  .pill-bubble, .pill-bubble::after, .pill-tab { transition: none; }
   .pill-glass, .pill-glass:active:not([data-lifted]) { scale: 1; transition: none; }
   .pill-glass[data-lifted] .pill-bubble { scale: 1; transition: none; }
 }
