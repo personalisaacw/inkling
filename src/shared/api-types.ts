@@ -76,3 +76,30 @@ export interface RefreshResponse {
   checkedAt: number;
   error: string | null;
 }
+
+export type { DaySummary, WeekStatus, WeekSummary } from './goal';
+import type { WeekSummary } from './goal';
+
+export interface GoalResponse {
+  timeZone: string | null;
+  target: number | null;
+  pending: { target: number; from: string } | null;
+  week: WeekSummary;
+  streak: number;
+  firstTrackedWeek: string;
+}
+
+export interface GoalMonthResponse {
+  month: string;
+  weeks: WeekSummary[];
+  summary: { posts: number; weeksMet: number; weeksCounted: number };
+  streak: number;
+  firstTrackedWeek: string;
+  prev: string | null;
+  next: string | null;
+}
+
+export interface GoalSaveBody {
+  target: number;
+  timeZone: string;
+}
