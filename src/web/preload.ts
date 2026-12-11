@@ -1,5 +1,5 @@
 /**
- * Once the first screen has settled, fetch the lazy screens in idle time so opening them later is instant.
+ * Once Home's numbers are on screen, fetch the lazy screens in idle time so opening them later is instant.
  * Safe to call more than once: the work runs a single time.
  */
 let started = false;
