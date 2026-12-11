@@ -9,6 +9,7 @@ const RAW_DIR = path.join(ROOT, '.showcase-raw');
 
 export const VIEWPORTS = {
   desktop: { width: 1440, height: 900 },
+  cover: { width: 1440, height: 680 },
   laptop: { width: 1100, height: 770 },
   mobile: { width: 390, height: 844 },
   phone: { width: 390, height: 960 },

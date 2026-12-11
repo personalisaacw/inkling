@@ -50,13 +50,14 @@ describe('showcase scenes', () => {
     for (const s of SCENES.slice(1)) expect(s.schemes, s.id).toEqual(['light', 'dark']);
   });
 
-  it('serves first-hour and audience from the live scenario, and why-it-worked from demo-seed-1', () => {
+  it('serves first-hour and audience from the live scenario, and why-it-worked from a post that beat its usual (demo-live-1)', () => {
     const byId = (id: string) => SCENES.find((s) => s.id === id)!;
     expect(byId('first-hour').shots[0]!.scenario).toBe('live');
     expect(byId('audience').shots[0]!.scenario).toBe('live');
     expect(byId('audience').shots[0]!.route).toBe('/posts/demo-live-1');
     expect(byId('audience').shots[0]!.click).toContain('Follower vs Non-follower');
-    expect(byId('why-it-worked').shots[0]!.route).toBe('/posts/demo-seed-1');
+    expect(byId('why-it-worked').shots[0]!.route).toBe('/posts/demo-live-1');
+    expect(byId('why-it-worked').shots[0]!.scenario).toBe('live');
     expect(byId('growth').shots[0]!.route).toBe('/growth');
   });
 
