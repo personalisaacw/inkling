@@ -100,7 +100,8 @@ export function homeHint(change7d: number | null, sinceStart: boolean): string |
   return `${change7d > 0 ? '+' : MINUS}${n(Math.abs(change7d))} ${tail}`;
 }
 
-export function homeAria(current: number, change7d: number | null, sinceStart: boolean): string {
+export function homeAria(current: number | null, change7d: number | null, sinceStart: boolean): string {
+  if (current === null) return 'Followers. Open Growth';
   const tail = sinceStart ? 'since you started' : 'in the past 7 days';
   const base = `Followers: ${n(current)}`;
   if (change7d === null) return `${base}. Open Growth`;

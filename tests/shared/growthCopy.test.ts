@@ -158,6 +158,8 @@ describe('homeHint / homeAria', () => {
     expect(homeAria(58, 0, false)).toBe('Followers: 58, no change in the past 7 days. Open Growth');
     expect(homeAria(1204, 3, true)).toBe('Followers: 1,204, up 3 since you started. Open Growth');
     expect(homeAria(58, null, false)).toBe('Followers: 58. Open Growth');
+    expect(homeAria(null, null, false)).toBe('Followers. Open Growth');
+    expect(homeAria(null, 3, false)).toBe('Followers. Open Growth');
   });
 });
 
@@ -230,7 +232,7 @@ describe('banned words', () => {
     ],
     biggestNote: () => [biggestNote(p)],
     homeHint: () => [homeHint(3, false), homeHint(-2, false), homeHint(0, false), homeHint(3, true), homeHint(null, false)],
-    homeAria: () => [homeAria(58, 3, false), homeAria(58, -2, false), homeAria(58, 0, false), homeAria(58, 3, true), homeAria(58, null, false)],
+    homeAria: () => [homeAria(58, 3, false), homeAria(58, -2, false), homeAria(58, 0, false), homeAria(58, 3, true), homeAria(58, null, false), homeAria(null, null, false)],
     chartAria: () => [chartAria('week', p, 1, 2, 1), chartAria('month', p, 1204, 1246, 3), chartAria('all', p, 1, 2, 0)],
     NO_JUMPS: () => [NO_JUMPS(p)],
   };

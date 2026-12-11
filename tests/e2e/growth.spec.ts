@@ -10,9 +10,24 @@ test('Home followers tile is a slim link to Growth', async ({ page }) => {
   await expect(tile).toBeVisible();
   await expect(tile).toContainText('in the past 7 days');
   await expect(tile.getByRole('img')).toHaveCount(0);
-  await tile.getByRole('link', { name: /Open Growth$/ }).click();
+  const link = tile.getByRole('link');
+  await expect(link).toHaveAccessibleName(/^Followers: [\d,]+, (up|down) [\d,]+ in the past 7 days\. Open Growth$/);
+  await link.click();
   await expect(page).toHaveURL(/\/growth$/);
   await expect(page.getByRole('navigation').getByRole('link', { name: 'Growth', exact: true })).toHaveAttribute('aria-current', 'page');
+});
+
+test('Home followers link is keyboard focusable with a visible outline', async ({ page }) => {
+  await page.goto('/');
+  const link = page.locator('[data-followers-tile]').getByRole('link');
+  for (let i = 0; i < 40 && !(await link.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');
+  await expect(link).toBeFocused();
+  const outline = await link.evaluate((el) => {
+    const c = getComputedStyle(el);
+    return { style: c.outlineStyle, width: parseFloat(c.outlineWidth) };
+  });
+  expect(outline.style).not.toBe('none');
+  expect(outline.width).toBeGreaterThan(0);
 });
 
 test('Growth headline, chip, range, persistence', async ({ page }) => {
@@ -64,9 +79,11 @@ test('page copy avoids jargon and has no console errors', async ({ page }) => {
     await page.goto(path);
     await expect(page.locator('main')).toContainText(/followers/i);
     await page.waitForTimeout(400);
-    const text = await page.locator('main').innerText();
-    for (const bad of [' net ', '48h', '7D', '%', 'because']) {
-      if (path === '/growth') expect(text, `"${bad}" on ${path}`).not.toContain(bad);
+    if (path === '/growth') {
+      const text = await page.locator('main').innerText();
+      for (const bad of [' net ', '48h', '7D', '%', 'because']) {
+        expect(text, `"${bad}" on ${path}`).not.toContain(bad);
+      }
     }
   }
   expect(errors).toEqual([]);
