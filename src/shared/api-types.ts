@@ -64,7 +64,6 @@ export interface PostDetail {
 
 export interface AccountOverview {
   username: string | null;
-  followers: { t: number; count: number }[];
   latestFollowers: number | null;
   mediaCount: number | null;
   recentViews: { follower: number | null; nonFollower: number | null; windowSince: number; asOf: number } | null;

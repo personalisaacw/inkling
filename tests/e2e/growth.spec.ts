@@ -28,6 +28,25 @@ test('Home followers link is keyboard focusable with a visible outline', async (
   });
   expect(outline.style).not.toBe('none');
   expect(outline.width).toBeGreaterThan(0);
+  // The ring must cover the whole tile, not a sliver of it.
+  const box = await link.boundingBox();
+  const tileBox = await page.locator('[data-followers-tile]').boundingBox();
+  for (const k of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(box![k] - tileBox![k]), k).toBeLessThanOrEqual(1);
+});
+
+test('Home followers tile shrinks to 0.97 while pressed', async ({ page }) => {
+  await page.goto('/');
+  const tile = page.locator('[data-followers-tile]');
+  await expect(tile).toBeVisible();
+  const box = (await tile.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await expect
+    .poll(() => tile.evaluate((e) => getComputedStyle(e).transform))
+    .toMatch(/^matrix\(0\.97, 0, 0, 0\.97, /);
+  // Release off the tile so the press doesn't navigate away.
+  await page.mouse.move(box.x + box.width / 2, box.y - 40);
+  await page.mouse.up();
 });
 
 test('Growth headline, chip, range, persistence', async ({ page }) => {
@@ -79,8 +98,9 @@ test('page copy avoids jargon and has no console errors', async ({ page }) => {
   for (const path of ['/', '/growth']) {
     await page.goto(path);
     await expect(page.locator('main')).toContainText(/followers/i);
-    await page.waitForTimeout(400);
+    // Wait for the chart (Home has none), not a fixed delay.
     if (path === '/growth') {
+      await expect(page.getByRole('group', { name: /Chart values/ })).toBeVisible();
       const text = await page.locator('main').innerText();
       for (const bad of [' net ', '48h', '7D', '%', 'because']) {
         expect(text, `"${bad}" on ${path}`).not.toContain(bad);
@@ -109,4 +129,34 @@ test('loading skeleton sits in the same centred column as the page', async ({ pa
   await expect(status).toBeVisible();
   await expect(status.getByRole('heading', { name: 'Growth' })).toBeVisible();
   expect((await status.boundingBox())!.width).toBeLessThanOrEqual(640);
+});
+
+test('opening Growth directly asks for the saved range first, not week', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('gd-growth-range', 'month'));
+  const ranges: string[] = [];
+  page.on('request', (r) => {
+    const u = new URL(r.url());
+    if (u.pathname === '/api/growth') ranges.push(u.searchParams.get('range') ?? '');
+  });
+  await page.goto('/growth');
+  await expect(sentence(page)).toContainText('the past month');
+  await page.waitForTimeout(500);
+  expect(ranges).toEqual(['month']);
+});
+
+test('Growth opened from Home with a saved range sends no week request', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('gd-growth-range', 'month'));
+  await page.goto('/');
+  await expect(page.locator('[data-followers-tile]')).toBeVisible();
+  const ranges: string[] = [];
+  page.on('request', (r) => {
+    const u = new URL(r.url());
+    if (u.pathname === '/api/growth') ranges.push(u.searchParams.get('range') ?? '');
+  });
+  await page.locator('[data-followers-tile]').getByRole('link').click();
+  await expect(sentence(page)).toContainText('the past month');
+  await page.waitForTimeout(500);
+  // Home's idle prefetch may already have fetched the month, so the tap itself sends one request or none; never a week.
+  expect(ranges.filter((r) => r !== 'month')).toEqual([]);
+  expect(ranges.length).toBeLessThanOrEqual(1);
 });

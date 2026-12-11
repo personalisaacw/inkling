@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { GrowthPoint, GrowthRange, PostRef } from '../../../shared/growth';
 import { FOLLOWERS_NOW } from '../../../shared/growthCopy';
 import { GROWTH_GEOMETRY, growthMapper, growthOption, readoutText } from '../../charts/growthOption';
@@ -28,9 +28,10 @@ export function GrowthChart({ points, posts, range, tz, label, count }: Props) {
   const [at, setAt] = useState<number | null>(null);
   const [pointerDriven, setPointerDriven] = useState(false);
 
-  useLayoutEffect(() => {
+  // Width is only read once someone points at the chart. The observer reports it right after the first layout, so
+  // there is no need to force a layout while the screen is still being committed.
+  useEffect(() => {
     const el = box.current!;
-    setWidth(el.clientWidth);
     const ro = new ResizeObserver(() => setWidth(el.clientWidth));
     ro.observe(el);
     return () => ro.disconnect();

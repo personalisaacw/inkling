@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { SessionExpiredError, classifyFailure, classifyResponse } from './apiResponse';
+import { SessionExpiredError, classifyFailure, classifyResponse, retryOnce } from './apiResponse';
 import type { AccountOverview, GoalMonthResponse, GoalResponse, GoalSaveBody, GrowthResponse, HealthResponse, PostDetail, PostSummary, RefreshResponse } from '../shared/api-types';
 import type { GrowthRange } from '../shared/growth';
+import { dropEarly, takeEarly } from './early';
 import { BACKSTOP_MS, detailRefetchInterval } from './refresh';
 
 export class ApiError extends Error {
@@ -18,7 +19,7 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
     // 'manual': an expired Access session redirects to a login page we can't render; surface it instead.
-    res = await fetch(path, { redirect: 'manual', ...init });
+    res = await (takeEarly(path, init) ?? fetch(path, { redirect: 'manual', ...init }));
   } catch (err) {
     if (classifyFailure(err) === 'unreachable') throw new ApiError('Could not reach the server.', null);
     throw err;
@@ -54,8 +55,7 @@ export function postQuery(id: string) {
     queryKey: ['post', id] as const,
     queryFn: () => request<PostDetail>(`/api/posts/${encodeURIComponent(id)}`),
     // A missing post will not appear by asking again, and a lapsed session needs a sign-in, not a retry.
-    retry: (count: number, err: Error) =>
-      !(err instanceof SessionExpiredError) && !(err instanceof ApiError && err.status === 404) && count < 1,
+    retry: (count: number, err: Error) => retryOnce(count, err) && !(err instanceof ApiError && err.status === 404),
   };
 }
 
@@ -88,6 +88,7 @@ export function useSimulatePost() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async () => {
+      dropEarly();
       await simulatePost();
       await demoTick();
     },
@@ -95,11 +96,16 @@ export function useSimulatePost() {
   });
 }
 
+export function refreshNow() {
+  dropEarly(); // a refresh must never be answered by a response fetched before the tap
+  return request<RefreshResponse>('/api/refresh', { method: 'POST' });
+}
+
 /** Ask the Worker to check Instagram now, then reload everything. */
 export function useRefresh() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => request<RefreshResponse>('/api/refresh', { method: 'POST' }),
+    mutationFn: refreshNow,
     onSettled: () => qc.invalidateQueries(),
   });
 }
@@ -108,18 +114,28 @@ export function deviceTimeZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
 
+/** Paths Home asks for on open. index.html starts the same requests early, so these strings must match it exactly. */
+export const goalPath = (tz: string) => `/api/goal?tz=${encodeURIComponent(tz)}`;
+export const growthPath = (range: GrowthRange, tz: string) => `/api/growth?range=${range}&tz=${encodeURIComponent(tz)}`;
+
 export function useGoal() {
   return useQuery({
     queryKey: ['goal'],
-    queryFn: () => request<GoalResponse>(`/api/goal?tz=${encodeURIComponent(deviceTimeZone())}`),
+    queryFn: () => request<GoalResponse>(goalPath(deviceTimeZone())),
     ...LIST,
   });
 }
 
+export function growthQuery(range: GrowthRange) {
+  return {
+    queryKey: ['growth', range] as const,
+    queryFn: () => request<GrowthResponse>(growthPath(range, deviceTimeZone())),
+  };
+}
+
 export function useGrowth(range: GrowthRange) {
   return useQuery({
-    queryKey: ['growth', range],
-    queryFn: () => request<GrowthResponse>(`/api/growth?range=${range}&tz=${encodeURIComponent(deviceTimeZone())}`),
+    ...growthQuery(range),
     ...LIST,
     placeholderData: keepPreviousData,
   });

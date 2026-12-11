@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { chartQueue } from '../../charts/chartQueue';
 import { DrawGate } from '../../charts/drawGate';
 import { echarts, type EChartsOption } from '../../charts/echarts';
 import { readTheme, useColorScheme, type ChartTheme } from '../../charts/theme';
@@ -54,35 +55,18 @@ export function EChart({ build, label, height }: Props) {
   const cancelFade = useRef<() => void>(() => {});
   const scheme = useColorScheme();
 
-  useEffect(() => {
-    const el = box.current!;
-    const c = echarts.init(el, undefined, { renderer: 'canvas' });
-    chart.current = c;
-    gate.current.reset();
-    // The observer fires once as soon as it starts observing; resizing then would stop the draw-in,
-    // so only resize when the size really changed.
-    let size = `${el.clientWidth}x${el.clientHeight}`;
-    const ro = new ResizeObserver(() => {
-      const now = `${el.clientWidth}x${el.clientHeight}`;
-      if (now === size) return;
-      size = now;
-      c.resize();
-    });
-    ro.observe(el);
-    return () => {
-      ro.disconnect();
-      cancelFade.current();
-      c.dispose();
-      chart.current = null;
-    };
-  }, []);
+  // The chart is created one task after the screen mounts, not inside it: building the canvas and painting its
+  // first frame costs 10-30ms on a phone, and doing it in the same task as the screen's first render made that
+  // frame freeze. The box already has its final height, so nothing moves when the canvas arrives.
+  const buildRef = useRef(build);
+  buildRef.current = build;
 
-  // `build` must be memoised by the caller. Data refreshes keep the user's zoom;
-  // a colour-scheme change re-reads the CSS tokens.
-  useEffect(() => {
+  const apply = useRef(() => {});
+  apply.current = () => {
     const c = chart.current;
     if (!c) return;
     cancelFade.current();
+    const build = buildRef.current;
     const theme = readTheme();
     const draw = gate.current.take(prefersReducedMotion());
     // While drawing, the area starts hidden (build sets opacity 0) and fades in over 300ms once the
@@ -93,6 +77,42 @@ export function EChart({ build, label, height }: Props) {
       // Charts without an area (ViewsChart) have nothing to fade; stepping setOption would only disturb the draw.
       if (full.some((s) => s.areaStyle)) cancelFade.current = fadeAreaIn(c, full, FADE_DELAY_MS, 300);
     }
+  };
+
+  useEffect(() => {
+    const el = box.current!;
+    let ro: ResizeObserver | null = null;
+    const cancelJob = chartQueue.enqueue({ el, run: (draw) => {
+      const c = echarts.init(el, undefined, { renderer: 'canvas' });
+      chart.current = c;
+      gate.current.reset();
+      // Below the screen: skip the draw-in (the gate's first take is spent here).
+      if (!draw) gate.current.take(true);
+      // The observer fires once as soon as it starts observing; resizing then would stop the draw-in,
+      // so only resize when the size really changed.
+      let size = `${el.clientWidth}x${el.clientHeight}`;
+      ro = new ResizeObserver(() => {
+        const now = `${el.clientWidth}x${el.clientHeight}`;
+        if (now === size) return;
+        size = now;
+        c.resize();
+      });
+      ro.observe(el);
+      apply.current();
+    } });
+    return () => {
+      cancelJob();
+      if (ro) ro.disconnect();
+      cancelFade.current();
+      chart.current?.dispose();
+      chart.current = null;
+    };
+  }, []);
+
+  // `build` must be memoised by the caller. Data refreshes keep the user's zoom;
+  // a colour-scheme change re-reads the CSS tokens. Before the chart exists the creation step above uses the latest build.
+  useEffect(() => {
+    apply.current();
   }, [build, scheme]);
 
   return (

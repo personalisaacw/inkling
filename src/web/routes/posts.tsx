@@ -1,8 +1,8 @@
 import { Link, createRoute } from '@tanstack/react-router';
-import { useRef, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { PostSummary } from '../../shared/api-types';
 import { useNow, usePosts } from '../api';
-import { armStagger, vtName } from '../motion';
+import { armStagger, nameRowForMorph, rowIsNamed, rowIsRendered, vtName } from '../motion';
 import { EmptyState } from '../components/EmptyState';
 import { RefreshButton } from '../components/RefreshButton';
 import { QueryError } from '../components/QueryError';
@@ -47,26 +47,29 @@ function VsUsual({ ratio, visibleLabel = false }: { ratio: number | null; visibl
 
 function Row({ p, now, ratio, i }: { p: PostSummary; now: number; ratio: number | null; i: number }) {
   const status = postStatus(p, now);
+  const named = rowIsNamed(i, p.id);
+  const vt = (kind: 'th' | 'tt' | 'vv') => ({ 'data-vt': vtName(kind, p.id), style: named ? { viewTransitionName: vtName(kind, p.id) } : undefined });
   return (
     <li className="border-b border-line last:border-b-0" style={{ '--i': Math.min(i, 8) } as CSSProperties}>
       <Link
         to="/posts/$id"
         params={{ id: p.id }}
+        onClickCapture={(e) => nameRowForMorph(e.currentTarget.closest('li') ?? e.currentTarget, p.id)}
         className={`is-link grid grid-cols-[48px_minmax(0,1fr)_auto] ${COLS} items-center gap-x-3 sm:gap-x-4 gap-y-1 px-4 py-3 text-ink no-underline`}
       >
-        <Thumb url={p.thumbnailUrl} type={p.mediaProductType} transitionName={vtName('th', p.id)} />
+        <Thumb url={p.thumbnailUrl} type={p.mediaProductType} transitionName={vtName('th', p.id)} transitionNamed={named} />
         <div className="min-w-0">
-          <div className="truncate font-medium" style={{ viewTransitionName: vtName('tt', p.id) }}>{p.caption || 'No caption'}</div>
+          <div className="truncate font-medium" {...vt('tt')}>{p.caption || 'No caption'}</div>
           <div className="text-sm text-ink-2" title={formatAbsolute(p.postedAt)}>
             {formatRelative(p.postedAt, now)}
           </div>
         </div>
         {/* Mobile: views + status stacked at the right. */}
         <div className="sm:hidden text-right">
-          <div className="font-semibold" style={{ viewTransitionName: vtName('vv', p.id) }}><Num value={p.latest?.views} /></div>
+          <div className="font-semibold" {...vt('vv')}><Num value={p.latest?.views} /></div>
           <div className="text-xs text-ink-3">views</div>
         </div>
-        <div className="hidden sm:block text-right" style={{ viewTransitionName: vtName('vv', p.id) }}><Num value={p.latest?.views} /></div>
+        <div className="hidden sm:block text-right" {...vt('vv')}><Num value={p.latest?.views} /></div>
         <div className="hidden sm:block text-right"><Num value={p.latest?.reach} /></div>
         <div className="hidden sm:block text-right text-sm"><VsUsual ratio={ratio} /></div>
         <div className="hidden sm:block"><StatusBadge kind="health" value={status} /></div>
@@ -89,6 +92,15 @@ function PostsPage() {
   const rootRef = useRef<HTMLElement>(null);
   useSpotlight(rootRef);
   const posts = usePosts();
+  // The rest of the rows follow one frame after the list first has data (not after the page mounts: with no cached
+  // list the data can arrive later, and its first commit must still be the short one).
+  const [all, setAll] = useState(false);
+  const hasData = Boolean(posts.data);
+  useEffect(() => {
+    if (!hasData) return;
+    const id = requestAnimationFrame(() => setAll(true));
+    return () => cancelAnimationFrame(id);
+  }, [hasData]);
   const now = useNow();
   if (posts.isError && !posts.data) {
     return <QueryError error={posts.error} onRetry={() => posts.refetch()} retrying={posts.isFetching} />;
@@ -122,9 +134,9 @@ function PostsPage() {
           <span className="text-right">Gaps</span>
         </div>
         <ul ref={armStagger} className="stagger list-none m-0 p-0">
-          {posts.data.map((p, i) => (
-            <Row key={p.id} p={p} now={now} ratio={ratios[i]} i={i} />
-          ))}
+          {posts.data.map((p, i) =>
+            rowIsRendered(i, p.id, all) ? <Row key={p.id} p={p} now={now} ratio={ratios[i]} i={i} /> : null,
+          )}
         </ul>
       </div>
       <p id="vs-usual-note" className="mt-3 text-sm text-ink-2">

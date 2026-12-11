@@ -10,13 +10,14 @@ import { postRoute } from './routes/post';
 import { postsRoute } from './routes/posts';
 import { rootRoute } from './routes/root';
 import { prefersReducedMotion, trackViewTransitions } from './motion';
+import { clearOnSessionExpiry, persistQueryCache, restoreQueryCache } from './persist';
 import { queryClient } from './queryClient';
 import './styles.css';
 
 const routeTree = rootRoute.addChildren([indexRoute, postsRoute, postRoute, goalRoute, growthRoute]);
 // The router feature-detects document.startViewTransition. It is switched on only once the first load has
 // resolved: a transition on the initial load has nothing to morph from and would block the pointer for 420ms.
-const router = createRouter({ routeTree });
+const router = createRouter({ routeTree, defaultPreload: 'intent', defaultPreloadDelay: 0 });
 if (!prefersReducedMotion()) {
   trackViewTransitions();
   const off = router.subscribe('onResolved', () => {
@@ -32,6 +33,18 @@ declare module '@tanstack/react-router' {
 }
 
 registerSW({ immediate: true });
+
+// Show the last-seen numbers on the first frame; every restored query still refetches as its screen mounts.
+const storage = (() => {
+  try {
+    return window.localStorage;
+  } catch {
+    return null; // blocked storage: behave as if nothing was ever saved
+  }
+})();
+restoreQueryCache(queryClient, storage, Date.now(), __BUILD_ID__);
+persistQueryCache(queryClient, storage, __BUILD_ID__);
+clearOnSessionExpiry(queryClient, storage);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

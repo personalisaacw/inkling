@@ -12,8 +12,21 @@ export const GROWTH_GEOMETRY = { left: 48, right: 14, top: 12, bottom: 26 } as c
 
 type Pair = [number, number];
 
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+/** One formatter per kind and zone: building an Intl.DateTimeFormat is far costlier than calling format(). */
+function formatterFor(kind: 'day' | 'hour', tz: string): Intl.DateTimeFormat {
+  const key = `${kind}|${tz}`;
+  let f = formatters.get(key);
+  if (!f) {
+    f = kind === 'day' ? new Intl.DateTimeFormat('en-CA', { timeZone: tz }) : new Intl.DateTimeFormat('en-US', { hour: 'numeric', hour12: true, timeZone: tz });
+    formatters.set(key, f);
+  }
+  return f;
+}
+
 function localDayIndex(t: number, tz: string): number {
-  const [y, m, d] = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(t).split('-').map(Number);
+  const [y, m, d] = formatterFor('day', tz).format(t).split('-').map(Number);
   return Date.UTC(y, m - 1, d) / DAY_MS;
 }
 
@@ -99,7 +112,7 @@ export function readoutText(p: GrowthPoint, range: GrowthRange, tz: string): str
   const date = shortDate(p.t, tz);
   const when =
     range === 'week'
-      ? `${date}, ${new Intl.DateTimeFormat('en-US', { hour: 'numeric', hour12: true, timeZone: tz }).format(p.t)}`
+      ? `${date}, ${formatterFor('hour', tz).format(p.t)}`
       : date;
   return readout(when, `${formatExact(p.followers)} follower${p.followers === 1 ? '' : 's'}`);
 }

@@ -212,8 +212,33 @@ export const FOLLOWER_AT_HOUR_SQL = 'SELECT followers FROM follower_hour WHERE a
 export const GET_FOLLOWER_REBUILD_SQL = 'SELECT follower_rebuild AS s FROM account WHERE id = ?';
 export const SET_FOLLOWER_REBUILD_SQL = 'UPDATE account SET follower_rebuild = ? WHERE id = ?';
 
+/** Growth endpoint, first round trip: the same reads as above, with the account found by subquery so no id is needed up front. */
+// The follower and post reads use MIN(id) rather than ORDER BY id LIMIT 1: same row, but the planner searches instead of scanning account.
+const FIRST_ACCOUNT_ID = '(SELECT MIN(id) FROM account)';
+export const GROWTH_ACCOUNT_SQL = 'SELECT id, time_zone FROM account ORDER BY id LIMIT 1';
+export const GROWTH_FIRST_FOLLOWER_HOUR_SQL = FIRST_FOLLOWER_HOUR_SQL.replace('account_id = ?', `account_id = ${FIRST_ACCOUNT_ID}`);
+export const GROWTH_FIRST_RECORDED_HOUR_SQL = FIRST_RECORDED_HOUR_SQL.replace('account_id = ?', `account_id = ${FIRST_ACCOUNT_ID}`);
+const DAY_MS_SQL = '86400000';
+/**
+ * The follower hours Growth needs, in one scan: every hour in the given [lo, hi] ranges, plus for each UTC offset the last hour
+ * of each (local day, source), which are the only older hours `dailyPoints` can pick. `offsets` and `ranges` are numbers
+ * computed in code (inlined after an integer check), so one statement serves any number of them.
+ */
+export function growthFollowerHoursSql(offsets: number[], ranges: [number, number][]): string {
+  const int = (n: number) => {
+    if (!Number.isSafeInteger(n)) throw new Error('growthFollowerHoursSql: not an integer');
+    return String(n);
+  };
+  if (!offsets.length) throw new Error('growthFollowerHoursSql: needs at least one offset');
+  const flags = offsets.map(
+    (o, i) => `hour = MAX(hour) OVER (PARTITION BY source, (hour + ${int(o)}) / ${DAY_MS_SQL}) AS k${i}`,
+  );
+  const keep = [...offsets.map((_, i) => `k${i}`), ...ranges.map(([lo, hi]) => `(hour >= ${int(lo)} AND hour <= ${int(hi)})`)];
+  return `SELECT hour, followers, source FROM (SELECT hour, followers, source, ${flags.join(', ')} FROM follower_hour WHERE account_id = ${FIRST_ACCOUNT_ID}) WHERE ${keep.join(' OR ')} ORDER BY hour`;
+}
 export const GROWTH_POSTS_SQL =
   'SELECT id, posted_at, media_product_type, thumbnail_url FROM media WHERE account_id = ? AND posted_at >= ? ORDER BY posted_at';
+export const GROWTH_POSTS_FIRST_ACCOUNT_SQL = GROWTH_POSTS_SQL.replace('account_id = ?', `account_id = ${FIRST_ACCOUNT_ID}`);
 /** Latest follower count captured in [from, to] ms (minute bounds keep the PK prefix in play). */
 export const FOLLOWER_SNAP_LATEST_SQL =
   'SELECT captured_at AS t, followers_count AS followers FROM account_profile_snapshot WHERE account_id = ? AND capture_minute BETWEEN ? AND ? AND captured_at BETWEEN ? AND ? AND followers_count IS NOT NULL ORDER BY capture_minute DESC LIMIT 1';
@@ -451,8 +476,6 @@ export const PREV_CURVES_SQL = `SELECT m.id, m.posted_at, s.minutes_since_post, 
 FROM (SELECT id, posted_at FROM media WHERE account_id = ?1 AND posted_at < ?2 ORDER BY posted_at DESC LIMIT 10) m
 JOIN media_snapshot s ON s.media_id = m.id AND s.minutes_since_post <= 2880 + 60 AND s.views IS NOT NULL
 ORDER BY m.posted_at DESC, s.capture_minute`;
-export const OVERVIEW_FOLLOWERS_SQL = `SELECT captured_at, followers_count FROM account_profile_snapshot
-         WHERE account_id = ? AND capture_minute >= ? AND followers_count IS NOT NULL ORDER BY capture_minute`;
 export const OVERVIEW_NEWEST_PROFILE_SQL =
   'SELECT followers_count, media_count FROM account_profile_snapshot WHERE account_id = ? ORDER BY capture_minute DESC LIMIT 1';
 /**
@@ -496,7 +519,6 @@ export const HOT_QUERIES: Record<string, { sql: string; binds: unknown[] }> = {
   prevAtAge: { sql: PREV_AT_AGE_SQL, binds: [1, 1, 5] },
   prevFirstHour: { sql: PREV_FIRST_HOUR_SQL, binds: [1, 1] },
   prevCurves: { sql: PREV_CURVES_SQL, binds: [1, 1] },
-  overviewFollowers: { sql: OVERVIEW_FOLLOWERS_SQL, binds: [1, 0] },
   overviewNewestProfile: { sql: OVERVIEW_NEWEST_PROFILE_SQL, binds: [1] },
   followerHours: { sql: FOLLOWER_HOURS_SQL, binds: [1, 0] },
   firstFollowerHour: { sql: FIRST_FOLLOWER_HOUR_SQL, binds: [1] },
@@ -506,6 +528,10 @@ export const HOT_QUERIES: Record<string, { sql: string; binds: unknown[] }> = {
   getFollowerRebuild: { sql: GET_FOLLOWER_REBUILD_SQL, binds: [1] },
   setFollowerRebuild: { sql: SET_FOLLOWER_REBUILD_SQL, binds: ['done', 1] },
   growthPosts: { sql: GROWTH_POSTS_SQL, binds: [1, 0] },
+  growthFirstFollowerHour: { sql: GROWTH_FIRST_FOLLOWER_HOUR_SQL, binds: [] },
+  growthFirstRecordedHour: { sql: GROWTH_FIRST_RECORDED_HOUR_SQL, binds: [] },
+  growthFollowerHours: { sql: growthFollowerHoursSql([-18_000_000, -14_400_000], [[0, 1]]), binds: [] },
+  growthPostsFirstAccount: { sql: GROWTH_POSTS_FIRST_ACCOUNT_SQL, binds: [0] },
   followerSnapLatest: { sql: FOLLOWER_SNAP_LATEST_SQL, binds: [1, 0, 1, 0, 1] },
   followerSnapNearest: { sql: FOLLOWER_SNAP_NEAREST_SQL, binds: [1, 0, 1, 0, 1, 0] },
   overviewRecentViews: { sql: OVERVIEW_RECENT_VIEWS_SQL, binds: [1, 0] },
