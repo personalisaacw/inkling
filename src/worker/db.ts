@@ -229,12 +229,12 @@ export function growthFollowerHoursSql(offsets: number[], ranges: [number, numbe
     if (!Number.isSafeInteger(n)) throw new Error('growthFollowerHoursSql: not an integer');
     return String(n);
   };
+  if (!offsets.length) throw new Error('growthFollowerHoursSql: needs at least one offset');
   const flags = offsets.map(
     (o, i) => `hour = MAX(hour) OVER (PARTITION BY source, (hour + ${int(o)}) / ${DAY_MS_SQL}) AS k${i}`,
   );
-  if (!offsets.length) throw new Error('growthFollowerHoursSql: needs at least one offset');
   const keep = [...offsets.map((_, i) => `k${i}`), ...ranges.map(([lo, hi]) => `(hour >= ${int(lo)} AND hour <= ${int(hi)})`)];
-  return `SELECT hour, followers, source FROM (SELECT hour, followers, source${flags.length ? ', ' + flags.join(', ') : ''} FROM follower_hour WHERE account_id = ${FIRST_ACCOUNT_ID}) WHERE ${keep.join(' OR ')} ORDER BY hour`;
+  return `SELECT hour, followers, source FROM (SELECT hour, followers, source, ${flags.join(', ')} FROM follower_hour WHERE account_id = ${FIRST_ACCOUNT_ID}) WHERE ${keep.join(' OR ')} ORDER BY hour`;
 }
 export const GROWTH_POSTS_SQL =
   'SELECT id, posted_at, media_product_type, thumbnail_url FROM media WHERE account_id = ? AND posted_at >= ? ORDER BY posted_at';
