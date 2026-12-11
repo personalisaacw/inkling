@@ -49,7 +49,7 @@ You need a Facebook account, only to log in to Meta.
 4. Pick the use case **Manage messaging & content on Instagram**, and choose your business portfolio as the owner.
 5. In the App Dashboard, select **Use cases** > **Manage messaging & content on Instagram** > **Customize** > **API setup with Unified login**.
 6. Select **Create new configuration** > **Edit permissions**. Turn on `instagram_basic`, `instagram_manage_insights` and `instagram_manage_comments`, then select **Use this configuration**.
-7. Choose the longest token expiry offered.
+7. On that configuration screen, choose the longest token expiry offered.
 8. Select **App roles** > **Roles** > **Add People** > **Instagram Tester**, and enter your Instagram username.
 9. On **instagram.com** (not the app), go to **Settings** > **Website permissions** > **Apps and websites** > **Tester invites** and accept.
 10. Back on the API setup page, select **Generate token** and approve the permissions.
@@ -97,7 +97,7 @@ You should see lines starting with `OK` and a final line like `7 of 7 calls succ
 5. Open `wrangler.jsonc` in any text editor. In the top-level `d1_databases` entry, replace the `database_id` value with the one you copied.
 
 > [!NOTE]
-> Do not skip step 5. The `database_id` already in the file belongs to someone else's database. Change only that value (and optionally `name` at the top, which sets your address). Leave `database_name` as `ig-dashboard`.
+> Do not skip the `database_id` step. The `database_id` already in the file belongs to someone else's database. Change only that value (and optionally `name` at the top, which sets your address). Leave `database_name` as `ig-dashboard`.
 
 6. Create the tables, store the token and deploy:
    ```bash
@@ -107,7 +107,7 @@ You should see lines starting with `OK` and a final line like `7 of 7 calls succ
    ```
    Paste the token when prompted. Say yes if wrangler offers to create the Worker. If it asks you to pick a workers.dev subdomain, choose any name.
 
-You should see the deploy print your address, `https://<name>.<your-subdomain>.workers.dev`, where `<name>` is `inkling` unless you changed it. Opening it shows no data yet, and the API answers 503 `access_not_configured`. That is expected until step 6.
+You should see the deploy print your address, `https://<name>.<your-subdomain>.workers.dev`, where `<name>` is `inkling` unless you changed it. Opening it shows no data yet, and the API answers 503 `access_not_configured`. That is expected until section 6 is done.
 
 If the deploy says the database cannot be found, see [Database cannot be found](TROUBLESHOOTING.md#database-cannot-be-found-or-you-do-not-have-access).
 
@@ -118,15 +118,16 @@ Access is a login gate in front of your data. Until you finish this step, the ap
 1. In the Cloudflare dashboard, select **Zero Trust** > **Access** > **Applications** > **Add an application** > **Self-hosted**. Pick a team name if asked (free plan).
 2. Enter your workers.dev hostname and add two paths to the same application: `/api/*` and `/signin`.
 3. Add a policy: action **Allow**, rule **Emails** equal to your own email (for example `you@example.com`), and nothing else.
-4. Copy the application's **Audience (AUD) tag**, and your team domain (like `yourteam.cloudflareaccess.com`, shown under Zero Trust **Settings**).
-5. Store them and deploy again:
+4. Select **Access** > **Applications** > your app > **Overview**, and copy the **Audience (AUD) tag**.
+5. In Zero Trust, select **Settings** and copy your team domain, like `yourteam.cloudflareaccess.com`.
+6. Store them and deploy again:
    ```bash
    npx wrangler secret put CF_ACCESS_AUD
    npx wrangler secret put CF_ACCESS_TEAM_DOMAIN
    npm run deploy
    ```
-6. In the Worker's **Settings** > **Domains & Routes**, turn off **Preview URLs**, so there is no second, unprotected address.
-7. Open your workers.dev address in a private window.
+7. In the Worker's **Settings** > **Domains & Routes**, turn off **Preview URLs**, so there is no second, unprotected address.
+8. Open your workers.dev address in a private window.
 
 You should see "Sign in to see your posts". Select **Sign in**, enter the email code Access sends, and you land on your posts and the last capture time.
 
@@ -155,7 +156,7 @@ If it later shows a blank or old screen, see [The phone shows a blank or old scr
 
 Tokens expire or get revoked. The home page then says "Capture error" with a message about the token. There is no automatic refresh.
 
-1. Generate a new token (step 4, step 10), and check it with `npm run probe`.
+1. Generate a new token (step 10 in section 4), and check it with `npm run probe`.
 2. Run `npx wrangler secret put IG_ACCESS_TOKEN` and paste the new token.
 
 You should see the status go back to healthy within a minute or two.
