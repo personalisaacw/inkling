@@ -144,15 +144,21 @@ Fixes tried for these floors and their results:
 7. Charts are not the floor: with the charts removed entirely (NOCHART trace) toGrowth's worst frame is still 33 ms.
    The JS-click trace shows each task under 25 ms (router 13-15, render 13-18, style + layout 15-24) landing in the
    same vsync window.
-8. Keeping the destination mounted (probe, not shipped). The earlier argument that style and layout cannot be done ahead was
-   wrong for a mount that is hidden but laid out (`visibility: hidden`, absolutely positioned: it still gets style and
-   layout, only `display: none` / `content-visibility: hidden` skip them). Probe: Growth mounted in the root 800 ms after
-   load, hidden that way, shown when the path is `/growth` (the route itself renders nothing). Spec harness, `-g toGrowth`,
-   median of 5, two runs: `worst 33 ms, frozen frames 1 (attempts 33/33/33/33/33)` both times; without the probe the
-   same moment is `33 / 1` (attempts 50/33/33/33/33). No change: the first frame still has the press feedback, the view
-   transition capture and the page swap, which do not depend on rendering Growth. It would also change the look (the
-   kept screen has already played its stagger entrance and its chart draw-in) and behaviour (a mounted hidden chart,
-   queries and timers per tab). Reverted.
+8. Keeping the destination mounted (probes, not shipped; only Growth and Posts were measured, no other route). The
+   earlier argument that style and layout cannot be done ahead was wrong for a mount that is hidden but laid out
+   (`visibility: hidden`, absolutely positioned: it still gets style and layout; only `display: none` /
+   `content-visibility: hidden` skip them). Probe: the screen is rendered in the root 800 ms after load, hidden that way,
+   and shown when the path matches (the route itself renders nothing). Spec harness (`PERF=1`), median of 5, two runs each.
+   - Growth (`toGrowth`): `33 ms / 1 frozen frame` both runs (attempts 33/33/33/33/33); unprobed `33 / 1` (50/33/33/33/33).
+     No gain.
+   - Posts, probed: `toPosts` (from Home) `17 ms / 0` in both runs (attempts 50/17/17/17/17 and 33/17/17/17/17);
+     `toPosts2` (Posts, Home, Posts again) `17 / 0` in both runs (all 17). Unprobed in the same session: `toPosts`
+     50 / 1 and 33 / 1 (50/50/33/33/50, 50/33/33/33/50), `toPosts2` 33 / 1 and 33 / 1. So for Posts the frame goes away.
+   - But the look changes: the kept list has already played its staggered entrance, so on arrival the rows are fully
+     drawn at 80 ms with no entrance and no cross-fade of the old screen (`keep-mounted-posts-probe-080.jpg` in
+     `docs/superpowers/specs/assets/2026-12-11-perf/`: shipped on the left, probe on the right). Behaviour would also
+     change (a mounted hidden list per tab: queries, timers, scroll position, tooltips). Reverted, not shipped; making
+     it keep the entrance would mean re-running the entrance on show, which is an architectural decision.
 9. Further splitting React's render of one screen needs the screen's blocks mounted in separate commits. On Home that
    breaks the "saved list is complete on the first frame" contract of the reopen tests (tried; `reopen.spec.ts:36`,
    `home-multi-post.spec.ts:31`, `redesign-spotlight.spec.ts:58` failed; reverted); on the post screen the blocks
