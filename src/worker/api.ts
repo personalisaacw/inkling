@@ -20,7 +20,6 @@ import { runTick } from './collector';
 import {
   MEDIA_BY_ID_SQL,
   TOP_COMMENTS_SQL,
-  OVERVIEW_FOLLOWERS_SQL,
   OVERVIEW_NEWEST_PROFILE_SQL,
   OVERVIEW_RECENT_VIEWS_SQL,
   POSTS_SQL,
@@ -383,17 +382,12 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
     if (!acct) {
       const empty: AccountOverview = {
         username: null,
-        followers: [],
         latestFollowers: null,
         mediaCount: null,
         recentViews: null,
       };
       return c.json(empty);
     }
-    const { results: prof } = await db
-      .prepare(OVERVIEW_FOLLOWERS_SQL)
-      .bind(acct.id, Math.floor((Date.now() - 30 * DAY_MS) / MIN_MS))
-      .all<{ captured_at: number; followers_count: number }>();
     const newest = await db
       .prepare(OVERVIEW_NEWEST_PROFILE_SQL)
       .bind(acct.id)
@@ -404,7 +398,6 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
       .first<{ window_since: number; follower: number | null; non_follower: number | null; as_of: number }>();
     const body: AccountOverview = {
       username: acct.username,
-      followers: prof.map((p) => ({ t: p.captured_at, count: p.followers_count })),
       latestFollowers: newest?.followers_count ?? null,
       mediaCount: newest?.media_count ?? null,
       recentViews: recent
