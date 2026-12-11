@@ -38,7 +38,7 @@ export function FollowersTile({
           ›
         </span>
       </div>
-      <Link to="/growth" className="followers-link" aria-label={homeAria(current ?? 0, change7d, sinceStart)} />
+      <Link to="/growth" className="followers-link" aria-label={homeAria(current, change7d, sinceStart)} />
     </div>
   );
 }
