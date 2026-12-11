@@ -64,7 +64,7 @@ npm install
 npm run demo        # http://localhost:8787
 ```
 
-To run it on your own Instagram account, follow [docs/SETUP.md](docs/SETUP.md).
+To deploy it for real with your own Instagram account, follow [docs/SETUP.md](docs/SETUP.md). New to all this and starting from just an Instagram account? Begin at step 1.
 
 ## How it works
 
