@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
-import { demoComments, demoMediaTotals } from "../../src/shared/demoCurves";
+import { demoComments, demoFollowers, demoMediaTotals } from "../../src/shared/demoCurves";
 import { pacificMidnight } from "../../src/shared/schedule";
 import { FakeInstagramClient } from "../../src/worker/ig/fake";
 
@@ -23,6 +23,9 @@ describe("FakeInstagramClient", () => {
     const r = await mk().me();
     expect(r.data).toMatchObject({ id: "demo-ig-user", username: "demo_creator", mediaCount: 3 });
     expect(r.data.followersCount).toBeGreaterThan(10000);
+    // posted_at comes from demo_media, future posts excluded
+    expect(r.data.followersCount).toBe(demoFollowers(NOW, [NOW - 120 * 60_000, NOW - 10 * 60_000]));
+    expect(r.data.followersCount).toBeGreaterThan(demoFollowers(NOW, []));
     expect(r.usagePct).toBe(5);
   });
 
