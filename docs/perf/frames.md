@@ -62,7 +62,7 @@ Tried and rejected (changes the look, measured and checked against screenshots):
   keeping their text at full strength, and content moved 1 px. Pixel diff of the same build with and without the rule
   (desktop light, toPosts; two runs of the build without the rule are identical, 0 pixels): 3.3 % of the pixels differ at
   80 ms, 5.6 % at 160, 3.6 % at 240 and 2.3 % at 420. Pictures: `content-visibility-diff-160.jpg` and
-  `content-visibility-diff-420.jpg` (without | with | difference). Reverted.
+  `content-visibility-diff-420.jpg` in `docs/superpowers/specs/assets/2026-12-11-perf/` (the parent of `frames/`; without | with | difference). Reverted.
 - Mounting the Home tracked cards progressively: breaks `reopen.spec.ts` (saved list must be complete on first frame)
   and `home-multi-post.spec.ts`. Reverted; the chart queue (fix 5) covers the cost instead.
 - Removing `filter: blur(4px)` from `stagger-in` (the plan's prime suspect): measured, it barely moved the
@@ -144,10 +144,15 @@ Fixes tried for these floors and their results:
 7. Charts are not the floor: with the charts removed entirely (NOCHART trace) toGrowth's worst frame is still 33 ms.
    The JS-click trace shows each task under 25 ms (router 13-15, render 13-18, style + layout 15-24) landing in the
    same vsync window.
-8. Keeping or pre-rendering the destination route: it would mean a hidden second mount of the destination (or of
-   every tab) before the tap and swapping it in. The render is only 13-18 ms of the 33+ ms first frame; style + layout
-   of the new tree (15-24 ms) cannot be done ahead because it depends on the old screen leaving. Not feasible without
-   a duplicate mount that changes behaviour (queries, focus, scroll) and still leaves the layout cost. Not tried.
+8. Keeping the destination mounted (probe, not shipped). The earlier argument that style and layout cannot be done ahead was
+   wrong for a mount that is hidden but laid out (`visibility: hidden`, absolutely positioned: it still gets style and
+   layout, only `display: none` / `content-visibility: hidden` skip them). Probe: Growth mounted in the root 800 ms after
+   load, hidden that way, shown when the path is `/growth` (the route itself renders nothing). Spec harness, `-g toGrowth`,
+   median of 5, two runs: `worst 33 ms, frozen frames 1 (attempts 33/33/33/33/33)` both times; without the probe the
+   same moment is `33 / 1` (attempts 50/33/33/33/33). No change: the first frame still has the press feedback, the view
+   transition capture and the page swap, which do not depend on rendering Growth. It would also change the look (the
+   kept screen has already played its stagger entrance and its chart draw-in) and behaviour (a mounted hidden chart,
+   queries and timers per tab). Reverted.
 9. Further splitting React's render of one screen needs the screen's blocks mounted in separate commits. On Home that
    breaks the "saved list is complete on the first frame" contract of the reopen tests (tried; `reopen.spec.ts:36`,
    `home-multi-post.spec.ts:31`, `redesign-spotlight.spec.ts:58` failed; reverted); on the post screen the blocks
@@ -167,5 +172,5 @@ own printed numbers (median of 5 attempts, three runs each), strictly below the 
 | toHome | 117 / 2-3 | 50-67 / 2-3 | worst <= 84 |
 | openTrackedPostFromHome | 50 / 1 | 33-50 / 1 | none (cannot be told apart) |
 
-Run it with `E2E_PORT=8799 npx playwright test tests/e2e/perf-frames.spec.ts`. It is timing-based; rerun before
+It is tagged `@perf` and skipped by the default e2e run; opt in with `PERF=1 E2E_PORT=8799 npx playwright test tests/e2e/perf-frames.spec.ts`. It is timing-based; rerun before
 trusting a failure on a busy machine. Run against dc36daf (temporary worktree) it failed 4 of 5 in all three runs.

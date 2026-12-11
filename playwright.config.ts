@@ -7,6 +7,8 @@ export default defineConfig({
   workers: 1,
   fullyParallel: false,
   reporter: [['list']],
+  // Timing specs (tagged @perf) depend on machine load: run them on purpose with PERF=1.
+  grepInvert: process.env.PERF ? undefined : /@perf/,
   use: { baseURL: `http://localhost:${port}`, trace: 'retain-on-failure' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {

@@ -26,7 +26,7 @@ const ATTEMPTS = 5;
  * 16.7 ms, so toGrowth's ceiling has no room above 33 by design: the next step is 50, which is the base value.)
  * Run against dc36daf the spec fails 4 of 5; on this branch it passes 5 of 5 (commands and output: task-11-report.md).
  *
- * Run alone with `E2E_PORT=8799 npx playwright test tests/e2e/perf-frames.spec.ts`; each moment prints its numbers.
+ * Tagged @perf, so the default run skips it. Opt in with `PERF=1 E2E_PORT=8799 npx playwright test tests/e2e/perf-frames.spec.ts`; each moment prints its numbers.
  * It is timing-based: on a loaded machine rerun it before trusting a failure.
  */
 const EXCEPTION: Record<string, { worstMs?: number; frozen?: number }> = {
@@ -118,7 +118,7 @@ async function home(page: Page) {
 
 const PILL = (href: string) => `.pill-tab[href="${href}"], nav a[href="${href}"]`;
 
-test.describe('frozen frames, phone profile, 4x CPU', () => {
+test.describe('frozen frames, phone profile, 4x CPU @perf', () => {
   test.setTimeout(120_000);
 
   // Earlier specs leave any number of tracked posts in the demo DB, and Home draws one chart per tracked post, so
