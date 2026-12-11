@@ -87,7 +87,9 @@ async function frames(page, fn) {
   await page.evaluate(() => {
     window.__f = []; window.__lt = []; window.__loaf = [];
     let last = performance.now();
-    const loop = (t) => { window.__f.push(t - last); last = t; if (window.__fon) requestAnimationFrame(loop); };
+    // One loop per moment: a loop left over from the previous moment would push every frame twice and inflate `janky`.
+    const gen = (window.__gen = (window.__gen ?? 0) + 1);
+    const loop = (t) => { if (gen !== window.__gen) return; window.__f.push(t - last); last = t; if (window.__fon) requestAnimationFrame(loop); };
     window.__fon = true; requestAnimationFrame(loop);
   });
   await fn();
