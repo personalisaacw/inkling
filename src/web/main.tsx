@@ -16,7 +16,7 @@ import './styles.css';
 const routeTree = rootRoute.addChildren([indexRoute, postsRoute, postRoute, goalRoute, growthRoute]);
 // The router feature-detects document.startViewTransition. It is switched on only once the first load has
 // resolved: a transition on the initial load has nothing to morph from and would block the pointer for 420ms.
-const router = createRouter({ routeTree });
+const router = createRouter({ routeTree, defaultPreload: 'intent', defaultPreloadDelay: 0 });
 if (!prefersReducedMotion()) {
   trackViewTransitions();
   const off = router.subscribe('onResolved', () => {

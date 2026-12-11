@@ -116,10 +116,16 @@ export function useGoal() {
   });
 }
 
+export function growthQuery(range: GrowthRange) {
+  return {
+    queryKey: ['growth', range] as const,
+    queryFn: () => request<GrowthResponse>(`/api/growth?range=${range}&tz=${encodeURIComponent(deviceTimeZone())}`),
+  };
+}
+
 export function useGrowth(range: GrowthRange) {
   return useQuery({
-    queryKey: ['growth', range],
-    queryFn: () => request<GrowthResponse>(`/api/growth?range=${range}&tz=${encodeURIComponent(deviceTimeZone())}`),
+    ...growthQuery(range),
     ...LIST,
     placeholderData: keepPreviousData,
   });

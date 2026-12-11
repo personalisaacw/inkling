@@ -68,8 +68,11 @@ test('no console errors during navigation', async ({ page }) => {
   // Let the back transition finish; a click mid-transition skips it and logs an AbortError.
   await page.waitForFunction(() => document.getAnimations().every((an) => !String((an.effect as KeyframeEffect | null)?.pseudoElement ?? '').startsWith('::view-transition')));
   await page.getByRole('link', { name: 'Posts', exact: true }).first().click();
+  await expect(page.locator('main ul > li a').first()).toBeVisible();
+  await page.waitForFunction(() => document.getAnimations().every((an) => !String((an.effect as KeyframeEffect | null)?.pseudoElement ?? '').startsWith('::view-transition')));
   await page.locator('main ul > li a').first().click();
   await expect(page.getByTestId('views-over-time')).toBeVisible();
+  await page.waitForFunction(() => document.getAnimations().every((an) => !String((an.effect as KeyframeEffect | null)?.pseudoElement ?? '').startsWith('::view-transition')));
   await page.goBack();
   await expect(page.locator('main ul > li a').first()).toBeVisible();
   expect(errors).toEqual([]);

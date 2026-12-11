@@ -16,11 +16,15 @@ function preloadHeroChart(): Plugin {
     transformIndexHtml: {
       order: "post",
       handler(html, ctx) {
+        const warn = (msg: string) => console.warn(`[preload-hero-chart] ${msg}`);
         const bundle = ctx.bundle;
         if (!bundle) return html;
         const chunks = Object.values(bundle).filter((c) => c.type === "chunk");
         const root = chunks.find((c) => Object.keys(c.modules).some((m) => m.endsWith("components/charts/ViewsChart.tsx")));
-        if (!root) return html;
+        if (!root) {
+          warn("components/charts/ViewsChart.tsx not found in the bundle: the hero chart chunks will not be preloaded.");
+          return html;
+        }
         const files = new Set<string>();
         const visit = (name: string) => {
           if (files.has(name)) return;
