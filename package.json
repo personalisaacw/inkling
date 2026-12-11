@@ -20,7 +20,8 @@
     "demo:ci": "vite build && wrangler d1 migrations apply inkling-demo --local --env demo && tsx scripts/seed-demo.ts && wrangler dev --env demo --port ${E2E_PORT:-8787}",
     "test:e2e": "playwright test",
     "spike": "tsx scripts/spike.ts",
-    "probe": "tsx scripts/probe.ts"
+    "probe": "tsx scripts/probe.ts",
+    "showcase": "tsx scripts/showcase/run.ts"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.107.1",
