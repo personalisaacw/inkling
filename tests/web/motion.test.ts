@@ -101,4 +101,13 @@ describe('Posts rows: first commit and the back-navigation morph', () => {
     // Coming back from that post: its row must be in the first commit, so the morph has a target.
     expect(rowIsRendered(FIRST_ROWS + 1, 'deep-post', false)).toBe(true);
   });
+
+  it('forgets the opened row once the whole list is rendered, so later visits do not keep naming it', async () => {
+    const { rowIsRendered, rowIsNamed, nameRowForMorph, clearMorphRow, FIRST_ROWS, VT_ROWS } = await import('../../src/web/motion');
+    nameRowForMorph({ querySelectorAll: () => [] } as unknown as HTMLElement, 'deep-post');
+    expect(rowIsNamed(VT_ROWS + 1, 'deep-post')).toBe(true);
+    clearMorphRow();
+    expect(rowIsNamed(VT_ROWS + 1, 'deep-post')).toBe(false);
+    expect(rowIsRendered(FIRST_ROWS + 1, 'deep-post', false)).toBe(false);
+  });
 });

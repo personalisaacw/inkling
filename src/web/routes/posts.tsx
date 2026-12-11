@@ -2,7 +2,7 @@ import { Link, createRoute } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { PostSummary } from '../../shared/api-types';
 import { useNow, usePosts } from '../api';
-import { armStagger, nameRowForMorph, rowIsNamed, rowIsRendered, vtName } from '../motion';
+import { armStagger, clearMorphRow, nameRowForMorph, rowIsNamed, rowIsRendered, vtName } from '../motion';
 import { EmptyState } from '../components/EmptyState';
 import { RefreshButton } from '../components/RefreshButton';
 import { QueryError } from '../components/QueryError';
@@ -101,6 +101,10 @@ function PostsPage() {
     const id = requestAnimationFrame(() => setAll(true));
     return () => cancelAnimationFrame(id);
   }, [hasData]);
+  // Runs after the commit that renders every row (that commit still names the row), so a morph in flight is untouched.
+  useEffect(() => {
+    if (all) clearMorphRow();
+  }, [all]);
   const now = useNow();
   if (posts.isError && !posts.data) {
     return <QueryError error={posts.error} onRetry={() => posts.refetch()} retrying={posts.isFetching} />;
