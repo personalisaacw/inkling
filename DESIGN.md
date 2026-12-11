@@ -75,7 +75,6 @@ Three styles change how panels and tiles separate from the page. Layout, type, c
 - Live indicator: a signal dot plus an expanding ring (`LiveRing`: scale 1 → 3, fading out, 1.6s ease-out, infinite). It replaces the old pulse and is static under reduced motion.
 - `StatusBadge`: dot + text; quality (ok, baseline_missing, gap, overlap) and health (ok, error, demo).
 - `EmptyState`: title + one explanatory sentence + optional action.
-- `Sparkline`: inline SVG, 2px signal line with round caps and joins, straight segments (about 30 resampled real points), end-point marker only, no axes.
 - Stats: a surface tile (the active surface style) with ink text, used for the post metrics. It keeps `aria-label="Stats"` and its `> div` children. Deltas use `--signal-text` for up and `--bad` for down. No dark surface.
 - Stats tile layout: one row per metric below `lg` (label left, percent vs your last 5 posts, then the number; the label truncates, the number never shrinks or overlaps the percent), one row of equal columns from `lg` (number, label, percent). Percents always carry an arrow and screen-reader text. One number size for the whole tile.
 - Metric grid (Analytical view): a single hairline-divided panel, 2 columns on phone and tablet, 4 from `lg`. Each cell: label, percent, number, "avg of last N", this post's trend line, then one bar per earlier post with this post last (signal) and a dashed average line. A cell with no earlier posts shows "No earlier posts to compare" and no bars.
@@ -203,6 +202,6 @@ How to read the failures: the three-colour run is never one chart's legend, beca
 
 **Home chart:** the same component in compact mode (200px high, All view only, window picked from the post's age, 64px readout slot, no chips or switch). Gap band and bridge show, the hint does not.
 
-**Other charts:** the "Most similar post" and Home follower sparklines use the same line style: straight segments, 2px, round joins, about 30 resampled real points, an end dot only where one exists today. Every chart keeps an `aria-label` summary, and the post chart's table lives in the (i) sheet.
+**Other charts:** the "Most similar post" chart uses the same line style: straight segments, 2px, round joins, about 30 resampled real points, an end dot only where one exists today. Every chart keeps an `aria-label` summary, and the post chart's table lives in the (i) sheet.
 
 **Removed with this feature:** the 12-point stage chart with 5px dots and 28% / 20% area fills, the measured vs projected split marks (projected band, hollow dots, Meta update ticks, split-source badges and the Home footnote; projected stretches are now only dashed lines), and the first-hour SVG chart on Home. Minutes flagged as lower quality are still listed in the Capture gaps list.
