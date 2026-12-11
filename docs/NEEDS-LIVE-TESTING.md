@@ -17,6 +17,7 @@ Status: ⬜ not checked
 What to check, on a newly connected account with 100+ followers:
 
 1. **The probe.** Run `npm run probe`. The `follows_and_unfollows` line should be `OK` and show breakdown values `FOLLOWER` and `NON_FOLLOWER`.
+   - Also check a zero-activity day: a day with no follows and no unfollows should parse as 0 and 0 (Meta omits zero-value breakdown entries), and must not stop the rebuild.
    - If it fails or shows no breakdown, note the exact response here. The parser in the rebuild job assumes the shape in the spec, and the fixture may need replacing with a real one.
 2. **The job runs and finishes.** Within about 10 ticks of connecting, check the account's rebuild state:
 
@@ -33,7 +34,7 @@ What to check, on a newly connected account with 100+ followers:
    - The legend "Dashed: rebuilt from Instagram's daily counts" appears.
    - The More sheet shows the "Rebuilt days" paragraph with the right start date.
    - The comparison chip is available straight away rather than "Learning…".
-6. **The failure path.** On an account that drops below 100, or where the metric is refused, the state becomes `unavailable`. Nothing on the page breaks, and no capture is paused.
+6. **The failure path.** Where the metric is refused (`unsupported_metric` or `permission`), the state becomes `unavailable`. An account below 100 followers is skipped: the rebuild leaves its state untouched and tries again later. Nothing on the page breaks, and no capture is paused.
 
 ### Ideas not built yet (record here if they get built)
 - Showing follows and unfollows separately (Growth tab, Later list).
