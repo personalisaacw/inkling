@@ -22,11 +22,11 @@ test.describe('reopen from the saved cache', () => {
     });
     const t0 = Date.now();
     await page.reload({ waitUntil: 'commit' });
-    await page.locator(CARD).first().waitFor({ timeout: 1500 });
-    expect(Date.now() - t0).toBeLessThan(1500);
-    // Only the newest 5 tracked posts' details are saved, so a 6th card (a busy day) may still load its own chart.
+    await page.locator(CARD).first().waitFor({ timeout: 500 });
+    expect(Date.now() - t0).toBeLessThan(500);
+    // Saved details are capped at 12 (storage safety), so only a pile-up beyond that (a long suite run) may show a skeleton.
     const cards = await page.locator(CARD).count();
-    expect(await page.locator('.skeleton').count()).toBeLessThanOrEqual(Math.max(0, cards - 5));
+    expect(await page.locator('.skeleton').count()).toBeLessThanOrEqual(Math.max(0, cards - 12));
     // No network answer yet, so these are the saved numbers. The refresh still goes out by itself.
     await expect.poll(() => postsRequests).toBeGreaterThan(0);
     await page.waitForResponse((r) => new URL(r.url()).pathname === '/api/posts');
@@ -35,13 +35,40 @@ test.describe('reopen from the saved cache', () => {
 
   test('saved numbers refresh without user action', async ({ page, request }) => {
     await firstVisit(page);
-    const before = await page.evaluate(() => JSON.parse(localStorage.getItem('inkling-qc')!).state.queries.find((q: { queryKey: string[] }) => q.queryKey[0] === 'health').state.dataUpdatedAt as number);
+    const n = await page.locator(CARD).count();
+    // A new post appears on the server while the app is closed.
+    await request.post('/api/demo/simulate-post');
     await request.post('/api/demo/tick');
-    await page.reload();
-    await page.locator(CARD).first().waitFor();
+    await page.route('**/api/**', async (route) => {
+      await new Promise((r) => setTimeout(r, 1000));
+      await route.continue();
+    });
+    await page.reload({ waitUntil: 'commit' });
+    await page.locator(CARD).first().waitFor({ timeout: 500 });
+    expect(await page.locator(CARD).count()).toBe(n); // the saved list first
+    await expect.poll(() => page.locator(CARD).count(), { timeout: 15_000 }).toBe(n + 1); // then the fresh one, untouched
+  });
+
+  test('every tracked post renders its chart from saved data, even with 6 or more', async ({ page, request }) => {
+    // Top up to 6 tracked posts (earlier specs and repeats leave more behind; the save ceiling is 12).
+    const tracked = async () => ((await (await request.get('/api/posts')).json()) as { status: string }[]).filter((p) => p.status !== 'complete').length;
+    for (let n = await tracked(); n < 6; n++) await request.post('/api/demo/simulate-post');
+    await request.post('/api/demo/tick');
+    await firstVisit(page);
+    await expect.poll(() => page.locator(CARD).count()).toBeGreaterThanOrEqual(6);
     await expect
-      .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('inkling-qc')!).state.queries.find((q: { queryKey: string[] }) => q.queryKey[0] === 'health').state.dataUpdatedAt as number))
-      .toBeGreaterThan(before);
+      .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('inkling-qc')!).state.queries.filter((q: { queryKey: string[] }) => q.queryKey[0] === 'post').length))
+      .toBeGreaterThanOrEqual(6);
+    await page.route('**/api/**', async (route) => {
+      await new Promise((r) => setTimeout(r, 2000));
+      await route.continue();
+    });
+    await page.reload({ waitUntil: 'commit' });
+    await page.locator(CARD).first().waitFor({ timeout: 1500 });
+    const cards = await page.locator(CARD).count();
+    expect(cards).toBeGreaterThanOrEqual(6);
+    expect(await page.locator('.skeleton').count()).toBeLessThanOrEqual(Math.max(0, cards - 12));
+    if (cards <= 12) expect(await page.getByRole('img', { name: /^Views over time/ }).count()).toBe(cards);
   });
 
   test('offline reopen keeps saved numbers', async ({ page }) => {

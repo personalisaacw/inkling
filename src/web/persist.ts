@@ -6,6 +6,8 @@ import { trackedPosts } from './home/trackedPosts';
 export const STORAGE_KEY = 'inkling-qc';
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const WRITE_DELAY_MS = 1000;
+/** Storage-safe ceiling on saved post details. Home reads one per tracked post; the network prefetch cap (5) is separate. */
+const MAX_PERSIST = 12;
 const ALLOWED = new Set(['health', 'posts', 'account-overview', 'growth', 'goal']);
 
 interface Saved {
@@ -17,7 +19,7 @@ interface Saved {
 /** The post-detail keys worth saving: exactly the ones Home prefetches and its cards read. */
 function trackedIds(qc: QueryClient): Set<string> {
   const posts = qc.getQueryData<PostSummary[]>(['posts']);
-  return new Set(Array.isArray(posts) ? trackedPosts(posts).slice(0, 5).map((p) => p.id) : []);
+  return new Set(Array.isArray(posts) ? trackedPosts(posts).slice(0, MAX_PERSIST).map((p) => p.id) : []);
 }
 
 /**
@@ -58,10 +60,17 @@ export function persistQueryCache(
   if (!storage) return () => {};
   const delay = opts.debounceMs ?? WRITE_DELAY_MS;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let idle: number | undefined;
+  let last: string | null = null;
 
+  const cancelIdle = () => {
+    if (idle !== undefined && typeof cancelIdleCallback === 'function') cancelIdleCallback(idle);
+    idle = undefined;
+  };
   const write = () => {
     clearTimeout(timer);
     timer = undefined;
+    cancelIdle();
     try {
       const ids = trackedIds(qc);
       const shouldDehydrateQuery = (q: Query) => {
@@ -71,15 +80,30 @@ export function persistQueryCache(
         return typeof head === 'string' && ALLOWED.has(head);
       };
       const state = dehydrate(qc, { shouldDehydrateQuery });
-      if (state.queries.length === 0) storage.removeItem(STORAGE_KEY);
-      else storage.setItem(STORAGE_KEY, JSON.stringify({ buildId, savedAt: Date.now(), state } satisfies Saved));
+      if (state.queries.length === 0) {
+        if (last !== '') storage.removeItem(STORAGE_KEY);
+        last = '';
+        return;
+      }
+      // Identical content (savedAt aside) is not rewritten: polls that return the same numbers cost nothing.
+      // (dehydratedAt changes on every call, so it is left out of the comparison.)
+      const body = JSON.stringify(state, (k, v: unknown) => (k === 'dehydratedAt' ? undefined : v));
+      if (body === last) return;
+      storage.setItem(STORAGE_KEY, JSON.stringify({ buildId, savedAt: Date.now(), state } satisfies Saved));
+      last = body;
     } catch {
       /* private mode, quota, or serialisation failure: nothing saved, nothing thrown */
     }
   };
   const schedule = () => {
     clearTimeout(timer);
-    timer = setTimeout(write, delay);
+    cancelIdle();
+    // Debounce, then do the serialising when the main thread is idle (the immediate paths below skip this).
+    timer = setTimeout(() => {
+      timer = undefined;
+      if (typeof requestIdleCallback === 'function') idle = requestIdleCallback(write, { timeout: 2000 });
+      else write();
+    }, delay);
   };
   const onVisibility = () => {
     if (document.visibilityState === 'hidden') write();
@@ -93,6 +117,7 @@ export function persistQueryCache(
   return () => {
     unsubscribe();
     clearTimeout(timer);
+    cancelIdle();
     if (hasDoc) document.removeEventListener('visibilitychange', onVisibility);
     if (hasWin) window.removeEventListener('pagehide', write);
   };
