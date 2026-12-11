@@ -104,3 +104,5 @@
 
 - Screenshots of the hardest Meta step, taken from a fresh test account.
 - Everything still on the previous plan's Later list.
+- Old references to "section 3 / section 8" in docs/RESUME-AFTER-META-RESTRICTION.md and "around line 133" in docs/RENAME-HOSTNAME.md are stale.
+- docs/RENAME-HOSTNAME.md contains the owner's workers.dev subdomain: include it in the pre-public privacy audit. Do not quote the subdomain.

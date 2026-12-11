@@ -48,7 +48,7 @@ Meta rejected the token itself. Check that you copied the whole token and that i
 
 ### No Instagram account is assigned to this token
 
-The probe prints an `OK accounts` line and then this message. Meta accepted the token but found no Instagram account for it. In the Meta app's Unified login setup, connect your professional account, then generate a new token and set it. If it still fails, see [The token step cannot find your Instagram account](#the-token-step-cannot-find-your-instagram-account).
+The probe prints this message, then an `OK accounts` line and `1 of 1 calls succeeded`. Your token works, but Meta found no Instagram account for it. In the Meta app's Unified login setup, connect your professional account, then generate a new token and set it. If it still fails, see [The token step cannot find your Instagram account](#the-token-step-cannot-find-your-instagram-account).
 
 ### FAIL media insights or FAIL account views
 
