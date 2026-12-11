@@ -63,6 +63,26 @@ describe('persist', () => {
     expect(fresh.getQueryCache().getAll()).toHaveLength(0);
   });
 
+  it('a rejected saved copy (other build, or too old) is removed from storage', async () => {
+    const storage = fakeStorage();
+    const qc1 = seeded();
+    const stop = persistQueryCache(qc1, storage, 'old', { debounceMs: 0 });
+    qc1.setQueryData(['goal'], { goal: 2 });
+    await flush();
+    stop();
+    expect(storage.getItem(KEY)).not.toBeNull();
+    expect(restoreQueryCache(new QueryClient(), storage, Date.now(), 'new')).toBe(false);
+    expect(storage.getItem(KEY)).toBeNull();
+
+    const qc2 = seeded();
+    const stop2 = persistQueryCache(qc2, storage, 'b1', { debounceMs: 0 });
+    qc2.setQueryData(['goal'], { goal: 2 });
+    await flush();
+    stop2();
+    expect(restoreQueryCache(new QueryClient(), storage, Date.now() + 25 * HOUR, 'b1')).toBe(false);
+    expect(storage.getItem(KEY)).toBeNull();
+  });
+
   it('older than 24h restores nothing', async () => {
     const storage = fakeStorage();
     const stop = persistQueryCache(seeded(), storage, 'b1', { debounceMs: 0 });

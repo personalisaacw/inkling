@@ -22,6 +22,16 @@ function trackedIds(qc: QueryClient): Set<string> {
   return new Set(Array.isArray(posts) ? trackedPosts(posts).slice(0, MAX_PERSIST).map((p) => p.id) : []);
 }
 
+/** A saved copy that cannot be restored (other build, too old) is useless: remove it rather than keep carrying it. */
+function discard(storage: Storage | null): false {
+  try {
+    storage?.removeItem(STORAGE_KEY);
+  } catch {
+    /* ignore */
+  }
+  return false;
+}
+
 /**
  * Brings back the last-seen numbers before the first render. Everything restored is marked invalidated, so each
  * query refetches as soon as its screen mounts, exactly like a cold start, just with something to show meanwhile.
@@ -32,8 +42,8 @@ export function restoreQueryCache(qc: QueryClient, storage: Storage | null, now:
     const raw = storage?.getItem(STORAGE_KEY);
     if (!raw) return false;
     const saved = JSON.parse(raw) as Partial<Saved> | null;
-    if (!saved || saved.buildId !== buildId || typeof saved.savedAt !== 'number') return false;
-    if (saved.savedAt < now - MAX_AGE_MS || saved.savedAt > now + MAX_AGE_MS) return false;
+    if (!saved || saved.buildId !== buildId || typeof saved.savedAt !== 'number') return discard(storage);
+    if (saved.savedAt < now - MAX_AGE_MS || saved.savedAt > now + MAX_AGE_MS) return discard(storage);
     const queries = saved.state?.queries;
     if (!Array.isArray(queries)) return false;
     // Each query carries its own age: re-saving an old query on a recent write must not make it look new.
