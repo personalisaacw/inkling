@@ -61,6 +61,7 @@ test('More opens the sheet, table shows, Esc closes', async ({ page }) => {
   await expect(dialog).toBeVisible();
   await dialog.getByText('Show as table').click();
   await expect(dialog.getByRole('columnheader', { name: 'Date' })).toBeVisible();
+  await expect(dialog.getByText('Hide table')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
 });
@@ -87,4 +88,25 @@ test('page copy avoids jargon and has no console errors', async ({ page }) => {
     }
   }
   expect(errors).toEqual([]);
+});
+
+test('Growth shows the posts legend, and the readout names the date while the big number dims', async ({ page }) => {
+  await page.goto('/growth');
+  await expect(page.locator('[data-legend="posts"]')).toHaveText('○ your posts');
+  const chart = page.getByRole('group', { name: /Chart values/ });
+  await chart.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByText(/^on \d{1,2}.[A-Z][a-z]{2}(, \d{1,2} [AP]M)?: [\d,]+ followers?$/)).toBeVisible();
+});
+
+test('loading skeleton sits in the same centred column as the page', async ({ page }) => {
+  await page.route('**/api/growth*', async (route) => {
+    await new Promise((r) => setTimeout(r, 800));
+    await route.continue();
+  });
+  await page.goto('/growth');
+  const status = page.getByRole('status').filter({ hasText: 'Growth' });
+  await expect(status).toBeVisible();
+  await expect(status.getByRole('heading', { name: 'Growth' })).toBeVisible();
+  expect((await status.boundingBox())!.width).toBeLessThanOrEqual(640);
 });
