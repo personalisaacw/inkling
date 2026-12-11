@@ -106,6 +106,10 @@ export async function rebuildStep(
         finished = 'done';
         break;
       }
+      if (done === 0) {
+        // Join the dashed line to the solid one: the end of the first recorded day's previous day, which the loop does not store.
+        await upsertFollowerHour(db, accountId, Math.floor((firstDay - 1) / HOUR_MS) * HOUR_MS, first.followers, 'rebuilt');
+      }
       // The count at the end of the day before `dayStart`.
       await upsertFollowerHour(db, accountId, Math.floor((dayStart - 1) / HOUR_MS) * HOUR_MS, next, 'rebuilt');
       count = next;

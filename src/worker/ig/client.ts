@@ -423,13 +423,15 @@ export class RealInstagramClient implements InstagramClient {
       since: String(Math.floor(dayStart / 1000)),
       until: String(Math.floor(dayEnd / 1000)),
     });
-    const results: any[] = r.body?.data?.[0]?.total_value?.breakdowns?.[0]?.results ?? [];
-    let follows: number | null = null;
-    let unfollows: number | null = null;
+    // Meta omits zero-value breakdown entries: a present total_value with no results is a quiet day (0/0).
+    if (!r.body?.data?.[0]?.total_value) return { data: { follows: null, unfollows: null }, raw: r.body, usagePct: r.usagePct };
+    const results: any[] = r.body.data[0].total_value.breakdowns?.[0]?.results ?? [];
+    let follows = 0;
+    let unfollows = 0;
     for (const x of Array.isArray(results) ? results : []) {
       const dim = x?.dimension_values?.[0];
-      if (dim === 'FOLLOWER') follows = numOrNull(x.value);
-      else if (dim === 'NON_FOLLOWER') unfollows = numOrNull(x.value);
+      if (dim === 'FOLLOWER') follows = numOrNull(x.value) ?? 0;
+      else if (dim === 'NON_FOLLOWER') unfollows = numOrNull(x.value) ?? 0;
     }
     return { data: { follows, unfollows }, raw: r.body, usagePct: r.usagePct };
   }

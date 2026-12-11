@@ -48,9 +48,10 @@ describe("rebuildStep", () => {
     const firstDay = pacificMidnight(FIRST);
     expect(calls[0]).toEqual([previousPacificMidnight(firstDay), firstDay]);
     const rebuilt = (await rows()).filter((r) => r.source === "rebuilt");
-    expect(rebuilt.map((r) => r.followers)).toEqual([997, 994, 991, 988, 985, 982, 979, 976, 973, 970].reverse());
-    // The newest rebuilt row sits in the last hour of the day before the day before the first recorded day.
-    expect(rebuilt[rebuilt.length - 1]!.hour).toBe(Math.floor((previousPacificMidnight(firstDay) - 1) / HOUR_MS) * HOUR_MS);
+    // The newest row is the joint (first recorded value at the end of the day before the first recorded day).
+    expect(rebuilt.map((r) => r.followers)).toEqual([970, 973, 976, 979, 982, 985, 988, 991, 994, 997, 1000]);
+    expect(rebuilt[rebuilt.length - 1]!.hour).toBe(Math.floor((firstDay - 1) / HOUR_MS) * HOUR_MS);
+    expect(rebuilt[rebuilt.length - 2]!.hour).toBe(Math.floor((previousPacificMidnight(firstDay) - 1) / HOUR_MS) * HOUR_MS);
     expect(await state()).toMatch(/^running:\d{4}-\d{2}-\d{2}$/);
   });
 
@@ -67,7 +68,7 @@ describe("rebuildStep", () => {
     for (let i = 0; i < 7; i++) expect(await rebuildStep(db, client, 1, 150, NOW)).toBe("progress");
     expect(await rebuildStep(db, client, 1, 150, NOW)).toBe("done");
     const rebuilt = (await rows()).filter((r) => r.source === "rebuilt");
-    expect(rebuilt).toHaveLength(REBUILD_MAX_DAYS);
+    expect(rebuilt).toHaveLength(REBUILD_MAX_DAYS + 1);
     expect(rebuilt[0]!.followers).toBe(1000 - 3 * REBUILD_MAX_DAYS);
     expect(await state()).toBe("done");
     expect(await rebuildStep(db, client, 1, 150, NOW)).toBe("skipped");
@@ -93,7 +94,7 @@ describe("rebuildStep", () => {
   it("nulls on day 4 end the job as done with 3 rows", async () => {
     const { client } = stub((_s, _e, n) => (n === 4 ? { follows: null, unfollows: null } : { follows: 5, unfollows: 2 }));
     expect(await rebuildStep(db, client, 1, 150, NOW)).toBe("done");
-    expect((await rows()).filter((r) => r.source === "rebuilt")).toHaveLength(3);
+    expect((await rows()).filter((r) => r.source === "rebuilt")).toHaveLength(4); // 3 days + the joint
     expect(await state()).toBe("done");
   });
 
@@ -114,8 +115,9 @@ describe("rebuildStep", () => {
     const ok = stub(steady);
     await rebuildStep(db, ok.client, 1, 150, NOW);
     const rebuilt = (await rows()).filter((r) => r.source === "rebuilt");
-    expect(rebuilt).toHaveLength(13);
-    expect(rebuilt[rebuilt.length - 1]!.followers).toBe(997);
+    expect(rebuilt).toHaveLength(14);
+    expect(rebuilt[rebuilt.length - 1]!.followers).toBe(1000);
+    expect(rebuilt[rebuilt.length - 2]!.followers).toBe(997);
   });
 
   it("a rebuilt row never overwrites a recorded hour", async () => {
