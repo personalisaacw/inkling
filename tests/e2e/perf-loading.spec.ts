@@ -11,9 +11,9 @@ const jsResources = (page: Page) =>
       .map((e) => ({ url: new URL(e.name).pathname, size: (e as PerformanceResourceTiming).encodedBodySize })),
   );
 
-// Deviation from the task brief: Home legitimately uses ECharts through its hero chart, so the JS budget below
-// excludes that chunk; what must stay off Home is the Growth and Post screens. Home's hero tile draws a chart, so its chart chunks (EChart, ViewsChart) legitimately load in parallel with the
-// hero's data. What must not load on Home is the Growth and Post screens, and the entry chunk must not hold ECharts.
+// Deviation from the task brief: Home draws a chart in its hero tile, so Home legitimately loads ECharts.
+// The EChart and ViewsChart chunks are therefore excluded from the 150 KB JS budget. What must stay off Home
+// is the Growth and Post screens, and ECharts must stay out of the entry chunk.
 const SCREEN_CHUNK = /GrowthPage|PostPage/i;
 const HERO_CHART_CHUNK = /EChart|ViewsChart/i;
 
