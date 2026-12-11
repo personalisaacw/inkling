@@ -214,12 +214,12 @@ export const SET_FOLLOWER_REBUILD_SQL = 'UPDATE account SET follower_rebuild = ?
 
 export const GROWTH_POSTS_SQL =
   'SELECT id, posted_at, media_product_type, thumbnail_url FROM media WHERE account_id = ? AND posted_at >= ? ORDER BY posted_at';
-/** Latest follower count captured in [from, to] minutes. */
+/** Latest follower count captured in [from, to] ms (minute bounds keep the PK prefix in play). */
 export const FOLLOWER_SNAP_LATEST_SQL =
-  'SELECT captured_at AS t, followers_count AS followers FROM account_profile_snapshot WHERE account_id = ? AND capture_minute BETWEEN ? AND ? AND followers_count IS NOT NULL ORDER BY capture_minute DESC LIMIT 1';
-/** Follower count captured nearest to a target minute, within [from, to] minutes. */
+  'SELECT captured_at AS t, followers_count AS followers FROM account_profile_snapshot WHERE account_id = ? AND capture_minute BETWEEN ? AND ? AND captured_at BETWEEN ? AND ? AND followers_count IS NOT NULL ORDER BY capture_minute DESC LIMIT 1';
+/** Follower count captured nearest to a target ms, within [from, to] ms. */
 export const FOLLOWER_SNAP_NEAREST_SQL =
-  'SELECT captured_at AS t, followers_count AS followers FROM account_profile_snapshot WHERE account_id = ? AND capture_minute BETWEEN ? AND ? AND followers_count IS NOT NULL ORDER BY ABS(capture_minute - ?) LIMIT 1';
+  'SELECT captured_at AS t, followers_count AS followers FROM account_profile_snapshot WHERE account_id = ? AND capture_minute BETWEEN ? AND ? AND captured_at BETWEEN ? AND ? AND followers_count IS NOT NULL ORDER BY ABS(captured_at - ?) LIMIT 1';
 
 // Hot queries. All go through a primary-key prefix or an index (see tests/worker/query-plans.test.ts)
 // so D1 rows-read stays far below the free-plan 5M/day cap.
@@ -506,7 +506,7 @@ export const HOT_QUERIES: Record<string, { sql: string; binds: unknown[] }> = {
   getFollowerRebuild: { sql: GET_FOLLOWER_REBUILD_SQL, binds: [1] },
   setFollowerRebuild: { sql: SET_FOLLOWER_REBUILD_SQL, binds: ['done', 1] },
   growthPosts: { sql: GROWTH_POSTS_SQL, binds: [1, 0] },
-  followerSnapLatest: { sql: FOLLOWER_SNAP_LATEST_SQL, binds: [1, 0, 1] },
-  followerSnapNearest: { sql: FOLLOWER_SNAP_NEAREST_SQL, binds: [1, 0, 1, 0] },
+  followerSnapLatest: { sql: FOLLOWER_SNAP_LATEST_SQL, binds: [1, 0, 1, 0, 1] },
+  followerSnapNearest: { sql: FOLLOWER_SNAP_NEAREST_SQL, binds: [1, 0, 1, 0, 1, 0] },
   overviewRecentViews: { sql: OVERVIEW_RECENT_VIEWS_SQL, binds: [1, 0] },
 };

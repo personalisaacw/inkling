@@ -194,6 +194,22 @@ export function compareToUsual(
   return { kind: 'about' };
 }
 
+export const GROUP_GAP_MS = 60 * MIN_MS;
+export const START_WINDOW_MS = 30 * MIN_MS;
+export const MOMENT_SPAN_MS = 48 * HOUR_MS;
+export const END_TOLERANCE_MS = 60 * MIN_MS;
+
+/** Posts within GROUP_GAP_MS of the previous one form one group, oldest first. */
+export function groupPosts(posts: PostRef[]): PostRef[][] {
+  const groups: PostRef[][] = [];
+  for (const p of [...posts].sort((a, b) => a.postedAt - b.postedAt)) {
+    const g = groups[groups.length - 1];
+    if (g && p.postedAt - g[g.length - 1].postedAt <= GROUP_GAP_MS) g.push(p);
+    else groups.push([p]);
+  }
+  return groups;
+}
+
 export function findMoments(
   snapshots: Snapshot[],
   posts: PostRef[],
@@ -201,28 +217,22 @@ export function findMoments(
   now: number,
 ): Moment[] {
   const snaps = [...snapshots].sort((a, b) => a.t - b.t);
-  const sortedPosts = [...posts].sort((a, b) => a.postedAt - b.postedAt);
-  const groups: PostRef[][] = [];
-  for (const p of sortedPosts) {
-    const g = groups[groups.length - 1];
-    if (g && p.postedAt - g[g.length - 1].postedAt <= 60 * MIN_MS) g.push(p);
-    else groups.push([p]);
-  }
+  const groups = groupPosts(posts);
   const moments: Moment[] = [];
   for (const g of groups) {
     const first = g[0].postedAt;
     const last = g[g.length - 1].postedAt;
     if (first < from) continue;
     let startSnap: Snapshot | null = null;
-    for (const s of snaps) if (s.t >= first - 30 * MIN_MS && s.t <= first) startSnap = s;
+    for (const s of snaps) if (s.t >= first - START_WINDOW_MS && s.t <= first) startSnap = s;
     if (!startSnap) continue;
-    const target = last + 48 * HOUR_MS;
+    const target = last + MOMENT_SPAN_MS;
     let endSnap: Snapshot | null = null;
     let inProgress: boolean;
     if (now >= target) {
       inProgress = false;
       for (const s of snaps) {
-        const near = Math.abs(s.t - target) <= 60 * MIN_MS;
+        const near = Math.abs(s.t - target) <= END_TOLERANCE_MS;
         if (near && (!endSnap || Math.abs(s.t - target) < Math.abs(endSnap.t - target))) {
           endSnap = s;
         }

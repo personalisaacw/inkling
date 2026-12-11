@@ -7,7 +7,11 @@ import {
   dayRows,
   defaultRange,
   enabledRanges,
+  END_TOLERANCE_MS,
+  MOMENT_SPAN_MS,
+  START_WINDOW_MS,
   findMoments,
+  groupPosts,
   postType,
   rangeStart,
   type GrowthRange,
@@ -26,7 +30,6 @@ import {
 import { resolveTimeZone } from './goal';
 
 const MIN_MS = 60_000;
-const HOUR_MS = 3_600_000;
 const RANGES: GrowthRange[] = ['week', 'month', '3months', 'all'];
 
 function parseRange(v: string | null): GrowthRange {
@@ -54,7 +57,7 @@ export async function loadGrowth(
     rangeStartAt: null,
     current: null,
     change: null,
-    comparison: null,
+    comparison: { kind: 'learning', have: 0, need: 21 },
     points: [],
     posts: [],
     moments: [],
@@ -62,14 +65,14 @@ export async function loadGrowth(
     hasRebuilt: false,
     homeSummary: { current: null, change7d: null, sinceStart: true },
   };
-  if (!acct) return { ...empty, comparison: { kind: 'learning', have: 0, need: 21 } };
+  if (!acct) return empty;
 
   const [firstRow, recRow] = await Promise.all([
     db.prepare(FIRST_FOLLOWER_HOUR_SQL).bind(acct.id).first<{ h: number | null }>(),
     db.prepare(FIRST_RECORDED_HOUR_SQL).bind(acct.id).first<{ h: number }>(),
   ]);
   const firstPointAt = firstRow?.h ?? null;
-  if (firstPointAt === null) return { ...empty, comparison: { kind: 'learning', have: 0, need: 21 } };
+  if (firstPointAt === null) return empty;
 
   const { results } = await db
     .prepare(FOLLOWER_HOURS_SQL)
@@ -110,26 +113,20 @@ export async function loadGrowth(
 
   const snaps = new Map<number, Snapshot>();
   const stmts: D1PreparedStatement[] = [];
-  // Mirror findMoments' grouping (posts within 60 minutes of the previous one share a moment).
-  const groups: PostRef[][] = [];
-  for (const p of allPosts) {
-    const g = groups[groups.length - 1];
-    if (g && p.postedAt - g[g.length - 1].postedAt <= HOUR_MS) g.push(p);
-    else groups.push([p]);
-  }
   const m = (t: number) => Math.floor(t / MIN_MS);
-  for (const g of groups) {
+  for (const g of groupPosts(allPosts)) {
     const first = g[0].postedAt;
     const last = g[g.length - 1].postedAt;
     if (first < startAt) continue;
-    const target = last + 48 * HOUR_MS;
-    stmts.push(db.prepare(FOLLOWER_SNAP_LATEST_SQL).bind(acct.id, m(first - 30 * MIN_MS), m(first)));
+    const target = last + MOMENT_SPAN_MS;
+    const a = first - START_WINDOW_MS;
+    stmts.push(db.prepare(FOLLOWER_SNAP_LATEST_SQL).bind(acct.id, m(a), m(first), a, first));
     if (now >= target) {
-      stmts.push(
-        db.prepare(FOLLOWER_SNAP_NEAREST_SQL).bind(acct.id, m(target - HOUR_MS), m(target + HOUR_MS), m(target)),
-      );
+      const lo = target - END_TOLERANCE_MS;
+      const hi = target + END_TOLERANCE_MS;
+      stmts.push(db.prepare(FOLLOWER_SNAP_NEAREST_SQL).bind(acct.id, m(lo), m(hi), lo, hi, target));
     } else {
-      stmts.push(db.prepare(FOLLOWER_SNAP_LATEST_SQL).bind(acct.id, 0, m(now)));
+      stmts.push(db.prepare(FOLLOWER_SNAP_LATEST_SQL).bind(acct.id, 0, m(now), 0, now));
     }
   }
   if (stmts.length) {
