@@ -23,7 +23,7 @@ describe('showcase scenes', () => {
     expect(cover!.kind).toBe('cover');
     expect(cover!.schemes).toEqual(['dark']);
     expect(cover!.shots.map((s) => [s.route, s.viewport])).toEqual([
-      ['/', 'desktop'],
+      ['/', 'cover'],
       ['/', 'mobile'],
     ]);
     expect(cover!.callouts).toHaveLength(3);
