@@ -4,6 +4,7 @@ import { createChartQueue, type IdleDeadline } from '../../src/web/charts/chartQ
 type El = { visible: boolean };
 
 function harness() {
+  let clock = 0;
   const frames: (() => void)[] = [];
   const timers: (() => void)[] = [];
   const idles: { cb: (d: IdleDeadline) => void; timeout: number }[] = [];
@@ -12,12 +13,13 @@ function harness() {
     raf: (cb) => void frames.push(cb),
     timeout: (cb) => void timers.push(cb),
     idle: (cb, timeout) => void idles.push({ cb, timeout }),
+    now: () => clock,
   });
   const flushFrame = () => {
     frames.splice(0).forEach((f) => f());
     timers.splice(0).forEach((t) => t());
   };
-  return { q, idles, flushFrame };
+  return { q, idles, flushFrame, advance: (ms: number) => void (clock += ms) };
 }
 
 const busy: IdleDeadline = { timeRemaining: () => 0, didTimeout: false };
@@ -87,5 +89,23 @@ describe('chart queue', () => {
     q.poke(); // what the scroll listener calls
     flushFrame();
     expect(ran).toEqual([true]);
+  });
+
+  it('a page that is never idle (a frame always pending) still builds a waiting chart after the timeout, not later', () => {
+    const { q, idles, flushFrame, advance } = harness();
+    const ran: boolean[] = [];
+    q.enqueue({ el: { visible: false }, run: (draw) => ran.push(draw) });
+    flushFrame();
+    // Each idle slot is a few ms long and arrives before its own timeout, so didTimeout stays false.
+    for (let t = 0; t < 300; t += 20) {
+      advance(20);
+      idles.shift()!.cb(busy);
+    }
+    expect(ran).toEqual([]);
+    // Re-asking must carry the time already waited, not start a new 400 ms.
+    expect(idles[0].timeout).toBeLessThanOrEqual(100);
+    advance(100);
+    idles.shift()!.cb(busy);
+    expect(ran).toEqual([false]);
   });
 });

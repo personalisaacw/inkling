@@ -12,7 +12,9 @@ const LABEL = args[1] ?? 'run';
 // Destination-only readiness markers. Each exists only on its own page, so it cannot already be true on the origin.
 const READY = {
   posts: { path: /^\/posts$/, sel: 'main ul.stagger a[href^="/posts/"]' },
-  growth: { path: /^\/growth$/, sel: 'main:has(h1:text-is("Growth")) canvas' },
+  // Month is the demo's default range. Home's cached week chart can show first (and be swapped), so wait for the
+  // Month chart with its own data (aria-busy is true while the previous range is still shown).
+  growth: { path: /^\/growth$/, sel: 'main:has(h1:text-is("Growth")):has(button[aria-pressed="true"]:text-is("Month")) section[aria-label="Followers over time"][aria-busy="false"] canvas' },
   home: { path: /^\/$/, sel: 'main:has(h1:text-is("Home")) .stagger-panel a[href^="/posts/"]' },
   post: { path: /^\/posts\/[^/]+$/, sel: 'main [role="tabpanel"] canvas' },
 };
