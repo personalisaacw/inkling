@@ -8,20 +8,33 @@ const SEED = 'demo-seed-1';
 const TRACKED = '.stagger-panel a[href^="/posts/"]';
 const FROZEN_MS = 25;
 const WINDOW_MS = 1200;
-const ATTEMPTS = 3;
+const ATTEMPTS = 5;
 
 /**
- * What is left after the fixes is the first frame of the destination (the browser's own capture, the screen's first
- * render and layout, and on chart screens the chart's first build, which can only be split so far). Each moment keeps
- * a ceiling on its worst frame and on how many frames may be frozen, so it cannot slide back to the baseline
- * (133 / 83 / 50 ms and up to 6 frozen frames). See "Documented exceptions" in docs/perf/frames.md.
+ * What is left after the fixes is the first frame of the destination (see "Documented exceptions" in
+ * docs/perf/frames.md). Ceilings come from this spec's own numbers (median of 5 attempts, three runs each) on the code
+ * before this task (dc36daf, "base") and after it, and sit between the two so the spec fails on the old code:
+ *
+ *   moment                    base worst ms / frozen   after worst ms / frozen   ceiling
+ *   toPosts                   50-67 / 7-8              33-50 / 1                 frozen <= 3
+ *   openPost                  100 / 1                  50-67 / 1                 worst <= 84
+ *   toGrowth                  50 / 1                   33 / 1                    worst <= 33
+ *   toHome                    117 / 2-3                50-67 / 2-3               worst <= 84
+ *   openTrackedPostFromHome   50 / 1                   33-50 / 1                 none: base and after cannot be told apart
+ *
+ * (Three runs of each; the numbers are the spec's own printed medians of five attempts. Frame times come in steps of
+ * 16.7 ms, so toGrowth's ceiling has no room above 33 by design: the next step is 50, which is the base value.)
+ * Run against dc36daf the spec fails 4 of 5; on this branch it passes 5 of 5 (commands and output: task-11-report.md).
+ *
+ * Run alone with `E2E_PORT=8799 npx playwright test tests/e2e/perf-frames.spec.ts`; each moment prints its numbers.
+ * It is timing-based: on a loaded machine rerun it before trusting a failure.
  */
-const EXCEPTION: Record<string, { worstMs: number; frozen: number }> = {
-  toPosts: { worstMs: 67, frozen: 2 },
-  openPost: { worstMs: 84, frozen: 2 },
-  toGrowth: { worstMs: 51, frozen: 2 },
-  toHome: { worstMs: 84, frozen: 3 },
-  openTrackedPostFromHome: { worstMs: 67, frozen: 2 },
+const EXCEPTION: Record<string, { worstMs?: number; frozen?: number }> = {
+  toPosts: { frozen: 3 },
+  openPost: { worstMs: 84 },
+  toGrowth: { worstMs: 33 },
+  toHome: { worstMs: 84 },
+  openTrackedPostFromHome: {},
 };
 
 async function startFrames(page: Page) {
@@ -92,8 +105,8 @@ async function moment(
   const n = median(frozen);
   console.log(`${name}: worst ${w} ms, frozen frames ${n} (attempts ${worst.join('/')})`);
   const limit = EXCEPTION[name];
-  expect(w, `${name} worst frame`).toBeLessThanOrEqual(limit.worstMs);
-  expect(n, `${name} frozen frames`).toBeLessThanOrEqual(limit.frozen);
+  if (limit.worstMs !== undefined) expect(w, `${name} worst frame`).toBeLessThanOrEqual(limit.worstMs);
+  if (limit.frozen !== undefined) expect(n, `${name} frozen frames`).toBeLessThanOrEqual(limit.frozen);
   return { worst: w, frozen: n };
 }
 

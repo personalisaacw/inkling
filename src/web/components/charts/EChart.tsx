@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { chartQueue } from '../../charts/chartQueue';
 import { DrawGate } from '../../charts/drawGate';
 import { echarts, type EChartsOption } from '../../charts/echarts';
 import { readTheme, useColorScheme, type ChartTheme } from '../../charts/theme';
@@ -20,70 +21,6 @@ type Chart = ReturnType<typeof echarts.init>;
  * The fade steps leave `animation` alone so the end-dot pop (560ms + 300ms) keeps running.
  */
 const FADE_DELAY_MS = 620;
-
-/**
- * Charts are created one at a time, each in its own task after a frame has been drawn: Home can mount a dozen at
- * once, and creating them back to back made one long frame. Charts on screen go first, in mount order. A chart below
- * the screen waits for an idle moment big enough to hold it and is drawn finished, with no draw-in: by the time
- * anyone scrolls to it the draw-in would have been over anyway.
- */
-interface Job {
-  el: HTMLElement;
-  run: (draw: boolean) => void;
-}
-const queue: Job[] = [];
-let scheduled = false;
-
-function onScreen(el: HTMLElement): boolean {
-  const r = el.getBoundingClientRect();
-  return r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < window.innerWidth;
-}
-
-const IDLE_NEEDED_MS = 16;
-
-function schedule(idle = false) {
-  if (scheduled || queue.length === 0) return;
-  scheduled = true;
-  const go = () => {
-    scheduled = false;
-    const i = queue.findIndex((j) => onScreen(j.el));
-    if (i >= 0) {
-      queue.splice(i, 1)[0].run(true);
-      schedule();
-    } else if (queue.length > 0) {
-      // Only below-the-screen charts are left: wait for idle time that can hold one.
-      scheduleIdle();
-    }
-  };
-  if (idle) go();
-  else requestAnimationFrame(() => setTimeout(go, 0));
-}
-
-let idlePending = false;
-function scheduleIdle() {
-  if (idlePending) return;
-  idlePending = true;
-  const fire = (d?: IdleDeadline) => {
-    idlePending = false;
-    if (d && d.timeRemaining() < IDLE_NEEDED_MS && !d.didTimeout) return scheduleIdle();
-    const i = queue.findIndex((j) => onScreen(j.el));
-    if (i >= 0) return schedule(true);
-    queue.shift()?.run(false);
-    schedule();
-  };
-  if (typeof requestIdleCallback === 'function') requestIdleCallback(fire);
-  else setTimeout(() => fire(), 50);
-}
-
-/** Adds a job; returns a cancel that drops it if it has not run yet. */
-function enqueue(job: Job): () => void {
-  queue.push(job);
-  schedule();
-  return () => {
-    const i = queue.indexOf(job);
-    if (i >= 0) queue.splice(i, 1);
-  };
-}
 
 /** After `delay` ms, steps every series' area opacity from 0 to its full value over `ms` (ease-out). Returns a cancel. */
 function fadeAreaIn(c: Chart, full: { areaStyle?: { opacity?: number } }[], delay: number, ms: number): () => void {
@@ -145,7 +82,7 @@ export function EChart({ build, label, height }: Props) {
   useEffect(() => {
     const el = box.current!;
     let ro: ResizeObserver | null = null;
-    const cancelJob = enqueue({ el, run: (draw) => {
+    const cancelJob = chartQueue.enqueue({ el, run: (draw) => {
       const c = echarts.init(el, undefined, { renderer: 'canvas' });
       chart.current = c;
       gate.current.reset();
