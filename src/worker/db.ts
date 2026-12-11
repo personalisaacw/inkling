@@ -208,6 +208,15 @@ export const FIRST_FOLLOWER_HOUR_SQL = 'SELECT MIN(hour) AS h FROM follower_hour
 export const FIRST_RECORDED_HOUR_SQL =
   "SELECT hour AS h, followers FROM follower_hour WHERE account_id = ? AND source='recorded' ORDER BY hour LIMIT 1";
 
+export const GROWTH_POSTS_SQL =
+  'SELECT id, posted_at, media_product_type, thumbnail_url FROM media WHERE account_id = ? AND posted_at >= ? ORDER BY posted_at';
+/** Latest follower count captured in [from, to] minutes. */
+export const FOLLOWER_SNAP_LATEST_SQL =
+  'SELECT captured_at AS t, followers_count AS followers FROM account_profile_snapshot WHERE account_id = ? AND capture_minute BETWEEN ? AND ? AND followers_count IS NOT NULL ORDER BY capture_minute DESC LIMIT 1';
+/** Follower count captured nearest to a target minute, within [from, to] minutes. */
+export const FOLLOWER_SNAP_NEAREST_SQL =
+  'SELECT captured_at AS t, followers_count AS followers FROM account_profile_snapshot WHERE account_id = ? AND capture_minute BETWEEN ? AND ? AND followers_count IS NOT NULL ORDER BY ABS(capture_minute - ?) LIMIT 1';
+
 // Hot queries. All go through a primary-key prefix or an index (see tests/worker/query-plans.test.ts)
 // so D1 rows-read stays far below the free-plan 5M/day cap.
 const LAST_MEDIA_SQL =
@@ -489,5 +498,8 @@ export const HOT_QUERIES: Record<string, { sql: string; binds: unknown[] }> = {
   firstFollowerHour: { sql: FIRST_FOLLOWER_HOUR_SQL, binds: [1] },
   firstRecordedHour: { sql: FIRST_RECORDED_HOUR_SQL, binds: [1] },
   upsertFollowerHour: { sql: UPSERT_FOLLOWER_HOUR_SQL, binds: [1, 0, 1, 'recorded'] },
+  growthPosts: { sql: GROWTH_POSTS_SQL, binds: [1, 0] },
+  followerSnapLatest: { sql: FOLLOWER_SNAP_LATEST_SQL, binds: [1, 0, 1] },
+  followerSnapNearest: { sql: FOLLOWER_SNAP_NEAREST_SQL, binds: [1, 0, 1, 0] },
   overviewRecentViews: { sql: OVERVIEW_RECENT_VIEWS_SQL, binds: [1, 0] },
 };

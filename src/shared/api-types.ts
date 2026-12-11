@@ -1,5 +1,6 @@
 import type { MetricValues } from './compare';
 import type { Pace } from './usual';
+import type { Comparison, DayRow, GrowthPoint, GrowthRange, Moment, PostRef } from './growth';
 import type { Bucket, MediaPoint, MetaUpdate, MinuteRow, Traction } from './types';
 
 export interface HealthResponse {
@@ -102,4 +103,23 @@ export interface GoalMonthResponse {
 export interface GoalSaveBody {
   target: number;
   timeZone: string;
+}
+
+export interface GrowthResponse {
+  now: number;
+  range: GrowthRange;
+  tz: string;
+  enabledRanges: GrowthRange[];
+  firstRecordedAt: number | null;
+  firstPointAt: number | null;
+  rangeStartAt: number | null;
+  current: number | null;
+  change: number | null;
+  comparison: Comparison;
+  points: GrowthPoint[];
+  posts: PostRef[];
+  moments: Moment[];
+  days: DayRow[];
+  hasRebuilt: boolean;
+  homeSummary: { current: number | null; change7d: number | null; sinceStart: boolean };
 }

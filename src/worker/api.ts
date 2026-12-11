@@ -34,6 +34,7 @@ import {
 } from './db';
 import { CAPTURE_END_MIN, pacificMidnight } from '../shared/schedule';
 import type { AppEnv } from './env';
+import { loadGrowth } from './growth';
 import { goalMonthResponse, goalResponse, loadGoalContext, saveGoal } from './goal';
 import { isValidTimeZone } from '../shared/goal';
 
@@ -348,6 +349,10 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
   app.get('/api/goal', async (c) => {
     const l = await loadGoalContext(c.env.DB, c.req.query('tz') ?? null, Date.now());
     return c.json(goalResponse(l));
+  });
+
+  app.get('/api/growth', async (c) => {
+    return c.json(await loadGrowth(c.env.DB, c.req.query('range') ?? null, c.req.query('tz') ?? null, Date.now()));
   });
 
   app.get('/api/goal/month', async (c) => {
