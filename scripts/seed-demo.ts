@@ -1,4 +1,4 @@
-// Seeds the LOCAL demo D1 database (inkling-demo) with 9 recent posts, older posts for the weekly goal history, and their history.
+// Seeds the LOCAL demo D1 database (inkling-demo) with 9 recent posts (10 in the live scenario), older posts for the weekly goal history, and their history.
 // Run via `npm run seed:demo`. Imports only pure modules from src/shared.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';

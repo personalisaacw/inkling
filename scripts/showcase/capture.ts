@@ -26,8 +26,8 @@ export type Captured = {
 /** Fail fast when the running demo server was not seeded with the scenario this shot needs. */
 async function assertScenario(shot: Shot, port: number): Promise<void> {
   const res = await fetch(`http://localhost:${port}/api/posts`);
-  const posts = (await res.json()) as { id: string }[];
-  const problem = scenarioError(posts.map((p) => p.id), shot.scenario);
+  const posts = (await res.json()) as { id: string; postedAt: number }[];
+  const problem = scenarioError(posts, shot.scenario);
   if (problem) throw new Error(`${problem} (shot ${shot.id}, port ${port})`);
 }
 

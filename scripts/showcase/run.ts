@@ -14,7 +14,7 @@ async function demoUp(): Promise<boolean> {
 
 if (!(await demoUp())) {
   console.error(
-    `Showcase: no demo server on port ${port}. Start it with: npm run build && npm run demo:seed:live && npx wrangler dev --env demo --port ${port} --inspector-port 9339`,
+    `Showcase: no demo server on port ${port}. Start it with: npm run build && npm run demo:seed:live && npx wrangler dev --env demo --port ${port}  (add --inspector-port N if the default inspector port is busy)`,
   );
   process.exit(1);
 }
