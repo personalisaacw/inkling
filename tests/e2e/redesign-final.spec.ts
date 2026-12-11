@@ -35,7 +35,7 @@ for (const width of [1440, 768]) {
     await page.setViewportSize({ width, height: 900 });
     await seededPostsOnly(page);
     await page.goto('/');
-    const hero = page.locator('section[aria-labelledby="latest-heading"]');
+    const hero = page.locator('section[aria-labelledby^="latest-heading"]');
     const chart = hero.getByRole('img', { name: /^Views over time/ });
     await expect(chart).toBeVisible();
     await page.waitForTimeout(1200);
@@ -57,7 +57,7 @@ for (const width of [1440, 768]) {
 test('the Home chart is the All view: named for views and your usual, with no split key or chips', async ({ page }) => {
   await seededPostsOnly(page);
   await page.goto('/');
-  const hero = page.locator('section[aria-labelledby="latest-heading"]');
+  const hero = page.locator('section[aria-labelledby^="latest-heading"]');
   await expect(hero.getByRole('img', { name: /^Views over time\. [\d,]+ views at / })).toBeVisible();
   await expect(hero.getByText('Non-followers (est.)')).toHaveCount(0);
   await expect(hero.getByRole('group', { name: 'Time window' })).toHaveCount(0);
@@ -156,12 +156,12 @@ test('an unknown route shows the styled not-found state with a link home', async
   await page.goto('/no/such/page');
   await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
   await page.getByRole('link', { name: 'Back to Home' }).click();
-  await expect(page.getByRole('heading', { name: /^Live|Latest post/ })).toBeVisible();
+  await expect(page.locator('#latest-heading')).toBeVisible();
 });
 
 test('the hero number has one accessible name, not digit by digit', async ({ page }) => {
   await page.goto('/');
-  const hero = page.locator('section[aria-labelledby="latest-heading"]');
+  const hero = page.locator('section[aria-labelledby^="latest-heading"]');
   const num = hero.locator('.rolling-number');
   await expect(num).toBeVisible();
   const name = await num.getAttribute('aria-label');

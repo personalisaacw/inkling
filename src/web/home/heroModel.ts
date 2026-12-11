@@ -56,7 +56,13 @@ function soFarRatio(post: PostSummary, detail: PostDetail | undefined): number |
   return usual === null || usual <= 0 ? null : views / usual;
 }
 
-export function heroModel(post: PostSummary, detail: PostDetail | undefined, now: number): HeroModel {
+export function heroModel(
+  post: PostSummary,
+  detail: PostDetail | undefined,
+  now: number,
+  opts: { latest?: boolean } = {},
+): HeroModel {
+  const { latest = true } = opts;
   const live = now - post.postedAt < LIVE_WINDOW_MS;
   const age = Math.max(0, Math.floor((now - post.postedAt) / 60_000));
   const waiting = post.latest === null;
@@ -69,7 +75,7 @@ export function heroModel(post: PostSummary, detail: PostDetail | undefined, now
     : null;
   return {
     live,
-    heading: live ? `Live · ${age} min` : 'Latest post',
+    heading: live ? `Live · ${age} min` : latest ? 'Latest post' : 'Tracking',
     waiting,
     ratio,
     chip,
