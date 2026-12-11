@@ -1,0 +1,3345 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`loadGrowth > response unchanged > 3months with 40 days of hours and 4 posts 1`] = `
+{
+  "change": 60,
+  "comparison": {
+    "have": 40,
+    "kind": "learning",
+    "need": 90,
+  },
+  "current": 131,
+  "days": [
+    {
+      "change": 2,
+      "date": "2027-01-15",
+      "followers": 131,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-14",
+      "followers": 129,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-13",
+      "followers": 127,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-12",
+      "followers": 125,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-11",
+      "followers": 123,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-10",
+      "followers": 121,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-09",
+      "followers": 119,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-08",
+      "followers": 117,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-07",
+      "followers": 115,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-06",
+      "followers": 113,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-05",
+      "followers": 111,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-04",
+      "followers": 109,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-03",
+      "followers": 107,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-02",
+      "followers": 105,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-01",
+      "followers": 103,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-31",
+      "followers": 101,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-30",
+      "followers": 99,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-29",
+      "followers": 97,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-28",
+      "followers": 95,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-27",
+      "followers": 93,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-26",
+      "followers": 91,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-25",
+      "followers": 89,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-24",
+      "followers": 87,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-23",
+      "followers": 85,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-22",
+      "followers": 83,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-21",
+      "followers": 81,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-20",
+      "followers": 79,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-19",
+      "followers": 77,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-18",
+      "followers": 75,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-17",
+      "followers": 73,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-16",
+      "followers": 71,
+      "rebuilt": false,
+    },
+  ],
+  "enabledRanges": [
+    "week",
+    "month",
+    "all",
+  ],
+  "firstPointAt": 1796590800000,
+  "firstRecordedAt": 1796850000000,
+  "hasRebuilt": false,
+  "homeSummary": {
+    "change7d": 15,
+    "current": 131,
+    "sinceStart": false,
+  },
+  "moments": [
+    {
+      "change": 34,
+      "end": 1798493100000,
+      "inProgress": false,
+      "postIds": [
+        "p2",
+      ],
+      "start": 1798320000000,
+    },
+    {
+      "change": 32,
+      "end": 1799357100000,
+      "inProgress": false,
+      "postIds": [
+        "p1",
+      ],
+      "start": 1799184000000,
+    },
+    {
+      "change": 30,
+      "end": 1800048300000,
+      "inProgress": false,
+      "postIds": [
+        "p0",
+      ],
+      "start": 1799875200000,
+    },
+  ],
+  "now": 1800048600000,
+  "points": [
+    {
+      "followers": 71,
+      "rebuilt": false,
+      "t": 1797480000000,
+    },
+    {
+      "followers": 73,
+      "rebuilt": false,
+      "t": 1797566400000,
+    },
+    {
+      "followers": 75,
+      "rebuilt": false,
+      "t": 1797652800000,
+    },
+    {
+      "followers": 77,
+      "rebuilt": false,
+      "t": 1797739200000,
+    },
+    {
+      "followers": 79,
+      "rebuilt": false,
+      "t": 1797825600000,
+    },
+    {
+      "followers": 81,
+      "rebuilt": false,
+      "t": 1797912000000,
+    },
+    {
+      "followers": 83,
+      "rebuilt": false,
+      "t": 1797998400000,
+    },
+    {
+      "followers": 85,
+      "rebuilt": false,
+      "t": 1798084800000,
+    },
+    {
+      "followers": 87,
+      "rebuilt": false,
+      "t": 1798171200000,
+    },
+    {
+      "followers": 89,
+      "rebuilt": false,
+      "t": 1798257600000,
+    },
+    {
+      "followers": 91,
+      "rebuilt": false,
+      "t": 1798344000000,
+    },
+    {
+      "followers": 93,
+      "rebuilt": false,
+      "t": 1798430400000,
+    },
+    {
+      "followers": 95,
+      "rebuilt": false,
+      "t": 1798516800000,
+    },
+    {
+      "followers": 97,
+      "rebuilt": false,
+      "t": 1798603200000,
+    },
+    {
+      "followers": 99,
+      "rebuilt": false,
+      "t": 1798689600000,
+    },
+    {
+      "followers": 101,
+      "rebuilt": false,
+      "t": 1798776000000,
+    },
+    {
+      "followers": 103,
+      "rebuilt": false,
+      "t": 1798862400000,
+    },
+    {
+      "followers": 105,
+      "rebuilt": false,
+      "t": 1798948800000,
+    },
+    {
+      "followers": 107,
+      "rebuilt": false,
+      "t": 1799035200000,
+    },
+    {
+      "followers": 109,
+      "rebuilt": false,
+      "t": 1799121600000,
+    },
+    {
+      "followers": 111,
+      "rebuilt": false,
+      "t": 1799208000000,
+    },
+    {
+      "followers": 113,
+      "rebuilt": false,
+      "t": 1799294400000,
+    },
+    {
+      "followers": 115,
+      "rebuilt": false,
+      "t": 1799380800000,
+    },
+    {
+      "followers": 117,
+      "rebuilt": false,
+      "t": 1799467200000,
+    },
+    {
+      "followers": 119,
+      "rebuilt": false,
+      "t": 1799553600000,
+    },
+    {
+      "followers": 121,
+      "rebuilt": false,
+      "t": 1799640000000,
+    },
+    {
+      "followers": 123,
+      "rebuilt": false,
+      "t": 1799726400000,
+    },
+    {
+      "followers": 125,
+      "rebuilt": false,
+      "t": 1799812800000,
+    },
+    {
+      "followers": 127,
+      "rebuilt": false,
+      "t": 1799899200000,
+    },
+    {
+      "followers": 129,
+      "rebuilt": false,
+      "t": 1799985600000,
+    },
+    {
+      "followers": 131,
+      "rebuilt": false,
+      "t": 1800046800000,
+    },
+  ],
+  "posts": [
+    {
+      "id": "p2",
+      "postedAt": 1798320600000,
+      "thumbnailUrl": null,
+      "type": "reel",
+    },
+    {
+      "id": "p1",
+      "postedAt": 1799184600000,
+      "thumbnailUrl": null,
+      "type": "post",
+    },
+    {
+      "id": "p0",
+      "postedAt": 1799875800000,
+      "thumbnailUrl": null,
+      "type": "reel",
+    },
+    {
+      "id": "p3",
+      "postedAt": 1800027000000,
+      "thumbnailUrl": null,
+      "type": "post",
+    },
+  ],
+  "range": "month",
+  "rangeStartAt": 1797456600000,
+  "tz": "America/Toronto",
+}
+`;
+
+exports[`loadGrowth > response unchanged > account without follower hours 1`] = `
+{
+  "change": null,
+  "comparison": {
+    "have": 0,
+    "kind": "learning",
+    "need": 21,
+  },
+  "current": null,
+  "days": [],
+  "enabledRanges": [
+    "week",
+  ],
+  "firstPointAt": null,
+  "firstRecordedAt": null,
+  "hasRebuilt": false,
+  "homeSummary": {
+    "change7d": null,
+    "current": null,
+    "sinceStart": true,
+  },
+  "moments": [],
+  "now": 1800048600000,
+  "points": [],
+  "posts": [],
+  "range": "week",
+  "rangeStartAt": null,
+  "tz": "UTC",
+}
+`;
+
+exports[`loadGrowth > response unchanged > all with 40 days of hours and 4 posts 1`] = `
+{
+  "change": 80,
+  "comparison": null,
+  "current": 131,
+  "days": [
+    {
+      "change": 2,
+      "date": "2027-01-15",
+      "followers": 131,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-14",
+      "followers": 129,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-13",
+      "followers": 127,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-12",
+      "followers": 125,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-11",
+      "followers": 123,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-10",
+      "followers": 121,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-09",
+      "followers": 119,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-08",
+      "followers": 117,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-07",
+      "followers": 115,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-06",
+      "followers": 113,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-05",
+      "followers": 111,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-04",
+      "followers": 109,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-03",
+      "followers": 107,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-02",
+      "followers": 105,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-01",
+      "followers": 103,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-31",
+      "followers": 101,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-30",
+      "followers": 99,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-29",
+      "followers": 97,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-28",
+      "followers": 95,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-27",
+      "followers": 93,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-26",
+      "followers": 91,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-25",
+      "followers": 89,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-24",
+      "followers": 87,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-23",
+      "followers": 85,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-22",
+      "followers": 83,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-21",
+      "followers": 81,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-20",
+      "followers": 79,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-19",
+      "followers": 77,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-18",
+      "followers": 75,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-17",
+      "followers": 73,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-16",
+      "followers": 71,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-15",
+      "followers": 69,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-14",
+      "followers": 67,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-13",
+      "followers": 65,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-12",
+      "followers": 63,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-11",
+      "followers": 61,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-10",
+      "followers": 59,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-09",
+      "followers": 57,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-08",
+      "followers": 55,
+      "rebuilt": true,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-07",
+      "followers": 53,
+      "rebuilt": true,
+    },
+    {
+      "change": null,
+      "date": "2026-12-06",
+      "followers": 51,
+      "rebuilt": true,
+    },
+  ],
+  "enabledRanges": [
+    "week",
+    "month",
+    "all",
+  ],
+  "firstPointAt": 1796590800000,
+  "firstRecordedAt": 1796850000000,
+  "hasRebuilt": true,
+  "homeSummary": {
+    "change7d": 15,
+    "current": 131,
+    "sinceStart": false,
+  },
+  "moments": [
+    {
+      "change": 34,
+      "end": 1798493100000,
+      "inProgress": false,
+      "postIds": [
+        "p2",
+      ],
+      "start": 1798320000000,
+    },
+    {
+      "change": 32,
+      "end": 1799357100000,
+      "inProgress": false,
+      "postIds": [
+        "p1",
+      ],
+      "start": 1799184000000,
+    },
+    {
+      "change": 30,
+      "end": 1800048300000,
+      "inProgress": false,
+      "postIds": [
+        "p0",
+      ],
+      "start": 1799875200000,
+    },
+  ],
+  "now": 1800048600000,
+  "points": [
+    {
+      "followers": 51,
+      "rebuilt": true,
+      "t": 1796616000000,
+    },
+    {
+      "followers": 53,
+      "rebuilt": true,
+      "t": 1796702400000,
+    },
+    {
+      "followers": 55,
+      "rebuilt": true,
+      "t": 1796788800000,
+    },
+    {
+      "followers": 57,
+      "rebuilt": false,
+      "t": 1796875200000,
+    },
+    {
+      "followers": 59,
+      "rebuilt": false,
+      "t": 1796961600000,
+    },
+    {
+      "followers": 61,
+      "rebuilt": false,
+      "t": 1797048000000,
+    },
+    {
+      "followers": 63,
+      "rebuilt": false,
+      "t": 1797134400000,
+    },
+    {
+      "followers": 65,
+      "rebuilt": false,
+      "t": 1797220800000,
+    },
+    {
+      "followers": 67,
+      "rebuilt": false,
+      "t": 1797307200000,
+    },
+    {
+      "followers": 69,
+      "rebuilt": false,
+      "t": 1797393600000,
+    },
+    {
+      "followers": 71,
+      "rebuilt": false,
+      "t": 1797480000000,
+    },
+    {
+      "followers": 73,
+      "rebuilt": false,
+      "t": 1797566400000,
+    },
+    {
+      "followers": 75,
+      "rebuilt": false,
+      "t": 1797652800000,
+    },
+    {
+      "followers": 77,
+      "rebuilt": false,
+      "t": 1797739200000,
+    },
+    {
+      "followers": 79,
+      "rebuilt": false,
+      "t": 1797825600000,
+    },
+    {
+      "followers": 81,
+      "rebuilt": false,
+      "t": 1797912000000,
+    },
+    {
+      "followers": 83,
+      "rebuilt": false,
+      "t": 1797998400000,
+    },
+    {
+      "followers": 85,
+      "rebuilt": false,
+      "t": 1798084800000,
+    },
+    {
+      "followers": 87,
+      "rebuilt": false,
+      "t": 1798171200000,
+    },
+    {
+      "followers": 89,
+      "rebuilt": false,
+      "t": 1798257600000,
+    },
+    {
+      "followers": 91,
+      "rebuilt": false,
+      "t": 1798344000000,
+    },
+    {
+      "followers": 93,
+      "rebuilt": false,
+      "t": 1798430400000,
+    },
+    {
+      "followers": 95,
+      "rebuilt": false,
+      "t": 1798516800000,
+    },
+    {
+      "followers": 97,
+      "rebuilt": false,
+      "t": 1798603200000,
+    },
+    {
+      "followers": 99,
+      "rebuilt": false,
+      "t": 1798689600000,
+    },
+    {
+      "followers": 101,
+      "rebuilt": false,
+      "t": 1798776000000,
+    },
+    {
+      "followers": 103,
+      "rebuilt": false,
+      "t": 1798862400000,
+    },
+    {
+      "followers": 105,
+      "rebuilt": false,
+      "t": 1798948800000,
+    },
+    {
+      "followers": 107,
+      "rebuilt": false,
+      "t": 1799035200000,
+    },
+    {
+      "followers": 109,
+      "rebuilt": false,
+      "t": 1799121600000,
+    },
+    {
+      "followers": 111,
+      "rebuilt": false,
+      "t": 1799208000000,
+    },
+    {
+      "followers": 113,
+      "rebuilt": false,
+      "t": 1799294400000,
+    },
+    {
+      "followers": 115,
+      "rebuilt": false,
+      "t": 1799380800000,
+    },
+    {
+      "followers": 117,
+      "rebuilt": false,
+      "t": 1799467200000,
+    },
+    {
+      "followers": 119,
+      "rebuilt": false,
+      "t": 1799553600000,
+    },
+    {
+      "followers": 121,
+      "rebuilt": false,
+      "t": 1799640000000,
+    },
+    {
+      "followers": 123,
+      "rebuilt": false,
+      "t": 1799726400000,
+    },
+    {
+      "followers": 125,
+      "rebuilt": false,
+      "t": 1799812800000,
+    },
+    {
+      "followers": 127,
+      "rebuilt": false,
+      "t": 1799899200000,
+    },
+    {
+      "followers": 129,
+      "rebuilt": false,
+      "t": 1799985600000,
+    },
+    {
+      "followers": 131,
+      "rebuilt": false,
+      "t": 1800046800000,
+    },
+  ],
+  "posts": [
+    {
+      "id": "p2",
+      "postedAt": 1798320600000,
+      "thumbnailUrl": null,
+      "type": "reel",
+    },
+    {
+      "id": "p1",
+      "postedAt": 1799184600000,
+      "thumbnailUrl": null,
+      "type": "post",
+    },
+    {
+      "id": "p0",
+      "postedAt": 1799875800000,
+      "thumbnailUrl": null,
+      "type": "reel",
+    },
+    {
+      "id": "p3",
+      "postedAt": 1800027000000,
+      "thumbnailUrl": null,
+      "type": "post",
+    },
+  ],
+  "range": "all",
+  "rangeStartAt": 1796590800000,
+  "tz": "America/Toronto",
+}
+`;
+
+exports[`loadGrowth > response unchanged > falls back when the requested range is not enabled yet 1`] = `
+{
+  "change": 15,
+  "comparison": {
+    "have": 8,
+    "kind": "learning",
+    "need": 21,
+  },
+  "current": 67,
+  "days": [
+    {
+      "change": 2,
+      "date": "2027-01-15",
+      "followers": 67,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-14",
+      "followers": 65,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-13",
+      "followers": 63,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-12",
+      "followers": 61,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-11",
+      "followers": 59,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-10",
+      "followers": 57,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-09",
+      "followers": 55,
+      "rebuilt": true,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-08",
+      "followers": 53,
+      "rebuilt": true,
+    },
+  ],
+  "enabledRanges": [
+    "week",
+    "all",
+  ],
+  "firstPointAt": 1799355600000,
+  "firstRecordedAt": 1799614800000,
+  "hasRebuilt": true,
+  "homeSummary": {
+    "change7d": 15,
+    "current": 67,
+    "sinceStart": false,
+  },
+  "moments": [
+    {
+      "change": 30,
+      "end": 1800048300000,
+      "inProgress": false,
+      "postIds": [
+        "p0",
+      ],
+      "start": 1799875200000,
+    },
+  ],
+  "now": 1800048600000,
+  "points": [
+    {
+      "followers": 52,
+      "rebuilt": true,
+      "t": 1799445600000,
+    },
+    {
+      "followers": 52,
+      "rebuilt": true,
+      "t": 1799449200000,
+    },
+    {
+      "followers": 53,
+      "rebuilt": true,
+      "t": 1799452800000,
+    },
+    {
+      "followers": 52,
+      "rebuilt": true,
+      "t": 1799456400000,
+    },
+    {
+      "followers": 52,
+      "rebuilt": true,
+      "t": 1799460000000,
+    },
+    {
+      "followers": 54,
+      "rebuilt": true,
+      "t": 1799463600000,
+    },
+    {
+      "followers": 53,
+      "rebuilt": true,
+      "t": 1799467200000,
+    },
+    {
+      "followers": 53,
+      "rebuilt": true,
+      "t": 1799470800000,
+    },
+    {
+      "followers": 54,
+      "rebuilt": true,
+      "t": 1799474400000,
+    },
+    {
+      "followers": 53,
+      "rebuilt": true,
+      "t": 1799478000000,
+    },
+    {
+      "followers": 53,
+      "rebuilt": true,
+      "t": 1799481600000,
+    },
+    {
+      "followers": 54,
+      "rebuilt": true,
+      "t": 1799485200000,
+    },
+    {
+      "followers": 53,
+      "rebuilt": true,
+      "t": 1799488800000,
+    },
+    {
+      "followers": 53,
+      "rebuilt": true,
+      "t": 1799492400000,
+    },
+    {
+      "followers": 54,
+      "rebuilt": true,
+      "t": 1799496000000,
+    },
+    {
+      "followers": 53,
+      "rebuilt": true,
+      "t": 1799499600000,
+    },
+    {
+      "followers": 53,
+      "rebuilt": true,
+      "t": 1799503200000,
+    },
+    {
+      "followers": 55,
+      "rebuilt": true,
+      "t": 1799506800000,
+    },
+    {
+      "followers": 54,
+      "rebuilt": true,
+      "t": 1799510400000,
+    },
+    {
+      "followers": 54,
+      "rebuilt": true,
+      "t": 1799514000000,
+    },
+    {
+      "followers": 55,
+      "rebuilt": true,
+      "t": 1799517600000,
+    },
+    {
+      "followers": 54,
+      "rebuilt": true,
+      "t": 1799521200000,
+    },
+    {
+      "followers": 54,
+      "rebuilt": true,
+      "t": 1799524800000,
+    },
+    {
+      "followers": 55,
+      "rebuilt": true,
+      "t": 1799528400000,
+    },
+    {
+      "followers": 54,
+      "rebuilt": true,
+      "t": 1799532000000,
+    },
+    {
+      "followers": 54,
+      "rebuilt": true,
+      "t": 1799535600000,
+    },
+    {
+      "followers": 55,
+      "rebuilt": true,
+      "t": 1799539200000,
+    },
+    {
+      "followers": 54,
+      "rebuilt": true,
+      "t": 1799542800000,
+    },
+    {
+      "followers": 54,
+      "rebuilt": true,
+      "t": 1799546400000,
+    },
+    {
+      "followers": 56,
+      "rebuilt": true,
+      "t": 1799550000000,
+    },
+    {
+      "followers": 55,
+      "rebuilt": true,
+      "t": 1799553600000,
+    },
+    {
+      "followers": 55,
+      "rebuilt": true,
+      "t": 1799557200000,
+    },
+    {
+      "followers": 56,
+      "rebuilt": true,
+      "t": 1799560800000,
+    },
+    {
+      "followers": 55,
+      "rebuilt": true,
+      "t": 1799564400000,
+    },
+    {
+      "followers": 55,
+      "rebuilt": true,
+      "t": 1799568000000,
+    },
+    {
+      "followers": 56,
+      "rebuilt": true,
+      "t": 1799571600000,
+    },
+    {
+      "followers": 55,
+      "rebuilt": true,
+      "t": 1799575200000,
+    },
+    {
+      "followers": 55,
+      "rebuilt": true,
+      "t": 1799578800000,
+    },
+    {
+      "followers": 56,
+      "rebuilt": true,
+      "t": 1799582400000,
+    },
+    {
+      "followers": 55,
+      "rebuilt": true,
+      "t": 1799586000000,
+    },
+    {
+      "followers": 55,
+      "rebuilt": true,
+      "t": 1799589600000,
+    },
+    {
+      "followers": 57,
+      "rebuilt": true,
+      "t": 1799593200000,
+    },
+    {
+      "followers": 56,
+      "rebuilt": true,
+      "t": 1799596800000,
+    },
+    {
+      "followers": 56,
+      "rebuilt": true,
+      "t": 1799600400000,
+    },
+    {
+      "followers": 57,
+      "rebuilt": true,
+      "t": 1799604000000,
+    },
+    {
+      "followers": 56,
+      "rebuilt": true,
+      "t": 1799607600000,
+    },
+    {
+      "followers": 56,
+      "rebuilt": true,
+      "t": 1799611200000,
+    },
+    {
+      "followers": 57,
+      "rebuilt": false,
+      "t": 1799614800000,
+    },
+    {
+      "followers": 56,
+      "rebuilt": false,
+      "t": 1799618400000,
+    },
+    {
+      "followers": 56,
+      "rebuilt": false,
+      "t": 1799622000000,
+    },
+    {
+      "followers": 57,
+      "rebuilt": false,
+      "t": 1799625600000,
+    },
+    {
+      "followers": 56,
+      "rebuilt": false,
+      "t": 1799629200000,
+    },
+    {
+      "followers": 56,
+      "rebuilt": false,
+      "t": 1799632800000,
+    },
+    {
+      "followers": 58,
+      "rebuilt": false,
+      "t": 1799636400000,
+    },
+    {
+      "followers": 57,
+      "rebuilt": false,
+      "t": 1799640000000,
+    },
+    {
+      "followers": 57,
+      "rebuilt": false,
+      "t": 1799643600000,
+    },
+    {
+      "followers": 58,
+      "rebuilt": false,
+      "t": 1799647200000,
+    },
+    {
+      "followers": 57,
+      "rebuilt": false,
+      "t": 1799650800000,
+    },
+    {
+      "followers": 57,
+      "rebuilt": false,
+      "t": 1799654400000,
+    },
+    {
+      "followers": 58,
+      "rebuilt": false,
+      "t": 1799658000000,
+    },
+    {
+      "followers": 57,
+      "rebuilt": false,
+      "t": 1799661600000,
+    },
+    {
+      "followers": 57,
+      "rebuilt": false,
+      "t": 1799665200000,
+    },
+    {
+      "followers": 58,
+      "rebuilt": false,
+      "t": 1799668800000,
+    },
+    {
+      "followers": 57,
+      "rebuilt": false,
+      "t": 1799672400000,
+    },
+    {
+      "followers": 57,
+      "rebuilt": false,
+      "t": 1799676000000,
+    },
+    {
+      "followers": 59,
+      "rebuilt": false,
+      "t": 1799679600000,
+    },
+    {
+      "followers": 58,
+      "rebuilt": false,
+      "t": 1799683200000,
+    },
+    {
+      "followers": 58,
+      "rebuilt": false,
+      "t": 1799686800000,
+    },
+    {
+      "followers": 59,
+      "rebuilt": false,
+      "t": 1799690400000,
+    },
+    {
+      "followers": 58,
+      "rebuilt": false,
+      "t": 1799694000000,
+    },
+    {
+      "followers": 58,
+      "rebuilt": false,
+      "t": 1799697600000,
+    },
+    {
+      "followers": 59,
+      "rebuilt": false,
+      "t": 1799701200000,
+    },
+    {
+      "followers": 58,
+      "rebuilt": false,
+      "t": 1799704800000,
+    },
+    {
+      "followers": 58,
+      "rebuilt": false,
+      "t": 1799708400000,
+    },
+    {
+      "followers": 59,
+      "rebuilt": false,
+      "t": 1799712000000,
+    },
+    {
+      "followers": 58,
+      "rebuilt": false,
+      "t": 1799715600000,
+    },
+    {
+      "followers": 58,
+      "rebuilt": false,
+      "t": 1799719200000,
+    },
+    {
+      "followers": 60,
+      "rebuilt": false,
+      "t": 1799722800000,
+    },
+    {
+      "followers": 59,
+      "rebuilt": false,
+      "t": 1799726400000,
+    },
+    {
+      "followers": 59,
+      "rebuilt": false,
+      "t": 1799730000000,
+    },
+    {
+      "followers": 60,
+      "rebuilt": false,
+      "t": 1799733600000,
+    },
+    {
+      "followers": 59,
+      "rebuilt": false,
+      "t": 1799737200000,
+    },
+    {
+      "followers": 59,
+      "rebuilt": false,
+      "t": 1799740800000,
+    },
+    {
+      "followers": 60,
+      "rebuilt": false,
+      "t": 1799744400000,
+    },
+    {
+      "followers": 59,
+      "rebuilt": false,
+      "t": 1799748000000,
+    },
+    {
+      "followers": 59,
+      "rebuilt": false,
+      "t": 1799751600000,
+    },
+    {
+      "followers": 60,
+      "rebuilt": false,
+      "t": 1799755200000,
+    },
+    {
+      "followers": 59,
+      "rebuilt": false,
+      "t": 1799758800000,
+    },
+    {
+      "followers": 59,
+      "rebuilt": false,
+      "t": 1799762400000,
+    },
+    {
+      "followers": 61,
+      "rebuilt": false,
+      "t": 1799766000000,
+    },
+    {
+      "followers": 60,
+      "rebuilt": false,
+      "t": 1799769600000,
+    },
+    {
+      "followers": 60,
+      "rebuilt": false,
+      "t": 1799773200000,
+    },
+    {
+      "followers": 61,
+      "rebuilt": false,
+      "t": 1799776800000,
+    },
+    {
+      "followers": 60,
+      "rebuilt": false,
+      "t": 1799780400000,
+    },
+    {
+      "followers": 60,
+      "rebuilt": false,
+      "t": 1799784000000,
+    },
+    {
+      "followers": 61,
+      "rebuilt": false,
+      "t": 1799787600000,
+    },
+    {
+      "followers": 60,
+      "rebuilt": false,
+      "t": 1799791200000,
+    },
+    {
+      "followers": 60,
+      "rebuilt": false,
+      "t": 1799794800000,
+    },
+    {
+      "followers": 61,
+      "rebuilt": false,
+      "t": 1799798400000,
+    },
+    {
+      "followers": 60,
+      "rebuilt": false,
+      "t": 1799802000000,
+    },
+    {
+      "followers": 60,
+      "rebuilt": false,
+      "t": 1799805600000,
+    },
+    {
+      "followers": 62,
+      "rebuilt": false,
+      "t": 1799809200000,
+    },
+    {
+      "followers": 61,
+      "rebuilt": false,
+      "t": 1799812800000,
+    },
+    {
+      "followers": 61,
+      "rebuilt": false,
+      "t": 1799816400000,
+    },
+    {
+      "followers": 62,
+      "rebuilt": false,
+      "t": 1799820000000,
+    },
+    {
+      "followers": 61,
+      "rebuilt": false,
+      "t": 1799823600000,
+    },
+    {
+      "followers": 61,
+      "rebuilt": false,
+      "t": 1799827200000,
+    },
+    {
+      "followers": 62,
+      "rebuilt": false,
+      "t": 1799830800000,
+    },
+    {
+      "followers": 61,
+      "rebuilt": false,
+      "t": 1799834400000,
+    },
+    {
+      "followers": 61,
+      "rebuilt": false,
+      "t": 1799838000000,
+    },
+    {
+      "followers": 62,
+      "rebuilt": false,
+      "t": 1799841600000,
+    },
+    {
+      "followers": 61,
+      "rebuilt": false,
+      "t": 1799845200000,
+    },
+    {
+      "followers": 61,
+      "rebuilt": false,
+      "t": 1799848800000,
+    },
+    {
+      "followers": 63,
+      "rebuilt": false,
+      "t": 1799852400000,
+    },
+    {
+      "followers": 62,
+      "rebuilt": false,
+      "t": 1799856000000,
+    },
+    {
+      "followers": 62,
+      "rebuilt": false,
+      "t": 1799859600000,
+    },
+    {
+      "followers": 63,
+      "rebuilt": false,
+      "t": 1799863200000,
+    },
+    {
+      "followers": 62,
+      "rebuilt": false,
+      "t": 1799866800000,
+    },
+    {
+      "followers": 62,
+      "rebuilt": false,
+      "t": 1799870400000,
+    },
+    {
+      "followers": 63,
+      "rebuilt": false,
+      "t": 1799874000000,
+    },
+    {
+      "followers": 62,
+      "rebuilt": false,
+      "t": 1799877600000,
+    },
+    {
+      "followers": 62,
+      "rebuilt": false,
+      "t": 1799881200000,
+    },
+    {
+      "followers": 63,
+      "rebuilt": false,
+      "t": 1799884800000,
+    },
+    {
+      "followers": 62,
+      "rebuilt": false,
+      "t": 1799888400000,
+    },
+    {
+      "followers": 62,
+      "rebuilt": false,
+      "t": 1799892000000,
+    },
+    {
+      "followers": 64,
+      "rebuilt": false,
+      "t": 1799895600000,
+    },
+    {
+      "followers": 63,
+      "rebuilt": false,
+      "t": 1799899200000,
+    },
+    {
+      "followers": 63,
+      "rebuilt": false,
+      "t": 1799902800000,
+    },
+    {
+      "followers": 64,
+      "rebuilt": false,
+      "t": 1799906400000,
+    },
+    {
+      "followers": 63,
+      "rebuilt": false,
+      "t": 1799910000000,
+    },
+    {
+      "followers": 63,
+      "rebuilt": false,
+      "t": 1799913600000,
+    },
+    {
+      "followers": 64,
+      "rebuilt": false,
+      "t": 1799917200000,
+    },
+    {
+      "followers": 63,
+      "rebuilt": false,
+      "t": 1799920800000,
+    },
+    {
+      "followers": 63,
+      "rebuilt": false,
+      "t": 1799924400000,
+    },
+    {
+      "followers": 64,
+      "rebuilt": false,
+      "t": 1799928000000,
+    },
+    {
+      "followers": 63,
+      "rebuilt": false,
+      "t": 1799931600000,
+    },
+    {
+      "followers": 63,
+      "rebuilt": false,
+      "t": 1799935200000,
+    },
+    {
+      "followers": 65,
+      "rebuilt": false,
+      "t": 1799938800000,
+    },
+    {
+      "followers": 64,
+      "rebuilt": false,
+      "t": 1799942400000,
+    },
+    {
+      "followers": 64,
+      "rebuilt": false,
+      "t": 1799946000000,
+    },
+    {
+      "followers": 65,
+      "rebuilt": false,
+      "t": 1799949600000,
+    },
+    {
+      "followers": 64,
+      "rebuilt": false,
+      "t": 1799953200000,
+    },
+    {
+      "followers": 64,
+      "rebuilt": false,
+      "t": 1799956800000,
+    },
+    {
+      "followers": 65,
+      "rebuilt": false,
+      "t": 1799960400000,
+    },
+    {
+      "followers": 64,
+      "rebuilt": false,
+      "t": 1799964000000,
+    },
+    {
+      "followers": 64,
+      "rebuilt": false,
+      "t": 1799967600000,
+    },
+    {
+      "followers": 65,
+      "rebuilt": false,
+      "t": 1799971200000,
+    },
+    {
+      "followers": 64,
+      "rebuilt": false,
+      "t": 1799974800000,
+    },
+    {
+      "followers": 64,
+      "rebuilt": false,
+      "t": 1799978400000,
+    },
+    {
+      "followers": 66,
+      "rebuilt": false,
+      "t": 1799982000000,
+    },
+    {
+      "followers": 65,
+      "rebuilt": false,
+      "t": 1799985600000,
+    },
+    {
+      "followers": 65,
+      "rebuilt": false,
+      "t": 1799989200000,
+    },
+    {
+      "followers": 66,
+      "rebuilt": false,
+      "t": 1799992800000,
+    },
+    {
+      "followers": 65,
+      "rebuilt": false,
+      "t": 1799996400000,
+    },
+    {
+      "followers": 65,
+      "rebuilt": false,
+      "t": 1800000000000,
+    },
+    {
+      "followers": 66,
+      "rebuilt": false,
+      "t": 1800003600000,
+    },
+    {
+      "followers": 65,
+      "rebuilt": false,
+      "t": 1800007200000,
+    },
+    {
+      "followers": 65,
+      "rebuilt": false,
+      "t": 1800010800000,
+    },
+    {
+      "followers": 66,
+      "rebuilt": false,
+      "t": 1800014400000,
+    },
+    {
+      "followers": 65,
+      "rebuilt": false,
+      "t": 1800018000000,
+    },
+    {
+      "followers": 65,
+      "rebuilt": false,
+      "t": 1800021600000,
+    },
+    {
+      "followers": 67,
+      "rebuilt": false,
+      "t": 1800025200000,
+    },
+    {
+      "followers": 66,
+      "rebuilt": false,
+      "t": 1800028800000,
+    },
+    {
+      "followers": 66,
+      "rebuilt": false,
+      "t": 1800032400000,
+    },
+    {
+      "followers": 67,
+      "rebuilt": false,
+      "t": 1800036000000,
+    },
+    {
+      "followers": 66,
+      "rebuilt": false,
+      "t": 1800039600000,
+    },
+    {
+      "followers": 66,
+      "rebuilt": false,
+      "t": 1800043200000,
+    },
+    {
+      "followers": 67,
+      "rebuilt": false,
+      "t": 1800046800000,
+    },
+  ],
+  "posts": [
+    {
+      "id": "p0",
+      "postedAt": 1799875800000,
+      "thumbnailUrl": null,
+      "type": "reel",
+    },
+    {
+      "id": "p3",
+      "postedAt": 1800027000000,
+      "thumbnailUrl": null,
+      "type": "post",
+    },
+  ],
+  "range": "week",
+  "rangeStartAt": 1799443800000,
+  "tz": "America/Toronto",
+}
+`;
+
+exports[`loadGrowth > response unchanged > month with 40 days of hours and 4 posts 1`] = `
+{
+  "change": 60,
+  "comparison": {
+    "have": 40,
+    "kind": "learning",
+    "need": 90,
+  },
+  "current": 131,
+  "days": [
+    {
+      "change": 2,
+      "date": "2027-01-15",
+      "followers": 131,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-14",
+      "followers": 129,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-13",
+      "followers": 127,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-12",
+      "followers": 125,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-11",
+      "followers": 123,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-10",
+      "followers": 121,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-09",
+      "followers": 119,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-08",
+      "followers": 117,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-07",
+      "followers": 115,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-06",
+      "followers": 113,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-05",
+      "followers": 111,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-04",
+      "followers": 109,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-03",
+      "followers": 107,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-02",
+      "followers": 105,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-01",
+      "followers": 103,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-31",
+      "followers": 101,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-30",
+      "followers": 99,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-29",
+      "followers": 97,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-28",
+      "followers": 95,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-27",
+      "followers": 93,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-26",
+      "followers": 91,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-25",
+      "followers": 89,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-24",
+      "followers": 87,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-23",
+      "followers": 85,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-22",
+      "followers": 83,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-21",
+      "followers": 81,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-20",
+      "followers": 79,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-19",
+      "followers": 77,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-18",
+      "followers": 75,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-17",
+      "followers": 73,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2026-12-16",
+      "followers": 71,
+      "rebuilt": false,
+    },
+  ],
+  "enabledRanges": [
+    "week",
+    "month",
+    "all",
+  ],
+  "firstPointAt": 1796590800000,
+  "firstRecordedAt": 1796850000000,
+  "hasRebuilt": false,
+  "homeSummary": {
+    "change7d": 15,
+    "current": 131,
+    "sinceStart": false,
+  },
+  "moments": [
+    {
+      "change": 34,
+      "end": 1798493100000,
+      "inProgress": false,
+      "postIds": [
+        "p2",
+      ],
+      "start": 1798320000000,
+    },
+    {
+      "change": 32,
+      "end": 1799357100000,
+      "inProgress": false,
+      "postIds": [
+        "p1",
+      ],
+      "start": 1799184000000,
+    },
+    {
+      "change": 30,
+      "end": 1800048300000,
+      "inProgress": false,
+      "postIds": [
+        "p0",
+      ],
+      "start": 1799875200000,
+    },
+  ],
+  "now": 1800048600000,
+  "points": [
+    {
+      "followers": 71,
+      "rebuilt": false,
+      "t": 1797480000000,
+    },
+    {
+      "followers": 73,
+      "rebuilt": false,
+      "t": 1797566400000,
+    },
+    {
+      "followers": 75,
+      "rebuilt": false,
+      "t": 1797652800000,
+    },
+    {
+      "followers": 77,
+      "rebuilt": false,
+      "t": 1797739200000,
+    },
+    {
+      "followers": 79,
+      "rebuilt": false,
+      "t": 1797825600000,
+    },
+    {
+      "followers": 81,
+      "rebuilt": false,
+      "t": 1797912000000,
+    },
+    {
+      "followers": 83,
+      "rebuilt": false,
+      "t": 1797998400000,
+    },
+    {
+      "followers": 85,
+      "rebuilt": false,
+      "t": 1798084800000,
+    },
+    {
+      "followers": 87,
+      "rebuilt": false,
+      "t": 1798171200000,
+    },
+    {
+      "followers": 89,
+      "rebuilt": false,
+      "t": 1798257600000,
+    },
+    {
+      "followers": 91,
+      "rebuilt": false,
+      "t": 1798344000000,
+    },
+    {
+      "followers": 93,
+      "rebuilt": false,
+      "t": 1798430400000,
+    },
+    {
+      "followers": 95,
+      "rebuilt": false,
+      "t": 1798516800000,
+    },
+    {
+      "followers": 97,
+      "rebuilt": false,
+      "t": 1798603200000,
+    },
+    {
+      "followers": 99,
+      "rebuilt": false,
+      "t": 1798689600000,
+    },
+    {
+      "followers": 101,
+      "rebuilt": false,
+      "t": 1798776000000,
+    },
+    {
+      "followers": 103,
+      "rebuilt": false,
+      "t": 1798862400000,
+    },
+    {
+      "followers": 105,
+      "rebuilt": false,
+      "t": 1798948800000,
+    },
+    {
+      "followers": 107,
+      "rebuilt": false,
+      "t": 1799035200000,
+    },
+    {
+      "followers": 109,
+      "rebuilt": false,
+      "t": 1799121600000,
+    },
+    {
+      "followers": 111,
+      "rebuilt": false,
+      "t": 1799208000000,
+    },
+    {
+      "followers": 113,
+      "rebuilt": false,
+      "t": 1799294400000,
+    },
+    {
+      "followers": 115,
+      "rebuilt": false,
+      "t": 1799380800000,
+    },
+    {
+      "followers": 117,
+      "rebuilt": false,
+      "t": 1799467200000,
+    },
+    {
+      "followers": 119,
+      "rebuilt": false,
+      "t": 1799553600000,
+    },
+    {
+      "followers": 121,
+      "rebuilt": false,
+      "t": 1799640000000,
+    },
+    {
+      "followers": 123,
+      "rebuilt": false,
+      "t": 1799726400000,
+    },
+    {
+      "followers": 125,
+      "rebuilt": false,
+      "t": 1799812800000,
+    },
+    {
+      "followers": 127,
+      "rebuilt": false,
+      "t": 1799899200000,
+    },
+    {
+      "followers": 129,
+      "rebuilt": false,
+      "t": 1799985600000,
+    },
+    {
+      "followers": 131,
+      "rebuilt": false,
+      "t": 1800046800000,
+    },
+  ],
+  "posts": [
+    {
+      "id": "p2",
+      "postedAt": 1798320600000,
+      "thumbnailUrl": null,
+      "type": "reel",
+    },
+    {
+      "id": "p1",
+      "postedAt": 1799184600000,
+      "thumbnailUrl": null,
+      "type": "post",
+    },
+    {
+      "id": "p0",
+      "postedAt": 1799875800000,
+      "thumbnailUrl": null,
+      "type": "reel",
+    },
+    {
+      "id": "p3",
+      "postedAt": 1800027000000,
+      "thumbnailUrl": null,
+      "type": "post",
+    },
+  ],
+  "range": "month",
+  "rangeStartAt": 1797456600000,
+  "tz": "America/Toronto",
+}
+`;
+
+exports[`loadGrowth > response unchanged > no account 1`] = `
+{
+  "change": null,
+  "comparison": {
+    "have": 0,
+    "kind": "learning",
+    "need": 21,
+  },
+  "current": null,
+  "days": [],
+  "enabledRanges": [
+    "week",
+  ],
+  "firstPointAt": null,
+  "firstRecordedAt": null,
+  "hasRebuilt": false,
+  "homeSummary": {
+    "change7d": null,
+    "current": null,
+    "sinceStart": true,
+  },
+  "moments": [],
+  "now": 1800048600000,
+  "points": [],
+  "posts": [],
+  "range": "week",
+  "rangeStartAt": null,
+  "tz": "America/Toronto",
+}
+`;
+
+exports[`loadGrowth > response unchanged > week with 40 days of hours and 4 posts 1`] = `
+{
+  "change": 15,
+  "comparison": {
+    "kind": "about",
+  },
+  "current": 131,
+  "days": [
+    {
+      "change": 2,
+      "date": "2027-01-15",
+      "followers": 131,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-14",
+      "followers": 129,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-13",
+      "followers": 127,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-12",
+      "followers": 125,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-11",
+      "followers": 123,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-10",
+      "followers": 121,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-09",
+      "followers": 119,
+      "rebuilt": false,
+    },
+    {
+      "change": 2,
+      "date": "2027-01-08",
+      "followers": 117,
+      "rebuilt": false,
+    },
+  ],
+  "enabledRanges": [
+    "week",
+    "month",
+    "all",
+  ],
+  "firstPointAt": 1796590800000,
+  "firstRecordedAt": 1796850000000,
+  "hasRebuilt": false,
+  "homeSummary": {
+    "change7d": 15,
+    "current": 131,
+    "sinceStart": false,
+  },
+  "moments": [
+    {
+      "change": 30,
+      "end": 1800048300000,
+      "inProgress": false,
+      "postIds": [
+        "p0",
+      ],
+      "start": 1799875200000,
+    },
+  ],
+  "now": 1800048600000,
+  "points": [
+    {
+      "followers": 116,
+      "rebuilt": false,
+      "t": 1799445600000,
+    },
+    {
+      "followers": 116,
+      "rebuilt": false,
+      "t": 1799449200000,
+    },
+    {
+      "followers": 117,
+      "rebuilt": false,
+      "t": 1799452800000,
+    },
+    {
+      "followers": 116,
+      "rebuilt": false,
+      "t": 1799456400000,
+    },
+    {
+      "followers": 116,
+      "rebuilt": false,
+      "t": 1799460000000,
+    },
+    {
+      "followers": 118,
+      "rebuilt": false,
+      "t": 1799463600000,
+    },
+    {
+      "followers": 117,
+      "rebuilt": false,
+      "t": 1799467200000,
+    },
+    {
+      "followers": 117,
+      "rebuilt": false,
+      "t": 1799470800000,
+    },
+    {
+      "followers": 118,
+      "rebuilt": false,
+      "t": 1799474400000,
+    },
+    {
+      "followers": 117,
+      "rebuilt": false,
+      "t": 1799478000000,
+    },
+    {
+      "followers": 117,
+      "rebuilt": false,
+      "t": 1799481600000,
+    },
+    {
+      "followers": 118,
+      "rebuilt": false,
+      "t": 1799485200000,
+    },
+    {
+      "followers": 117,
+      "rebuilt": false,
+      "t": 1799488800000,
+    },
+    {
+      "followers": 117,
+      "rebuilt": false,
+      "t": 1799492400000,
+    },
+    {
+      "followers": 118,
+      "rebuilt": false,
+      "t": 1799496000000,
+    },
+    {
+      "followers": 117,
+      "rebuilt": false,
+      "t": 1799499600000,
+    },
+    {
+      "followers": 117,
+      "rebuilt": false,
+      "t": 1799503200000,
+    },
+    {
+      "followers": 119,
+      "rebuilt": false,
+      "t": 1799506800000,
+    },
+    {
+      "followers": 118,
+      "rebuilt": false,
+      "t": 1799510400000,
+    },
+    {
+      "followers": 118,
+      "rebuilt": false,
+      "t": 1799514000000,
+    },
+    {
+      "followers": 119,
+      "rebuilt": false,
+      "t": 1799517600000,
+    },
+    {
+      "followers": 118,
+      "rebuilt": false,
+      "t": 1799521200000,
+    },
+    {
+      "followers": 118,
+      "rebuilt": false,
+      "t": 1799524800000,
+    },
+    {
+      "followers": 119,
+      "rebuilt": false,
+      "t": 1799528400000,
+    },
+    {
+      "followers": 118,
+      "rebuilt": false,
+      "t": 1799532000000,
+    },
+    {
+      "followers": 118,
+      "rebuilt": false,
+      "t": 1799535600000,
+    },
+    {
+      "followers": 119,
+      "rebuilt": false,
+      "t": 1799539200000,
+    },
+    {
+      "followers": 118,
+      "rebuilt": false,
+      "t": 1799542800000,
+    },
+    {
+      "followers": 118,
+      "rebuilt": false,
+      "t": 1799546400000,
+    },
+    {
+      "followers": 120,
+      "rebuilt": false,
+      "t": 1799550000000,
+    },
+    {
+      "followers": 119,
+      "rebuilt": false,
+      "t": 1799553600000,
+    },
+    {
+      "followers": 119,
+      "rebuilt": false,
+      "t": 1799557200000,
+    },
+    {
+      "followers": 120,
+      "rebuilt": false,
+      "t": 1799560800000,
+    },
+    {
+      "followers": 119,
+      "rebuilt": false,
+      "t": 1799564400000,
+    },
+    {
+      "followers": 119,
+      "rebuilt": false,
+      "t": 1799568000000,
+    },
+    {
+      "followers": 120,
+      "rebuilt": false,
+      "t": 1799571600000,
+    },
+    {
+      "followers": 119,
+      "rebuilt": false,
+      "t": 1799575200000,
+    },
+    {
+      "followers": 119,
+      "rebuilt": false,
+      "t": 1799578800000,
+    },
+    {
+      "followers": 120,
+      "rebuilt": false,
+      "t": 1799582400000,
+    },
+    {
+      "followers": 119,
+      "rebuilt": false,
+      "t": 1799586000000,
+    },
+    {
+      "followers": 119,
+      "rebuilt": false,
+      "t": 1799589600000,
+    },
+    {
+      "followers": 121,
+      "rebuilt": false,
+      "t": 1799593200000,
+    },
+    {
+      "followers": 120,
+      "rebuilt": false,
+      "t": 1799596800000,
+    },
+    {
+      "followers": 120,
+      "rebuilt": false,
+      "t": 1799600400000,
+    },
+    {
+      "followers": 121,
+      "rebuilt": false,
+      "t": 1799604000000,
+    },
+    {
+      "followers": 120,
+      "rebuilt": false,
+      "t": 1799607600000,
+    },
+    {
+      "followers": 120,
+      "rebuilt": false,
+      "t": 1799611200000,
+    },
+    {
+      "followers": 121,
+      "rebuilt": false,
+      "t": 1799614800000,
+    },
+    {
+      "followers": 120,
+      "rebuilt": false,
+      "t": 1799618400000,
+    },
+    {
+      "followers": 120,
+      "rebuilt": false,
+      "t": 1799622000000,
+    },
+    {
+      "followers": 121,
+      "rebuilt": false,
+      "t": 1799625600000,
+    },
+    {
+      "followers": 120,
+      "rebuilt": false,
+      "t": 1799629200000,
+    },
+    {
+      "followers": 120,
+      "rebuilt": false,
+      "t": 1799632800000,
+    },
+    {
+      "followers": 122,
+      "rebuilt": false,
+      "t": 1799636400000,
+    },
+    {
+      "followers": 121,
+      "rebuilt": false,
+      "t": 1799640000000,
+    },
+    {
+      "followers": 121,
+      "rebuilt": false,
+      "t": 1799643600000,
+    },
+    {
+      "followers": 122,
+      "rebuilt": false,
+      "t": 1799647200000,
+    },
+    {
+      "followers": 121,
+      "rebuilt": false,
+      "t": 1799650800000,
+    },
+    {
+      "followers": 121,
+      "rebuilt": false,
+      "t": 1799654400000,
+    },
+    {
+      "followers": 122,
+      "rebuilt": false,
+      "t": 1799658000000,
+    },
+    {
+      "followers": 121,
+      "rebuilt": false,
+      "t": 1799661600000,
+    },
+    {
+      "followers": 121,
+      "rebuilt": false,
+      "t": 1799665200000,
+    },
+    {
+      "followers": 122,
+      "rebuilt": false,
+      "t": 1799668800000,
+    },
+    {
+      "followers": 121,
+      "rebuilt": false,
+      "t": 1799672400000,
+    },
+    {
+      "followers": 121,
+      "rebuilt": false,
+      "t": 1799676000000,
+    },
+    {
+      "followers": 123,
+      "rebuilt": false,
+      "t": 1799679600000,
+    },
+    {
+      "followers": 122,
+      "rebuilt": false,
+      "t": 1799683200000,
+    },
+    {
+      "followers": 122,
+      "rebuilt": false,
+      "t": 1799686800000,
+    },
+    {
+      "followers": 123,
+      "rebuilt": false,
+      "t": 1799690400000,
+    },
+    {
+      "followers": 122,
+      "rebuilt": false,
+      "t": 1799694000000,
+    },
+    {
+      "followers": 122,
+      "rebuilt": false,
+      "t": 1799697600000,
+    },
+    {
+      "followers": 123,
+      "rebuilt": false,
+      "t": 1799701200000,
+    },
+    {
+      "followers": 122,
+      "rebuilt": false,
+      "t": 1799704800000,
+    },
+    {
+      "followers": 122,
+      "rebuilt": false,
+      "t": 1799708400000,
+    },
+    {
+      "followers": 123,
+      "rebuilt": false,
+      "t": 1799712000000,
+    },
+    {
+      "followers": 122,
+      "rebuilt": false,
+      "t": 1799715600000,
+    },
+    {
+      "followers": 122,
+      "rebuilt": false,
+      "t": 1799719200000,
+    },
+    {
+      "followers": 124,
+      "rebuilt": false,
+      "t": 1799722800000,
+    },
+    {
+      "followers": 123,
+      "rebuilt": false,
+      "t": 1799726400000,
+    },
+    {
+      "followers": 123,
+      "rebuilt": false,
+      "t": 1799730000000,
+    },
+    {
+      "followers": 124,
+      "rebuilt": false,
+      "t": 1799733600000,
+    },
+    {
+      "followers": 123,
+      "rebuilt": false,
+      "t": 1799737200000,
+    },
+    {
+      "followers": 123,
+      "rebuilt": false,
+      "t": 1799740800000,
+    },
+    {
+      "followers": 124,
+      "rebuilt": false,
+      "t": 1799744400000,
+    },
+    {
+      "followers": 123,
+      "rebuilt": false,
+      "t": 1799748000000,
+    },
+    {
+      "followers": 123,
+      "rebuilt": false,
+      "t": 1799751600000,
+    },
+    {
+      "followers": 124,
+      "rebuilt": false,
+      "t": 1799755200000,
+    },
+    {
+      "followers": 123,
+      "rebuilt": false,
+      "t": 1799758800000,
+    },
+    {
+      "followers": 123,
+      "rebuilt": false,
+      "t": 1799762400000,
+    },
+    {
+      "followers": 125,
+      "rebuilt": false,
+      "t": 1799766000000,
+    },
+    {
+      "followers": 124,
+      "rebuilt": false,
+      "t": 1799769600000,
+    },
+    {
+      "followers": 124,
+      "rebuilt": false,
+      "t": 1799773200000,
+    },
+    {
+      "followers": 125,
+      "rebuilt": false,
+      "t": 1799776800000,
+    },
+    {
+      "followers": 124,
+      "rebuilt": false,
+      "t": 1799780400000,
+    },
+    {
+      "followers": 124,
+      "rebuilt": false,
+      "t": 1799784000000,
+    },
+    {
+      "followers": 125,
+      "rebuilt": false,
+      "t": 1799787600000,
+    },
+    {
+      "followers": 124,
+      "rebuilt": false,
+      "t": 1799791200000,
+    },
+    {
+      "followers": 124,
+      "rebuilt": false,
+      "t": 1799794800000,
+    },
+    {
+      "followers": 125,
+      "rebuilt": false,
+      "t": 1799798400000,
+    },
+    {
+      "followers": 124,
+      "rebuilt": false,
+      "t": 1799802000000,
+    },
+    {
+      "followers": 124,
+      "rebuilt": false,
+      "t": 1799805600000,
+    },
+    {
+      "followers": 126,
+      "rebuilt": false,
+      "t": 1799809200000,
+    },
+    {
+      "followers": 125,
+      "rebuilt": false,
+      "t": 1799812800000,
+    },
+    {
+      "followers": 125,
+      "rebuilt": false,
+      "t": 1799816400000,
+    },
+    {
+      "followers": 126,
+      "rebuilt": false,
+      "t": 1799820000000,
+    },
+    {
+      "followers": 125,
+      "rebuilt": false,
+      "t": 1799823600000,
+    },
+    {
+      "followers": 125,
+      "rebuilt": false,
+      "t": 1799827200000,
+    },
+    {
+      "followers": 126,
+      "rebuilt": false,
+      "t": 1799830800000,
+    },
+    {
+      "followers": 125,
+      "rebuilt": false,
+      "t": 1799834400000,
+    },
+    {
+      "followers": 125,
+      "rebuilt": false,
+      "t": 1799838000000,
+    },
+    {
+      "followers": 126,
+      "rebuilt": false,
+      "t": 1799841600000,
+    },
+    {
+      "followers": 125,
+      "rebuilt": false,
+      "t": 1799845200000,
+    },
+    {
+      "followers": 125,
+      "rebuilt": false,
+      "t": 1799848800000,
+    },
+    {
+      "followers": 127,
+      "rebuilt": false,
+      "t": 1799852400000,
+    },
+    {
+      "followers": 126,
+      "rebuilt": false,
+      "t": 1799856000000,
+    },
+    {
+      "followers": 126,
+      "rebuilt": false,
+      "t": 1799859600000,
+    },
+    {
+      "followers": 127,
+      "rebuilt": false,
+      "t": 1799863200000,
+    },
+    {
+      "followers": 126,
+      "rebuilt": false,
+      "t": 1799866800000,
+    },
+    {
+      "followers": 126,
+      "rebuilt": false,
+      "t": 1799870400000,
+    },
+    {
+      "followers": 127,
+      "rebuilt": false,
+      "t": 1799874000000,
+    },
+    {
+      "followers": 126,
+      "rebuilt": false,
+      "t": 1799877600000,
+    },
+    {
+      "followers": 126,
+      "rebuilt": false,
+      "t": 1799881200000,
+    },
+    {
+      "followers": 127,
+      "rebuilt": false,
+      "t": 1799884800000,
+    },
+    {
+      "followers": 126,
+      "rebuilt": false,
+      "t": 1799888400000,
+    },
+    {
+      "followers": 126,
+      "rebuilt": false,
+      "t": 1799892000000,
+    },
+    {
+      "followers": 128,
+      "rebuilt": false,
+      "t": 1799895600000,
+    },
+    {
+      "followers": 127,
+      "rebuilt": false,
+      "t": 1799899200000,
+    },
+    {
+      "followers": 127,
+      "rebuilt": false,
+      "t": 1799902800000,
+    },
+    {
+      "followers": 128,
+      "rebuilt": false,
+      "t": 1799906400000,
+    },
+    {
+      "followers": 127,
+      "rebuilt": false,
+      "t": 1799910000000,
+    },
+    {
+      "followers": 127,
+      "rebuilt": false,
+      "t": 1799913600000,
+    },
+    {
+      "followers": 128,
+      "rebuilt": false,
+      "t": 1799917200000,
+    },
+    {
+      "followers": 127,
+      "rebuilt": false,
+      "t": 1799920800000,
+    },
+    {
+      "followers": 127,
+      "rebuilt": false,
+      "t": 1799924400000,
+    },
+    {
+      "followers": 128,
+      "rebuilt": false,
+      "t": 1799928000000,
+    },
+    {
+      "followers": 127,
+      "rebuilt": false,
+      "t": 1799931600000,
+    },
+    {
+      "followers": 127,
+      "rebuilt": false,
+      "t": 1799935200000,
+    },
+    {
+      "followers": 129,
+      "rebuilt": false,
+      "t": 1799938800000,
+    },
+    {
+      "followers": 128,
+      "rebuilt": false,
+      "t": 1799942400000,
+    },
+    {
+      "followers": 128,
+      "rebuilt": false,
+      "t": 1799946000000,
+    },
+    {
+      "followers": 129,
+      "rebuilt": false,
+      "t": 1799949600000,
+    },
+    {
+      "followers": 128,
+      "rebuilt": false,
+      "t": 1799953200000,
+    },
+    {
+      "followers": 128,
+      "rebuilt": false,
+      "t": 1799956800000,
+    },
+    {
+      "followers": 129,
+      "rebuilt": false,
+      "t": 1799960400000,
+    },
+    {
+      "followers": 128,
+      "rebuilt": false,
+      "t": 1799964000000,
+    },
+    {
+      "followers": 128,
+      "rebuilt": false,
+      "t": 1799967600000,
+    },
+    {
+      "followers": 129,
+      "rebuilt": false,
+      "t": 1799971200000,
+    },
+    {
+      "followers": 128,
+      "rebuilt": false,
+      "t": 1799974800000,
+    },
+    {
+      "followers": 128,
+      "rebuilt": false,
+      "t": 1799978400000,
+    },
+    {
+      "followers": 130,
+      "rebuilt": false,
+      "t": 1799982000000,
+    },
+    {
+      "followers": 129,
+      "rebuilt": false,
+      "t": 1799985600000,
+    },
+    {
+      "followers": 129,
+      "rebuilt": false,
+      "t": 1799989200000,
+    },
+    {
+      "followers": 130,
+      "rebuilt": false,
+      "t": 1799992800000,
+    },
+    {
+      "followers": 129,
+      "rebuilt": false,
+      "t": 1799996400000,
+    },
+    {
+      "followers": 129,
+      "rebuilt": false,
+      "t": 1800000000000,
+    },
+    {
+      "followers": 130,
+      "rebuilt": false,
+      "t": 1800003600000,
+    },
+    {
+      "followers": 129,
+      "rebuilt": false,
+      "t": 1800007200000,
+    },
+    {
+      "followers": 129,
+      "rebuilt": false,
+      "t": 1800010800000,
+    },
+    {
+      "followers": 130,
+      "rebuilt": false,
+      "t": 1800014400000,
+    },
+    {
+      "followers": 129,
+      "rebuilt": false,
+      "t": 1800018000000,
+    },
+    {
+      "followers": 129,
+      "rebuilt": false,
+      "t": 1800021600000,
+    },
+    {
+      "followers": 131,
+      "rebuilt": false,
+      "t": 1800025200000,
+    },
+    {
+      "followers": 130,
+      "rebuilt": false,
+      "t": 1800028800000,
+    },
+    {
+      "followers": 130,
+      "rebuilt": false,
+      "t": 1800032400000,
+    },
+    {
+      "followers": 131,
+      "rebuilt": false,
+      "t": 1800036000000,
+    },
+    {
+      "followers": 130,
+      "rebuilt": false,
+      "t": 1800039600000,
+    },
+    {
+      "followers": 130,
+      "rebuilt": false,
+      "t": 1800043200000,
+    },
+    {
+      "followers": 131,
+      "rebuilt": false,
+      "t": 1800046800000,
+    },
+  ],
+  "posts": [
+    {
+      "id": "p0",
+      "postedAt": 1799875800000,
+      "thumbnailUrl": null,
+      "type": "reel",
+    },
+    {
+      "id": "p3",
+      "postedAt": 1800027000000,
+      "thumbnailUrl": null,
+      "type": "post",
+    },
+  ],
+  "range": "week",
+  "rangeStartAt": 1799443800000,
+  "tz": "America/Toronto",
+}
+`;

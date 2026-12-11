@@ -79,7 +79,7 @@ async function fixture(page: Page, o: Opts, flags: string[] | 500 = []) {
 /** Fixes the account's follower count for the Audience tab. */
 async function followers(page: Page, latestFollowers: number | null) {
   await page.route('**/api/account/overview', (route) =>
-    route.fulfill({ json: { username: 'demo', followers: [], latestFollowers, mediaCount: 10, recentViews: null } }),
+    route.fulfill({ json: { username: 'demo', latestFollowers, mediaCount: 10, recentViews: null } }),
   );
 }
 

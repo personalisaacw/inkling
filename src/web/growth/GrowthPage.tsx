@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { GrowthResponse } from '../../shared/api-types';
 import type { GrowthRange } from '../../shared/growth';
 import { defaultRange, isGettingStarted } from '../../shared/growth';
 import { chartAria, FOLLOWERS_NOW, gettingStarted, headline, HOW_WE_KNOW, noChangeYet, periodPhrase, POSTS_LEGEND, REBUILT_LEGEND } from '../../shared/growthCopy';
@@ -14,6 +15,8 @@ import { armStagger } from '../motion';
 import { AfterPosts } from './AfterPosts';
 import { GrowthHeader } from './GrowthHeader';
 import { GrowthSheet } from './GrowthSheet';
+import { initialRange } from './initialRange';
+import { queryClient } from '../queryClient';
 
 const KEY = 'gd-growth-range';
 const LABELS: Record<GrowthRange, string> = { week: 'Week', month: 'Month', '3months': '3 months', all: 'All' };
@@ -59,7 +62,7 @@ function HowWeKnow({ onMore }: { onMore: () => void }) {
 }
 
 export function GrowthPage() {
-  const [range, setRange] = useState<GrowthRange>(() => defaultRange(['week'], readStored()));
+  const [range, setRange] = useState<GrowthRange>(() => initialRange(readStored(), queryClient.getQueryData<GrowthResponse>(['growth', 'week'])?.enabledRanges));
   const [sheet, setSheet] = useState(false);
   const q = useGrowth(range);
   const data = q.data;

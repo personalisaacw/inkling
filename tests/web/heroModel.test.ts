@@ -178,7 +178,7 @@ describe('AudienceTile', () => {
   const tile = (recentViews: AccountOverview['recentViews']) =>
     renderToStaticMarkup(
       createElement(AudienceTile, {
-        data: { username: null, followers: [], latestFollowers: null, mediaCount: null, recentViews },
+        data: { username: null, latestFollowers: null, mediaCount: null, recentViews },
         now: NOW,
       }),
     );

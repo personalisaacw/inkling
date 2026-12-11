@@ -13,6 +13,8 @@ async function open(page: Page, surface: string) {
   }, surface);
   await page.goto('/');
   await expect(page.locator('.tile').first()).toBeVisible();
+  // The hero chart loads as its own chunk now; wait for it so the frame baseline is taken after its draw-in starts.
+  await expect(page.locator('main canvas').first()).toBeVisible();
 }
 
 const vars = (page: Page, i: number) =>

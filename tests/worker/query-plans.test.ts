@@ -5,8 +5,9 @@ import { HOT_QUERIES } from "../../src/worker/db";
 const db = env.DB;
 // Harmless scans: a constant row, the LIMIT 50 media listing walking the posted_at index, and the
 // co-routine "m" that reads back those (at most 50) rows, and the one-row co-routine "l" (newest recent-views row,
-// LIMIT 1) whose own snapshot read is an index SEARCH. Any other SCAN is a full table scan.
-const ALLOWED = [/^SCAN CONSTANT ROW$/, /^SCAN \w+ USING (COVERING )?INDEX media_posted/, /^SCAN m$/, /^SCAN l$/];
+// LIMIT 1) whose own snapshot read is an index SEARCH, and a pass over a subquery's already-read rows (the Growth
+// follower-hours window query reads follower_hour by a PK-prefix SEARCH, then filters those rows in memory). Any other SCAN is a full table scan.
+const ALLOWED = [/^SCAN CONSTANT ROW$/, /^SCAN \w+ USING (COVERING )?INDEX media_posted/, /^SCAN m$/, /^SCAN l$/, /^SCAN \(subquery-\d+\)$/];
 
 describe("hot query plans", () => {
   it("registers the hot queries", () => {

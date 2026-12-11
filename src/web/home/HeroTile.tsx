@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import type { PostDetail, PostSummary } from '../../shared/api-types';
 import { postStatus } from '../charts/quality';
@@ -8,9 +9,27 @@ import { Skeleton } from '../components/Skeleton';
 import { StatusBadge } from '../components/StatusBadge';
 import { vtName } from '../motion';
 import { formatAge } from '../charts/readout';
-import { ViewsChart } from '../components/charts/ViewsChart';
 import { formatAbsolute, formatExact, formatRelative } from '../format';
 import { type HeroChart, heroModel } from './heroModel';
+
+type ViewsChartComponent = typeof import('../components/charts/ViewsChart').ViewsChart;
+let loadedChart: ViewsChartComponent | undefined;
+/**
+ * The charting library is its own chunk, kept out of the entry. The import starts as soon as this module loads (app
+ * start, in parallel with the API calls) and not when the chart first renders, so there is no Suspense fallback delay.
+ */
+const chartReady = import('../components/charts/ViewsChart').then((m) => (loadedChart = m.ViewsChart));
+chartReady.catch(() => {});
+
+function useViewsChart(): { Chart: ViewsChartComponent | undefined; failed: boolean } {
+  const [Chart, setChart] = useState<ViewsChartComponent | undefined>(() => loadedChart);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (Chart) return;
+    chartReady.then((c) => setChart(() => c), () => setFailed(true));
+  }, [Chart]);
+  return { Chart, failed };
+}
 
 const CHIP: Record<'up' | 'down', string> = {
   up: 'bg-signal-soft text-signal-text',
@@ -40,6 +59,7 @@ export function HeroTile({
   headingId?: string;
   latest?: boolean;
 }) {
+  const { Chart, failed: chartFailed } = useViewsChart();
   const model = heroModel(post, detail, now, { latest });
   return (
     <section aria-labelledby={`${headingId} ${headingId}-caption`} data-shared className={`tile flex flex-col p-5 sm:p-8 ${className}`.trim()}>
@@ -84,7 +104,13 @@ export function HeroTile({
           </div>
           <div className="mt-6 flex min-h-0 flex-1 flex-col">
             {model.chart ? (
-              <ViewsChart compact view="all" {...model.chart} label={chartLabel(model.chart)} />
+              Chart ? (
+                <Chart compact view="all" {...model.chart} label={chartLabel(model.chart)} />
+              ) : chartFailed ? (
+                <p className="text-sm text-ink-2">Chart unavailable</p>
+              ) : (
+                <Skeleton className="h-40 w-full" />
+              )
             ) : detailError ? (
               <p className="text-sm text-ink-2">Chart unavailable</p>
             ) : (

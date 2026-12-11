@@ -32,6 +32,10 @@ export function formatRelative(t: number, now: number = Date.now()): string {
   return `${Math.floor(h / 24)} d ago`;
 }
 
+// One formatter for every call: toLocaleString builds a new Intl.DateTimeFormat each time, which dominated the
+// render of a long list (one title per row). Same options, same output.
+let absoluteFormat: Intl.DateTimeFormat | null = null;
 export function formatAbsolute(t: number): string {
-  return new Date(t).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  absoluteFormat ??= new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  return absoluteFormat.format(new Date(t));
 }
