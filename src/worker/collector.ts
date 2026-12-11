@@ -37,6 +37,7 @@ import {
 } from './db';
 import type { Env } from './env';
 import { IgError, RealInstagramClient, scrubSecrets, type IgProfile, type InstagramClient } from './ig/client';
+import { rebuildStep } from './rebuild';
 import { FakeInstagramClient } from './ig/fake';
 import { getAccessToken, tokenHash } from './token';
 
@@ -307,6 +308,17 @@ async function tick(
       if (isHardKind(e, 'not_found')) throw e;
       outcome.soft.push(errMsg(e));
       note(`profile poll: ${errMsg(e)}`);
+    }
+  }
+
+  // Follower-history rebuild (100+ followers): best effort. Its errors are only logged, never soft failures,
+  // notes, gaps or last_error, and it never pauses other captures.
+  if (report.profileCaptured && profile?.followersCount != null && !skip()) {
+    try {
+      await rebuildStep(db, client, accountId, profile.followersCount, now);
+    } catch (e) {
+      if (isTokenError(e)) throw e;
+      console.warn(`follower rebuild: ${errMsg(e)}`);
     }
   }
 

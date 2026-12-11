@@ -90,6 +90,11 @@ export interface InstagramClient {
     since: number,
     until: number,
   ): Promise<IgResult<AccountViews>>;
+  /** Follows and unfollows over [dayStart, dayEnd) (epoch ms); nulls when Meta returns no breakdown results. */
+  followsAndUnfollows(
+    dayStart: number,
+    dayEnd: number,
+  ): Promise<IgResult<{ follows: number | null; unfollows: number | null }>>;
 }
 
 /** Account views split by follower type; `breakdown` is the breakdown name that produced the results, or null. */
@@ -403,6 +408,30 @@ export class RealInstagramClient implements InstagramClient {
       });
     }
     return { data, raw: body, usagePct };
+  }
+
+  async followsAndUnfollows(
+    dayStart: number,
+    dayEnd: number,
+  ): Promise<IgResult<{ follows: number | null; unfollows: number | null }>> {
+    const { id } = await this.userId();
+    const r = await this.get(`/${id}/insights`, {
+      metric: 'follows_and_unfollows',
+      period: 'day',
+      metric_type: 'total_value',
+      breakdown: 'follow_type',
+      since: String(Math.floor(dayStart / 1000)),
+      until: String(Math.floor(dayEnd / 1000)),
+    });
+    const results: any[] = r.body?.data?.[0]?.total_value?.breakdowns?.[0]?.results ?? [];
+    let follows: number | null = null;
+    let unfollows: number | null = null;
+    for (const x of Array.isArray(results) ? results : []) {
+      const dim = x?.dimension_values?.[0];
+      if (dim === 'FOLLOWER') follows = numOrNull(x.value);
+      else if (dim === 'NON_FOLLOWER') unfollows = numOrNull(x.value);
+    }
+    return { data: { follows, unfollows }, raw: r.body, usagePct: r.usagePct };
   }
 
   async accountViewsByFollowType(since: number, until: number): Promise<IgResult<AccountViews>> {

@@ -5,6 +5,7 @@ import insightsFull from "../fixtures/insights-full.json";
 import err100 from "../fixtures/error-100-profile-visits.json";
 import err190 from "../fixtures/error-190.json";
 import accountFt from "../fixtures/account-follow-type.json";
+import followsFx from "../fixtures/follows-unfollows.json";
 import accountReal from "../fixtures/account-follow-type-real.json";
 import accountEmpty from "../fixtures/account-empty.json";
 import err100Follower from "../fixtures/error-100-follower-type.json";
@@ -119,6 +120,29 @@ describe("RealInstagramClient", () => {
     const m = await c.recentMedia(5);
     expect(m.data[0]).toMatchObject({ id: "m1", timestamp: Date.parse("2026-11-13T10:00:00+0000"), mediaProductType: "REELS", thumbnailUrl: "https://x/t.jpg" });
     expect(m.data[1]).toMatchObject({ caption: null, permalink: null, thumbnailUrl: null });
+  });
+
+  it("followsAndUnfollows sends the exact params and parses FOLLOWER/NON_FOLLOWER", async () => {
+    const { fn, urls } = mockFetch([{ body: followsFx }]);
+    const r = await new RealInstagramClient("T", { igUserId: "1789", fetchFn: fn }).followsAndUnfollows(1_700_000_000_000, 1_700_086_400_000);
+    expect(r.data).toEqual({ follows: 5, unfollows: 2 });
+    expect(urls).toHaveLength(1);
+    const u = new URL(urls[0]!);
+    expect(u.pathname).toMatch(/\/1789\/insights$/);
+    expect(Object.fromEntries(u.searchParams)).toMatchObject({
+      metric: "follows_and_unfollows",
+      period: "day",
+      metric_type: "total_value",
+      breakdown: "follow_type",
+      since: "1700000000",
+      until: "1700086400",
+    });
+  });
+
+  it("followsAndUnfollows gives nulls for empty results", async () => {
+    const body = { data: [{ name: "follows_and_unfollows", period: "day", total_value: { value: 0, breakdowns: [{ dimension_keys: ["follow_type"], results: [] }] } }] };
+    const r = await new RealInstagramClient("T", { igUserId: "1789", fetchFn: mockFetch([{ body }]).fn }).followsAndUnfollows(0, 60_000);
+    expect(r.data).toEqual({ follows: null, unfollows: null });
   });
 
   it("detects follow_type first on real data", async () => {
