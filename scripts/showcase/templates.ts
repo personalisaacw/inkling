@@ -25,7 +25,7 @@ export const BASE_CSS = `
 `;
 
 // Where each cover pill sits (CSS px on the 1200x630 canvas). Leader lines run from the pill to the captured target.
-const COVER_PILL_POS = ['left:734px;top:18px', 'left:938px;top:492px', 'left:690px;top:556px'];
+const COVER_PILL_POS = ['left:668px;top:264px', 'left:938px;top:492px', 'left:690px;top:556px'];
 
 const BROWSER = { left: 540, top: 72, width: 620, bar: 26 };
 const PHONE = { left: 488, top: 250, width: 172, bezel: 7 };
