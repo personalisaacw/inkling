@@ -52,3 +52,5 @@ node scripts/perf/screens.mjs http://localhost:8799 <outDir>     # screenshots
 
 - `before.json`: baseline at commit `babed07`.
 - Before screenshots: `docs/superpowers/specs/assets/2026-12-11-perf/before/`.
+- `before-recount.json`: the same baseline code re-measured with the fixed frame counter (use this for frozen-frame counts; `before.json` is kept as history).
+- `after.json`: final numbers on this branch. Summary of both in `RESULTS.md`.
