@@ -155,3 +155,36 @@ test.describe('preload on intent and tracked prefetch', () => {
     expect(links.some((l) => /ViewsChart/i.test(l))).toBe(true);
   });
 });
+
+test.describe('early API calls', () => {
+  test('Home API calls start before the entry JS finishes downloading, once each', async ({ page }) => {
+    const seen: string[] = [];
+    page.on('request', (r) => {
+      const u = new URL(r.url());
+      if (u.pathname.startsWith('/api/') && !DETAIL.test(u.pathname)) seen.push(u.pathname + u.search);
+    });
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Network.enable');
+    await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
+    await page.goto('/');
+    await page.locator('a[href^="/posts/"]').first().waitFor();
+    await page.waitForTimeout(1500);
+    const t = await page.evaluate(() => {
+      const r = performance.getEntriesByType('resource') as PerformanceResourceTiming[];
+      const entry = r.find((e) => /\/assets\/index-[^/]*\.js$/.test(new URL(e.name).pathname));
+      const posts = r.find((e) => new URL(e.name).pathname === '/api/posts');
+      return { entryEnd: entry?.responseEnd ?? null, postsStart: posts?.startTime ?? null };
+    });
+    expect(t.entryEnd).not.toBeNull();
+    expect(t.postsStart).not.toBeNull();
+    expect(t.postsStart!).toBeLessThan(t.entryEnd!);
+    for (const p of ['/api/health', '/api/posts', '/api/account/overview']) expect(seen.filter((s) => s === p)).toHaveLength(1);
+    expect(seen.filter((s) => s.startsWith('/api/growth?range=week'))).toHaveLength(1);
+    expect(seen.filter((s) => s.startsWith('/api/goal?'))).toHaveLength(1);
+  });
+
+  test('other routes start no early calls', async ({ page }) => {
+    await page.goto('/growth');
+    expect(await page.evaluate(() => (window as unknown as { __early?: unknown }).__early)).toBeUndefined();
+  });
+});
