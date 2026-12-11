@@ -40,7 +40,11 @@ function preloadHeroChart(): Plugin {
   };
 }
 
+/** Changes on every build, so saved data from a deploy with different response shapes is never restored. */
+const BUILD_ID = `${Date.now()}`;
+
 export default defineConfig({
+  define: { __BUILD_ID__: JSON.stringify(BUILD_ID) },
   build: { outDir: "dist" },
   plugins: [
     react(),

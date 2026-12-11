@@ -1,0 +1,181 @@
+import { QueryClient } from '@tanstack/react-query';
+import { describe, expect, it } from 'vitest';
+import { SessionExpiredError } from '../../src/web/apiResponse';
+import { clearOnSessionExpiry, persistQueryCache, restoreQueryCache } from '../../src/web/persist';
+import type { PostSummary } from '../../src/shared/api-types';
+
+const KEY = 'inkling-qc';
+const NOW = 1_800_000_000_000;
+const HOUR = 3_600_000;
+
+function fakeStorage(init: Record<string, string> = {}): Storage {
+  const m = new Map(Object.entries(init));
+  return {
+    getItem: (k: string) => m.get(k) ?? null,
+    setItem: (k: string, v: string) => void m.set(k, String(v)),
+    removeItem: (k: string) => void m.delete(k),
+    clear: () => m.clear(),
+    key: (i: number) => [...m.keys()][i] ?? null,
+    get length() {
+      return m.size;
+    },
+  };
+}
+
+const post = (i: number, status = 'tracking') => ({ id: `p${i}`, postedAt: 1000 + i, status }) as unknown as PostSummary;
+const flush = () => new Promise((r) => setTimeout(r, 0));
+
+function seeded(posts: PostSummary[] = [post(1)]) {
+  const qc = new QueryClient();
+  qc.setQueryData(['health'], { ok: true });
+  qc.setQueryData(['posts'], posts);
+  qc.setQueryData(['account-overview'], { a: 1 });
+  qc.setQueryData(['growth', '30d'], { g: 1 });
+  qc.setQueryData(['goal'], { goal: 1 });
+  return qc;
+}
+
+describe('persist', () => {
+  it('round trip restores allowlisted success queries and marks them stale', async () => {
+    const storage = fakeStorage();
+    const qc = seeded();
+    const stop = persistQueryCache(qc, storage, 'b1', { debounceMs: 0 });
+    qc.setQueryData(['goal'], { goal: 2 });
+    await flush();
+    stop();
+    expect(storage.getItem(KEY)).not.toBeNull();
+
+    const fresh = new QueryClient();
+    expect(restoreQueryCache(fresh, storage, Date.now(), 'b1')).toBe(true);
+    expect(fresh.getQueryData(['posts'])).toEqual([post(1)]);
+    expect(fresh.getQueryData(['growth', '30d'])).toEqual({ g: 1 });
+    expect(fresh.getQueryState(['posts'])?.isInvalidated).toBe(true);
+    expect(fresh.getQueryState(['goal'])?.isInvalidated).toBe(true);
+  });
+
+  it('build id mismatch restores nothing', async () => {
+    const storage = fakeStorage();
+    const stop = persistQueryCache(seeded(), storage, 'old', { debounceMs: 0 });
+    await flush();
+    stop();
+    const fresh = new QueryClient();
+    expect(restoreQueryCache(fresh, storage, Date.now(), 'new')).toBe(false);
+    expect(fresh.getQueryCache().getAll()).toHaveLength(0);
+  });
+
+  it('older than 24h restores nothing', async () => {
+    const storage = fakeStorage();
+    const stop = persistQueryCache(seeded(), storage, 'b1', { debounceMs: 0 });
+    await flush();
+    stop();
+    const fresh = new QueryClient();
+    expect(restoreQueryCache(fresh, storage, Date.now() + 25 * HOUR, 'b1')).toBe(false);
+    expect(fresh.getQueryCache().getAll()).toHaveLength(0);
+  });
+
+  it('a query last updated more than 24h ago is dropped even when the save is recent', () => {
+    const qc = new QueryClient();
+    qc.setQueryData(['posts'], [post(1)], { updatedAt: NOW - 30 * HOUR });
+    qc.setQueryData(['goal'], { g: 1 }, { updatedAt: NOW - HOUR });
+    const storage = fakeStorage({
+      [KEY]: JSON.stringify({ buildId: 'b1', savedAt: NOW, state: dehydrateAll(qc) }),
+    });
+    const fresh = new QueryClient();
+    expect(restoreQueryCache(fresh, storage, NOW, 'b1')).toBe(true);
+    expect(fresh.getQueryData(['posts'])).toBeUndefined();
+    expect(fresh.getQueryData(['goal'])).toEqual({ g: 1 });
+  });
+
+  it('non-tracked post details are not saved', async () => {
+    const storage = fakeStorage();
+    const qc = seeded([post(1, 'complete'), post(2, 'tracking')]);
+    qc.setQueryData(['post', 'p2'], { d: 2 });
+    qc.setQueryData(['post', 'p1'], { d: 1 });
+    qc.setQueryData(['goal-month', 'current'], { m: 1 });
+    const stop = persistQueryCache(qc, storage, 'b1', { debounceMs: 0 });
+    qc.setQueryData(['goal'], { goal: 2 });
+    await flush();
+    stop();
+    const fresh = new QueryClient();
+    restoreQueryCache(fresh, storage, Date.now(), 'b1');
+    expect(fresh.getQueryData(['post', 'p2'])).toEqual({ d: 2 });
+    expect(fresh.getQueryData(['post', 'p1'])).toBeUndefined();
+    expect(fresh.getQueryData(['goal-month', 'current'])).toBeUndefined();
+  });
+
+  it('error queries are not saved', async () => {
+    const storage = fakeStorage();
+    const qc = seeded();
+    await qc.fetchQuery({ queryKey: ['growth', '90d'], queryFn: () => Promise.reject(new Error('x')), retry: false }).catch(() => {});
+    const stop = persistQueryCache(qc, storage, 'b1', { debounceMs: 0 });
+    qc.setQueryData(['goal'], { goal: 2 });
+    await flush();
+    stop();
+    const fresh = new QueryClient();
+    restoreQueryCache(fresh, storage, Date.now(), 'b1');
+    expect(fresh.getQueryState(['growth', '90d'])).toBeUndefined();
+    expect(fresh.getQueryData(['growth', '30d'])).toEqual({ g: 1 });
+  });
+
+  it('storage that throws or holds garbage is ignored', async () => {
+    const qc = new QueryClient();
+    const throwing = {
+      getItem: () => {
+        throw new Error('denied');
+      },
+      setItem: () => {
+        throw new DOMException('full', 'QuotaExceededError');
+      },
+      removeItem: () => {
+        throw new Error('denied');
+      },
+    } as unknown as Storage;
+    expect(restoreQueryCache(qc, throwing, NOW, 'b1')).toBe(false);
+    expect(restoreQueryCache(qc, fakeStorage({ [KEY]: '{' }), NOW, 'b1')).toBe(false);
+    expect(restoreQueryCache(qc, fakeStorage({ [KEY]: '{"buildId":"b1","savedAt":1,"state":5}' }), 1, 'b1')).toBe(false);
+    expect(restoreQueryCache(qc, null, NOW, 'b1')).toBe(false);
+    const full = seeded();
+    const stop = persistQueryCache(full, throwing, 'b1', { debounceMs: 0 });
+    expect(() => full.setQueryData(['goal'], { goal: 3 })).not.toThrow();
+    await flush();
+    stop();
+    persistQueryCache(full, null, 'b1', { debounceMs: 0 })();
+    clearOnSessionExpiry(full, throwing)();
+  });
+
+  it('session expiry clears storage and resets queries', async () => {
+    const storage = fakeStorage({ [KEY]: 'saved' });
+    const qc = seeded();
+    const stop = clearOnSessionExpiry(qc, storage);
+    await qc.fetchQuery({ queryKey: ['goal'], queryFn: () => Promise.reject(new SessionExpiredError()), retry: false, staleTime: 0 }).catch(() => {});
+    await flush();
+    stop();
+    expect(storage.getItem(KEY)).toBeNull();
+    expect(qc.getQueryData(['posts'])).toBeUndefined();
+    expect(qc.getQueryData(['goal'])).toBeUndefined();
+  });
+
+  it('session expiry does not loop when the reset queries fail again', async () => {
+    const storage = fakeStorage();
+    const qc = new QueryClient();
+    let calls = 0;
+    const fail = () => {
+      calls++;
+      return Promise.reject(new SessionExpiredError());
+    };
+    qc.setQueryData(['posts'], [post(1)]);
+    const stop = clearOnSessionExpiry(qc, storage);
+    const obs = qc.getQueryCache().build(qc, { queryKey: ['goal'], queryFn: fail, retry: false });
+    await obs.fetch().catch(() => {});
+    await flush();
+    await qc.fetchQuery({ queryKey: ['goal'], queryFn: fail, retry: false, staleTime: 0 }).catch(() => {});
+    await flush();
+    stop();
+    expect(calls).toBeLessThan(5);
+  });
+});
+
+import { dehydrate } from '@tanstack/react-query';
+function dehydrateAll(qc: QueryClient) {
+  return dehydrate(qc);
+}
