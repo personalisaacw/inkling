@@ -14,8 +14,10 @@ import { GoalCapsule } from '../home/GoalCapsule';
 import { GoalTile } from '../home/GoalTile';
 import { AudienceTile, FollowersTile } from '../home/SupportTiles';
 import { TrackingPosts } from '../home/TrackingPosts';
+import { prefetchTracked } from '../home/prefetchTracked';
 import { trackedPosts } from '../home/trackedPosts';
 import { armStagger } from '../motion';
+import { queryClient } from '../queryClient';
 import { LIVE_WINDOW_MS } from '../refresh';
 import { useSpotlight } from '../surface/useSpotlight';
 import { rootRoute } from './root';
@@ -52,6 +54,19 @@ function HomePage() {
   useEffect(() => {
     if (homeShown) preloadScreens();
   }, [homeShown]);
+  // The posts most likely tapped next: warm their detail in idle time, again whenever the tracked list changes.
+  const trackedKey = tracked.map((p) => p.id).join(',');
+  useEffect(() => {
+    if (!trackedKey) return;
+    const run = () => prefetchTracked(queryClient, tracked);
+    if (typeof requestIdleCallback === 'function') {
+      const h = requestIdleCallback(run);
+      return () => cancelIdleCallback(h);
+    }
+    const h = setTimeout(run, 1500);
+    return () => clearTimeout(h);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the id list, not the array identity
+  }, [trackedKey]);
 
   if (posts.isError && !posts.data) {
     return (

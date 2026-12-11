@@ -81,3 +81,77 @@ test.describe('chart code loading', () => {
     await expect(page.locator('main canvas').first()).toBeVisible();
   });
 });
+
+const DETAIL = /\/api\/posts\/([^/?]+)(\?|$)/;
+function detailRequests(page: Page): string[] {
+  const ids: string[] = [];
+  page.on('request', (r) => {
+    const m = DETAIL.exec(new URL(r.url()).pathname + new URL(r.url()).search);
+    if (m) ids.push(decodeURIComponent(m[1]));
+  });
+  return ids;
+}
+
+test.describe('preload on intent and tracked prefetch', () => {
+  test('Home idle fetches the tracked posts detail and no other post', async ({ page }) => {
+    const ids = detailRequests(page);
+    const list = (await (await page.request.get('/api/posts')).json()) as Array<{ id: string; postedAt: number; status: string }>;
+    const sorted = [...list].sort((a, b) => b.postedAt - a.postedAt);
+    const tracking = sorted.filter((p) => p.status !== 'complete');
+    const allTracked = (tracking.length ? tracking : sorted.slice(0, 1)).map((p) => p.id);
+    const tracked = allTracked.slice(0, 5);
+    await page.goto('/');
+    await page.locator('a[href^="/posts/"]').first().waitFor();
+    await page.waitForTimeout(3000);
+    const requested = new Set(ids);
+    for (const id of tracked) expect(requested.has(id)).toBe(true);
+    // Only tracked posts: the prefetch is capped at the newest 5; every tracked card also loads its own detail.
+    for (const id of requested) expect(allTracked).toContain(id);
+  });
+
+  test('hovering a post link fetches its detail before any click (desktop)', async ({ page }) => {
+    await page.goto('/posts');
+    const links = page.locator('a[href^="/posts/"]');
+    await links.last().waitFor();
+    await page.waitForTimeout(500);
+    const ids = detailRequests(page);
+    const href = await links.last().getAttribute('href');
+    await links.last().hover();
+    await expect.poll(() => ids.length).toBeGreaterThan(0);
+    expect(href).toContain(encodeURIComponent(ids[0]));
+    await expect(page).toHaveURL(/\/posts$/);
+  });
+
+  test('touching a post link fetches its detail before any click (phone)', async ({ browser }) => {
+    const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+    const page = await context.newPage();
+    await page.goto('/posts');
+    const links = page.locator('a[href^="/posts/"]');
+    await links.last().waitFor();
+    await page.waitForTimeout(500);
+    const ids = detailRequests(page);
+    await links.last().dispatchEvent('touchstart');
+    await expect.poll(() => ids.length).toBeGreaterThan(0);
+    await expect(page).toHaveURL(/\/posts$/);
+    await context.close();
+  });
+
+  test('reaching for the Growth tab fetches its data before the tap', async ({ page }) => {
+    await page.goto('/posts');
+    await page.locator('a[href^="/posts/"]').last().waitFor();
+    const growth: string[] = [];
+    page.on('request', (r) => {
+      if (new URL(r.url()).pathname === '/api/growth') growth.push(r.url());
+    });
+    await page.locator('nav a[href="/growth"]').hover();
+    await expect.poll(() => growth.length).toBeGreaterThan(0);
+    await expect(page).toHaveURL(/\/posts$/);
+  });
+
+  test('the served index.html preloads the hero chart chunks', async ({ page }) => {
+    const html = await (await page.request.get('/')).text();
+    const links = html.match(/<link rel="modulepreload"[^>]*>/g) ?? [];
+    expect(links.some((l) => /EChart/i.test(l))).toBe(true);
+    expect(links.some((l) => /ViewsChart/i.test(l))).toBe(true);
+  });
+});
