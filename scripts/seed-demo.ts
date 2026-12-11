@@ -1,7 +1,8 @@
-// Seeds the LOCAL demo D1 database (inkling-demo) with 9 recent posts, older posts for the weekly goal history, and their history.
+// Seeds the LOCAL demo D1 database (inkling-demo) with 9 recent posts (10 in the live scenario), older posts for the weekly goal history, and their history.
 // Run via `npm run seed:demo`. Imports only pure modules from src/shared.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { demoPlan, type DemoScenario } from './demoPlan';
 import { CAPTURE_END_MIN, pacificMidnight } from '../src/shared/schedule';
 import { addDays, firstTrackedWeek, localDate, weekStart } from '../src/shared/goal';
 import { demoAccountViews, demoBatchCutoff, demoComments, demoFollowers, demoMediaTotals, isBreakout } from '../src/shared/demoCurves';
@@ -16,24 +17,11 @@ const n = (v: number | null) => (v === null ? 'NULL' : String(v));
 
 const now = Math.floor(Date.now() / MIN) * MIN;
 
-// Ages in hours; the newest (~30h) is still 'tracking', the rest are 'complete'.
-const BASE_PLAN = [
-  { ageH: 30, seed: 7, type: 'REELS', caption: 'Behind the scenes of this week’s shoot' },
-  { ageH: 60, seed: 9, type: 'REELS', caption: '3 things I wish I knew before starting out' },
-  { ageH: 4.5 * 24, seed: 14, type: 'FEED', caption: 'Sunday reset: slow morning, strong coffee' },
-  { ageH: 6 * 24, seed: 21, type: 'REELS', caption: 'POV: Monday morning with a deadline' },
-  { ageH: 8 * 24, seed: 5, type: 'FEED', caption: 'Quick tip that saved me hours this week' },
-  { ageH: 10 * 24, seed: 11, type: 'REELS', caption: 'Day in my life as a full-time creator' },
-  { ageH: 12 * 24, seed: 20, type: 'FEED', caption: 'New desk setup, same chaos' },
-  { ageH: 13.5 * 24, seed: 13, type: 'REELS', caption: 'Testing the viral trend so you do not have to' },
-  // SPLIT-GAP FIXTURE (demo-seed-9): Meta's account-level counts only start ~40 min after posting, so the split view
-  // shows the striped "no split" band over the first 40 minutes and the one-time "Why the lines start late" hint.
-  { ageH: 7 * 24, seed: 4, type: 'FEED', caption: 'Weekend market haul: what I actually bought' },
-] as const;
-const PLAN = BASE_PLAN.map((p, i) => ({ ...p, ageH: p.ageH + (i % 3) * 0.37 }));
-
-const basePosts = PLAN.map((p, i) => ({
-  id: `demo-seed-${i + 1}`,
+const scenario: DemoScenario = process.env.DEMO_SCENARIO === 'live' ? 'live' : 'default';
+const isLive = scenario === 'live';
+// Default posts keep demo-seed-N in either scenario; the live post is demo-live-1.
+const basePosts = demoPlan(scenario).map((p, i) => ({
+  id: isLive ? (i === 0 ? 'demo-live-1' : `demo-seed-${i}`) : `demo-seed-${i + 1}`,
   postedAt: Math.floor((now - p.ageH * HOUR) / MIN) * MIN,
   seed: p.seed,
   type: p.type,
@@ -155,7 +143,7 @@ const curvePosts = basePosts.map((p) => ({ postedAt: p.postedAt, seed: p.seed })
 // The second-newest post gets no account counts from posting until past the API's read window (+120 min), so no
 // update lands after it went up and its minutes read "Split unavailable". (A gap of only the first hour would leave
 // the first later update covering the whole hour as "measured".)
-const byNewest = [...basePosts].sort((x, y) => y.postedAt - x.postedAt);
+const byNewest = basePosts.filter((p) => p.id !== 'demo-live-1').sort((x, y) => y.postedAt - x.postedAt);
 const gapPost = byNewest[1]!;
 // The split-gap fixture post: nothing at all (not even the 120 min before posting) until minute 40, so the first update
 // covers only from minute 40 on. Keeping the pre-post snapshots would let that first update stretch back over the whole hour.

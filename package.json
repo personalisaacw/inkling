@@ -15,11 +15,13 @@
     "tick-loop": "node scripts/tick-loop.mjs",
     "db:migrate:local": "wrangler d1 migrations apply ig-dashboard --local",
     "db:migrate:remote": "wrangler d1 migrations apply ig-dashboard --remote",
+    "demo:seed:live": "wrangler d1 migrations apply inkling-demo --local --env demo && DEMO_SCENARIO=live tsx scripts/seed-demo.ts",
     "demo:reset": "wrangler d1 migrations apply inkling-demo --local --env demo && tsx scripts/seed-demo.ts",
     "demo:ci": "vite build && wrangler d1 migrations apply inkling-demo --local --env demo && tsx scripts/seed-demo.ts && wrangler dev --env demo --port ${E2E_PORT:-8787}",
     "test:e2e": "playwright test",
     "spike": "tsx scripts/spike.ts",
-    "probe": "tsx scripts/probe.ts"
+    "probe": "tsx scripts/probe.ts",
+    "showcase": "tsx scripts/showcase/run.ts"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.107.1",
@@ -45,6 +47,7 @@
     "@vitest/snapshot": "^4.1.12",
     "concurrently": "^10.0.7",
     "pngjs": "^7.0.0",
+    "sharp": "^0.35.2",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",

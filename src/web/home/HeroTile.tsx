@@ -96,6 +96,7 @@ export function HeroTile({
             {model.chip ? (
               <span
                 className={`mb-2 inline-flex items-center rounded-pill px-3 py-1 text-sm font-semibold ${CHIP[model.chip.tone]}`}
+                data-showcase="usual-badge"
               >
                 {model.chip.text}
               </span>
