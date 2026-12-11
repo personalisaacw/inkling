@@ -127,6 +127,12 @@ describe('momentText', () => {
 });
 
 describe('small strings', () => {
+  it('since-periods never read "in since"', () => {
+    expect(headline(5, 'since 3 Dec')).toBe('You gained 5 followers since 3 Dec.');
+    expect(headline(0, 'since you started on 7 Dec')).toBe("Your follower count didn't change since you started on 7 Dec.");
+    expect(biggestNote('since 3 Dec')).toBe('Your biggest jump since 3 Dec');
+    expect(NO_JUMPS('since 3 Dec')).toBe('None of your posts since 3 Dec were followed by a jump.');
+  });
   it('biggestNote, NO_JUMPS, constants', () => {
     expect(biggestNote('the past month')).toBe('Your biggest jump in the past month');
     expect(NO_JUMPS('the past 7 days')).toBe('None of your posts in the past 7 days were followed by a jump.');
