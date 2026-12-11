@@ -17,6 +17,14 @@ export function vtName(kind: 'th' | 'tt' | 'vv', postId: string): string {
 export const VT_ROWS = 12;
 let morphPostId: string | null = null;
 
+/** Rows the Posts screen renders in its first commit; the rest follow one frame later (they start below the screen). */
+export const FIRST_ROWS = 12;
+
+/** True when the row is in the first commit: a first row, the post you came back from (its morph target), or every row once the rest have followed. */
+export function rowIsRendered(index: number, postId: string, all: boolean): boolean {
+  return all || index < FIRST_ROWS || postId === morphPostId;
+}
+
 /** True when this row's shared elements should carry view-transition names in the render. */
 export function rowIsNamed(index: number, postId: string): boolean {
   return index < VT_ROWS || postId === morphPostId;

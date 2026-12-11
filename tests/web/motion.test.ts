@@ -89,3 +89,16 @@ describe('armStagger: the entrance plays on first load only', () => {
     }
   });
 });
+
+describe('Posts rows: first commit and the back-navigation morph', () => {
+  it('renders the first rows, and a later row only once it has been opened', async () => {
+    const { rowIsRendered, nameRowForMorph, FIRST_ROWS } = await import('../../src/web/motion');
+    expect(rowIsRendered(0, 'a', false)).toBe(true);
+    expect(rowIsRendered(FIRST_ROWS - 1, 'b', false)).toBe(true);
+    expect(rowIsRendered(FIRST_ROWS + 1, 'deep-post', false)).toBe(false);
+    expect(rowIsRendered(FIRST_ROWS + 1, 'deep-post', true)).toBe(true);
+    nameRowForMorph({ querySelectorAll: () => [] } as unknown as HTMLElement, 'deep-post');
+    // Coming back from that post: its row must be in the first commit, so the morph has a target.
+    expect(rowIsRendered(FIRST_ROWS + 1, 'deep-post', false)).toBe(true);
+  });
+});

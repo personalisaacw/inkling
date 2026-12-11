@@ -2,7 +2,7 @@ import { Link, createRoute } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { PostSummary } from '../../shared/api-types';
 import { useNow, usePosts } from '../api';
-import { armStagger, nameRowForMorph, rowIsNamed, vtName } from '../motion';
+import { armStagger, nameRowForMorph, rowIsNamed, rowIsRendered, vtName } from '../motion';
 import { EmptyState } from '../components/EmptyState';
 import { RefreshButton } from '../components/RefreshButton';
 import { QueryError } from '../components/QueryError';
@@ -88,18 +88,19 @@ function Row({ p, now, ratio, i }: { p: PostSummary; now: number; ratio: number 
   );
 }
 
-/** Rows rendered in the first frame; the rest follow one frame later (they start below the screen). */
-const FIRST_ROWS = 12;
-
 function PostsPage() {
   const rootRef = useRef<HTMLElement>(null);
   useSpotlight(rootRef);
+  const posts = usePosts();
+  // The rest of the rows follow one frame after the list first has data (not after the page mounts: with no cached
+  // list the data can arrive later, and its first commit must still be the short one).
   const [all, setAll] = useState(false);
+  const hasData = Boolean(posts.data);
   useEffect(() => {
+    if (!hasData) return;
     const id = requestAnimationFrame(() => setAll(true));
     return () => cancelAnimationFrame(id);
-  }, []);
-  const posts = usePosts();
+  }, [hasData]);
   const now = useNow();
   if (posts.isError && !posts.data) {
     return <QueryError error={posts.error} onRetry={() => posts.refetch()} retrying={posts.isFetching} />;
@@ -133,9 +134,9 @@ function PostsPage() {
           <span className="text-right">Gaps</span>
         </div>
         <ul ref={armStagger} className="stagger list-none m-0 p-0">
-          {(all ? posts.data : posts.data.slice(0, FIRST_ROWS)).map((p, i) => (
-            <Row key={p.id} p={p} now={now} ratio={ratios[i]} i={i} />
-          ))}
+          {posts.data.map((p, i) =>
+            rowIsRendered(i, p.id, all) ? <Row key={p.id} p={p} now={now} ratio={ratios[i]} i={i} /> : null,
+          )}
         </ul>
       </div>
       <p id="vs-usual-note" className="mt-3 text-sm text-ink-2">
