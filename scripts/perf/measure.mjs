@@ -1,8 +1,15 @@
-// Usage: node measure.mjs <baseURL> <label>
-import { chromium } from '/Users/Isaac.Wang/Git/per/gram dash/node_modules/playwright/index.mjs';
+// Usage: node scripts/perf/measure.mjs <baseURL> <label> [--out file.json]   (env RUNS, default 5)
+import { chromium } from '@playwright/test';
+import { writeFileSync } from 'node:fs';
 
-const BASE = process.argv[2] ?? 'http://localhost:8798';
-const LABEL = process.argv[3] ?? 'run';
+const args = process.argv.slice(2);
+const outIdx = args.indexOf('--out');
+const OUT = outIdx >= 0 ? args[outIdx + 1] : null;
+if (outIdx >= 0) args.splice(outIdx, 2);
+const BASE = args[0] ?? 'http://localhost:8799';
+const LABEL = args[1] ?? 'run';
+// Tracking list on Home (TrackingPosts renders a .stagger-panel of hero cards linking to /posts/:id).
+const TRACKED_LINK = '.stagger-panel a[href^="/posts/"]';
 const RUNS = Number(process.env.RUNS ?? 5);
 
 const PROFILES = {
@@ -13,6 +20,15 @@ const PROFILES = {
 const INIT = () => {
   window.__lt = [];
   new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lt.push({ s: e.startTime, d: e.duration }); }).observe({ type: 'longtask', buffered: true });
+  window.__loaf = [];
+  try {
+    new PerformanceObserver((l) => {
+      for (const e of l.getEntries()) {
+        const sc = [...(e.scripts ?? [])].sort((a, b) => b.duration - a.duration)[0];
+        window.__loaf.push({ duration: Math.round(e.duration), sourceURL: sc?.sourceURL ?? '', sourceFunctionName: sc?.sourceFunctionName ?? '', invoker: sc?.invoker ?? '' });
+      }
+    }).observe({ type: 'long-animation-frame', buffered: true });
+  } catch {}
   window.__lcp = 0;
   new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lcp = e.startTime; }).observe({ type: 'largest-contentful-paint', buffered: true });
 };
@@ -58,7 +74,7 @@ async function loadOnce(browser, p, warm) {
 
 async function frames(page, fn) {
   await page.evaluate(() => {
-    window.__f = []; window.__lt = [];
+    window.__f = []; window.__lt = []; window.__loaf = [];
     let last = performance.now();
     const loop = (t) => { window.__f.push(t - last); last = t; if (window.__fon) requestAnimationFrame(loop); };
     window.__fon = true; requestAnimationFrame(loop);
@@ -70,7 +86,8 @@ async function frames(page, fn) {
     const janky = f.filter((d) => d > 25).length;
     const worst = Math.max(0, ...f);
     const tbt = window.__lt.reduce((a, t) => a + Math.max(0, t.d - 50), 0);
-    return { frames: f.length, janky, worst: Math.round(worst), tbt: Math.round(tbt) };
+    const loaf = [...window.__loaf].sort((a, b) => b.duration - a.duration).slice(0, 3);
+    return { frames: f.length, janky, worst: Math.round(worst), tbt: Math.round(tbt), loaf };
   });
 }
 
@@ -80,7 +97,7 @@ async function interactions(browser, p) {
   await page.addInitScript(INIT);
   await setup(ctx, page, p);
   await page.goto(BASE + '/', { waitUntil: 'networkidle' });
-  await page.waitForSelector('a[href^="/posts/"]');
+  await page.waitForSelector(TRACKED_LINK);
   await page.waitForTimeout(1500);
   const out = {};
   const nav = async (name, href, ready) => {
@@ -112,6 +129,42 @@ async function interactions(browser, p) {
     await page.waitForTimeout(300);
   });
   await ctx.close();
+  // Fresh context: Home loaded and idle, then tap the first tracked post.
+  {
+    const c2 = await browser.newContext({ viewport: p.viewport, isMobile: p.mobile, hasTouch: p.mobile, deviceScaleFactor: p.mobile ? 3 : 1 });
+    const pg = await c2.newPage();
+    await pg.addInitScript(INIT);
+    await setup(c2, pg, p);
+    await pg.goto(BASE + '/', { waitUntil: 'networkidle' });
+    await pg.waitForSelector(TRACKED_LINK);
+    await pg.waitForTimeout(2000);
+    const t0 = Date.now();
+    const fr = await frames(pg, async () => {
+      await pg.locator(TRACKED_LINK).first().click();
+      await pg.waitForSelector('main canvas', { timeout: 15000 });
+      await pg.waitForTimeout(1200);
+    });
+    out.openTrackedPostFromHome = { ms: Date.now() - t0 - 1200, ...fr };
+    await c2.close();
+  }
+  return out;
+}
+
+const MOMENTS = ['toPosts', 'openPost', 'toGrowth', 'toHome', 'toPosts2', 'openTrackedPostFromHome', 'scrollPosts'];
+function medianInteractions(runs) {
+  const out = {};
+  for (const m of MOMENTS) {
+    const rows = runs.map((r) => r[m]);
+    const o = {};
+    for (const k of Object.keys(rows[0])) {
+      if (k === 'loaf') continue;
+      o[k] = Math.round(median(rows.map((r) => r[k] ?? 0)));
+    }
+    // loaf from the run whose worst frame is the median-worst one
+    const byWorst = [...rows].sort((a, b) => a.worst - b.worst);
+    o.loaf = byWorst[Math.floor(byWorst.length / 2)].loaf;
+    out[m] = o;
+  }
   return out;
 }
 
@@ -124,7 +177,11 @@ for (const [name, p] of Object.entries(PROFILES)) {
     const keys = Object.keys(runs[0]);
     result[`${name}-${warm ? 'warm' : 'cold'}`] = Object.fromEntries(keys.map((k) => [k, Math.round(median(runs.map((r) => r[k] ?? 0)))]));
   }
-  result[`${name}-interactions`] = await interactions(browser, p);
+  const iruns = [];
+  for (let i = 0; i < RUNS; i++) iruns.push(await interactions(browser, p));
+  result[`${name}-interactions`] = medianInteractions(iruns);
 }
 await browser.close();
-console.log(JSON.stringify(result, null, 1));
+const json = JSON.stringify(result, null, 1);
+if (OUT) writeFileSync(OUT, json + '\n');
+console.log(json);

@@ -1,0 +1,201 @@
+{
+ "label": "before",
+ "phone-cold": {
+  "usable": 893,
+  "bytes": 371633,
+  "fcp": 452,
+  "lcp": 1008,
+  "tbt": 59,
+  "longest": 94,
+  "domInteractive": 92
+ },
+ "phone-warm": {
+  "usable": 250,
+  "bytes": 26591,
+  "fcp": 100,
+  "lcp": 652,
+  "tbt": 0,
+  "longest": 0,
+  "domInteractive": 17
+ },
+ "phone-interactions": {
+  "toPosts": {
+   "ms": 126,
+   "frames": 54,
+   "janky": 4,
+   "worst": 83,
+   "tbt": 0,
+   "loaf": [
+    {
+     "duration": 60,
+     "sourceURL": "http://localhost:8799/assets/index-BvkaQmLd.js",
+     "sourceFunctionName": "",
+     "invoker": "ViewTransitionCallback"
+    }
+   ]
+  },
+  "openPost": {
+   "ms": 223,
+   "frames": 155,
+   "janky": 2,
+   "worst": 133,
+   "tbt": 0,
+   "loaf": [
+    {
+     "duration": 103,
+     "sourceURL": "http://localhost:8799/assets/index-BvkaQmLd.js",
+     "sourceFunctionName": "",
+     "invoker": "ViewTransitionCallback"
+    },
+    {
+     "duration": 51,
+     "sourceURL": "",
+     "sourceFunctionName": "",
+     "invoker": ""
+    }
+   ]
+  },
+  "toGrowth": {
+   "ms": 36,
+   "frames": 161,
+   "janky": 3,
+   "worst": 50,
+   "tbt": 0,
+   "loaf": []
+  },
+  "toHome": {
+   "ms": 50,
+   "frames": 215,
+   "janky": 4,
+   "worst": 50,
+   "tbt": 0,
+   "loaf": [
+    {
+     "duration": 52,
+     "sourceURL": "http://localhost:8799/assets/index-BvkaQmLd.js",
+     "sourceFunctionName": "",
+     "invoker": "ViewTransitionCallback"
+    }
+   ]
+  },
+  "toPosts2": {
+   "ms": 48,
+   "frames": 254,
+   "janky": 25,
+   "worst": 50,
+   "tbt": 0,
+   "loaf": [
+    {
+     "duration": 61,
+     "sourceURL": "http://localhost:8799/assets/index-BvkaQmLd.js",
+     "sourceFunctionName": "",
+     "invoker": "ViewTransitionCallback"
+    }
+   ]
+  },
+  "openTrackedPostFromHome": {
+   "ms": 80,
+   "frames": 73,
+   "janky": 1,
+   "worst": 67,
+   "tbt": 0,
+   "loaf": [
+    {
+     "duration": 68,
+     "sourceURL": "http://localhost:8799/assets/index-BvkaQmLd.js",
+     "sourceFunctionName": "",
+     "invoker": "ViewTransitionCallback"
+    }
+   ]
+  },
+  "scrollPosts": {
+   "frames": 1127,
+   "janky": 0,
+   "worst": 17,
+   "tbt": 0,
+   "loaf": []
+  }
+ },
+ "desktop-cold": {
+  "usable": 133,
+  "bytes": 371633,
+  "fcp": 88,
+  "lcp": 568,
+  "tbt": 0,
+  "longest": 0,
+  "domInteractive": 6
+ },
+ "desktop-warm": {
+  "usable": 115,
+  "bytes": 26592,
+  "fcp": 84,
+  "lcp": 564,
+  "tbt": 0,
+  "longest": 0,
+  "domInteractive": 20
+ },
+ "desktop-interactions": {
+  "toPosts": {
+   "ms": 56,
+   "frames": 55,
+   "janky": 1,
+   "worst": 50,
+   "tbt": 0,
+   "loaf": []
+  },
+  "openPost": {
+   "ms": 148,
+   "frames": 155,
+   "janky": 2,
+   "worst": 67,
+   "tbt": 0,
+   "loaf": []
+  },
+  "toGrowth": {
+   "ms": 47,
+   "frames": 167,
+   "janky": 0,
+   "worst": 17,
+   "tbt": 0,
+   "loaf": []
+  },
+  "toHome": {
+   "ms": 50,
+   "frames": 223,
+   "janky": 0,
+   "worst": 17,
+   "tbt": 0,
+   "loaf": []
+  },
+  "toPosts2": {
+   "ms": 49,
+   "frames": 113,
+   "janky": 0,
+   "worst": 17,
+   "tbt": 0,
+   "loaf": []
+  },
+  "openTrackedPostFromHome": {
+   "ms": 53,
+   "frames": 74,
+   "janky": 1,
+   "worst": 33,
+   "tbt": 0,
+   "loaf": [
+    {
+     "duration": 55,
+     "sourceURL": "http://localhost:8799/assets/index-BvkaQmLd.js",
+     "sourceFunctionName": "",
+     "invoker": "ViewTransitionCallback"
+    }
+   ]
+  },
+  "scrollPosts": {
+   "frames": 349,
+   "janky": 2,
+   "worst": 33,
+   "tbt": 0,
+   "loaf": []
+  }
+ }
+}
