@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SCENES, resolveCallout } from '../../scripts/showcase/scenes';
+import { SCENES, resolveCallout, scenarioError } from '../../scripts/showcase/scenes';
 
 describe('showcase scenes', () => {
   it('has unique scene ids', () => {
@@ -42,5 +42,36 @@ describe('showcase scenes', () => {
   it('fails loudly when the badge text has no ratio', () => {
     const cover = SCENES.find((s) => s.id === 'cover')!;
     expect(() => resolveCallout(cover.callouts[0]!, 'nothing here')).toThrow(/Showcase/);
+  });
+
+  it('adds the five tour scenes after the cover, in order, light and dark', () => {
+    expect(SCENES.map((s) => s.id).slice(1)).toEqual(['first-hour', 'audience', 'why-it-worked', 'growth', 'weekly-goal']);
+    expect(SCENES.slice(1).map((s) => s.kind)).toEqual(['phone', 'phone', 'laptop', 'phone', 'phone']);
+    for (const s of SCENES.slice(1)) expect(s.schemes, s.id).toEqual(['light', 'dark']);
+  });
+
+  it('serves first-hour and audience from the live scenario, and why-it-worked from demo-seed-1', () => {
+    const byId = (id: string) => SCENES.find((s) => s.id === id)!;
+    expect(byId('first-hour').shots[0]!.scenario).toBe('live');
+    expect(byId('audience').shots[0]!.scenario).toBe('live');
+    expect(byId('audience').shots[0]!.route).toBe('/posts/demo-live-1');
+    expect(byId('audience').shots[0]!.click).toContain('Follower vs Non-follower');
+    expect(byId('why-it-worked').shots[0]!.route).toBe('/posts/demo-seed-1');
+    expect(byId('growth').shots[0]!.route).toBe('/growth');
+  });
+
+  it('gives every tour scene a title and a caption', () => {
+    for (const s of SCENES.slice(1)) {
+      expect(s.title, s.id).toBeTruthy();
+      expect(s.caption, s.id).toBeTruthy();
+      expect(`${s.title}${s.caption}`, s.id).not.toMatch(/—/);
+    }
+  });
+
+  it('names the scenario a server is missing, and passes when the seed is there', () => {
+    expect(scenarioError(['demo-seed-1', 'demo-seed-2'], 'live')).toMatch(/demo:seed:live/);
+    expect(scenarioError(['demo-live-1', 'demo-seed-1'], 'live')).toBeNull();
+    expect(scenarioError(['demo-live-1', 'demo-seed-1'], 'default')).toBeNull();
+    expect(scenarioError([], 'default')).toMatch(/demo:reset/);
   });
 });
