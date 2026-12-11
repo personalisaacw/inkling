@@ -3,6 +3,7 @@
 // Prints only formatReport output, usage header names with numbers, and progress text. Never the token.
 import { existsSync, readFileSync } from 'node:fs';
 import { metricsFor, redactToken, scrubSecrets } from '../src/worker/ig/client';
+import { pacificMidnight, previousPacificMidnight } from '../src/shared/schedule';
 import { parseDevVars } from './spike-lib';
 import { PROBE_BASE, formatReport, summarise, usageNumbers, type ProbeResult } from './probe-lib';
 
@@ -79,6 +80,19 @@ async function main() {
       until: String(until),
     });
   }
+
+  const dayEnd = pacificMidnight(Date.now());
+  const dayStart = previousPacificMidnight(dayEnd);
+  const fu = await call('follows and unfollows', `/${id}/insights`, {
+    metric: 'follows_and_unfollows',
+    period: 'day',
+    metric_type: 'total_value',
+    breakdown: 'follow_type',
+    since: String(Math.floor(dayStart / 1000)),
+    until: String(Math.floor(dayEnd / 1000)),
+  });
+  const fuResults = fu.body?.data?.[0]?.total_value?.breakdowns?.[0]?.results ?? [];
+  console.log('follows/unfollows breakdown:', JSON.stringify(fuResults));
 
   if (newest?.id) {
     await call('comments', `/${newest.id}/comments`, { fields: 'id,text,username,like_count,timestamp', limit: '5' });

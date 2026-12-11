@@ -716,6 +716,28 @@ describe("back-off", () => {
     expect(a.last_error).toBeNull();
   });
 
+  it("a throwing follower rebuild adds no soft failure, back-off or last_error", async () => {
+    await db.prepare("UPDATE account SET ig_user_id = 'u', username = 'u' WHERE id = 1").run().catch(() => {});
+    const fake = new FakeInstagramClient(db, () => T);
+    const client = Object.create(fake) as InstagramClient;
+    client.recentMedia = async () => ({ data: [], raw: {}, usagePct: 1 });
+    client.me = async () => ({ data: { id: "u", username: "u", followersCount: 150, followsCount: 1, mediaCount: 0 }, raw: {}, usagePct: 1 });
+    let calls = 0;
+    client.followsAndUnfollows = async () => {
+      calls++;
+      throw new IgError("other", "boom access_token=SECRET", 1);
+    };
+    await db.prepare("INSERT OR IGNORE INTO account (id, ig_user_id, username, created_at) VALUES (1, 'u', 'u', 0)").run();
+    await db.prepare("INSERT OR REPLACE INTO follower_hour (account_id, hour, followers, source) VALUES (1, ?, 150, 'recorded')").bind(Math.floor(T / 3_600_000) * 3_600_000).run();
+    const report = await runTick(envA, T, client);
+    expect(calls).toBe(1);
+    expect(report.profileCaptured).toBe(true);
+    const a = await acct();
+    expect(a.fail_streak).toBe(0);
+    expect(a.backoff_until).toBeNull();
+    expect(a.last_error).toBeNull();
+  });
+
   it("a first run failing with a plain Error (outage) starts back-off", async () => {
     const { client } = counting(() => new Error("fetch failed"));
     await runTick(envA, T, client);

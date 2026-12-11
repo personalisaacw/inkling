@@ -52,6 +52,8 @@ function graph() {
       });
     }
     if (path === "/1789/insights") {
+      // The follower-history rebuild (100+ followers) asks for follows_and_unfollows; it isn't an account-views poll.
+      if (url.searchParams.get("metric") === "follows_and_unfollows") return json({ data: [] });
       const breakdown = url.searchParams.get("breakdown")!;
       state.accountInsights.push(breakdown);
       if (breakdown === state.badBreakdown) {

@@ -99,6 +99,13 @@ export class FakeInstagramClient implements InstagramClient {
     return { data, raw: { demo: true }, usagePct: USAGE_PCT };
   }
 
+  async followsAndUnfollows(
+    _dayStart: number,
+    _dayEnd: number,
+  ): Promise<IgResult<{ follows: number | null; unfollows: number | null }>> {
+    return { data: { follows: null, unfollows: null }, raw: { demo: true }, usagePct: USAGE_PCT };
+  }
+
   async accountViewsByFollowType(since: number, until: number): Promise<IgResult<AccountViews>> {
     // Like Meta: only a Pacific-midnight `since` is answered, `until` is ignored beyond the batch cutoff.
     if (since !== pacificMidnight(since)) {

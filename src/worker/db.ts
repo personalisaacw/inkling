@@ -208,6 +208,10 @@ export const FIRST_FOLLOWER_HOUR_SQL = 'SELECT MIN(hour) AS h FROM follower_hour
 export const FIRST_RECORDED_HOUR_SQL =
   "SELECT hour AS h, followers FROM follower_hour WHERE account_id = ? AND source='recorded' ORDER BY hour LIMIT 1";
 
+export const FOLLOWER_AT_HOUR_SQL = 'SELECT followers FROM follower_hour WHERE account_id = ? AND hour = ?';
+export const GET_FOLLOWER_REBUILD_SQL = 'SELECT follower_rebuild AS s FROM account WHERE id = ?';
+export const SET_FOLLOWER_REBUILD_SQL = 'UPDATE account SET follower_rebuild = ? WHERE id = ?';
+
 export const GROWTH_POSTS_SQL =
   'SELECT id, posted_at, media_product_type, thumbnail_url FROM media WHERE account_id = ? AND posted_at >= ? ORDER BY posted_at';
 /** Latest follower count captured in [from, to] minutes. */
@@ -498,6 +502,9 @@ export const HOT_QUERIES: Record<string, { sql: string; binds: unknown[] }> = {
   firstFollowerHour: { sql: FIRST_FOLLOWER_HOUR_SQL, binds: [1] },
   firstRecordedHour: { sql: FIRST_RECORDED_HOUR_SQL, binds: [1] },
   upsertFollowerHour: { sql: UPSERT_FOLLOWER_HOUR_SQL, binds: [1, 0, 1, 'recorded'] },
+  followerAtHour: { sql: FOLLOWER_AT_HOUR_SQL, binds: [1, 0] },
+  getFollowerRebuild: { sql: GET_FOLLOWER_REBUILD_SQL, binds: [1] },
+  setFollowerRebuild: { sql: SET_FOLLOWER_REBUILD_SQL, binds: ['done', 1] },
   growthPosts: { sql: GROWTH_POSTS_SQL, binds: [1, 0] },
   followerSnapLatest: { sql: FOLLOWER_SNAP_LATEST_SQL, binds: [1, 0, 1] },
   followerSnapNearest: { sql: FOLLOWER_SNAP_NEAREST_SQL, binds: [1, 0, 1, 0] },

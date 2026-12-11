@@ -1,0 +1,1 @@
+{"data":[{"name":"follows_and_unfollows","period":"day","total_value":{"value":7,"breakdowns":[{"dimension_keys":["follow_type"],"results":[{"dimension_values":["FOLLOWER"],"value":5},{"dimension_values":["NON_FOLLOWER"],"value":2}]}]}}]}
