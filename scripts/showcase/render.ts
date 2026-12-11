@@ -34,6 +34,7 @@ async function renderTour(scene: Scene, scheme: Scheme, port: number): Promise<{
     imgSize: VIEWPORTS[shot.viewport],
     pills,
     targets: c.targets,
+    pillShifts: scene.callouts.map((co) => co.pillShift ?? 0),
     title: scene.title ?? '',
     caption: scene.caption ?? '',
   });
