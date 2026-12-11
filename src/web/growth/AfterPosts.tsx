@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { Moment, PostRef } from '../../shared/growth';
+import { Chevron } from '../components/Chevron';
 import { formatExact } from '../format';
 import { biggestNote, momentText, NO_JUMPS } from '../../shared/growthCopy';
 
@@ -10,12 +11,6 @@ function PostThumb({ url }: { url: string | null }) {
   if (url && !failed) return <img src={url} alt="" loading="lazy" onError={() => setFailed(true)} className={`${cls} object-cover`} />;
   return <span aria-hidden className={cls} />;
 }
-
-const Chevron = () => (
-  <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="ml-auto shrink-0 text-ink-3">
-    <path d="M6 3.5 10.5 8 6 12.5" />
-  </svg>
-);
 
 /** Up to three rows: what followed each of your posts. The whole row opens the post. */
 export function AfterPosts({ moments, posts, period, tz }: { moments: Moment[]; posts: PostRef[]; period: string; tz: string }) {
@@ -34,7 +29,7 @@ export function AfterPosts({ moments, posts, period, tz }: { moments: Moment[]; 
                   <b className="num font-bold">+{formatExact(m.change)}</b> {momentText(m, posts, tz)}
                   {i === 0 && moments.length >= 2 ? <span className="block text-ink-3 text-xs">{biggestNote(period)}</span> : null}
                 </span>
-                <Chevron />
+                <Chevron className="ml-auto" />
               </Link>
             </li>
           ))}

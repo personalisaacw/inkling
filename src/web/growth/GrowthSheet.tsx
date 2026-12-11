@@ -1,5 +1,7 @@
 import type { DayRow } from '../../shared/growth';
-import { SHEET, shortDate } from '../../shared/growthCopy';
+import { useState } from 'react';
+import { SHEET, shortDate, TABLE_HIDE, TABLE_SHOW } from '../../shared/growthCopy';
+import { Chevron } from '../components/Chevron';
 import { BottomSheet } from '../components/BottomSheet';
 import { formatExact } from '../format';
 
@@ -27,6 +29,7 @@ export function GrowthSheet({
   firstRecordedAt: number | null;
   tz: string;
 }) {
+  const [tableOpen, setTableOpen] = useState(false);
   const sections = [...SHEET.sections, ...(hasRebuilt && firstRecordedAt !== null ? [SHEET.rebuilt(shortDate(firstRecordedAt, tz))] : [])];
   return (
     <BottomSheet open={open} onClose={onClose} title={SHEET.title}>
@@ -35,8 +38,11 @@ export function GrowthSheet({
           <b className="text-ink">{s.heading}.</b> {s.body}
         </p>
       ))}
-      <details>
-        <summary className="min-h-11 flex items-center cursor-pointer text-ink">Show as table</summary>
+      <details open={tableOpen} onToggle={(e) => setTableOpen(e.currentTarget.open)}>
+        <summary className="min-h-11 flex items-center gap-1.5 cursor-pointer text-ink list-none [&::-webkit-details-marker]:hidden">
+          {tableOpen ? TABLE_HIDE : TABLE_SHOW}
+          <Chevron className={`transition-transform duration-150 motion-reduce:transition-none ${tableOpen ? 'rotate-90' : ''}`} />
+        </summary>
         <table className="num w-full border-collapse text-[13px] mt-2">
           <thead>
             <tr className="text-left">

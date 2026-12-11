@@ -72,7 +72,7 @@ export function GrowthChart({ points, posts, range, tz, label, count }: Props) {
   return (
     <>
       <div className="flex flex-wrap items-baseline gap-x-2.5 min-h-[2.1rem]">
-        {count}
+        <span className={`transition-opacity duration-150 motion-reduce:transition-none ${active ? 'opacity-40' : ''}`}>{count}</span>
         <span className="text-sm text-ink-3" aria-live={pointerDriven ? 'off' : 'polite'}>
           {active ? <span className="num text-ink-2">{readoutText(active, range, tz)}</span> : FOLLOWERS_NOW}
         </span>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { GrowthRange } from '../../shared/growth';
 import { defaultRange, isGettingStarted } from '../../shared/growth';
-import { chartAria, FOLLOWERS_NOW, gettingStarted, headline, HOW_WE_KNOW, periodPhrase, REBUILT_LEGEND } from '../../shared/growthCopy';
+import { chartAria, FOLLOWERS_NOW, gettingStarted, headline, HOW_WE_KNOW, noChangeYet, periodPhrase, POSTS_LEGEND, REBUILT_LEGEND } from '../../shared/growthCopy';
 import { useGrowth } from '../api';
 import { EmptyState } from '../components/EmptyState';
 import { GrowthChart } from '../components/charts/GrowthChart';
@@ -27,20 +27,25 @@ function readStored(): string | null {
   }
 }
 
+const Title = () => <h1 className="m-0 mb-3 px-1 text-[1.25rem] font-[650] tracking-[-0.01em]">Growth</h1>;
+
 function GrowthSkeleton() {
   return (
-    <div role="status" className="grid gap-4">
+    <div role="status" className="max-w-[40rem] mx-auto">
       <span className="sr-only">Loading</span>
-      <Skeleton className="h-7 w-48" />
-      <Skeleton className="h-5 w-40 rounded-pill" />
-      <Skeleton className="h-11 w-full" />
-      <Skeleton className="h-[280px] w-full" />
-      <Skeleton className="h-32 w-full" />
+      <Title />
+      <div className="grid gap-4">
+        <div className="px-1 grid gap-2">
+          <Skeleton className="h-7 w-3/4" />
+          <Skeleton className="h-5 w-40 rounded-pill" />
+        </div>
+        <Skeleton className="h-11 w-[260px] max-w-full justify-self-start" />
+        <Skeleton className="h-[280px] w-full" />
+        <Skeleton className="h-32 w-full" />
+      </div>
     </div>
   );
 }
-
-const Title = () => <h1 className="m-0 mb-3 px-1 text-[1.25rem] font-[650] tracking-[-0.01em]">Growth</h1>;
 
 function HowWeKnow({ onMore }: { onMore: () => void }) {
   return (
@@ -125,7 +130,7 @@ export function GrowthPage() {
       <div ref={armStagger} className="stagger grid gap-4">
         <div>
           <Title />
-          <GrowthHeader sentence={headline(data.change ?? 0, period)} comparison={data.comparison} range={data.range} />
+          <GrowthHeader sentence={data.change === null ? noChangeYet(period) : headline(data.change, period)} comparison={data.comparison} range={data.range} />
         </div>
         <SegmentedControl
           label="Time range"
@@ -151,7 +156,12 @@ export function GrowthPage() {
               <span className="text-sm text-ink-3">{FOLLOWERS_NOW}</span>
             </div>
           )}
-          {drawn && data.hasRebuilt && rebuiltShown ? <p className="m-0 mt-2 text-xs text-ink-3">{REBUILT_LEGEND}</p> : null}
+          {drawn && (data.hasRebuilt && rebuiltShown || currentPosts > 0) ? (
+            <p className="m-0 mt-2 flex flex-wrap gap-x-4 text-xs text-ink-3">
+              {currentPosts > 0 ? <span data-legend="posts">{POSTS_LEGEND}</span> : null}
+              {data.hasRebuilt && rebuiltShown ? <span data-legend="rebuilt">{REBUILT_LEGEND}</span> : null}
+            </p>
+          ) : null}
         </section>
         <AfterPosts moments={data.moments} posts={data.posts} period={period} tz={tz} />
         <HowWeKnow onMore={() => setSheet(true)} />

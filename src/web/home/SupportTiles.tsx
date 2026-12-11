@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router';
+import { Chevron } from '../components/Chevron';
 import type { AccountOverview, GrowthResponse } from '../../shared/api-types';
 import { homeAria, homeHint } from '../../shared/growthCopy';
 import { clockTime } from '../charts/splitSource';
@@ -34,9 +35,7 @@ export function FollowersTile({
     <div data-tile="support" data-followers-tile className={`${BASE} followers-tile is-link ${className}`.trim()}>
       <div className="flex items-center justify-between gap-4">
         <MetricCard label="Followers" icon="followers" value={current} hint={hint} />
-        <span aria-hidden className="text-ink-3 text-xl leading-none shrink-0">
-          ›
-        </span>
+        <Chevron />
       </div>
       <Link to="/growth" className="followers-link" aria-label={homeAria(current, change7d, sinceStart)} />
     </div>
