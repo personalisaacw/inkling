@@ -152,6 +152,8 @@ export type TourOpts = {
   pills: Pill[];
   /** One per pill, in viewport CSS px of the captured screen. */
   targets: Point[];
+  /** One per pill, optional: CSS px added to where the pill wants to sit (not to the dot), to angle a leader clear of nearby text. */
+  pillShifts?: number[];
   title: string;
   caption: string;
 };
@@ -178,7 +180,7 @@ export function tourHtml(o: TourOpts): string {
     frame = `<div class="browser" style="left:${LAPTOP_FRAME.left}px;top:${LAPTOP_FRAME.top}px;width:${LAPTOP_FRAME.width}px"><div class="bar"><i></i><i></i><i></i></div><img src="${o.img}" style="width:${LAPTOP_FRAME.width}px"></div>`;
   }
   const pts = o.targets.map(toCanvas);
-  const tops = stackPills(pts.map((p) => p.y), { height: PILL_H, gap: 12, min: EDGE, max: H - EDGE });
+  const tops = stackPills(pts.map((p, i) => p.y + (o.pillShifts?.[i] ?? 0)), { height: PILL_H, gap: 12, min: EDGE, max: H - EDGE });
   const lines = pts.map((p, i) => `<line x1="${pillX}" y1="${(tops[i]! + PILL_H / 2).toFixed(1)}" x2="${p.x.toFixed(1)}" y2="${p.y.toFixed(1)}"/>`).join('');
   const dots = pts.map((p) => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="6" stroke="${t.ring}" stroke-width="2"/>`).join('');
   const pills = o.pills.map((p, i) => pillHtml(p, `left:${pillX}px;top:${tops[i]!.toFixed(1)}px;height:${PILL_H}px;padding-top:0;padding-bottom:0;line-height:${PILL_H - 3}px`)).join('');

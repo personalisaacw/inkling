@@ -16,19 +16,23 @@ export type Callout = {
   at?: [number, number];
   /** Extra shift of the target in CSS px, for a dot that should sit just past the end of a line of text. */
   offset?: [number, number];
+  /** Tour images only: shift the pill (not the dot) down by this many canvas px, so the leader angles clear of text beside the target. */
+  pillShift?: number;
 };
 
 export type Shot = {
   id: string;
   route: string;
-  /** desktop 1440x900 and mobile 390x844 (cover), laptop 1100x770 and phone 390x960 (tour). The colour scheme is the one being rendered. */
-  viewport: 'desktop' | 'cover' | 'laptop' | 'mobile' | 'phone';
+  /** desktop 1440x900 and mobile 390x844 (cover), laptop 1100x770, phone 390x960 and phoneShort 390x620 (tour). The colour scheme is the one being rendered. */
+  viewport: 'desktop' | 'cover' | 'laptop' | 'mobile' | 'phone' | 'phoneShort';
   /** Seed the demo server must be running: a shot fails fast when the server was seeded differently. */
   scenario: DemoScenario;
   /** Button names to click, in order, before the shot. A leading ? marks a button that may already be gone (a dismissed hint). */
   click?: string[];
   /** Scroll the page this many CSS px before measuring, so the targets sit clear of the nav pill. */
   scrollY?: number;
+  /** Selectors hidden (visibility, so the layout and scroll range stay put) after scrolling, to keep a neighbouring panel out of frame. */
+  hide?: string[];
 };
 
 export type Scene = {
@@ -100,7 +104,7 @@ export const SCENES: Scene[] = [
     callouts: [
       { text: 'Capture status at a glance', selector: '[data-showcase="capture-status"]', at: [0.7, 0.2] },
       { text: 'vs your usual post', emphasisFrom: '(\\d+(?:\\.\\d)?×)', ...LIVE_BADGE },
-      { text: 'Live views, by the minute', selector: `${HERO} canvas`, at: [0.6, 0.3] },
+      { text: 'Live views, by the minute', selector: `${HERO} canvas`, at: [0.59, 0.175] },
     ],
   },
   {
@@ -113,10 +117,12 @@ export const SCENES: Scene[] = [
       {
         id: 'audience',
         route: '/posts/demo-live-1',
-        viewport: 'phone',
+        viewport: 'phoneShort',
         scenario: 'live',
         click: ['Follower vs Non-follower', '?Got it'],
         scrollY: 705,
+        // Keep the Drivers panel out of frame: it is the subject of the next image.
+        hide: ['[data-testid="driving-panel"]'],
       },
     ],
     callouts: [
@@ -134,8 +140,8 @@ export const SCENES: Scene[] = [
     shots: [{ id: 'why-it-worked', route: '/posts/demo-live-1', viewport: 'laptop', scenario: 'live', scrollY: 230 }],
     callouts: [
       { text: 'Every stat, against your usual', selector: '[aria-label="Stats"]', at: [1, 0.5] },
-      { text: 'What drove the numbers', selector: '[data-testid="driving-panel"]', at: [1, 0.5] },
-      { text: 'This post against your usual', selector: '[data-testid="views-over-time"] canvas', at: [0.985, 0.62] },
+      { text: 'What drove the numbers', selector: '[data-testid="driving-panel"]', at: [1, 0.5], pillShift: -12 },
+      { text: 'This post against your usual', selector: '[data-testid="views-over-time"] canvas', at: [0.611, 0.139], pillShift: -12 },
     ],
   },
   {
@@ -157,11 +163,11 @@ export const SCENES: Scene[] = [
     schemes: ['light', 'dark'],
     title: 'Weekly goal',
     caption: 'Set how often you want to post, and watch the streak build.',
-    shots: [{ id: 'weekly-goal', route: '/', viewport: 'phone', scenario: 'live' }],
+    shots: [{ id: 'weekly-goal', route: '/', viewport: 'phoneShort', scenario: 'live', scrollY: 176 }],
     callouts: [
       { text: 'met in a row', emphasisFrom: '(\\d+ weeks) met', selector: '[data-goal-tile] p:has-text("weeks met")', at: [1, 0.5], offset: [30, -2] },
       { text: 'Posts toward this week', selector: '[data-goal-tile] .goal-segments', at: [1, 0.5], offset: [14, 2] },
-      { text: 'Days you posted', selector: '[data-goal-tile] .goal-day:last-child .goal-dots', at: [0.5, 0.5] },
+      { text: 'Days you posted', selector: '[data-goal-tile] .goal-day[data-today] .goal-dots', at: [0.5, 0.5], pillShift: 90 },
     ],
   },
 ];

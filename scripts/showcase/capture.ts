@@ -13,6 +13,7 @@ export const VIEWPORTS = {
   laptop: { width: 1100, height: 770 },
   mobile: { width: 390, height: 844 },
   phone: { width: 390, height: 960 },
+  phoneShort: { width: 390, height: 620 },
 } as const;
 
 export type Captured = {
@@ -58,6 +59,10 @@ export async function captureShot(shot: Shot, callouts: Callout[], port: number,
       await page.waitForTimeout(600);
     }
     if (shot.scrollY) await page.evaluate(`window.scrollTo(0, ${Number(shot.scrollY)})`);
+
+    for (const sel of shot.hide ?? []) {
+      await page.addStyleTag({ content: `${sel} { visibility: hidden !important; }` });
+    }
 
     const targets: Captured['targets'] = [];
     const texts: string[] = [];
