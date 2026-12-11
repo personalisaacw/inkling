@@ -1,6 +1,7 @@
 import type { GrowthResponse } from '../shared/api-types';
 import {
   DAY_MS,
+  RANGE_DAYS,
   bucketPoints,
   compareToUsual,
   dailyPoints,
@@ -20,9 +21,11 @@ import {
   type Snapshot,
 } from '../shared/growth';
 import {
-  FIRST_FOLLOWER_HOUR_SQL,
-  FIRST_RECORDED_HOUR_SQL,
-  FOLLOWER_HOURS_SQL,
+  GROWTH_ACCOUNT_SQL,
+  GROWTH_FIRST_FOLLOWER_HOUR_SQL,
+  GROWTH_FIRST_RECORDED_HOUR_SQL,
+  GROWTH_FOLLOWER_HOURS_SQL,
+  GROWTH_POSTS_FIRST_ACCOUNT_SQL,
   FOLLOWER_SNAP_LATEST_SQL,
   FOLLOWER_SNAP_NEAREST_SQL,
   GROWTH_POSTS_SQL,
@@ -43,9 +46,17 @@ export async function loadGrowth(
   now: number,
 ): Promise<GrowthResponse> {
   const requested = parseRange(range);
-  const acct = await db
-    .prepare('SELECT id, time_zone FROM account ORDER BY id LIMIT 1')
-    .first<{ id: number; time_zone: string | null }>();
+  // Round trip 1: everything that needs no id from an earlier read (the account is found by subquery).
+  // Posts are bound conservatively (the resolved range is never longer than the requested one) and trimmed below.
+  const postsFrom = requested === 'all' ? 0 : now - RANGE_DAYS[requested] * DAY_MS - 60 * MIN_MS;
+  const [acctRes, firstRes, recRes, hoursRes, postsRes] = await db.batch([
+    db.prepare(GROWTH_ACCOUNT_SQL),
+    db.prepare(GROWTH_FIRST_FOLLOWER_HOUR_SQL),
+    db.prepare(GROWTH_FIRST_RECORDED_HOUR_SQL),
+    db.prepare(GROWTH_FOLLOWER_HOURS_SQL).bind(0),
+    db.prepare(GROWTH_POSTS_FIRST_ACCOUNT_SQL).bind(postsFrom),
+  ]);
+  const acct = (acctRes.results as { id: number; time_zone: string | null }[])[0];
   const tz = resolveTimeZone(acct?.time_zone ?? null, tzParam);
   const empty: GrowthResponse = {
     now,
@@ -67,18 +78,11 @@ export async function loadGrowth(
   };
   if (!acct) return empty;
 
-  const [firstRow, recRow] = await Promise.all([
-    db.prepare(FIRST_FOLLOWER_HOUR_SQL).bind(acct.id).first<{ h: number | null }>(),
-    db.prepare(FIRST_RECORDED_HOUR_SQL).bind(acct.id).first<{ h: number }>(),
-  ]);
-  const firstPointAt = firstRow?.h ?? null;
+  if (!acct) return empty;
+  const firstPointAt = (firstRes.results as { h: number | null }[])[0]?.h ?? null;
   if (firstPointAt === null) return empty;
-
-  const { results } = await db
-    .prepare(FOLLOWER_HOURS_SQL)
-    .bind(acct.id, 0)
-    .all<{ hour: number; followers: number; source: string }>();
-  const hours: HourPoint[] = results.map((r) => ({
+  const recRow = (recRes.results as { h: number }[])[0];
+  const hours: HourPoint[] = (hoursRes.results as { hour: number; followers: number; source: string }[]).map((r) => ({
     hour: r.hour,
     followers: r.followers,
     rebuilt: r.source === 'rebuilt',
@@ -98,17 +102,21 @@ export async function loadGrowth(
   const latest = hours[hours.length - 1];
   const change7d = sevenBase && latest ? latest.followers - sevenBase.followers : null;
 
-  // Posts in range, then the snapshots findMoments needs.
-  const { results: postRows } = await db
-    .prepare(GROWTH_POSTS_SQL)
-    .bind(acct.id, startAt - 60 * MIN_MS)
-    .all<{ id: string; posted_at: number; media_product_type: string | null; thumbnail_url: string | null }>();
-  const allPosts: PostRef[] = postRows.map((p) => ({
+  // Posts in range, then the snapshots findMoments needs. Normally already read in round trip 1.
+  type PostRow = { id: string; posted_at: number; media_product_type: string | null; thumbnail_url: string | null };
+  const postLo = startAt - 60 * MIN_MS;
+  let postRows = (postsRes.results as PostRow[]).filter((p) => p.posted_at >= postLo);
+  if (postLo < postsFrom) {
+    // Only when the resolved range reaches further back than the requested one, which the range rules never produce today.
+    postRows = (await db.prepare(GROWTH_POSTS_SQL).bind(acct.id, postLo).all<PostRow>()).results;
+  }
+  const toRefs = (rows: PostRow[]): PostRef[] => rows.map((p) => ({
     id: p.id,
     postedAt: p.posted_at,
     type: postType(p.media_product_type),
     thumbnailUrl: p.thumbnail_url,
   }));
+  const allPosts = toRefs(postRows);
   const posts = allPosts.filter((p) => p.postedAt >= startAt);
 
   const snaps = new Map<number, Snapshot>();
