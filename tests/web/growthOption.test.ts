@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { GrowthPoint, PostRef } from '../../src/shared/growth';
 import { growthOption, markerPoints, readoutText } from '../../src/web/charts/growthOption';
 import type { ChartTheme } from '../../src/web/charts/theme';
@@ -96,5 +96,21 @@ describe('readoutText', () => {
     expect(readoutText(p, 'month', 'UTC')).toBe('on 8\u00A0Dec: 1,204 followers');
     expect(readoutText(p, 'week', 'UTC')).toBe('on 8\u00A0Dec, 9 AM: 1,204 followers');
     expect(readoutText(pt(0, 1), 'all', 'UTC')).toBe('on 8\u00A0Dec: 1 follower');
+  });
+
+  it('creates one formatter per zone and kind', () => {
+    const Real = Intl.DateTimeFormat;
+    const spy = vi.spyOn(Intl, 'DateTimeFormat').mockImplementation(function (locale?: string | string[], options?: Intl.DateTimeFormatOptions) {
+      return new Real(locale, options);
+    } as unknown as typeof Intl.DateTimeFormat);
+    try {
+      const points = Array.from({ length: 300 }, (_, i) => ({ t: T0 + i * 24 * H, followers: i, rebuilt: false }));
+      const opts = { points, posts: [], theme, draw: true, range: 'all' as const, tz: 'America/Toronto' };
+      growthOption(opts);
+      growthOption(opts);
+      expect(spy.mock.calls.length).toBeLessThanOrEqual(2);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
