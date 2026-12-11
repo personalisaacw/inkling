@@ -150,7 +150,7 @@ export const SCENES: Scene[] = [
     caption: 'Set how often you want to post, and watch the streak build.',
     shots: [{ id: 'weekly-goal', route: '/', viewport: 'phone', scenario: 'live' }],
     callouts: [
-      { text: 'met in a row', emphasisFrom: '(\\d+ weeks) met', selector: '[data-goal-tile] p:has-text("weeks met")', at: [1, 0.5], offset: [10, 0] },
+      { text: 'met in a row', emphasisFrom: '(\\d+ weeks) met', selector: '[data-goal-tile] p:has-text("weeks met")', at: [1, 0.5], offset: [30, -2] },
       { text: 'Posts toward this week', selector: '[data-goal-tile] .goal-segments', at: [1, 0.5], offset: [14, 2] },
       { text: 'Days you posted', selector: '[data-goal-tile] .goal-day:last-child .goal-dots', at: [0.5, 0.5] },
     ],
