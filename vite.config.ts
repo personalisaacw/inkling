@@ -1,10 +1,40 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import { brand } from "./src/brand/brand";
 import assets from "./src/brand/assets.generated.json";
 import { brandManifest, brandPlugin } from "./scripts/brand/vite";
+
+/**
+ * Home's hero chart is a separate chunk (ViewsChart and the ECharts chunk it imports). Its import() only starts once the
+ * entry has run, so tell the browser to fetch both alongside the entry. Found by module, never by hashed name.
+ */
+function preloadHeroChart(): Plugin {
+  return {
+    name: "preload-hero-chart",
+    transformIndexHtml: {
+      order: "post",
+      handler(html, ctx) {
+        const bundle = ctx.bundle;
+        if (!bundle) return html;
+        const chunks = Object.values(bundle).filter((c) => c.type === "chunk");
+        const root = chunks.find((c) => Object.keys(c.modules).some((m) => m.endsWith("components/charts/ViewsChart.tsx")));
+        if (!root) return html;
+        const files = new Set<string>();
+        const visit = (name: string) => {
+          if (files.has(name)) return;
+          files.add(name);
+          const c = chunks.find((x) => x.fileName === name);
+          c?.imports.forEach(visit);
+        };
+        visit(root.fileName);
+        const links = [...files].filter((f) => !html.includes(`/${f}`)).map((f) => `<link rel="modulepreload" crossorigin href="/${f}">`).join("\n    ");
+        return html.replace("</head>", `  ${links}\n  </head>`);
+      },
+    },
+  };
+}
 
 export default defineConfig({
   build: { outDir: "dist" },
@@ -12,6 +42,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
     brandPlugin(),
+    preloadHeroChart(),
     VitePWA({
       registerType: "autoUpdate",
       includeAssets: [assets.favicon, assets.appleTouchIcon, assets.faviconIco, assets.faviconIcoHashed, assets.favicon96, assets.rootAppleTouchIcon, assets.iconMaskable512].map((p) => p.slice(1)),
