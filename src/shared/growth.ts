@@ -73,6 +73,64 @@ export function rangeStart(range: GrowthRange, firstPointAt: number, now: number
   return Math.max(firstPointAt, now - RANGE_DAYS[range] * DAY_MS);
 }
 
+const offsetFormatters = new Map<string, Intl.DateTimeFormat>();
+
+/** Offset of `tz` from UTC (ms, east positive) in force at instant `t`. */
+function offsetAt(tz: string, t: number): number {
+  let f = offsetFormatters.get(tz);
+  if (!f) {
+    f = new Intl.DateTimeFormat('en-US', {
+      timeZone: tz,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: 'numeric',
+      second: 'numeric',
+    });
+    offsetFormatters.set(tz, f);
+  }
+  const sec = Math.floor(t / 1000) * 1000;
+  const v: Record<string, number> = {};
+  for (const p of f.formatToParts(new Date(sec))) if (p.type !== 'literal') v[p.type] = Number(p.value);
+  return Date.UTC(v.year, v.month - 1, v.day, v.hour, v.minute, v.second) - sec;
+}
+
+const OFFSET_STEP_MS = 6 * HOUR_MS;
+
+/**
+ * Every distinct UTC offset `tz` has in [from, to] (ms), and the instants (to the minute) where the offset changes.
+ * Samples every 6 hours, then binary-searches each change; no zone changes offset twice within 6 hours.
+ */
+export function utcOffsetsBetween(tz: string, from: number, to: number): { offsets: number[]; transitions: number[] } {
+  const offsets = new Set<number>();
+  const transitions: number[] = [];
+  let prevT = from;
+  let prev = offsetAt(tz, from);
+  offsets.add(prev);
+  const visit = (t: number) => {
+    const o = offsetAt(tz, t);
+    if (o !== prev) {
+      let lo = prevT; // offset(lo) === prev
+      let hi = t; // offset(hi) !== prev
+      while (hi - lo > MIN_MS) {
+        const mid = Math.floor((lo + hi) / 2 / MIN_MS) * MIN_MS;
+        if (mid <= lo) break;
+        if (offsetAt(tz, mid) === prev) lo = mid;
+        else hi = mid;
+      }
+      transitions.push(hi);
+      offsets.add(o);
+    }
+    prev = o;
+    prevT = t;
+  };
+  for (let t = from + OFFSET_STEP_MS; t < to; t += OFFSET_STEP_MS) visit(t);
+  if (to > from) visit(to);
+  return { offsets: [...offsets], transitions };
+}
+
 function sortedHours(hours: HourPoint[]): HourPoint[] {
   return [...hours].sort((a, b) => a.hour - b.hour);
 }
