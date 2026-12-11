@@ -1,26 +1,26 @@
 {
- "label": "final",
+ "label": "after",
  "phone-cold": {
-  "usable": 456,
-  "bytes": 359117,
-  "fcp": 384,
+  "usable": 452,
+  "bytes": 359236,
+  "fcp": 380,
   "lcp": 872,
   "tbt": 10,
   "longest": 60,
   "domInteractive": 109
  },
  "phone-warm": {
-  "usable": 176,
-  "bytes": 14378,
-  "fcp": 132,
-  "lcp": 608,
+  "usable": 169,
+  "bytes": 14386,
+  "fcp": 128,
+  "lcp": 600,
   "tbt": 0,
   "longest": 0,
-  "domInteractive": 24
+  "domInteractive": 21
  },
  "phone-interactions": {
   "toPosts": {
-   "ms": 117,
+   "ms": 116,
    "frames": 58,
    "janky": 1,
    "worst": 67,
@@ -28,15 +28,15 @@
    "loaf": []
   },
   "openPost": {
-   "ms": 842,
-   "frames": 118,
+   "ms": 838,
+   "frames": 119,
    "janky": 1,
    "worst": 67,
    "tbt": 0,
    "loaf": [
     {
-     "duration": 57,
-     "sourceURL": "http://localhost:8799/assets/index-D416R9pk.js",
+     "duration": 55,
+     "sourceURL": "http://localhost:8799/assets/index-DnWAmuFH.js",
      "sourceFunctionName": "",
      "invoker": "ViewTransitionCallback"
     }
@@ -51,23 +51,23 @@
    "loaf": []
   },
   "toHome": {
-   "ms": 76,
-   "frames": 56,
-   "janky": 1,
-   "worst": 33,
-   "tbt": 0,
-   "loaf": []
-  },
-  "toPosts2": {
-   "ms": 73,
+   "ms": 78,
    "frames": 57,
    "janky": 1,
    "worst": 33,
    "tbt": 0,
    "loaf": []
   },
+  "toPosts2": {
+   "ms": 71,
+   "frames": 56,
+   "janky": 1,
+   "worst": 33,
+   "tbt": 0,
+   "loaf": []
+  },
   "openTrackedPostFromHome": {
-   "ms": 865,
+   "ms": 871,
    "frames": 122,
    "janky": 1,
    "worst": 50,
@@ -75,7 +75,7 @@
    "loaf": []
   },
   "scrollPosts": {
-   "frames": 189,
+   "frames": 188,
    "janky": 0,
    "worst": 17,
    "tbt": 0,
@@ -83,22 +83,22 @@
   }
  },
  "desktop-cold": {
-  "usable": 102,
-  "bytes": 376417,
-  "fcp": 92,
+  "usable": 91,
+  "bytes": 376605,
+  "fcp": 80,
   "lcp": 564,
   "tbt": 0,
   "longest": 0,
-  "domInteractive": 19
+  "domInteractive": 15
  },
  "desktop-warm": {
-  "usable": 79,
-  "bytes": 14372,
-  "fcp": 64,
-  "lcp": 524,
+  "usable": 73,
+  "bytes": 14385,
+  "fcp": 60,
+  "lcp": 516,
   "tbt": 0,
   "longest": 0,
-  "domInteractive": 26
+  "domInteractive": 21
  },
  "desktop-interactions": {
   "toPosts": {
@@ -107,18 +107,25 @@
    "janky": 1,
    "worst": 50,
    "tbt": 0,
-   "loaf": []
+   "loaf": [
+    {
+     "duration": 52,
+     "sourceURL": "",
+     "sourceFunctionName": "",
+     "invoker": ""
+    }
+   ]
   },
   "openPost": {
-   "ms": 128,
-   "frames": 78,
+   "ms": 114,
+   "frames": 77,
    "janky": 1,
    "worst": 33,
    "tbt": 0,
    "loaf": []
   },
   "toGrowth": {
-   "ms": 121,
+   "ms": 118,
    "frames": 60,
    "janky": 0,
    "worst": 17,
@@ -126,7 +133,7 @@
    "loaf": []
   },
   "toHome": {
-   "ms": 68,
+   "ms": 64,
    "frames": 57,
    "janky": 0,
    "worst": 17,
@@ -134,7 +141,7 @@
    "loaf": []
   },
   "toPosts2": {
-   "ms": 84,
+   "ms": 82,
    "frames": 58,
    "janky": 0,
    "worst": 17,
@@ -142,7 +149,7 @@
    "loaf": []
   },
   "openTrackedPostFromHome": {
-   "ms": 141,
+   "ms": 128,
    "frames": 79,
    "janky": 1,
    "worst": 33,
@@ -150,7 +157,7 @@
    "loaf": []
   },
   "scrollPosts": {
-   "frames": 174,
+   "frames": 175,
    "janky": 1,
    "worst": 33,
    "tbt": 0,
