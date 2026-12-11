@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, dehydrate } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
 import { SessionExpiredError } from '../../src/web/apiResponse';
 import { clearOnSessionExpiry, persistQueryCache, restoreQueryCache } from '../../src/web/persist';
@@ -103,6 +103,37 @@ describe('persist', () => {
     expect(fresh.getQueryData(['goal-month', 'current'])).toBeUndefined();
   });
 
+  it('saves every tracked post detail up to 12, newest first', async () => {
+    const storage = fakeStorage();
+    const posts = Array.from({ length: 14 }, (_, i) => post(i));
+    const qc = seeded(posts);
+    posts.forEach((p) => qc.setQueryData(['post', p.id], { d: p.id }));
+    const stop = persistQueryCache(qc, storage, 'b1', { debounceMs: 0 });
+    qc.setQueryData(['goal'], { goal: 2 });
+    await flush();
+    stop();
+    const fresh = new QueryClient();
+    restoreQueryCache(fresh, storage, Date.now(), 'b1');
+    const kept = posts.filter((p) => fresh.getQueryData(['post', p.id]) !== undefined).map((p) => p.id);
+    expect(kept).toHaveLength(12);
+    expect(kept).not.toContain('p0');
+    expect(kept).not.toContain('p1');
+  });
+
+  it('does not rewrite identical content', async () => {
+    const storage = fakeStorage();
+    let sets = 0;
+    const counting = { ...storage, getItem: storage.getItem, removeItem: storage.removeItem, setItem: (k: string, v: string) => { sets++; storage.setItem(k, v); } } as Storage;
+    const qc = seeded();
+    const stop = persistQueryCache(qc, counting, 'b1', { debounceMs: 0 });
+    qc.getQueryCache().notify({ type: 'observerAdded' } as never);
+    await flush();
+    qc.getQueryCache().notify({ type: 'observerAdded' } as never);
+    await flush();
+    stop();
+    expect(sets).toBe(1);
+  });
+
   it('error queries are not saved', async () => {
     const storage = fakeStorage();
     const qc = seeded();
@@ -175,7 +206,6 @@ describe('persist', () => {
   });
 });
 
-import { dehydrate } from '@tanstack/react-query';
 function dehydrateAll(qc: QueryClient) {
   return dehydrate(qc);
 }
