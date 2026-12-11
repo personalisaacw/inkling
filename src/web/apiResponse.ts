@@ -8,6 +8,9 @@ export class SessionExpiredError extends Error {
   }
 }
 
+/** Retry policy shared by the default queries and the post detail: one retry, never for a lapsed sign-in (it needs a sign-in, not a retry). */
+export const retryOnce = (count: number, err: Error): boolean => !(err instanceof SessionExpiredError) && count < 1;
+
 /**
  * Requests use `redirect: 'manual'`: when Cloudflare Access has expired the session it answers with a
  * redirect to its login page, which fetch reports as an opaque redirect (or Access/the Worker sends 401).
