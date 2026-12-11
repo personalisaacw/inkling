@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { NAV_TABS, activeTabIndex, nextShrunk } from '../../src/web/nav/pillNav';
 
 describe('NAV_TABS', () => {
-  it('lists Home then Posts', () => expect(NAV_TABS.map((t) => t.label)).toEqual(['Home', 'Posts']));
+  it('lists Home, Posts, then Growth', () => expect(NAV_TABS.map((t) => t.label)).toEqual(['Home', 'Posts', 'Growth']));
 });
 
 describe('activeTabIndex', () => {
@@ -12,6 +12,8 @@ describe('activeTabIndex', () => {
   it('posts', () => expect(activeTabIndex('/posts')).toBe(1));
   it('under posts', () => expect(activeTabIndex('/posts/abc')).toBe(1));
   it('the goal calendar keeps Home selected', () => expect(activeTabIndex('/goal')).toBe(0));
+  it('growth', () => expect(activeTabIndex('/growth')).toBe(2));
+  it('under growth', () => expect(activeTabIndex('/growth/x')).toBe(2));
   it('not a prefix match', () => expect(activeTabIndex('/postsx')).toBe(-1));
   it('unknown', () => expect(activeTabIndex('/nope')).toBe(-1));
 });
