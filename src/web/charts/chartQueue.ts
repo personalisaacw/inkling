@@ -60,7 +60,7 @@ export function createChartQueue<E>(deps: QueueDeps<E>) {
     if (idlePending) return;
     idlePending = true;
     waitStart ??= now();
-    const left = Math.max(0, IDLE_TIMEOUT_MS - (now() - waitStart));
+    const left = Math.max(1, Math.ceil(IDLE_TIMEOUT_MS - (now() - waitStart)));
     deps.idle((d) => {
       idlePending = false;
       if (queue.length === 0) {
