@@ -106,7 +106,7 @@ Refinement chosen during design: the rollup is **hourly (UTC hour), not daily**.
    - The current count as `.metric` (2rem), with "followers now" in `--ink-3`, then the line chart.
    - The chart is an ECharts line following the post chart's conventions:
      - 3px `--signal`, straight segments, no area, no smoothing.
-     - No gridlines except hairlines at the min and max, with only **min and max Y labels** (compact 12px `--ink-3`). The Y range is padded 8% so the line never touches the edges, and Y never starts at 0 because counts are large and changes small.
+     - No gridlines except hairlines at the min and max, with only **min and max Y labels** (12px `--ink-3`; exact numbers below 100,000, compact above, because compact would collapse close values like 1,204 and 1,246 to the same label). The Y range is padded 8% so the line never touches the edges, and Y never starts at 0 because counts are large and changes small.
      - X labels at the start and end of the range (12px `--ink-3`, "5 Dec", "Today").
    - Points: one per hour for Week, the last value of each day (viewer's time zone) for Month and 3 months, and one per day (or one per week past 365 days) for All. Today's point is the latest value.
    - **Post markers:** a hollow circle (9px, `--surface` fill, 1.6px `--ink` stroke) on the line at each post's time, value interpolated between neighbouring points, for every post in the range. Several posts within 60 minutes share one marker. Markers are not clickable on the chart; the list below is the way in.

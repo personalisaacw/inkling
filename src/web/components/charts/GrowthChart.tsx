@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { GrowthPoint, GrowthRange, PostRef } from '../../../shared/growth';
+import { FOLLOWERS_NOW } from '../../../shared/growthCopy';
 import { GROWTH_GEOMETRY, growthMapper, growthOption, readoutText } from '../../charts/growthOption';
 import type { ChartTheme } from '../../charts/theme';
 import { EChart } from './EChart';
@@ -12,7 +13,7 @@ interface Props {
   range: GrowthRange;
   tz: string;
   label: string;
-  /** The current count, shown beside the slot that says "followers now" until a point is being read. */
+  /** The current count, shown beside the slot that says the unit until a point is being read. */
   count: React.ReactNode;
 }
 
@@ -73,7 +74,7 @@ export function GrowthChart({ points, posts, range, tz, label, count }: Props) {
       <div className="flex flex-wrap items-baseline gap-x-2.5 min-h-[2.1rem]">
         {count}
         <span className="text-sm text-ink-3" aria-live={pointerDriven ? 'off' : 'polite'}>
-          {active ? <span className="num text-ink-2">{readoutText(active, range, tz)}</span> : 'followers now'}
+          {active ? <span className="num text-ink-2">{readoutText(active, range, tz)}</span> : FOLLOWERS_NOW}
         </span>
       </div>
       <div

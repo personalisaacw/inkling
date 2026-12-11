@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { Moment, PostRef } from '../../shared/growth';
+import { formatExact } from '../format';
 import { biggestNote, momentText, NO_JUMPS } from '../../shared/growthCopy';
 
 function PostThumb({ url }: { url: string | null }) {
@@ -30,7 +31,7 @@ export function AfterPosts({ moments, posts, period, tz }: { moments: Moment[]; 
               <Link to="/posts/$id" params={{ id: m.postIds[0] }} className="is-link flex items-center gap-2.5 min-h-11 py-2 text-ink no-underline">
                 <PostThumb url={posts.find((p) => p.id === m.postIds[0])?.thumbnailUrl ?? null} />
                 <span className="text-[13px] leading-[1.4]">
-                  <b className="num font-bold">+{m.change.toLocaleString('en-US')}</b> {momentText(m, posts, tz)}
+                  <b className="num font-bold">+{formatExact(m.change)}</b> {momentText(m, posts, tz)}
                   {i === 0 && moments.length >= 2 ? <span className="block text-ink-3 text-xs">{biggestNote(period)}</span> : null}
                 </span>
                 <Chevron />

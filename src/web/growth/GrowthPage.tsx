@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { GrowthRange } from '../../shared/growth';
 import { defaultRange, isGettingStarted } from '../../shared/growth';
-import { chartAria, gettingStarted, headline, HOW_WE_KNOW, periodPhrase, REBUILT_LEGEND } from '../../shared/growthCopy';
+import { chartAria, FOLLOWERS_NOW, gettingStarted, headline, HOW_WE_KNOW, periodPhrase, REBUILT_LEGEND } from '../../shared/growthCopy';
 import { useGrowth } from '../api';
 import { EmptyState } from '../components/EmptyState';
 import { GrowthChart } from '../components/charts/GrowthChart';
@@ -32,6 +32,7 @@ function GrowthSkeleton() {
     <div role="status" className="grid gap-4">
       <span className="sr-only">Loading</span>
       <Skeleton className="h-7 w-48" />
+      <Skeleton className="h-5 w-40 rounded-pill" />
       <Skeleton className="h-11 w-full" />
       <Skeleton className="h-[280px] w-full" />
       <Skeleton className="h-32 w-full" />
@@ -45,7 +46,7 @@ function HowWeKnow({ onMore }: { onMore: () => void }) {
   return (
     <p className="m-0 px-1 text-xs leading-[1.45] text-ink-3">
       {HOW_WE_KNOW}{' '}
-      <button type="button" onClick={onMore} className="inline-flex items-center min-h-11 -my-3 px-1 text-signal-text font-medium text-xs">
+      <button type="button" onClick={onMore} className="inline-flex items-center justify-center min-h-11 min-w-11 -my-3 px-1 text-signal-text font-medium text-xs">
         More
       </button>
     </p>
@@ -128,6 +129,7 @@ export function GrowthPage() {
         </div>
         <SegmentedControl
           label="Time range"
+          className="justify-self-start"
           value={range}
           onChange={choose}
           options={ORDER.map((r) => ({ value: r, label: LABELS[r], disabled: !data.enabledRanges.includes(r) }))}
@@ -146,7 +148,7 @@ export function GrowthPage() {
           ) : (
             <div className="flex items-baseline gap-x-2.5">
               {count}
-              <span className="text-sm text-ink-3">followers now</span>
+              <span className="text-sm text-ink-3">{FOLLOWERS_NOW}</span>
             </div>
           )}
           {drawn && data.hasRebuilt && rebuiltShown ? <p className="m-0 mt-2 text-xs text-ink-3">{REBUILT_LEGEND}</p> : null}

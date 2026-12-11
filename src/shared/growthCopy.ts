@@ -112,6 +112,8 @@ export function chartAria(_range: GrowthRange, period: string, from: number, to:
   return `Followers over ${period}, from ${n(from)} to ${n(to)}, ${postCount} ${postCount === 1 ? 'post' : 'posts'} marked.`;
 }
 
+export const FOLLOWERS_NOW = 'followers now';
+
 export const HOW_WE_KNOW =
   "We line up your follower count with when you posted. Instagram doesn't tell us who followed or why.";
 
