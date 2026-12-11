@@ -1,21 +1,27 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, goalPath, growthPath, request } from '../../src/web/api';
+import { ApiError, goalPath, growthPath, refreshNow, request } from '../../src/web/api';
 import { SessionExpiredError } from '../../src/web/apiResponse';
-import { takeEarly } from '../../src/web/early';
+import { EARLY_MAX_AGE_MS, dropEarly, takeEarly } from '../../src/web/early';
 
-const g = globalThis as unknown as { __early?: Record<string, Promise<Response>> };
+const g = globalThis as unknown as { __early?: Record<string, Promise<Response>>; __earlyAt?: number };
+const seed = (m: Record<string, Promise<Response>>) => {
+  g.__early = m;
+  g.__earlyAt = Date.now();
+};
 const res = (init: { status?: number; type?: string; body?: unknown }) =>
   ({ ok: (init.status ?? 200) < 400, status: init.status ?? 200, type: init.type ?? 'basic', json: async () => init.body ?? {} }) as unknown as Response;
 
 afterEach(() => {
   delete g.__early;
+  delete g.__earlyAt;
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
 describe('takeEarly', () => {
   beforeEach(() => {
-    g.__early = { '/api/posts': Promise.resolve(res({})) };
+    seed({ '/api/posts': Promise.resolve(res({})) });
   });
   it('returns once then undefined', () => {
     expect(takeEarly('/api/posts')).toBeDefined();
@@ -32,6 +38,35 @@ describe('takeEarly', () => {
   });
 });
 
+describe('stale early responses', () => {
+  it('refuses and drops an entry older than the max age', () => {
+    vi.useFakeTimers();
+    seed({ '/api/posts': Promise.resolve(res({})) });
+    vi.advanceTimersByTime(EARLY_MAX_AGE_MS + 1);
+    expect(takeEarly('/api/posts')).toBeUndefined();
+    expect(g.__early).toBeUndefined();
+  });
+  it('still serves an entry inside the max age', () => {
+    vi.useFakeTimers();
+    seed({ '/api/posts': Promise.resolve(res({})) });
+    vi.advanceTimersByTime(EARLY_MAX_AGE_MS - 1);
+    expect(takeEarly('/api/posts')).toBeDefined();
+  });
+  it('dropEarly clears everything', () => {
+    seed({ '/api/posts': Promise.resolve(res({})) });
+    dropEarly();
+    expect(takeEarly('/api/posts')).toBeUndefined();
+  });
+  it('a refresh never receives an early response', async () => {
+    const fetchSpy = vi.fn().mockResolvedValue(res({ body: { refreshed: true } }));
+    vi.stubGlobal('fetch', fetchSpy);
+    seed({ '/api/posts': Promise.resolve(res({ body: { old: true } })), '/api/health': Promise.resolve(res({})) });
+    await refreshNow();
+    expect(takeEarly('/api/posts')).toBeUndefined();
+    expect(takeEarly('/api/health')).toBeUndefined();
+  });
+});
+
 describe('early response is classified like a normal one', () => {
   const fetchSpy = vi.fn();
   beforeEach(() => {
@@ -39,23 +74,23 @@ describe('early response is classified like a normal one', () => {
     vi.stubGlobal('fetch', fetchSpy);
   });
   it('opaqueredirect is a session expiry', async () => {
-    g.__early = { '/api/posts': Promise.resolve(res({ type: 'opaqueredirect', status: 0 })) };
+    seed({ '/api/posts': Promise.resolve(res({ type: 'opaqueredirect', status: 0 })) });
     await expect(request('/api/posts')).rejects.toBeInstanceOf(SessionExpiredError);
     expect(fetchSpy).not.toHaveBeenCalled();
   });
   it('500 is an ApiError with the status', async () => {
-    g.__early = { '/api/posts': Promise.resolve(res({ status: 500 })) };
-    const err = await request('/api/posts').catch((e) => e);
+    seed({ '/api/posts': Promise.resolve(res({ status: 500 })) });
+    const err = (await request('/api/posts').catch((e) => e)) as ApiError;
     expect(err).toBeInstanceOf(ApiError);
     expect(err.status).toBe(500);
   });
   it('a rejected early fetch is "Could not reach the server."', async () => {
-    g.__early = { '/api/posts': Promise.reject(new TypeError('x')) };
+    seed({ '/api/posts': Promise.reject(new TypeError('x')) });
     await expect(request('/api/posts')).rejects.toMatchObject({ message: 'Could not reach the server.', status: null });
   });
   it('a consumed entry falls back to fetch next time; a POST never takes it', async () => {
     fetchSpy.mockResolvedValue(res({ body: { ok: 1 } }));
-    g.__early = { '/api/posts': Promise.resolve(res({ body: { early: 1 } })) };
+    seed({ '/api/posts': Promise.resolve(res({ body: { early: 1 } })) });
     await request('/api/posts', { method: 'POST' });
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     expect(await request('/api/posts')).toEqual({ early: 1 });

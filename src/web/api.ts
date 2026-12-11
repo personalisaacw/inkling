@@ -3,7 +3,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { SessionExpiredError, classifyFailure, classifyResponse } from './apiResponse';
 import type { AccountOverview, GoalMonthResponse, GoalResponse, GoalSaveBody, GrowthResponse, HealthResponse, PostDetail, PostSummary, RefreshResponse } from '../shared/api-types';
 import type { GrowthRange } from '../shared/growth';
-import { takeEarly } from './early';
+import { dropEarly, takeEarly } from './early';
 import { BACKSTOP_MS, detailRefetchInterval } from './refresh';
 
 export class ApiError extends Error {
@@ -89,6 +89,7 @@ export function useSimulatePost() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async () => {
+      dropEarly();
       await simulatePost();
       await demoTick();
     },
@@ -96,11 +97,16 @@ export function useSimulatePost() {
   });
 }
 
+export function refreshNow() {
+  dropEarly(); // a refresh must never be answered by a response fetched before the tap
+  return request<RefreshResponse>('/api/refresh', { method: 'POST' });
+}
+
 /** Ask the Worker to check Instagram now, then reload everything. */
 export function useRefresh() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => request<RefreshResponse>('/api/refresh', { method: 'POST' }),
+    mutationFn: refreshNow,
     onSettled: () => qc.invalidateQueries(),
   });
 }
