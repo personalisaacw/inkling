@@ -23,6 +23,11 @@ export interface LoadedGoal {
 }
 
 /** The saved zone wins; otherwise the device zone if valid; otherwise UTC. */
+export function resolveTimeZone(saved: string | null, tzParam: string | null): string {
+  return saved ?? (tzParam && isValidTimeZone(tzParam) ? tzParam : 'UTC');
+}
+
+/** The saved zone wins; otherwise the device zone if valid; otherwise UTC. */
 export async function loadGoalContext(
   db: D1Database,
   tzParam: string | null,
@@ -33,7 +38,7 @@ export async function loadGoalContext(
     .prepare('SELECT id, created_at, time_zone FROM account ORDER BY id LIMIT 1')
     .first<{ id: number; created_at: number; time_zone: string | null }>();
   const timeZone = acct?.time_zone ?? null;
-  const tz = forceTz ?? timeZone ?? (tzParam && isValidTimeZone(tzParam) ? tzParam : 'UTC');
+  const tz = forceTz ?? resolveTimeZone(timeZone, tzParam);
   if (!acct) {
     return {
       ctx: buildContext({ postTimes: [], goals: [], tz, trackingStart: now, now }),
