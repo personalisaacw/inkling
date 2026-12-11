@@ -332,7 +332,7 @@ describe("account overview", () => {
     await insAcct(now - MIN, win, 5, 7);
     const o = await overview();
     expect(o.username).toBe("creator");
-    expect(o.followers.map((f) => f.count)).toEqual([100, 110]);
+    expect(Object.keys(o)).not.toContain("followers");
     expect(o.latestFollowers).toBe(110);
     expect(o.mediaCount).toBe(9);
     expect(o.recentViews).toEqual({ follower: 5, nonFollower: 7, windowSince: win, asOf: now - MIN });
@@ -366,7 +366,7 @@ describe("account overview", () => {
 
   it("empty account", async () => {
     const o = (await (await get("/api/account/overview")).json()) as AccountOverview;
-    expect(o).toEqual({ username: null, followers: [], latestFollowers: null, mediaCount: null, recentViews: null });
+    expect(o).toEqual({ username: null, latestFollowers: null, mediaCount: null, recentViews: null });
   });
 });
 

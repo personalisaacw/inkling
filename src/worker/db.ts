@@ -451,8 +451,6 @@ export const PREV_CURVES_SQL = `SELECT m.id, m.posted_at, s.minutes_since_post, 
 FROM (SELECT id, posted_at FROM media WHERE account_id = ?1 AND posted_at < ?2 ORDER BY posted_at DESC LIMIT 10) m
 JOIN media_snapshot s ON s.media_id = m.id AND s.minutes_since_post <= 2880 + 60 AND s.views IS NOT NULL
 ORDER BY m.posted_at DESC, s.capture_minute`;
-export const OVERVIEW_FOLLOWERS_SQL = `SELECT captured_at, followers_count FROM account_profile_snapshot
-         WHERE account_id = ? AND capture_minute >= ? AND followers_count IS NOT NULL ORDER BY capture_minute`;
 export const OVERVIEW_NEWEST_PROFILE_SQL =
   'SELECT followers_count, media_count FROM account_profile_snapshot WHERE account_id = ? ORDER BY capture_minute DESC LIMIT 1';
 /**
@@ -496,7 +494,6 @@ export const HOT_QUERIES: Record<string, { sql: string; binds: unknown[] }> = {
   prevAtAge: { sql: PREV_AT_AGE_SQL, binds: [1, 1, 5] },
   prevFirstHour: { sql: PREV_FIRST_HOUR_SQL, binds: [1, 1] },
   prevCurves: { sql: PREV_CURVES_SQL, binds: [1, 1] },
-  overviewFollowers: { sql: OVERVIEW_FOLLOWERS_SQL, binds: [1, 0] },
   overviewNewestProfile: { sql: OVERVIEW_NEWEST_PROFILE_SQL, binds: [1] },
   followerHours: { sql: FOLLOWER_HOURS_SQL, binds: [1, 0] },
   firstFollowerHour: { sql: FIRST_FOLLOWER_HOUR_SQL, binds: [1] },
