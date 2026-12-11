@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { SessionExpiredError, classifyFailure, classifyResponse } from './apiResponse';
+import { SessionExpiredError, classifyFailure, classifyResponse, retryOnce } from './apiResponse';
 import type { AccountOverview, GoalMonthResponse, GoalResponse, GoalSaveBody, GrowthResponse, HealthResponse, PostDetail, PostSummary, RefreshResponse } from '../shared/api-types';
 import type { GrowthRange } from '../shared/growth';
 import { dropEarly, takeEarly } from './early';
@@ -55,8 +55,7 @@ export function postQuery(id: string) {
     queryKey: ['post', id] as const,
     queryFn: () => request<PostDetail>(`/api/posts/${encodeURIComponent(id)}`),
     // A missing post will not appear by asking again, and a lapsed session needs a sign-in, not a retry.
-    retry: (count: number, err: Error) =>
-      !(err instanceof SessionExpiredError) && !(err instanceof ApiError && err.status === 404) && count < 1,
+    retry: (count: number, err: Error) => retryOnce(count, err) && !(err instanceof ApiError && err.status === 404),
   };
 }
 
