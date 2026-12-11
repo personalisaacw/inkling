@@ -92,6 +92,7 @@ describe('chipText', () => {
       "Learning what's usual for you · 8 of 21 days",
     );
     expect(chipText(null, 'all')).toBeNull();
+    expect(chipText({ kind: 'more' }, 'all')).toBeNull();
   });
 });
 
@@ -111,6 +112,14 @@ describe('momentText', () => {
     expect(momentText(moment(['a'], true), [post('a', 8, 'reel')], TZ)).toBe(
       'so far, since your 8 Dec reel went up',
     );
+  });
+  it('two stories', () => {
+    const posts = [post('a', 8, 'story'), post('b', 8, 'story')];
+    expect(momentText(moment(['a', 'b']), posts, TZ)).toBe('in the 2 days after your 8 Dec stories');
+  });
+  it('unresolvable posts fall back to post(s)', () => {
+    expect(momentText(moment(['x']), [], TZ)).toBe('in the 2 days after your 8 Dec post');
+    expect(momentText(moment(['x', 'y']), [], TZ)).toBe('in the 2 days after your 8 Dec posts');
   });
   it('story type word', () => {
     expect(momentText(moment(['a']), [post('a', 8, 'story')], TZ)).toBe('in the 2 days after your 8 Dec story');
@@ -185,34 +194,63 @@ describe('SHEET', () => {
 
 describe('banned words', () => {
   const banned = /\b(net|delta|median|baseline|48h|7D|attribution|because|brought|drove)\b|%/i;
-  it('no page copy uses them', () => {
-    const p = 'the past 7 days';
-    const strings = [
-      shortDate(d(8), TZ),
+  const p = 'the past 7 days';
+  const posts = [post('a', 8, 'reel'), post('b', 8, 'post'), post('c', 8, 'story')];
+  const samples: Record<string, () => unknown[]> = {
+    shortDate: () => [shortDate(d(8), TZ)],
+    periodPhrase: () => [
       periodPhrase('all', d(3), d(3), NOW, TZ),
-      headline(5, p),
-      headline(-5, p),
-      headline(0, p),
-      gettingStarted(5, NOW, NOW, TZ).title,
-      gettingStarted(5, NOW, NOW, TZ).body,
-      ...(['more', 'about', 'less'] as const).map((k) => chipText({ kind: k }, 'week')),
+      periodPhrase('week', d(7), d(7), NOW, TZ),
+      periodPhrase('week', NOW - 7 * DAY_MS, NOW - 90 * DAY_MS, NOW, TZ),
+      periodPhrase('month', NOW - 30 * DAY_MS, NOW - 90 * DAY_MS, NOW, TZ),
+      periodPhrase('3months', NOW - 90 * DAY_MS, NOW - 200 * DAY_MS, NOW, TZ),
+    ],
+    headline: () => [headline(5, p), headline(1, p), headline(-5, p), headline(-1, p), headline(0, p)],
+    gettingStarted: () =>
+      [gettingStarted(1, d(11, 8), NOW, TZ), gettingStarted(1, d(10, 20), NOW, TZ)].flatMap((g) => [g.title, g.body]),
+    chipText: () => [
+      ...(['more', 'about', 'less'] as const).flatMap((k) =>
+        (['week', 'month', '3months', 'all'] as const).map((r) => chipText({ kind: k }, r)),
+      ),
       chipText({ kind: 'learning', have: 1, need: 21 }, 'week'),
-      momentText(moment(['a']), [post('a', 8, 'reel')], TZ),
-      momentText(moment(['a'], true), [post('a', 8, 'reel')], TZ),
-      biggestNote(p),
-      NO_JUMPS(p),
-      homeHint(3, false),
-      homeHint(3, true),
-      homeAria(58, 3, false),
-      chartAria('week', p, 1, 2, 2),
-      HOW_WE_KNOW,
-      REBUILT_LEGEND,
-    ];
-    for (const s of strings) expect(s ?? '').not.toMatch(banned);
-    expect(Object.keys(copy).length).toBeGreaterThan(10);
-  });
-  it('sheet avoids them except spec-verbatim "because" and "gained minus lost"', () => {
-    const all = [SHEET.title, ...SHEET.sections.flatMap((s) => [s.heading, s.body]), SHEET.rebuilt('3 Dec').body].join(' ');
-    expect(all.replace(/because of which post/, '')).not.toMatch(banned);
+      chipText(null, 'week'),
+    ],
+    momentText: () => [
+      momentText(moment(['a']), posts, TZ),
+      momentText(moment(['a', 'b']), posts, TZ),
+      momentText(moment(['c', 'c']), [posts[2], { ...posts[2], id: 'c2' }], TZ),
+      momentText(moment(['a'], true), posts, TZ),
+      momentText(moment(['a', 'b'], true), posts, TZ),
+    ],
+    biggestNote: () => [biggestNote(p)],
+    homeHint: () => [homeHint(3, false), homeHint(-2, false), homeHint(0, false), homeHint(3, true), homeHint(null, false)],
+    homeAria: () => [homeAria(58, 3, false), homeAria(58, -2, false), homeAria(58, 0, false), homeAria(58, 3, true), homeAria(58, null, false)],
+    chartAria: () => [chartAria('week', p, 1, 2, 1), chartAria('month', p, 1204, 1246, 3), chartAria('all', p, 1, 2, 0)],
+    NO_JUMPS: () => [NO_JUMPS(p)],
+  };
+
+  function collect(name: string, value: unknown): string[] {
+    if (typeof value === 'string') return [value];
+    if (name === 'SHEET') {
+      const sheet = value as typeof SHEET;
+      return [sheet.title, ...sheet.sections.flatMap((s) => [s.heading, s.body]), ...Object.values(sheet.rebuilt('3 Dec'))];
+    }
+    if (typeof value === 'function') {
+      const make = samples[name];
+      if (!make) throw new Error(`export ${name} has no banned-word sample`);
+      return make().filter((x): x is string => typeof x === 'string');
+    }
+    throw new Error(`export ${name} is neither a string, a handled function, nor SHEET`);
+  }
+
+  it('no exported copy uses them', () => {
+    for (const [name, value] of Object.entries(copy)) {
+      const strings = collect(name, value);
+      expect(strings.length).toBeGreaterThan(0);
+      for (const s of strings) {
+        const text = name === 'SHEET' ? s.replace('because of which post', '') : s;
+        expect(text, `${name}: ${s}`).not.toMatch(banned);
+      }
+    }
   });
 });
