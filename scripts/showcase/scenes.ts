@@ -22,7 +22,7 @@ export type Shot = {
   id: string;
   route: string;
   /** desktop 1440x900 and mobile 390x844 (cover), laptop 1100x770 and phone 390x960 (tour). The colour scheme is the one being rendered. */
-  viewport: 'desktop' | 'laptop' | 'mobile' | 'phone';
+  viewport: 'desktop' | 'cover' | 'laptop' | 'mobile' | 'phone';
   /** Seed the demo server must be running: a shot fails fast when the server was seeded differently. */
   scenario: DemoScenario;
   /** Button names to click, in order, before the shot. A leading ? marks a button that may already be gone (a dismissed hint). */
@@ -71,14 +71,14 @@ export const SCENES: Scene[] = [
     kind: 'cover',
     schemes: ['dark'],
     shots: [
-      { id: 'home-desktop', route: '/', viewport: 'desktop', scenario: 'live' },
+      { id: 'home-desktop', route: '/', viewport: 'cover', scenario: 'live', scrollY: 120 },
       { id: 'home-mobile', route: '/', viewport: 'mobile', scenario: 'live' },
     ],
     callouts: [
-      { text: 'vs your usual post', emphasisFrom: '(\\d+(?:\\.\\d)?×)', ...LIVE_BADGE },
+      { text: 'vs your usual post', emphasisFrom: '(\\d+(?:\\.\\d)?×)', ...LIVE_BADGE, offset: [25, 0] },
       { text: 'Weekly posting goal', selector: '[data-goal-tile]', at: [1.06, 0.45] },
       // A point on the live views line (about 30 min in), not the empty middle of the chart.
-      { text: 'Live views, by the minute', selector: `${HERO} canvas`, at: [0.52, 0.28] },
+      { text: 'Live views, by the minute', selector: `${HERO} canvas`, at: [0.42, 0.45] },
     ],
   },
   {
@@ -122,11 +122,11 @@ export const SCENES: Scene[] = [
     schemes: ['light', 'dark'],
     title: 'Why it worked',
     caption: 'Every number next to your usual, and what drove it.',
-    shots: [{ id: 'why-it-worked', route: '/posts/demo-seed-1', viewport: 'laptop', scenario: 'default', scrollY: 230 }],
+    shots: [{ id: 'why-it-worked', route: '/posts/demo-live-1', viewport: 'laptop', scenario: 'live', scrollY: 230 }],
     callouts: [
       { text: 'Every stat, against your usual', selector: '[aria-label="Stats"]', at: [1, 0.5] },
       { text: 'What drove the numbers', selector: '[data-testid="driving-panel"]', at: [1, 0.5] },
-      { text: 'Views over time', selector: '[data-testid="views-over-time"]', at: [1, 0.85] },
+      { text: 'This post against your usual', selector: '[data-testid="views-over-time"] canvas', at: [0.985, 0.62] },
     ],
   },
   {
@@ -151,8 +151,8 @@ export const SCENES: Scene[] = [
     shots: [{ id: 'weekly-goal', route: '/', viewport: 'phone', scenario: 'live' }],
     callouts: [
       { text: 'met in a row', emphasisFrom: '(\\d+ weeks) met', selector: '[data-goal-tile] p:has-text("weeks met")', at: [1, 0.5], offset: [10, 0] },
-      { text: 'Posts toward this week', selector: '[data-goal-tile] .goal-segments', at: [1, 0.5], offset: [10, 0] },
-      { text: 'Days you posted', selector: '[data-goal-tile] .goal-strip', at: [1, 0.3], offset: [10, 0] },
+      { text: 'Posts toward this week', selector: '[data-goal-tile] .goal-segments', at: [1, 0.5], offset: [14, 2] },
+      { text: 'Days you posted', selector: '[data-goal-tile] .goal-day:last-child .goal-dots', at: [0.5, 0.5] },
     ],
   },
 ];
