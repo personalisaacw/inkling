@@ -16,6 +16,7 @@ describe("schema", () => {
       "capture_gap",
       "demo_media",
       "media_comment",
+      "follower_hour",
     ]) {
       expect(names).toContain(t);
     }
@@ -54,5 +55,12 @@ describe("schema: weekly goal", () => {
     expect(results.map((r) => r.name)).toContain("weekly_goal");
     const cols = (await env.DB.prepare("PRAGMA table_info(account)").all<{ name: string }>()).results.map((r) => r.name);
     expect(cols).toContain("time_zone");
+  });
+});
+
+describe("schema: follower growth", () => {
+  it("has follower_rebuild on account", async () => {
+    const { results } = await env.DB.prepare("PRAGMA table_info(account)").all<{ name: string }>();
+    expect(results.map((r) => r.name)).toContain("follower_rebuild");
   });
 });
