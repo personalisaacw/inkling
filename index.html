@@ -16,6 +16,22 @@
         document.documentElement.setAttribute('data-surface', s);
       })();
     </script>
+    <script data-early>
+      // Start Home's API calls now, while the app code downloads. request() in src/web/api.ts takes each response once.
+      // Paths must equal the ones api.ts builds (tests/web/early.test.ts checks). 'manual' keeps an expired-session redirect detectable.
+      (function () {
+        if (location.pathname !== '/') return;
+        try {
+          var tz = encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone);
+          var early = (window.__early = {});
+          ['/api/health', '/api/posts', '/api/account/overview', '/api/growth?range=week&tz=' + tz, '/api/goal?tz=' + tz].forEach(function (p) {
+            var r = fetch(p, { redirect: 'manual', credentials: 'same-origin' });
+            r.catch(function () {});
+            early[p] = r;
+          });
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
