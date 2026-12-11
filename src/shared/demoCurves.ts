@@ -100,9 +100,21 @@ export function demoBatchCutoff(since: number, until: number): number {
   return k >= 0 ? since + k * BATCH : since;
 }
 
-/** Deterministic, slowly increasing follower count (~12,000 base, +8/day). */
-export function demoFollowers(now: number): number {
-  return 12_000 + Math.max(0, Math.floor(((now - FOLLOWER_EPOCH) / DAY_MS) * 8));
+/**
+ * Deterministic follower count: ~12,000 base, +8/day drift, plus for each post at or before `t` a jump of
+ * 30 + (p mod 7) * 6 followers spread linearly over the 48 h after it, minus a 4-follower dip spread over a day on
+ * every 17th day since the epoch. Rounded down.
+ */
+export function demoFollowers(t: number, postTimes: number[]): number {
+  const days = (t - FOLLOWER_EPOCH) / DAY_MS;
+  let v = 12_000 + Math.max(0, days * 8);
+  for (const p of postTimes) {
+    if (p > t) continue;
+    const jump = 30 + (p % 7) * 6;
+    v += jump * Math.min(1, (t - p) / (48 * 3_600_000));
+  }
+  for (let k = 1; k * 17 <= days; k++) v -= 4 * Math.min(1, days - k * 17);
+  return Math.floor(v);
 }
 
 const DEMO_COMMENT_TEXTS = [

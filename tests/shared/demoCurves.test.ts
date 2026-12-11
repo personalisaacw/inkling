@@ -54,9 +54,32 @@ describe("demoCurves", () => {
   });
 
   it("followers increase over time", () => {
-    expect(demoFollowers(1_800_000_000_000 + 86_400_000 * 5)).toBeGreaterThan(
-      demoFollowers(1_800_000_000_000),
-    );
+    expect(demoFollowers(1_800_000_000_000 + 86_400_000 * 5, [])).toBeGreaterThan(demoFollowers(1_800_000_000_000, []));
+  });
+
+  it("followers never decrease and a post adds exactly its jump by p+48h", () => {
+    const H = 3_600_000;
+    const p = 1_800_000_000_000;
+    let prev = demoFollowers(p - 100 * H, [p]);
+    for (let t = p - 99 * H; t <= p + 100 * H; t += H) {
+      const v = demoFollowers(t, [p]);
+      expect(v).toBeGreaterThanOrEqual(prev);
+      prev = v;
+    }
+    const jump = 30 + (p % 7) * 6;
+    expect(demoFollowers(p + 48 * H, [p]) - demoFollowers(p + 48 * H, [])).toBe(jump);
+    expect(demoFollowers(p + 24 * H, [p]) - demoFollowers(p + 24 * H, [])).toBe(jump / 2);
+    expect(demoFollowers(p - 1, [p]) - demoFollowers(p - 1, [])).toBe(0);
+    // future posts have no effect
+    expect(demoFollowers(p - H, [p])).toBe(demoFollowers(p - H, []));
+  });
+
+  it("followers are continuous at 15 minute steps and deterministic", () => {
+    const posts = [1_800_000_000_000, 1_800_000_000_000 + 180_000];
+    for (let t = 1_799_000_000_000; t < 1_801_000_000_000; t += 15 * 60_000) {
+      expect(Math.abs(demoFollowers(t + 15 * 60_000, posts) - demoFollowers(t, posts))).toBeLessThanOrEqual(3);
+    }
+    expect(demoFollowers(1_800_000_000_000, posts)).toBe(demoFollowers(1_800_000_000_000, posts));
   });
 });
 

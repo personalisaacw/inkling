@@ -30,11 +30,16 @@ export class FakeInstagramClient implements InstagramClient {
   ) {}
 
   async me(): Promise<IgResult<IgProfile>> {
+    const now = this.now();
     const row = await this.db.prepare('SELECT COUNT(*) AS n FROM demo_media').first<{ n: number }>();
+    const { results } = await this.db
+      .prepare('SELECT posted_at FROM demo_media WHERE posted_at <= ?')
+      .bind(now)
+      .all<{ posted_at: number }>();
     const data: IgProfile = {
       id: 'demo-ig-user',
       username: 'demo_creator',
-      followersCount: demoFollowers(this.now()),
+      followersCount: demoFollowers(now, results.map((r) => r.posted_at)),
       followsCount: 321,
       mediaCount: row?.n ?? 0,
     };

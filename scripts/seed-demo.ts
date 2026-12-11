@@ -44,7 +44,9 @@ const basePosts = PLAN.map((p, i) => ({
 // the goal is 3 a week from the first tracked week: the 3 latest finished weeks are met (one with a 2-post day), the
 // week before is missed (1 post), and the 2 weeks before the account existed are not tracked but still hold posts.
 const GOAL_TZ = 'America/Toronto';
-const ACCOUNT_CREATED_AT = now - 35 * DAY;
+const ACCOUNT_CREATED_AT = now - 120 * DAY;
+// The goal history is built for an account first tracked 35 days ago; the follower history reaches back 120 days.
+const GOAL_START = now - 35 * DAY;
 const GOAL_TARGET = 3;
 const thisWeek = weekStart(localDate(now, GOAL_TZ));
 /** Local noon of a date in GOAL_TZ (tries both Toronto UTC offsets). */
@@ -80,7 +82,13 @@ const goalPosts = GOAL_PLAN.map(([weeksBack, dow, caption], i) => ({
   type: i % 2 ? ('FEED' as const) : ('REELS' as const),
   caption,
 }));
-const posts = [...basePosts, ...goalPosts];
+// Two posts 3 minutes apart (a Friday six weeks back, before the tracked goal weeks) so the growth moments show a pair.
+const pairNoon = localNoon(addDays(thisWeek, -7 * 6 + 4));
+const pairPosts = [
+  { id: 'demo-pair-1', postedAt: pairNoon, seed: 7, type: 'REELS' as const, caption: 'Two posts, one afternoon (part one)' },
+  { id: 'demo-pair-2', postedAt: pairNoon + 3 * MIN, seed: 9, type: 'FEED' as const, caption: 'Two posts, one afternoon (part two)' },
+];
+const posts = [...basePosts, ...goalPosts, ...pairPosts];
 if (!posts.some((p) => isBreakout(p.seed))) throw new Error('seed set needs a breakout post');
 
 const sql: string[] = [];
@@ -91,6 +99,7 @@ for (const t of [
   'media_snapshot',
   'account_snapshot',
   'account_profile_snapshot',
+  'follower_hour',
   'media',
   'demo_media',
   'account',
@@ -98,8 +107,8 @@ for (const t of [
   sql.push(`DELETE FROM ${t};`);
 }
 sql.push(
-  `INSERT INTO account (id, ig_user_id, username, created_at, time_zone) VALUES (1, 'demo-ig-user', 'demo_creator', ${ACCOUNT_CREATED_AT}, ${q(GOAL_TZ)});`,
-  `INSERT INTO weekly_goal (account_id, effective_week, target, set_at) VALUES (1, ${q(firstTrackedWeek(ACCOUNT_CREATED_AT, GOAL_TZ))}, ${GOAL_TARGET}, ${ACCOUNT_CREATED_AT});`,
+  `INSERT INTO account (id, ig_user_id, username, created_at, time_zone, follower_rebuild) VALUES (1, 'demo-ig-user', 'demo_creator', ${ACCOUNT_CREATED_AT}, ${q(GOAL_TZ)}, 'done');`,
+  `INSERT INTO weekly_goal (account_id, effective_week, target, set_at) VALUES (1, ${q(firstTrackedWeek(GOAL_START, GOAL_TZ))}, ${GOAL_TARGET}, ${GOAL_START});`,
 );
 
 // Capture ends at 48 h (CAPTURE_END_MIN). Two posts are DELIBERATE backward-compatibility fixtures: they keep the
@@ -173,13 +182,33 @@ for (const p of basePosts) {
   }
 }
 
-// Daily profile snapshots for 14 days.
-for (let d = 14; d >= 0; d--) {
-  const t = now - d * DAY;
-  sql.push(
-    `INSERT OR IGNORE INTO account_profile_snapshot (account_id, captured_at, capture_minute, followers_count, follows_count, media_count) VALUES (1, ${t}, ${Math.floor(t / MIN)}, ${demoFollowers(t)}, 321, ${posts.length});`,
-  );
+// Follower history: one row per UTC hour for 120 days. The oldest 20 days are 'rebuilt' (as the backfill would write
+// them); the rest are 'recorded', with a profile snapshot every 15 minutes so the moments have captures.
+const postTimes = posts.map((p) => p.postedAt);
+const HISTORY_DAYS = 120;
+const REBUILT_DAYS = 20;
+const lastHour = Math.floor(now / HOUR) * HOUR;
+const firstHour = lastHour - HISTORY_DAYS * 24 * HOUR;
+const rebuiltUntil = firstHour + REBUILT_DAYS * 24 * HOUR;
+const hourRows: string[] = [];
+for (let h = firstHour; h <= lastHour; h += HOUR) {
+  // The hour's value is its last capture (:45), or the current count for the hour in progress.
+  const at = Math.min(h + 45 * MIN, now);
+  hourRows.push(`(1, ${h}, ${demoFollowers(at, postTimes)}, '${h < rebuiltUntil ? 'rebuilt' : 'recorded'}')`);
 }
+const snapRows: string[] = [];
+for (let t = Math.ceil(rebuiltUntil / (15 * MIN)) * 15 * MIN; t <= now; t += 15 * MIN) {
+  snapRows.push(`(1, ${t}, ${Math.floor(t / MIN)}, ${demoFollowers(t, postTimes)}, 321, ${posts.length})`);
+}
+/** Multi-row INSERTs, 200 rows each, to keep the statement count and file size down. */
+function chunkInsert(head: string, rows: string[]): void {
+  for (let i = 0; i < rows.length; i += 200) sql.push(`${head} VALUES ${rows.slice(i, i + 200).join(',')};`);
+}
+chunkInsert('INSERT INTO follower_hour (account_id, hour, followers, source)', hourRows);
+chunkInsert(
+  'INSERT OR IGNORE INTO account_profile_snapshot (account_id, captured_at, capture_minute, followers_count, follows_count, media_count)',
+  snapRows,
+);
 
 mkdirSync('.wrangler', { recursive: true });
 writeFileSync('.wrangler/seed-demo.sql', sql.join('\n') + '\n');
