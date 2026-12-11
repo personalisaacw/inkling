@@ -1,7 +1,7 @@
 import { createRoute } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
 import type { HealthResponse } from '../../shared/api-types';
-import { useAccountOverview, useHealth, useNow, usePosts, useSimulatePost } from '../api';
+import { useAccountOverview, useGrowth, useHealth, useNow, usePosts, useSimulatePost } from '../api';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { RefreshButton } from '../components/RefreshButton';
@@ -41,6 +41,7 @@ function HomePage() {
   useSpotlight(gridRef);
   const posts = usePosts();
   const overview = useAccountOverview();
+  const growth = useGrowth('week');
   const simulate = useSimulatePost();
   const now = useNow();
   const newest = posts.data?.[0];
@@ -55,6 +56,7 @@ function HomePage() {
           void posts.refetch();
           void health.refetch();
           void overview.refetch();
+          void growth.refetch();
         }}
       />
     );
@@ -92,7 +94,7 @@ function HomePage() {
             data-support-column
             className="stagger-panel contents lg:flex lg:flex-col lg:gap-5 lg:col-span-4 lg:sticky lg:top-20">
             <GoalTile cardRef={setGoalTile} />
-            <FollowersTile data={overview.data} error={overview.isError ? overview.error : null} />
+            <FollowersTile data={growth.data} error={growth.isError ? growth.error : null} />
             <AudienceTile data={overview.data} now={now} />
           </div>
         </div>

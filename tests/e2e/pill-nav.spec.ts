@@ -239,6 +239,14 @@ test.describe('three tabs at 320px', () => {
     await page.waitForTimeout(400);
     await check(page);
   });
+
+  test('all three tabs fit on Growth, with Growth active', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto('/growth');
+    await expect(page.getByRole('heading', { name: 'Growth' })).toBeVisible();
+    await expect(nav(page).getByRole('link', { name: 'Growth', exact: true })).toHaveAttribute('aria-current', 'page');
+    await check(page);
+  });
 });
 
 test.describe('shrink on scroll', () => {

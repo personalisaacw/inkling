@@ -1,9 +1,10 @@
-import type { AccountOverview } from '../../shared/api-types';
+import { Link } from '@tanstack/react-router';
+import type { AccountOverview, GrowthResponse } from '../../shared/api-types';
+import { homeAria, homeHint } from '../../shared/growthCopy';
 import { clockTime } from '../charts/splitSource';
 import { MetricCard } from '../components/MetricCard';
 import { Skeleton } from '../components/Skeleton';
-import { Sparkline } from '../components/Sparkline';
-import { formatAbsolute, formatCompact, formatExact } from '../format';
+import { formatAbsolute, formatExact } from '../format';
 
 const BASE = 'tile p-5';
 
@@ -12,34 +13,32 @@ export function FollowersTile({
   error,
   className = '',
 }: {
-  data: AccountOverview | undefined;
+  data: GrowthResponse | undefined;
   error: Error | null;
   className?: string;
 }) {
   if (!data) {
     return (
-      <div data-tile="support" className={`${BASE} ${className}`.trim()}>
+      <div data-tile="support" data-followers-tile className={`${BASE} ${className}`.trim()}>
         {error ? (
-          <p className="text-ink-2 text-sm">Account overview unavailable: {error.message}</p>
+          <p className="text-ink-2 text-sm">Followers unavailable: {error.message}</p>
         ) : (
-          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-16 w-full" />
         )}
       </div>
     );
   }
-  const growth =
-    data.followers.length >= 2 ? data.followers[data.followers.length - 1].count - data.followers[0].count : null;
+  const { current, change7d, sinceStart } = data.homeSummary;
+  const hint = homeHint(change7d, sinceStart);
   return (
-    <div data-tile="support" className={`${BASE} ${className}`.trim()}>
-      <div className="flex items-end justify-between gap-4">
-        <MetricCard
-          label="Followers"
-          icon="followers"
-          value={data.latestFollowers}
-          hint={growth === null ? undefined : `${growth >= 0 ? '+' : '−'}${formatCompact(Math.abs(growth))} over 30 days`}
-        />
-        <Sparkline points={data.followers} label="Follower count, last 30 days" width={120} />
+    <div data-tile="support" data-followers-tile className={`${BASE} followers-tile is-link ${className}`.trim()}>
+      <div className="flex items-center justify-between gap-4">
+        <MetricCard label="Followers" icon="followers" value={current} hint={hint} />
+        <span aria-hidden className="text-ink-3 text-xl leading-none shrink-0">
+          ›
+        </span>
       </div>
+      <Link to="/growth" className="followers-link" aria-label={homeAria(current ?? 0, change7d, sinceStart)} />
     </div>
   );
 }
