@@ -44,9 +44,7 @@ const basePosts = PLAN.map((p, i) => ({
 // the goal is 3 a week from the first tracked week: the 3 latest finished weeks are met (one with a 2-post day), the
 // week before is missed (1 post), and the 2 weeks before the account existed are not tracked but still hold posts.
 const GOAL_TZ = 'America/Toronto';
-const ACCOUNT_CREATED_AT = now - 120 * DAY;
-// The goal history is built for an account first tracked 35 days ago; the follower history reaches back 120 days.
-const GOAL_START = now - 35 * DAY;
+const ACCOUNT_CREATED_AT = now - 35 * DAY;
 const GOAL_TARGET = 3;
 const thisWeek = weekStart(localDate(now, GOAL_TZ));
 /** Local noon of a date in GOAL_TZ (tries both Toronto UTC offsets). */
@@ -108,7 +106,7 @@ for (const t of [
 }
 sql.push(
   `INSERT INTO account (id, ig_user_id, username, created_at, time_zone, follower_rebuild) VALUES (1, 'demo-ig-user', 'demo_creator', ${ACCOUNT_CREATED_AT}, ${q(GOAL_TZ)}, 'done');`,
-  `INSERT INTO weekly_goal (account_id, effective_week, target, set_at) VALUES (1, ${q(firstTrackedWeek(GOAL_START, GOAL_TZ))}, ${GOAL_TARGET}, ${GOAL_START});`,
+  `INSERT INTO weekly_goal (account_id, effective_week, target, set_at) VALUES (1, ${q(firstTrackedWeek(ACCOUNT_CREATED_AT, GOAL_TZ))}, ${GOAL_TARGET}, ${ACCOUNT_CREATED_AT});`,
 );
 
 // Capture ends at 48 h (CAPTURE_END_MIN). Two posts are DELIBERATE backward-compatibility fixtures: they keep the
