@@ -17,6 +17,18 @@ const MOMENTS = {
   openTrackedPostFromHome: { start: '/', tap: (p) => p.locator(TRACKED).first() },
   toGrowth: { start: '/posts', tap: (p) => p.locator('.pill-tab[href="/growth"], nav a[href="/growth"]').first() },
   toHome: { start: '/growth', tap: (p) => p.locator('.pill-tab[href="/"], nav a[href="/"]').first() },
+  // Back from a post past the first 12 rows: its row must be the morph target.
+  backToPosts: {
+    start: '/posts',
+    prep: async (p) => {
+      const link = p.locator('main ul.stagger > li').nth(13).locator('a[href^="/posts/"]');
+      await link.scrollIntoViewIfNeeded();
+      await link.click();
+      await p.waitForSelector('main h1');
+      await p.waitForTimeout(1500);
+    },
+    tap: (p) => ({ click: () => p.goBack() }),
+  },
 };
 const browser = await chromium.launch();
 for (const [w, h] of [[390, 844], [1440, 900]].filter(([w]) => !process.env.ONLY_W || String(w) === process.env.ONLY_W)) {
@@ -28,13 +40,18 @@ for (const [w, h] of [[390, 844], [1440, 900]].filter(([w]) => !process.env.ONLY
       await page.goto(BASE + m.start, { waitUntil: 'networkidle' });
       await page.waitForSelector('main a, main canvas');
       await page.waitForTimeout(2000);
-      await page.addStyleTag({ content: 'canvas{visibility:hidden!important} .surface-hint{display:none!important} ' + (process.env.EXTRA_CSS ?? '') + '' });
+      await page.addStyleTag({ content: '' + (process.env.SHOW_CHARTS ? '' : 'canvas{visibility:hidden!important} ') + '.surface-hint{display:none!important} ' + (process.env.EXTRA_CSS ?? '') + '' });
+      if (m.prep) await m.prep(page);
       await m.tap(page).click();
       // Wait for the transition's own animations (they exist only once the destination has rendered), then freeze everything.
       await page.waitForFunction(() => document.getAnimations().some((a) => String(a.effect?.pseudoElement ?? '').startsWith('::view-transition')), null, { timeout: 5000 }).catch(() => {});
+      // Seek, let two frames pass so animations created late are caught too, seek again, shoot at once (no wait that would let them run).
+      const seek = (t) => page.evaluate((t) => { for (const a of document.getAnimations()) { a.pause(); a.currentTime = t; } }, t);
+      const frames2 = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
       for (const t of TIMES) {
-        await page.evaluate((t) => { for (const a of document.getAnimations()) { a.pause(); a.currentTime = t; } }, t);
-        await page.waitForTimeout(120);
+        await seek(t);
+        await frames2();
+        await seek(t);
         await page.screenshot({ path: `${OUT}/${LABEL}-${w}-${scheme}-${name}-${String(t).padStart(3, '0')}.png` });
       }
       await page.close();
