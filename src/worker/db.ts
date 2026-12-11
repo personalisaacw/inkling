@@ -201,7 +201,7 @@ export async function insertProfileSnapshot(
 }
 
 // Same statement as the backfill at the end of migrations/0009_follower_growth.sql (a test keeps them identical).
-export const FOLLOWER_HOUR_BACKFILL_SQL = `INSERT INTO follower_hour SELECT account_id, (capture_minute/60)*3600000, followers_count, 'recorded' FROM account_profile_snapshot s WHERE followers_count IS NOT NULL AND capture_minute = (SELECT MAX(capture_minute) FROM account_profile_snapshot t WHERE t.account_id=s.account_id AND t.capture_minute/60 = s.capture_minute/60 AND t.followers_count IS NOT NULL);`;
+export const FOLLOWER_HOUR_BACKFILL_SQL = `INSERT INTO follower_hour SELECT account_id, (capture_minute/60)*3600000, followers_count, 'recorded' FROM account_profile_snapshot s WHERE followers_count IS NOT NULL AND capture_minute = (SELECT MAX(capture_minute) FROM account_profile_snapshot t WHERE t.account_id=s.account_id AND t.capture_minute BETWEEN (s.capture_minute/60)*60 AND (s.capture_minute/60)*60+59 AND t.followers_count IS NOT NULL);`;
 export const FOLLOWER_HOURS_SQL =
   'SELECT hour, followers, source FROM follower_hour WHERE account_id = ? AND hour >= ? ORDER BY hour';
 export const FIRST_FOLLOWER_HOUR_SQL = 'SELECT MIN(hour) AS h FROM follower_hour WHERE account_id = ?';

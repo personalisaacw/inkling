@@ -139,10 +139,28 @@ describe("RealInstagramClient", () => {
     });
   });
 
-  it("followsAndUnfollows gives nulls for empty results", async () => {
-    const body = { data: [{ name: "follows_and_unfollows", period: "day", total_value: { value: 0, breakdowns: [{ dimension_keys: ["follow_type"], results: [] }] } }] };
+  it("followsAndUnfollows gives 0/0 for a quiet day (total_value present, no breakdown entries)", async () => {
+    for (const total_value of [
+      { value: 0, breakdowns: [{ dimension_keys: ["follow_type"], results: [] }] },
+      { value: 0 },
+    ]) {
+      const body = { data: [{ name: "follows_and_unfollows", period: "day", total_value }] };
+      const r = await new RealInstagramClient("T", { igUserId: "1789", fetchFn: mockFetch([{ body }]).fn }).followsAndUnfollows(0, 60_000);
+      expect(r.data).toEqual({ follows: 0, unfollows: 0 });
+    }
+  });
+
+  it("followsAndUnfollows gives nulls when the metric is missing", async () => {
+    for (const body of [{ data: [] }, { data: [{ name: "follows_and_unfollows", period: "day" }] }]) {
+      const r = await new RealInstagramClient("T", { igUserId: "1789", fetchFn: mockFetch([{ body }]).fn }).followsAndUnfollows(0, 60_000);
+      expect(r.data).toEqual({ follows: null, unfollows: null });
+    }
+  });
+
+  it("followsAndUnfollows treats a one-sided breakdown as 0 for the missing side", async () => {
+    const body = { data: [{ total_value: { value: 3, breakdowns: [{ results: [{ dimension_values: ["FOLLOWER"], value: 3 }] }] } }] };
     const r = await new RealInstagramClient("T", { igUserId: "1789", fetchFn: mockFetch([{ body }]).fn }).followsAndUnfollows(0, 60_000);
-    expect(r.data).toEqual({ follows: null, unfollows: null });
+    expect(r.data).toEqual({ follows: 3, unfollows: 0 });
   });
 
   it("detects follow_type first on real data", async () => {
