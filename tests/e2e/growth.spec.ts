@@ -28,6 +28,25 @@ test('Home followers link is keyboard focusable with a visible outline', async (
   });
   expect(outline.style).not.toBe('none');
   expect(outline.width).toBeGreaterThan(0);
+  // The ring must cover the whole tile, not a sliver of it.
+  const box = await link.boundingBox();
+  const tileBox = await page.locator('[data-followers-tile]').boundingBox();
+  for (const k of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(box![k] - tileBox![k]), k).toBeLessThanOrEqual(1);
+});
+
+test('Home followers tile shrinks to 0.97 while pressed', async ({ page }) => {
+  await page.goto('/');
+  const tile = page.locator('[data-followers-tile]');
+  await expect(tile).toBeVisible();
+  const box = (await tile.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await expect
+    .poll(() => tile.evaluate((e) => getComputedStyle(e).transform))
+    .toMatch(/^matrix\(0\.97, 0, 0, 0\.97, /);
+  // Release off the tile so the press doesn't navigate away.
+  await page.mouse.move(box.x + box.width / 2, box.y - 40);
+  await page.mouse.up();
 });
 
 test('Growth headline, chip, range, persistence', async ({ page }) => {
@@ -79,8 +98,9 @@ test('page copy avoids jargon and has no console errors', async ({ page }) => {
   for (const path of ['/', '/growth']) {
     await page.goto(path);
     await expect(page.locator('main')).toContainText(/followers/i);
-    await page.waitForTimeout(400);
+    // Wait for the chart (Home has none), not a fixed delay.
     if (path === '/growth') {
+      await expect(page.getByRole('group', { name: /Chart values/ })).toBeVisible();
       const text = await page.locator('main').innerText();
       for (const bad of [' net ', '48h', '7D', '%', 'because']) {
         expect(text, `"${bad}" on ${path}`).not.toContain(bad);

@@ -54,6 +54,25 @@ test('transition names are unique on every page', async ({ page }) => {
   expect((await unique('detail analytical')).length).toBe(3);
 });
 
+/**
+ * Wait for view transitions to finish. A transition's animations only exist once it is "ready" (a frame after the DOM
+ * swap), so "no animations right now" can be true just before one starts. Require 8 consecutive quiet frames instead.
+ */
+const settle = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        let quiet = 0;
+        const tick = () => {
+          const busy = document.getAnimations().some((an) => String((an.effect as KeyframeEffect | null)?.pseudoElement ?? '').startsWith('::view-transition'));
+          quiet = busy ? 0 : quiet + 1;
+          if (quiet >= 8) resolve();
+          else requestAnimationFrame(tick);
+        };
+        tick();
+      }),
+  );
+
 test('no console errors during navigation', async ({ page }) => {
   const errors: string[] = [];
   page.on('console', (m) => {
@@ -63,16 +82,17 @@ test('no console errors during navigation', async ({ page }) => {
   await page.goto('/');
   await page.locator('section[aria-labelledby^="latest-heading"]').getByRole('link', { name: 'Open post' }).click();
   await expect(page.getByTestId('views-over-time')).toBeVisible();
+  await settle(page);
   await page.goBack();
   await expect(page.locator('section[aria-labelledby^="latest-heading"]').getByRole('link', { name: 'Open post' })).toBeVisible();
   // Let the back transition finish; a click mid-transition skips it and logs an AbortError.
-  await page.waitForFunction(() => document.getAnimations().every((an) => !String((an.effect as KeyframeEffect | null)?.pseudoElement ?? '').startsWith('::view-transition')));
+  await settle(page);
   await page.getByRole('link', { name: 'Posts', exact: true }).first().click();
   await expect(page.locator('main ul > li a').first()).toBeVisible();
-  await page.waitForFunction(() => document.getAnimations().every((an) => !String((an.effect as KeyframeEffect | null)?.pseudoElement ?? '').startsWith('::view-transition')));
+  await settle(page);
   await page.locator('main ul > li a').first().click();
   await expect(page.getByTestId('views-over-time')).toBeVisible();
-  await page.waitForFunction(() => document.getAnimations().every((an) => !String((an.effect as KeyframeEffect | null)?.pseudoElement ?? '').startsWith('::view-transition')));
+  await settle(page);
   await page.goBack();
   await expect(page.locator('main ul > li a').first()).toBeVisible();
   expect(errors).toEqual([]);
