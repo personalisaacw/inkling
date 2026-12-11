@@ -1,5 +1,5 @@
 import { DAY_MS, groupPosts, type GrowthPoint, type GrowthRange, type PostRef } from '../../shared/growth';
-import { shortDate } from '../../shared/growthCopy';
+import { readout, shortDate } from '../../shared/growthCopy';
 import { formatCompact, formatExact } from '../format';
 import type { EChartsOption } from './echarts';
 import type { ChartTheme } from './theme';
@@ -19,7 +19,8 @@ function localDayIndex(t: number, tz: string): number {
 
 /** True when the line must break between two consecutive points. Calendar days, so a 23h or 25h day is not a gap. */
 function breaksBetween(a: GrowthPoint, b: GrowthPoint, range: GrowthRange, tz: string, sparse: boolean): boolean {
-  if (range === 'week') return b.t - a.t > WEEK_GAP_MS;
+  // Week is hourly for recorded data; rebuilt points (and the joint into recorded) are daily in every range.
+  if (range === 'week' && !a.rebuilt) return b.t - a.t > WEEK_GAP_MS;
   if (sparse) return false; // weekly points (All, past a year) are one per step by design
   return localDayIndex(b.t, tz) - localDayIndex(a.t, tz) > 1;
 }
@@ -93,14 +94,14 @@ export function growthMapper(width: number, height: number, points: GrowthPoint[
   };
 }
 
-/** "8 Dec · 58 followers"; Week adds the hour: "8 Dec, 9 PM · 58 followers". */
+/** "on 8 Dec: 58 followers"; Week adds the hour: "on 8 Dec, 9 PM: 58 followers". */
 export function readoutText(p: GrowthPoint, range: GrowthRange, tz: string): string {
   const date = shortDate(p.t, tz);
   const when =
     range === 'week'
       ? `${date}, ${new Intl.DateTimeFormat('en-US', { hour: 'numeric', hour12: true, timeZone: tz }).format(p.t)}`
       : date;
-  return `${when} · ${formatExact(p.followers)} follower${p.followers === 1 ? '' : 's'}`;
+  return readout(when, `${formatExact(p.followers)} follower${p.followers === 1 ? '' : 's'}`);
 }
 
 interface Input {
@@ -138,7 +139,7 @@ export function growthOption({ points, posts, theme, draw, range = 'week', tz = 
       interval: Math.max(t1 - t0, 1),
       axisTick: { show: false },
       splitLine: { show: false },
-      axisLine: { lineStyle: { color: theme.line } },
+      axisLine: { show: false },
       axisLabel: {
         color: theme.ink3,
         fontSize: 12,

@@ -194,6 +194,15 @@ describe('findMoments', () => {
     const down = snaps(T - HOUR, late, flatThen(T + HOUR, 100, -3));
     expect(findMoments(down, posts(T), 0, late)).toEqual([]);
   });
+  it('drops a lower-ranked moment whose window overlaps a larger one', () => {
+    const a = T;
+    const b = T + 6 * HOUR; // windows overlap
+    const c = T + 4 * DAY_MS; // clear
+    const end = c + 5 * DAY_MS;
+    const s = snaps(T - HOUR, end, (t) => 100 + (t >= a + HOUR ? 3 : 0) + (t >= b + HOUR ? 5 : 0) + (t >= c + HOUR ? 2 : 0));
+    const m = findMoments(s, posts(a, b, c), 0, end);
+    expect(m.map((x) => x.postIds[0])).toEqual(['p0', 'p2']);
+  });
   it('top 3 of five by change', () => {
     const times = [0, 1, 2, 3, 4].map((i) => T + i * 4 * DAY_MS);
     const gains = [5, 9, 2, 7, 1];

@@ -247,7 +247,13 @@ export function findMoments(
     moments.push({ postIds: g.map((p) => p.id), start: startSnap.t, end: endSnap.t, change, inProgress });
   }
   moments.sort((a, b) => b.change - a.change || b.start - a.start);
-  return moments.slice(0, 3);
+  // A moment whose window overlaps a larger one already kept would count the same followers twice.
+  const kept: Moment[] = [];
+  for (const m of moments) {
+    if (kept.some((k) => m.start < k.end && k.start < m.end)) continue;
+    kept.push(m);
+  }
+  return kept.slice(0, 3);
 }
 
 export function isGettingStarted(firstPointAt: number | null, now: number): boolean {
