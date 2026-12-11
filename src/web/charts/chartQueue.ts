@@ -14,6 +14,8 @@ export interface QueueDeps<E> {
   raf(cb: () => void): void;
   timeout(cb: () => void, ms: number): void;
   idle(cb: (d: IdleDeadline) => void, timeoutMs: number): void;
+  /** Clock in ms (default Date.now). */
+  now?: () => number;
 }
 
 export interface Job<E> {
@@ -30,6 +32,9 @@ export function createChartQueue<E>(deps: QueueDeps<E>) {
   const queue: Job<E>[] = [];
   let scheduled = false;
   let idlePending = false;
+  const now = deps.now ?? Date.now;
+  /** When the oldest waiting chart started waiting for idle time. Every re-ask carries what is left of the 400 ms: a page that never goes idle (a frame always pending) must not reset it. */
+  let waitStart: number | null = null;
 
   const takeOnScreen = () => {
     const i = queue.findIndex((j) => deps.onScreen(j.el));
@@ -54,17 +59,26 @@ export function createChartQueue<E>(deps: QueueDeps<E>) {
   function scheduleIdle() {
     if (idlePending) return;
     idlePending = true;
+    waitStart ??= now();
+    const left = Math.max(0, IDLE_TIMEOUT_MS - (now() - waitStart));
     deps.idle((d) => {
       idlePending = false;
+      if (queue.length === 0) {
+        waitStart = null;
+        return;
+      }
       const onScreen = takeOnScreen();
       if (onScreen) {
+        waitStart = null;
         onScreen.run(true);
         return schedule();
       }
-      if (d.timeRemaining() < IDLE_NEEDED_MS && !d.didTimeout) return scheduleIdle();
+      const timedOut = d.didTimeout || now() - (waitStart ?? now()) >= IDLE_TIMEOUT_MS;
+      if (d.timeRemaining() < IDLE_NEEDED_MS && !timedOut) return scheduleIdle();
+      waitStart = null;
       queue.shift()?.run(false);
       schedule();
-    }, IDLE_TIMEOUT_MS);
+    }, left);
   }
 
   return {

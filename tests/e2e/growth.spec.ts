@@ -158,5 +158,7 @@ test('Growth opened from Home with a saved range sends no week request', async (
   await expect(sentence(page)).toContainText('the past month');
   await page.waitForTimeout(500);
   console.log('growth requests (from Home):', JSON.stringify(ranges));
-  expect(ranges).toEqual(['month']);
+  // Home's idle prefetch may already have fetched the month, so the tap itself sends one request or none; never a week.
+  expect(ranges.filter((r) => r !== 'month')).toEqual([]);
+  expect(ranges.length).toBeLessThanOrEqual(1);
 });
