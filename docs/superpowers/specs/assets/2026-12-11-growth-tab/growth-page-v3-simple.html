@@ -1,0 +1,122 @@
+<style>
+  .wrap{display:flex;gap:22px;flex-wrap:wrap;justify-content:center;align-items:flex-start}
+  .ph{width:310px;border-radius:28px;background:#F5F7FA;border:1px solid #E2E7EE;padding:14px 12px 64px;font-family:-apple-system,system-ui,sans-serif;color:#131A2A;box-shadow:0 10px 30px -14px rgba(19,26,42,.35);position:relative;text-align:left}
+  .tile{background:#fff;border-radius:16px;padding:12px;box-shadow:0 0 0 1px rgba(19,26,42,.07),0 1px 2px rgba(19,26,42,.05),0 10px 24px -10px rgba(19,26,42,.14);margin-bottom:10px}
+  .lbl{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:#636D82;font-weight:600}
+  .num{font-weight:700;letter-spacing:-.045em;font-variant-numeric:tabular-nums;line-height:1.02}
+  .muted{color:#636D82;font-size:11px;line-height:1.4}
+  .ink2{color:#4A5468}
+  .row{display:flex;gap:10px}
+  .seg{display:flex;background:#E9EDF3;border-radius:999px;padding:3px;font-size:11px;font-weight:600;color:#4A5468}
+  .seg span{flex:1;text-align:center;padding:5px 0;border-radius:999px}
+  .seg .on{background:#131A2A;color:#F5F7FA}
+  .seg .off{opacity:.38}
+  .pill{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;display:flex;gap:2px;background:rgba(255,255,255,.55);backdrop-filter:blur(7px);border-radius:999px;padding:4px;box-shadow:0 0 0 1px rgba(19,26,42,.08);font-size:11px;font-weight:600}
+  .pill span{padding:7px 13px;border-radius:999px;color:#4A5468}
+  .pill .on{background:rgba(19,26,42,.08);color:#131A2A}
+  .title{font-weight:650;font-size:20px;margin:2px 4px 14px;letter-spacing:-.01em}
+  .say{font-size:19px;line-height:1.3;font-weight:650;letter-spacing:-.015em;margin:0}
+  .chip{display:inline-block;font-size:11px;font-weight:600;padding:3px 9px;border-radius:999px;margin-top:8px}
+  .chip.up{background:#DDF3F0;color:#08675E}
+  .chip.learn{background:rgba(19,26,42,.07);color:#4A5468}
+  .mom{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid #E2E7EE;font-size:12.5px;line-height:1.4}
+  .mom:first-of-type{border-top:0;padding-top:2px}
+  .thumb{width:30px;height:38px;border-radius:6px;background:linear-gradient(#c9d2de,#9aa6b8);flex:none}
+  .chev{color:#636D82;margin-left:auto;font-size:14px}
+  .how{font-size:11.5px;line-height:1.45;color:#636D82;margin:2px 4px 0}
+  .how a{color:#08675E;text-decoration:none;font-weight:500}
+  .cap2{font-size:12px;font-weight:600;color:#4A5468;margin:0 0 8px;text-align:center}
+  .bar{height:6px;border-radius:999px;background:#E9EDF3;overflow:hidden;margin-top:8px}
+  .bar i{display:block;height:100%;background:#0A8478;border-radius:999px}
+  .q{display:inline-flex;width:15px;height:15px;border-radius:50%;border:1.3px solid #636D82;color:#636D82;font-size:9.5px;font-weight:700;align-items:center;justify-content:center;vertical-align:1px;margin-left:3px}
+  .ax{font-size:9px;fill:#636D82}
+</style>
+
+<h2>Simpler: answer first, one chart, plain words</h2>
+<p class="subtitle">Changes from v2, all from the research: one sentence answers "how am I doing?" · "more than usual" in words, not numbers · ranges say Week / Month, not 7D · <b>one</b> chart with your posts on it (daily bars gone) · max 3 moments, hedged ("after", never "because") · one visible line saying how we know · nothing essential hidden behind a "?".</p>
+
+<div class="wrap">
+
+<!-- ESTABLISHED -->
+<div>
+<p class="cap2">A creator with a few months recorded</p>
+<div class="ph">
+  <div class="title">Growth</div>
+  <div style="padding:0 4px">
+    <p class="say">You gained 42 followers this month.</p>
+    <span class="chip up">More than a usual month</span>
+  </div>
+  <div class="seg" style="margin:14px 4px 12px"><span>Week</span><span class="on">Month</span><span>3 months</span><span>All</span></div>
+  <div class="tile">
+    <div class="row" style="justify-content:space-between;align-items:baseline"><span class="num" style="font-size:26px">1,246</span><span class="muted">followers now</span></div>
+    <svg viewBox="0 0 280 110" width="100%" style="margin-top:6px">
+      <text class="ax" x="0" y="10">1,246</text><text class="ax" x="0" y="106">1,204</text>
+      <polyline fill="none" stroke="#0A8478" stroke-width="2" points="34,96 60,94 86,92 112,90 138,78 164,62 190,58 216,55 242,40 270,14"/>
+      <g fill="#fff" stroke="#131A2A" stroke-width="1.6"><circle cx="134" cy="80" r="4.5"/><circle cx="238" cy="42" r="4.5"/></g>
+    </svg>
+    <div class="muted">● your posts</div>
+  </div>
+  <div class="tile">
+    <div class="lbl" style="margin-bottom:6px">What stood out</div>
+    <div class="mom"><span class="thumb"></span><span><b>+14</b> in the 2 days after your 28 Nov reel<br><span class="muted">Your biggest jump this month</span></span><span class="chev">›</span></div>
+    <div class="mom"><span class="thumb"></span><span><b>+11</b> in the 2 days after your 8 Dec reels</span><span class="chev">›</span></div>
+  </div>
+  <p class="how">We line up your follower count with when you posted. Instagram doesn't tell us who followed or why. <a>More</a></p>
+  <div class="pill"><span>Home</span><span>Posts</span><span class="on">Growth</span></div>
+</div>
+</div>
+
+<!-- YOURS TODAY -->
+<div>
+<p class="cap2">Your account today (8 days recorded)</p>
+<div class="ph">
+  <div class="title">Growth</div>
+  <div style="padding:0 4px">
+    <p class="say">You gained 13 followers this week.</p>
+    <span class="chip learn">Learning what's usual for you · 8 of 21 days</span>
+  </div>
+  <div class="seg" style="margin:14px 4px 12px"><span class="on">Week</span><span class="off">Month</span><span class="off">3 months</span><span class="off">All</span></div>
+  <div class="tile">
+    <div class="row" style="justify-content:space-between;align-items:baseline"><span class="num" style="font-size:26px">58</span><span class="muted">followers now</span></div>
+    <svg viewBox="0 0 280 110" width="100%" style="margin-top:6px">
+      <text class="ax" x="0" y="10">58</text><text class="ax" x="0" y="106">45</text>
+      <polyline fill="none" stroke="#0A8478" stroke-width="2" points="34,98 66,90 98,90 130,70 162,64 194,64 226,30 262,14"/>
+      <g fill="#fff" stroke="#131A2A" stroke-width="1.6"><circle cx="112" cy="84" r="4.5"/><circle cx="208" cy="48" r="4.5"/></g>
+    </svg>
+    <div class="muted">● your posts</div>
+  </div>
+  <div class="tile">
+    <div class="lbl" style="margin-bottom:6px">What stood out</div>
+    <div class="mom"><span class="thumb"></span><span><b>+7</b> in the 2 days after your 8 Dec reels<br><span class="muted">Your biggest jump this week</span></span><span class="chev">›</span></div>
+    <div class="mom"><span class="thumb"></span><span><b>+4</b> in the 2 days after your 5 Dec reel</span><span class="chev">›</span></div>
+  </div>
+  <p class="how">We line up your follower count with when you posted. Instagram doesn't tell us who followed or why. <a>More</a></p>
+  <div class="pill"><span>Home</span><span>Posts</span><span class="on">Growth</span></div>
+</div>
+</div>
+
+<!-- BRAND NEW + MORE SHEET -->
+<div>
+<p class="cap2">Just connected (day 2)</p>
+<div class="ph" style="padding-bottom:20px">
+  <div class="title">Growth</div>
+  <div style="padding:0 4px">
+    <p class="say">You have 1,204 followers.</p>
+    <p class="ink2" style="font-size:13px;line-height:1.45;margin:8px 0 0">We started counting on Tuesday. Check back in a few days to see how you're growing and which posts stand out.</p>
+    <div class="bar"><i style="width:28%"></i></div>
+    <div class="muted" style="margin-top:4px">2 of 7 days</div>
+  </div>
+</div>
+
+<p class="cap2" style="margin-top:18px">"More" (bottom sheet)</p>
+<div class="ph" style="padding-bottom:20px">
+  <div class="title" style="font-size:17px">How Growth works</div>
+  <div style="padding:0 4px;font-size:12.5px;line-height:1.5" class="ink2">
+    <p style="margin:0 0 10px"><b style="color:#131A2A">How we know.</b> Inkling checks your follower count every few minutes. When it jumps soon after you post, we show it here.</p>
+    <p style="margin:0 0 10px"><b style="color:#131A2A">What we can't know.</b> Instagram doesn't say who followed because of which post. A jump after a post is a good sign, not proof.</p>
+    <p style="margin:0"><b style="color:#131A2A">What "usual" means.</b> Compared only with your own past weeks or months, never with other accounts. It appears after about 3 weeks.</p>
+  </div>
+</div>
+</div>
+
+</div>

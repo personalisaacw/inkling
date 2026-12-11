@@ -1,0 +1,125 @@
+<style>
+  .ph{width:310px;border-radius:28px;background:#F5F7FA;border:1px solid #E2E7EE;padding:14px 12px 64px;font-family:-apple-system,system-ui,sans-serif;color:#131A2A;box-shadow:0 10px 30px -14px rgba(19,26,42,.35);position:relative;text-align:left}
+  .tile{background:#fff;border-radius:16px;padding:12px;box-shadow:0 0 0 1px rgba(19,26,42,.07),0 1px 2px rgba(19,26,42,.05),0 10px 24px -10px rgba(19,26,42,.14);margin-bottom:10px}
+  .lbl{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:#636D82;font-weight:600}
+  .num{font-weight:700;letter-spacing:-.045em;font-variant-numeric:tabular-nums;line-height:1.02}
+  .muted{color:#636D82;font-size:11px}
+  .ink2{color:#4A5468}
+  .sig{color:#08675E}
+  .row{display:flex;gap:10px}
+  .seg{display:flex;background:#E9EDF3;border-radius:999px;padding:3px;font-size:11px;font-weight:600;color:#4A5468}
+  .seg span{flex:1;text-align:center;padding:5px 0;border-radius:999px}
+  .seg .on{background:#131A2A;color:#F5F7FA}
+  .seg .off{opacity:.38}
+  .pill{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;display:flex;gap:2px;background:rgba(255,255,255,.55);backdrop-filter:blur(7px);border-radius:999px;padding:4px;box-shadow:0 0 0 1px rgba(19,26,42,.08);font-size:11px;font-weight:600}
+  .pill span{padding:7px 13px;border-radius:999px;color:#4A5468}
+  .pill .on{background:rgba(19,26,42,.08);color:#131A2A}
+  .title{font-weight:650;font-size:20px;margin:2px 4px 12px;letter-spacing:-.01em}
+  .li{display:flex;justify-content:space-between;align-items:baseline;padding:8px 0;border-top:1px solid #E2E7EE;font-size:12px}
+  .li:first-of-type{border-top:0}
+  .thumb{width:22px;height:28px;border-radius:5px;background:linear-gradient(#c9d2de,#9aa6b8);display:inline-block;vertical-align:middle;margin-right:8px}
+  .tag{font-size:10px;padding:2px 6px;border-radius:999px;background:rgba(19,26,42,.07);color:#4A5468;font-weight:600}
+  .ax{font-size:9px;fill:#636D82}
+</style>
+
+<h2>What should the Growth page look like?</h2>
+<p class="subtitle">Phone, 7D selected (you have 8 days, so 30D/90D/All are greyed until there's enough history). Real figures: 44 → 58 since 3 Dec; reels on 5 Dec and two on 8 Dec. All three share the headline + range switch on top; they differ in how the chart and the "moments" work.</p>
+
+<div class="cards">
+
+<!-- A -->
+<div class="card" data-choice="a" onclick="toggleSelect(this)">
+<div class="card-image" style="display:flex;justify-content:center;padding:16px">
+<div class="ph">
+  <div class="title">Growth</div>
+  <div style="padding:0 4px">
+    <div class="lbl">Followers</div>
+    <div class="row" style="align-items:baseline;gap:8px;margin-top:4px"><span class="num" style="font-size:44px">58</span><span class="sig" style="font-size:13px;font-weight:600">↑ 13 in 7 days</span></div>
+  </div>
+  <div class="seg" style="margin:12px 4px"><span class="on">7D</span><span class="off">30D</span><span class="off">90D</span><span class="off">All</span></div>
+  <div class="tile">
+    <svg viewBox="0 0 280 140" width="100%">
+      <line x1="0" y1="110" x2="280" y2="110" stroke="#E2E7EE"/>
+      <polygon fill="#0A8478" fill-opacity=".12" points="10,104 48,98 86,98 124,80 162,74 200,74 238,44 270,32 270,110 10,110"/>
+      <polyline fill="none" stroke="#0A8478" stroke-width="2" points="10,104 48,98 86,98 124,80 162,74 200,74 238,44 270,32"/>
+      <circle cx="270" cy="32" r="3.5" fill="#0A8478"/>
+      <!-- marker band -->
+      <g><circle cx="100" cy="124" r="4" fill="#fff" stroke="#4A5468" stroke-width="1.5"/><circle cx="214" cy="124" r="4" fill="#fff" stroke="#4A5468" stroke-width="1.5"/><text x="214" y="127" text-anchor="middle" font-size="6" fill="#4A5468" font-weight="700">2</text></g>
+      <text class="ax" x="10" y="138">5 Dec</text><text class="ax" x="240" y="138">11 Dec</text>
+    </svg>
+    <div class="muted">○ = post · tap for what happened after</div>
+  </div>
+  <div class="tile">
+    <div class="lbl" style="margin-bottom:4px">After each post <span style="text-transform:none;letter-spacing:0;font-weight:500">· first 48 h · usual +4</span></div>
+    <div class="li"><span><span class="thumb"></span>2 reels · 8 Dec</span><b class="num" style="font-size:15px">+7</b></div>
+    <div class="li"><span><span class="thumb"></span>Reel · 5 Dec</span><b class="num" style="font-size:15px">+4</b></div>
+    <div class="li"><span><span class="thumb"></span>Reel · 2 Dec</span><span class="tag">Before recording</span></div>
+  </div>
+  <div class="pill"><span>Home</span><span>Posts</span><span class="on">Growth</span></div>
+</div></div>
+<div class="card-body"><h3>A. One line + post markers (Stocks / Substack)</h3><p>A single cumulative line; posts sit as small markers in a band under the plot. Drag to scrub any day. List below gives "+N in the 48 h after" vs your usual. Quietest; but a +5 day only shows as a steeper slope.</p></div>
+</div>
+
+<!-- B -->
+<div class="card" data-choice="b" onclick="toggleSelect(this)">
+<div class="card-image" style="display:flex;justify-content:center;padding:16px">
+<div class="ph">
+  <div class="title">Growth</div>
+  <div style="padding:0 4px">
+    <div class="lbl">Followers</div>
+    <div class="row" style="align-items:baseline;gap:8px;margin-top:4px"><span class="num" style="font-size:44px">58</span><span class="sig" style="font-size:13px;font-weight:600">↑ 13 in 7 days</span></div>
+  </div>
+  <div class="seg" style="margin:12px 4px"><span class="on">7D</span><span class="off">30D</span><span class="off">90D</span><span class="off">All</span></div>
+  <div class="tile">
+    <div class="lbl">Total</div>
+    <svg viewBox="0 0 280 58" width="100%"><polyline fill="none" stroke="#0A8478" stroke-width="2" points="10,50 48,46 86,46 124,32 162,28 200,28 238,10 270,4"/></svg>
+    <div class="lbl" style="margin-top:6px">Net change per day</div>
+    <svg viewBox="0 0 280 90" width="100%">
+      <line x1="0" y1="70" x2="280" y2="70" stroke="#E2E7EE"/>
+      <g fill="#828DA2"><rect x="4" y="58" width="22" height="12" rx="3"/><rect x="42" y="70" width="22" height="0.01"/><rect x="80" y="70" width="22" height="0"/><rect x="156" y="62" width="22" height="8" rx="3"/><rect x="194" y="70" width="22" height="0"/></g>
+      <rect x="118" y="46" width="22" height="24" rx="3" fill="#0A8478"/>
+      <rect x="232" y="30" width="22" height="40" rx="3" fill="#0A8478"/>
+      <rect x="262" y="54" width="14" height="16" rx="3" fill="#0A8478" fill-opacity=".45" stroke="#0A8478" stroke-dasharray="2 2"/>
+      <text x="129" y="42" text-anchor="middle" font-size="9" font-weight="700" fill="#131A2A">+3</text>
+      <text x="243" y="26" text-anchor="middle" font-size="9" font-weight="700" fill="#131A2A">+5</text>
+      <g><circle cx="129" cy="80" r="3.5" fill="#fff" stroke="#4A5468" stroke-width="1.5"/><circle cx="243" cy="80" r="3.5" fill="#fff" stroke="#4A5468" stroke-width="1.5"/></g>
+      <text class="ax" x="4" y="90">5</text><text class="ax" x="266" y="90">11</text>
+    </svg>
+    <div class="muted">Teal = days with a post · dashed = today so far</div>
+  </div>
+  <div class="tile">
+    <div class="lbl" style="margin-bottom:4px">After each post <span style="text-transform:none;letter-spacing:0;font-weight:500">· first 48 h · usual +4</span></div>
+    <div class="li"><span><span class="thumb"></span>2 reels · 8 Dec</span><b class="num" style="font-size:15px">+7</b></div>
+    <div class="li"><span><span class="thumb"></span>Reel · 5 Dec</span><b class="num" style="font-size:15px">+4</b></div>
+  </div>
+  <div class="pill"><span>Home</span><span>Posts</span><span class="on">Growth</span></div>
+</div></div>
+<div class="card-body"><h3>B. Trend + daily bars (YouTube / Kit / TikTok) — recommended</h3><p>A small total line for the trend, then daily net bars where each day's jump is visible and post days are highlighted. Answers both of your questions at a glance: "am I trending up?" (line) and "which moments moved it?" (tall teal bars). Partial today is dashed.</p></div>
+</div>
+
+<!-- C -->
+<div class="card" data-choice="c" onclick="toggleSelect(this)">
+<div class="card-image" style="display:flex;justify-content:center;padding:16px">
+<div class="ph">
+  <div class="title">Growth</div>
+  <div style="padding:0 4px">
+    <div class="lbl">Followers</div>
+    <div class="row" style="align-items:baseline;gap:8px;margin-top:4px"><span class="num" style="font-size:44px">58</span><span class="sig" style="font-size:13px;font-weight:600">↑ 13 in 7 days</span></div>
+    <p style="font-size:13px;line-height:1.45;margin:8px 0 0" class="ink2">Most of this week's growth came in the 48 hours after your <b style="color:#131A2A">8 Dec reels</b> (+7, your usual is +4).</p>
+  </div>
+  <div class="seg" style="margin:12px 4px"><span class="on">7D</span><span class="off">30D</span><span class="off">90D</span><span class="off">All</span></div>
+  <div class="tile">
+    <div class="lbl" style="margin-bottom:6px">Biggest moments</div>
+    <div class="li"><span><span class="thumb"></span>After 2 reels · 8–10 Dec</span><b class="num" style="font-size:15px">+7</b></div>
+    <div class="li"><span><span class="thumb"></span>After reel · 5–7 Dec</span><b class="num" style="font-size:15px">+4</b></div>
+    <div class="li"><span><span class="thumb" style="background:#E9EDF3"></span>No post · 4 Dec</span><b class="num" style="font-size:15px">+2</b></div>
+  </div>
+  <div class="tile">
+    <svg viewBox="0 0 280 90" width="100%"><polyline fill="none" stroke="#0A8478" stroke-width="2" points="10,80 48,74 86,74 124,56 162,50 200,50 238,22 270,12"/><g><circle cx="100" cy="86" r="3" fill="#4A5468"/><circle cx="214" cy="86" r="3" fill="#4A5468"/></g></svg>
+  </div>
+  <div class="pill"><span>Home</span><span>Posts</span><span class="on">Growth</span></div>
+</div></div>
+<div class="card-body"><h3>C. Moments first (Apple Health highlights / Shopify)</h3><p>Leads with a one-sentence plain-language summary, then a ranked list of the biggest moments (including jumps with no post), chart last. Most "explained", but the sentence must be generated carefully to never overclaim, and the chart is secondary.</p></div>
+</div>
+
+</div>
