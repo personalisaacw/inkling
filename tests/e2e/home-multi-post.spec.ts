@@ -61,6 +61,8 @@ test('one failing post detail only affects its own card', async ({ page }) => {
   const href = await cards(page).first().getByRole('link', { name: /Open post/ }).getAttribute('href');
   const id = decodeURIComponent(href!.split('/').pop()!);
   await page.route(`**/api/posts/${encodeURIComponent(id)}`, (r) => r.fulfill({ status: 500, json: { error: 'boom' } }));
+  // A reopen would show this post's saved numbers (and keep them on a failed refresh). This test is the cold case.
+  await page.addInitScript(() => localStorage.removeItem('inkling-qc'));
   await page.reload();
   await expect(page.getByText('Chart unavailable')).toHaveCount(1, { timeout: 20_000 });
   await expect(page.getByRole('img', { name: /^Views over time/ })).toHaveCount(await page.locator('section[aria-labelledby]').count() - 1);
