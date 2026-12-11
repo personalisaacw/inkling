@@ -1,0 +1,40 @@
+# Needs live testing
+
+Some features can't be checked on the owner's account because Instagram only returns certain data in certain conditions. They are built against fixtures and Meta's documented examples, and they are designed to fail quietly. This file lists what still needs checking on a real account that meets the condition, and how to check it.
+
+**Any feature that adds such a path adds an entry here** (and links it from its spec). When an item has been checked, mark it ✅ with the date, the account size and what was seen. Don't delete it.
+
+---
+
+## Accounts with 100 or more followers
+
+Instagram returns `follows_and_unfollows`, `follower_count` and `online_followers` only for Business or Creator accounts with at least 100 followers. The owner's account had about 58 followers on 2026-12-11, so none of the items below have been seen working.
+
+### Growth tab: rebuilt follower history (spec `docs/superpowers/specs/2026-12-11-growth-tab-design.md`, sections 6.2 and 11)
+
+Status: ⬜ not checked
+
+What to check, on a newly connected account with 100+ followers:
+
+1. **The probe.** Run `npm run probe`. The `follows_and_unfollows` line should be `OK` and show breakdown values `FOLLOWER` and `NON_FOLLOWER`.
+   - If it fails or shows no breakdown, note the exact response here. The parser in the rebuild job assumes the shape in the spec, and the fixture may need replacing with a real one.
+2. **The job runs and finishes.** Within about 10 ticks of connecting, check the account's rebuild state:
+
+   `npx wrangler d1 execute <db> --remote --command "SELECT follower_rebuild FROM account"`
+
+   It should go from `running:<date>` to `done`, not `unavailable`.
+3. **The rebuilt rows exist and are plausible.** Check them with:
+
+   `SELECT COUNT(*), MIN(hour), MAX(hour) FROM follower_hour WHERE source='rebuilt'`
+
+   This should cover up to 90 days before the first recorded hour. Then compare a few rebuilt day totals against Instagram's own Followers chart in the app. They should be within a few followers, because "close, not exact" is the promise.
+4. **The joint between rebuilt and recorded is smooth.** On the Growth page (Month or 3 months), the dashed rebuilt line should meet the solid recorded line without a step. A step larger than a few followers means the follows/unfollows mapping is reversed or off by a day (Pacific day boundaries).
+5. **Copy and states.**
+   - The legend "Dashed: rebuilt from Instagram's daily counts" appears.
+   - The More sheet shows the "Rebuilt days" paragraph with the right start date.
+   - The comparison chip is available straight away rather than "Learning…".
+6. **The failure path.** On an account that drops below 100, or where the metric is refused, the state becomes `unavailable`. Nothing on the page breaks, and no capture is paused.
+
+### Ideas not built yet (record here if they get built)
+- Showing follows and unfollows separately (Growth tab, Later list).
+- `online_followers` ("when your followers are online").
