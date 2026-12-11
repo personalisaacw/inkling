@@ -24,7 +24,7 @@ function githubSlug(heading: string): string {
   return heading
     .trim()
     .toLowerCase()
-    .replace(/[^\p{L}\p{N} -]/gu, "")
+    .replace(/[^\p{L}\p{N} _-]/gu, "")
     .replace(/ /g, "-");
 }
 
@@ -174,6 +174,7 @@ describe("setup guide", () => {
 
   it("SETUP.md stays short and plain", () => {
     expect(setup.split("\n").length, "SETUP.md line count").toBeLessThanOrEqual(170);
+    expect(setup).toContain("](TROUBLESHOOTING.md#");
     expect(setup).not.toContain("label may differ");
     expect(setup).not.toContain("\u2014");
     expect(setup.match(/\[!WARNING\]/g)?.length ?? 0, "[!WARNING] count in SETUP.md").toBeLessThanOrEqual(1);
