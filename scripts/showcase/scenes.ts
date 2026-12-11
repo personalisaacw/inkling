@@ -50,15 +50,24 @@ export function resolveCallout(callout: Callout, pageText: string): { text: stri
   return { text: callout.text, emphasis: m[1] };
 }
 
-/** Null when a server's post ids show it is seeded for `scenario`; otherwise the command that fixes it. */
-export function scenarioError(postIds: string[], scenario: DemoScenario): string | null {
-  if (scenario === 'live' && !postIds.includes('demo-live-1')) {
-    return 'Showcase: this shot needs the live demo scenario, but the server has no demo-live-1 post. Run: npm run demo:seed:live, then restart the demo server.';
+/** The live post's capture window ends at 60 min; past this age the "live" shots no longer read as mid-first-hour. */
+const LIVE_MAX_AGE_MIN = 55;
+
+/** Null when a server's posts show it is seeded for `scenario`; otherwise the command that fixes it. */
+export function scenarioError(posts: { id: string; postedAt: number }[], scenario: DemoScenario, now = Date.now()): string | null {
+  if (scenario === 'live') {
+    const live = posts.find((p) => p.id === 'demo-live-1');
+    if (!live) {
+      return 'Showcase: this shot needs the live demo scenario, but the server has no demo-live-1 post. Run: npm run demo:seed:live, then restart the demo server.';
+    }
+    const ageMin = Math.round((now - live.postedAt) / 60_000);
+    if (ageMin > LIVE_MAX_AGE_MIN) {
+      return `Showcase: the live post (demo-live-1) is ${ageMin} min old, past its first hour. Run: npm run demo:seed:live, restart the demo server, then capture right away.`;
+    }
+    return null;
   }
-  if (scenario === 'default' && !postIds.includes('demo-seed-1')) {
-    return 'Showcase: this shot needs the default demo data (demo-seed-1), but the server has none. Run: npm run demo:reset, then restart the demo server.';
-  }
-  return null;
+  // The default scenario is the base seed that every scenario includes.
+  return posts.some((p) => p.id === 'demo-seed-1') ? null : 'Showcase: this shot needs the demo data (demo-seed-1), but the server has none. Run: npm run demo:reset, then restart the demo server.';
 }
 
 const HERO = '[aria-labelledby~="latest-heading"]';

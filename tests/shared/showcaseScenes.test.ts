@@ -70,9 +70,20 @@ describe('showcase scenes', () => {
   });
 
   it('names the scenario a server is missing, and passes when the seed is there', () => {
-    expect(scenarioError(['demo-seed-1', 'demo-seed-2'], 'live')).toMatch(/demo:seed:live/);
-    expect(scenarioError(['demo-live-1', 'demo-seed-1'], 'live')).toBeNull();
-    expect(scenarioError(['demo-live-1', 'demo-seed-1'], 'default')).toBeNull();
-    expect(scenarioError([], 'default')).toMatch(/demo:reset/);
+    const now = Date.parse('2026-12-11T12:00:00Z');
+    const min = 60_000;
+    const live = { id: 'demo-live-1', postedAt: now - 36 * min };
+    const base = { id: 'demo-seed-1', postedAt: now - 5 * 3_600_000 };
+    expect(scenarioError([base], 'live', now)).toMatch(/demo:seed:live/);
+    expect(scenarioError([live, base], 'live', now)).toBeNull();
+    expect(scenarioError([live, base], 'default', now)).toBeNull();
+    expect(scenarioError([], 'default', now)).toMatch(/demo:reset/);
+  });
+
+  it('fails a live shot when demo-live-1 is more than 55 minutes old, naming the reseed command', () => {
+    const now = Date.parse('2026-12-11T12:00:00Z');
+    const old = { id: 'demo-live-1', postedAt: now - 70 * 60_000 };
+    expect(scenarioError([old], 'live', now)).toMatch(/70 min old.*demo:seed:live/s);
+    expect(scenarioError([{ ...old, postedAt: now - 55 * 60_000 }], 'live', now)).toBeNull();
   });
 });
