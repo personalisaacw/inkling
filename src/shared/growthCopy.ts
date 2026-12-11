@@ -65,19 +65,22 @@ const RANGE_WORD: Record<GrowthRange, string> = {
 };
 
 export function chipText(c: Comparison, range: GrowthRange): string | null {
-  if (c === null) return null;
+  if (c === null || range === 'all') return null;
   if (c.kind === 'learning') return `Learning what's usual for you · ${c.have} of ${c.need} days`;
   const lead = c.kind === 'more' ? 'More than' : c.kind === 'about' ? 'About' : 'Less than';
   return `${lead} a usual ${RANGE_WORD[range]}`;
 }
+
+const PLURAL: Record<PostType, string> = { reel: 'reels', post: 'posts', story: 'stories' };
 
 export function momentText(m: Moment, posts: PostRef[], tz: string): string {
   const byId = new Map(posts.map((p) => [p.id, p]));
   const group = m.postIds.map((id) => byId.get(id)).filter((p): p is PostRef => p !== undefined);
   const date = shortDate((group[0]?.postedAt ?? m.start), tz);
   const types = new Set<PostType>(group.map((p) => p.type));
-  const word = types.size === 1 ? [...types][0] : 'post';
-  const noun = types.size === 1 && group.length < 2 ? word : `${types.size === 1 ? word : 'post'}s`;
+  const many = (group.length > 0 ? group.length : m.postIds.length) >= 2;
+  const type: PostType = types.size === 1 ? [...types][0] : 'post';
+  const noun = many ? PLURAL[type] : type;
   return m.inProgress
     ? `so far, since your ${date} ${noun} went up`
     : `in the 2 days after your ${date} ${noun}`;
