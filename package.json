@@ -15,6 +15,7 @@
     "tick-loop": "node scripts/tick-loop.mjs",
     "db:migrate:local": "wrangler d1 migrations apply ig-dashboard --local",
     "db:migrate:remote": "wrangler d1 migrations apply ig-dashboard --remote",
+    "demo:seed:live": "wrangler d1 migrations apply inkling-demo --local --env demo && DEMO_SCENARIO=live tsx scripts/seed-demo.ts",
     "demo:reset": "wrangler d1 migrations apply inkling-demo --local --env demo && tsx scripts/seed-demo.ts",
     "demo:ci": "vite build && wrangler d1 migrations apply inkling-demo --local --env demo && tsx scripts/seed-demo.ts && wrangler dev --env demo --port ${E2E_PORT:-8787}",
     "test:e2e": "playwright test",
