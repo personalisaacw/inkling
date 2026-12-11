@@ -7,7 +7,7 @@ import { GoalSheet } from '../goal/GoalSheet';
 import { segments, tileModel, type TileDay } from '../goal/goalModel';
 import type { GoalResponse } from '../../shared/api-types';
 
-const TILE = 'goal-tile tile p-5 col-span-2 lg:col-span-4';
+const TILE = 'goal-tile tile p-5';
 
 function Segments({ total, target }: { total: number; target: number }) {
   const s = segments(total, target);
