@@ -38,10 +38,13 @@ export function periodPhrase(
   return fixed.phrase;
 }
 
+/** "in the past month", but "since 13 Aug" (never "in since"). */
+const inPeriod = (period: string): string => (period.startsWith('since') ? period : `in ${period}`);
+
 export function headline(change: number, period: string): string {
-  if (change > 0) return `You gained ${plural(change, 'follower')} in ${period}.`;
-  if (change < 0) return `You lost ${plural(-change, 'follower')} in ${period}.`;
-  return `Your follower count didn't change in ${period}.`;
+  if (change > 0) return `You gained ${plural(change, 'follower')} ${inPeriod(period)}.`;
+  if (change < 0) return `You lost ${plural(-change, 'follower')} ${inPeriod(period)}.`;
+  return `Your follower count didn't change ${inPeriod(period)}.`;
 }
 
 export function gettingStarted(
@@ -87,7 +90,7 @@ export function momentText(m: Moment, posts: PostRef[], tz: string): string {
 }
 
 export function biggestNote(period: string): string {
-  return `Your biggest jump in ${period}`;
+  return `Your biggest jump ${inPeriod(period)}`;
 }
 
 export function homeHint(change7d: number | null, sinceStart: boolean): string | null {
@@ -112,7 +115,7 @@ export function chartAria(_range: GrowthRange, period: string, from: number, to:
 export const HOW_WE_KNOW =
   "We line up your follower count with when you posted. Instagram doesn't tell us who followed or why.";
 
-export const NO_JUMPS = (period: string): string => `None of your posts in ${period} were followed by a jump.`;
+export const NO_JUMPS = (period: string): string => `None of your posts ${inPeriod(period)} were followed by a jump.`;
 
 export const SHEET = {
   title: 'How Growth works',
