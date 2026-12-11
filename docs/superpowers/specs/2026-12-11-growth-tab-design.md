@@ -90,7 +90,7 @@ Refinement chosen during design: the rollup is **hourly (UTC hour), not daily**.
    - Not enough history: "Learning what's usual for you · N of M days", same neutral style, where M = 3 × the range length (21, 90, 270).
    - **All** shows no chip.
    - Rule, in `growth.ts`:
-     - "Usual" is the **median change** over the earlier non-overlapping windows of the same length, taken back-to-back from the start of the current window, using only fully covered windows. At least 3 windows are needed.
+     - "Usual" is the **median change** over the earlier non-overlapping windows of the same length, taken back-to-back from the start of the current window, using only fully covered windows. At least 2 earlier fully covered windows are needed; the chip shows "Learning…" until 3 × the range length of history exists.
      - **More** when the change is at least the median plus `max(2, 0.25 × |median|)`. **Less** when it is at most the median minus the same margin. Otherwise **About**.
      - The absolute floor of 2 followers stops tiny bases producing a label.
    - *(Builder-check rulings)*
