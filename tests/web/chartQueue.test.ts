@@ -67,6 +67,16 @@ describe('chart queue', () => {
     expect(idles[0].timeout).toBeGreaterThan(0);
   });
 
+  it('never asks for a zero idle timeout, even when under 1 ms of the wait remains', () => {
+    const { q, idles, flushFrame, advance } = harness();
+    q.enqueue({ el: { visible: false }, run: () => {} });
+    flushFrame();
+    const first = idles.shift()!;
+    advance(399.5);
+    first.cb(busy);
+    expect(idles[0].timeout).toBeGreaterThanOrEqual(1);
+  });
+
   it('a chart scrolled on screen while waiting draws in at once, even when the page is busy', () => {
     const { q, idles, flushFrame } = harness();
     const el: El = { visible: false };
