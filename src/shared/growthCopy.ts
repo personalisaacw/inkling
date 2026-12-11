@@ -12,7 +12,7 @@ function plural(count: number, one: string): string {
 }
 
 export function shortDate(t: number, tz: string): string {
-  return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: tz }).format(t);
+  return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: tz }).format(t).replace(' ', '\u00A0');
 }
 
 function localDay(t: number, tz: string): string {
@@ -46,6 +46,8 @@ export function headline(change: number, period: string): string {
   if (change < 0) return `You lost ${plural(-change, 'follower')} ${inPeriod(period)}.`;
   return `Your follower count didn't change ${inPeriod(period)}.`;
 }
+
+export const noChangeYet = (period: string): string => `Not enough checks ${inPeriod(period)} to show a change yet.`;
 
 export function gettingStarted(
   current: number,
@@ -110,7 +112,8 @@ export function homeAria(current: number | null, change7d: number | null, sinceS
 }
 
 export function chartAria(_range: GrowthRange, period: string, from: number, to: number, postCount: number): string {
-  return `Followers over ${period}, from ${n(from)} to ${n(to)}, ${postCount} ${postCount === 1 ? 'post' : 'posts'} marked.`;
+  const when = period.startsWith('since') ? period : `over ${period}`;
+  return `Followers ${when}, from ${n(from)} to ${n(to)}, ${postCount} ${postCount === 1 ? 'post' : 'posts'} marked.`;
 }
 
 export const FOLLOWERS_NOW = 'followers now';
@@ -147,3 +150,10 @@ export const SHEET = {
 };
 
 export const REBUILT_LEGEND = "Dashed: rebuilt from Instagram's daily counts";
+
+export const POSTS_LEGEND = '○ your posts';
+export const TABLE_SHOW = 'Show as table';
+export const TABLE_HIDE = 'Hide table';
+
+/** What is shown while a point on the chart is being read: "on 25 Nov: 14,734 followers". */
+export const readout = (when: string, count: string): string => `on ${when}: ${count}`;

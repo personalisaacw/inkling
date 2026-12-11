@@ -15,6 +15,11 @@ import {
   momentText,
   periodPhrase,
   shortDate,
+  noChangeYet,
+  readout,
+  POSTS_LEGEND,
+  TABLE_SHOW,
+  TABLE_HIDE,
 } from '../../src/shared/growthCopy';
 import { DAY_MS, type Moment, type PostRef } from '../../src/shared/growth';
 
@@ -37,7 +42,8 @@ const moment = (ids: string[], inProgress = false): Moment => ({
 
 describe('shortDate', () => {
   it('formats D MMM in the zone', () => {
-    expect(shortDate(d(8), TZ)).toBe('8 Dec');
+    expect(shortDate(d(8), TZ)).toBe('8\u00A0Dec');
+    expect(shortDate(d(8), TZ)).not.toMatch(/ /);
   });
 });
 
@@ -49,11 +55,11 @@ describe('periodPhrase', () => {
     expect(periodPhrase('3months', NOW - 90 * DAY_MS, first, NOW, TZ)).toBe('the past 3 months');
   });
   it('all uses the start date', () => {
-    expect(periodPhrase('all', d(3), d(3), NOW, TZ)).toBe('since 3 Dec');
+    expect(periodPhrase('all', d(3), d(3), NOW, TZ)).toBe('since 3 Dec');
   });
   it('short history says since you started', () => {
     const first = NOW - 4 * DAY_MS;
-    expect(periodPhrase('week', first, first, NOW, TZ)).toBe('since you started on 7 Dec');
+    expect(periodPhrase('week', first, first, NOW, TZ)).toBe('since you started on 7 Dec');
   });
 });
 
@@ -98,40 +104,40 @@ describe('chipText', () => {
 
 describe('momentText', () => {
   it('single reel', () => {
-    expect(momentText(moment(['a']), [post('a', 8, 'reel')], TZ)).toBe('in the 2 days after your 8 Dec reel');
+    expect(momentText(moment(['a']), [post('a', 8, 'reel')], TZ)).toBe('in the 2 days after your 8 Dec reel');
   });
   it('two reels', () => {
     const posts = [post('a', 8, 'reel'), post('b', 8, 'reel')];
-    expect(momentText(moment(['a', 'b']), posts, TZ)).toBe('in the 2 days after your 8 Dec reels');
+    expect(momentText(moment(['a', 'b']), posts, TZ)).toBe('in the 2 days after your 8 Dec reels');
   });
   it('mixed is posts', () => {
     const posts = [post('a', 8, 'post'), post('b', 8, 'reel')];
-    expect(momentText(moment(['a', 'b']), posts, TZ)).toBe('in the 2 days after your 8 Dec posts');
+    expect(momentText(moment(['a', 'b']), posts, TZ)).toBe('in the 2 days after your 8 Dec posts');
   });
   it('in progress', () => {
     expect(momentText(moment(['a'], true), [post('a', 8, 'reel')], TZ)).toBe(
-      'so far, since your 8 Dec reel went up',
+      'so far, since your 8 Dec reel went up',
     );
   });
   it('two stories', () => {
     const posts = [post('a', 8, 'story'), post('b', 8, 'story')];
-    expect(momentText(moment(['a', 'b']), posts, TZ)).toBe('in the 2 days after your 8 Dec stories');
+    expect(momentText(moment(['a', 'b']), posts, TZ)).toBe('in the 2 days after your 8 Dec stories');
   });
   it('unresolvable posts fall back to post(s)', () => {
-    expect(momentText(moment(['x']), [], TZ)).toBe('in the 2 days after your 8 Dec post');
-    expect(momentText(moment(['x', 'y']), [], TZ)).toBe('in the 2 days after your 8 Dec posts');
+    expect(momentText(moment(['x']), [], TZ)).toBe('in the 2 days after your 8 Dec post');
+    expect(momentText(moment(['x', 'y']), [], TZ)).toBe('in the 2 days after your 8 Dec posts');
   });
   it('story type word', () => {
-    expect(momentText(moment(['a']), [post('a', 8, 'story')], TZ)).toBe('in the 2 days after your 8 Dec story');
+    expect(momentText(moment(['a']), [post('a', 8, 'story')], TZ)).toBe('in the 2 days after your 8 Dec story');
   });
 });
 
 describe('small strings', () => {
   it('since-periods never read "in since"', () => {
-    expect(headline(5, 'since 3 Dec')).toBe('You gained 5 followers since 3 Dec.');
-    expect(headline(0, 'since you started on 7 Dec')).toBe("Your follower count didn't change since you started on 7 Dec.");
-    expect(biggestNote('since 3 Dec')).toBe('Your biggest jump since 3 Dec');
-    expect(NO_JUMPS('since 3 Dec')).toBe('None of your posts since 3 Dec were followed by a jump.');
+    expect(headline(5, 'since 3 Dec')).toBe('You gained 5 followers since 3 Dec.');
+    expect(headline(0, 'since you started on 7 Dec')).toBe("Your follower count didn't change since you started on 7 Dec.");
+    expect(biggestNote('since 3 Dec')).toBe('Your biggest jump since 3 Dec');
+    expect(NO_JUMPS('since 3 Dec')).toBe('None of your posts since 3 Dec were followed by a jump.');
   });
   it('biggestNote, NO_JUMPS, constants', () => {
     expect(biggestNote('the past month')).toBe('Your biggest jump in the past month');
@@ -170,6 +176,22 @@ describe('chartAria', () => {
     );
     expect(chartAria('month', 'the past month', 1204, 1246, 1)).toContain('1 post marked.');
   });
+  it('reads naturally for week, All and since-start periods', () => {
+    expect(chartAria('week', 'the past 7 days', 1, 2, 1)).toBe('Followers over the past 7 days, from 1 to 2, 1 post marked.');
+    expect(chartAria('all', 'since 13 Aug', 1, 2, 0)).toBe('Followers since 13 Aug, from 1 to 2, 0 posts marked.');
+    expect(chartAria('month', 'since you started on 7 Dec', 1, 2, 2)).toBe('Followers since you started on 7 Dec, from 1 to 2, 2 posts marked.');
+  });
+});
+
+describe('new Growth strings', () => {
+  it('are verbatim', () => {
+    expect(noChangeYet('the past month')).toBe('Not enough checks in the past month to show a change yet.');
+    expect(noChangeYet('since you started on 7 Dec')).toBe('Not enough checks since you started on 7 Dec to show a change yet.');
+    expect(POSTS_LEGEND).toBe('○ your posts');
+    expect(readout('25 Nov', '14,734 followers')).toBe('on 25 Nov: 14,734 followers');
+    expect(TABLE_SHOW).toBe('Show as table');
+    expect(TABLE_HIDE).toBe('Hide table');
+  });
 });
 
 describe('SHEET', () => {
@@ -193,9 +215,9 @@ describe('SHEET', () => {
         body: "If Inkling couldn't check for a while, that stretch is left blank, never guessed.",
       },
     ]);
-    expect(SHEET.rebuilt('3 Dec')).toEqual({
+    expect(SHEET.rebuilt('3 Dec')).toEqual({
       heading: 'Rebuilt days',
-      body: "Before Inkling started counting on 3 Dec, we rebuilt your history from Instagram's daily counts of follows and unfollows. These days are close, not exact.",
+      body: "Before Inkling started counting on 3 Dec, we rebuilt your history from Instagram's daily counts of follows and unfollows. These days are close, not exact.",
     });
   });
 });
@@ -235,13 +257,15 @@ describe('banned words', () => {
     homeAria: () => [homeAria(58, 3, false), homeAria(58, -2, false), homeAria(58, 0, false), homeAria(58, 3, true), homeAria(58, null, false), homeAria(null, null, false)],
     chartAria: () => [chartAria('week', p, 1, 2, 1), chartAria('month', p, 1204, 1246, 3), chartAria('all', p, 1, 2, 0)],
     NO_JUMPS: () => [NO_JUMPS(p)],
+    noChangeYet: () => [noChangeYet(p), noChangeYet('since 3 Dec')],
+    readout: () => [readout('25 Nov', '14,734 followers')],
   };
 
   function collect(name: string, value: unknown): string[] {
     if (typeof value === 'string') return [value];
     if (name === 'SHEET') {
       const sheet = value as typeof SHEET;
-      return [sheet.title, ...sheet.sections.flatMap((s) => [s.heading, s.body]), ...Object.values(sheet.rebuilt('3 Dec'))];
+      return [sheet.title, ...sheet.sections.flatMap((s) => [s.heading, s.body]), ...Object.values(sheet.rebuilt('3 Dec'))];
     }
     if (typeof value === 'function') {
       const make = samples[name];

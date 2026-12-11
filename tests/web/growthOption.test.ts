@@ -21,6 +21,14 @@ describe('growthOption', () => {
     expect(rec.lineStyle.width).toBe(3);
   });
 
+  it('draws the dashed line across daily rebuilt points in Week, joined to the first recorded point', () => {
+    const day = (n: number, v: number, rebuilt: boolean): GrowthPoint => ({ t: Date.UTC(2026, 11, 1 + n, 20), followers: v, rebuilt });
+    const points = [day(0, 40, true), day(1, 42, true), day(2, 44, true), { t: Date.UTC(2026, 11, 4, 1), followers: 45, rebuilt: false }];
+    const [, reb] = series(growthOption({ points, posts: [], theme, draw: true, range: 'week' }));
+    expect(reb.data.some((d: unknown) => d === null)).toBe(false);
+    expect(reb.data.map((d: number[]) => d[1])).toEqual([40, 42, 44, 45]);
+  });
+
   it('has an empty rebuilt series when nothing is rebuilt', () => {
     const [, reb] = series(growthOption({ points: [pt(0, 1), pt(1, 2)], posts: [], theme, draw: true, range: 'week' }));
     expect(reb.data).toEqual([]);
@@ -70,7 +78,7 @@ describe('growthOption', () => {
   it('x labels sit only at the first and last point', () => {
     const o = growthOption({ points: [pt(0, 1), pt(48, 2)], posts: [], theme, draw: true, range: 'week', tz: 'UTC' }) as any; // eslint-disable-line @typescript-eslint/no-explicit-any
     expect(o.xAxis.interval).toBe(48 * H);
-    expect(o.xAxis.axisLabel.formatter(T0)).toBe('8 Dec');
+    expect(o.xAxis.axisLabel.formatter(T0)).toBe('8 Dec');
     expect(o.xAxis.axisLabel.formatter(T0 + 48 * H)).toBe('Today');
     expect(o.xAxis.axisLabel.formatter(T0 + 10 * H)).toBe('');
   });
@@ -85,8 +93,8 @@ describe('growthOption', () => {
 describe('readoutText', () => {
   it('shows the date, plus the time for week', () => {
     const p = pt(0, 1204);
-    expect(readoutText(p, 'month', 'UTC')).toBe('8 Dec · 1,204 followers');
-    expect(readoutText(p, 'week', 'UTC')).toBe('8 Dec, 9 AM · 1,204 followers');
-    expect(readoutText(pt(0, 1), 'all', 'UTC')).toBe('8 Dec · 1 follower');
+    expect(readoutText(p, 'month', 'UTC')).toBe('on 8\u00A0Dec: 1,204 followers');
+    expect(readoutText(p, 'week', 'UTC')).toBe('on 8\u00A0Dec, 9 AM: 1,204 followers');
+    expect(readoutText(pt(0, 1), 'all', 'UTC')).toBe('on 8\u00A0Dec: 1 follower');
   });
 });
