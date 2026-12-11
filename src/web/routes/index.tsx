@@ -26,7 +26,7 @@ import { rootRoute } from './root';
 function HealthStrip({ health, now }: { health: HealthResponse | undefined; now: number }) {
   if (!health) return null;
   return (
-    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-ink-2">
+    <div data-showcase="capture-status" className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-ink-2">
       {health.demo ? <StatusBadge kind="health" value="demo" /> : null}
       <StatusBadge kind="health" value={health.lastError ? 'error' : 'ok'} />
       <span title={health.lastTickAt ? formatAbsolute(health.lastTickAt) : undefined}>

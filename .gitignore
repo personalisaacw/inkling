@@ -12,3 +12,6 @@ playwright-report/
 
 # Brainstorm mockups (superpowers visual companion)
 .superpowers/
+
+# Showcase raw captures
+.showcase-raw/
