@@ -37,7 +37,7 @@ export function restoreQueryCache(qc: QueryClient, storage: Storage | null, now:
     const queries = saved.state?.queries;
     if (!Array.isArray(queries)) return false;
     // Each query carries its own age: re-saving an old query on a recent write must not make it look new.
-    const fresh = queries.filter((q) => q?.state?.status === 'success' && q.state.dataUpdatedAt >= now - MAX_AGE_MS);
+    const fresh = queries.filter((q) => q?.state?.data !== undefined && q.state.dataUpdatedAt >= now - MAX_AGE_MS);
     if (fresh.length === 0) return false;
     hydrate(qc, { mutations: [], queries: fresh });
     qc.invalidateQueries({ refetchType: 'none' });
@@ -74,12 +74,19 @@ export function persistQueryCache(
     try {
       const ids = trackedIds(qc);
       const shouldDehydrateQuery = (q: Query) => {
-        if (q.state.status !== 'success') return false;
+        // Any allowlisted query holding data counts, even when its latest refetch failed: offline or failing reopens
+        // must keep showing the saved numbers on the next reopen too.
+        if (q.state.data === undefined) return false;
         const [head, id] = q.queryKey;
         if (head === 'post') return typeof id === 'string' && ids.has(id);
         return typeof head === 'string' && ALLOWED.has(head);
       };
-      const state = dehydrate(qc, { shouldDehydrateQuery });
+      const dehydrated = dehydrate(qc, { shouldDehydrateQuery });
+      // Saved as plain success states; dataUpdatedAt stays the last good fetch, so the 24 h max age still counts from it.
+      const state: DehydratedState = {
+        ...dehydrated,
+        queries: dehydrated.queries.map((q) => ({ ...q, state: { ...q.state, status: 'success', error: null, fetchStatus: 'idle' } })),
+      };
       if (state.queries.length === 0) {
         if (last !== '') storage.removeItem(STORAGE_KEY);
         last = '';

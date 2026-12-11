@@ -81,6 +81,21 @@ test.describe('reopen from the saved cache', () => {
     await expect(page.getByText("Can't load your data")).toHaveCount(0);
   });
 
+  test('a second offline reopen still shows the saved numbers', async ({ page }) => {
+    await firstVisit(page);
+    await page.route('**/api/**', (route) => route.abort('internetdisconnected'));
+    await page.reload();
+    await page.locator(CARD).first().waitFor();
+    await page.waitForTimeout(2500); // past the failed refetch and its retry, and the write that follows
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    expect(await page.evaluate(() => localStorage.getItem('inkling-qc'))).not.toBeNull();
+    await page.reload();
+    await page.locator(CARD).first().waitFor();
+    await page.waitForTimeout(2500);
+    await expect(page.locator(CARD).first()).toBeVisible();
+    await expect(page.getByText("Can't load your data")).toHaveCount(0);
+  });
+
   test('expired session discards saved data', async ({ page }) => {
     await firstVisit(page);
     await page.route('**/api/**', (route) => route.fulfill({ status: 401, body: '{}' }));
