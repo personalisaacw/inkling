@@ -110,3 +110,33 @@ test('loading skeleton sits in the same centred column as the page', async ({ pa
   await expect(status.getByRole('heading', { name: 'Growth' })).toBeVisible();
   expect((await status.boundingBox())!.width).toBeLessThanOrEqual(640);
 });
+
+test('opening Growth directly asks for the saved range first, not week', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('gd-growth-range', 'month'));
+  const ranges: string[] = [];
+  page.on('request', (r) => {
+    const u = new URL(r.url());
+    if (u.pathname === '/api/growth') ranges.push(u.searchParams.get('range') ?? '');
+  });
+  await page.goto('/growth');
+  await expect(sentence(page)).toContainText('the past month');
+  await page.waitForTimeout(500);
+  console.log('growth requests (direct open):', JSON.stringify(ranges));
+  expect(ranges).toEqual(['month']);
+});
+
+test('Growth opened from Home with a saved range sends no week request', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('gd-growth-range', 'month'));
+  await page.goto('/');
+  await expect(page.locator('[data-followers-tile]')).toBeVisible();
+  const ranges: string[] = [];
+  page.on('request', (r) => {
+    const u = new URL(r.url());
+    if (u.pathname === '/api/growth') ranges.push(u.searchParams.get('range') ?? '');
+  });
+  await page.locator('[data-followers-tile]').getByRole('link').click();
+  await expect(sentence(page)).toContainText('the past month');
+  await page.waitForTimeout(500);
+  console.log('growth requests (from Home):', JSON.stringify(ranges));
+  expect(ranges).toEqual(['month']);
+});
