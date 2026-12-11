@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Link } from '@tanstack/react-router';
 import type { PostDetail, PostSummary } from '../../shared/api-types';
 import { postStatus } from '../charts/quality';
@@ -8,9 +9,11 @@ import { Skeleton } from '../components/Skeleton';
 import { StatusBadge } from '../components/StatusBadge';
 import { vtName } from '../motion';
 import { formatAge } from '../charts/readout';
-import { ViewsChart } from '../components/charts/ViewsChart';
 import { formatAbsolute, formatExact, formatRelative } from '../format';
 import { type HeroChart, heroModel } from './heroModel';
+
+/** The charting library loads on its own so the first paint of Home does not wait for it; the skeleton holds its place. */
+const ViewsChart = lazy(() => import('../components/charts/ViewsChart').then((m) => ({ default: m.ViewsChart })));
 
 const CHIP: Record<'up' | 'down', string> = {
   up: 'bg-signal-soft text-signal-text',
@@ -83,7 +86,9 @@ export function HeroTile({
           </div>
           <div className="mt-6 flex min-h-0 flex-1 flex-col">
             {model.chart ? (
-              <ViewsChart compact view="all" {...model.chart} label={chartLabel(model.chart)} />
+              <Suspense fallback={<Skeleton className="h-40 w-full" />}>
+                <ViewsChart compact view="all" {...model.chart} label={chartLabel(model.chart)} />
+              </Suspense>
             ) : detailError ? (
               <p className="text-sm text-ink-2">Chart unavailable</p>
             ) : (
