@@ -1,60 +1,11 @@
-import type { AccountOverview, HealthResponse, PostDetail, PostSummary } from '../../shared/api-types';
+import type { AccountOverview } from '../../shared/api-types';
 import { clockTime } from '../charts/splitSource';
 import { MetricCard } from '../components/MetricCard';
 import { Skeleton } from '../components/Skeleton';
 import { Sparkline } from '../components/Sparkline';
-import { StatusBadge } from '../components/StatusBadge';
-import { formatAbsolute, formatCompact, formatExact, formatPercent, formatRelative } from '../format';
+import { formatAbsolute, formatCompact, formatExact } from '../format';
 
 const BASE = 'tile p-5';
-
-export function NonFollowerTile({ detail, className = '' }: { detail: PostDetail | undefined; className?: string }) {
-  return (
-    <div data-tile="support" className={`${BASE} ${className}`.trim()}>
-      <MetricCard
-        label="Non-followers"
-        icon="reach"
-        value={detail ? formatPercent(detail.traction.nonFollowerShare) : '–'}
-        hint="Estimated share of this post's views"
-      />
-    </div>
-  );
-}
-
-export function CaptureTile({
-  post,
-  health,
-  now,
-  className = '',
-}: {
-  post: PostSummary;
-  health: HealthResponse | undefined;
-  now: number;
-  className?: string;
-}) {
-  return (
-    <div data-tile="support" className={`${BASE} ${className}`.trim()}>
-      <MetricCard
-        label="Capture"
-        icon="health"
-        value={post.gapCount === 0 ? 'No gaps' : `${post.gapCount} gap${post.gapCount === 1 ? '' : 's'}`}
-        size="sm"
-        hint={
-          health?.lastTickAt ? (
-            <span title={formatAbsolute(health.lastTickAt)}>Last capture {formatRelative(health.lastTickAt, now)}</span>
-          ) : (
-            'No capture yet'
-          )
-        }
-      />
-      {post.gapCount > 0 ? (
-        <div className="mt-2">
-          <StatusBadge kind="quality" value="gap" label="Check the post for details" />
-        </div>
-      ) : null}
-    </div>
-  );
-}
 
 export function FollowersTile({
   data,

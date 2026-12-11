@@ -199,3 +199,15 @@ describe('hero chip rounding', () => {
     expect(m.chip).toEqual({ text: '↑ 1.0× your usual', tone: 'up' });
   });
 });
+
+describe('heroModel heading with latest option', () => {
+  it('says Tracking for a non-latest post past the live window', () => {
+    expect(heroModel(post(120), undefined, NOW, { latest: false }).heading).toBe('Tracking');
+  });
+  it('defaults to Latest post', () => {
+    expect(heroModel(post(120), undefined, NOW).heading).toBe('Latest post');
+  });
+  it('keeps the live heading when not latest', () => {
+    expect(heroModel(post(10), undefined, NOW, { latest: false }).heading).toBe('Live · 10 min');
+  });
+});

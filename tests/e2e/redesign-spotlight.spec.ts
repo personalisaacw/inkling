@@ -37,6 +37,7 @@ async function frameQuiet(page: Page) {
 test('spotlight lights the tile under and near the pointer, then settles with no rAF', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, 'spotlight');
+  await expect(page.locator('.tile').first()).toBeVisible();
   const box = (await page.locator('.tile').first().boundingBox())!;
   // Inside the first tile: full edge and wash.
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 });
