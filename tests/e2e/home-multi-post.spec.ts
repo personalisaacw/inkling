@@ -46,7 +46,8 @@ test('mobile stacks cards above the account tiles without horizontal scroll', as
   await simulate(page);
   await expect(page.locator('.stagger[data-staggered]')).toBeAttached();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-  const tile = (await page.locator('[data-tile="support"]').first().boundingBox())!;
+  // The goal tile is pinned above the cards on phones; the account tiles (Followers, Audience) follow them.
+  const tile = (await page.locator('[data-tile="support"]:not([data-goal-tile])').first().boundingBox())!;
   const n = await cards(page).count();
   for (let i = 0; i < n; i++) {
     const b = (await cards(page).nth(i).boundingBox())!;
