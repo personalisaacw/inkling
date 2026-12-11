@@ -17,6 +17,7 @@ import { RefreshButton } from '../components/RefreshButton';
 import { QueryError } from '../components/QueryError';
 import { PostSkeleton } from '../components/Skeleton';
 import { StatusBadge } from '../components/StatusBadge';
+import { Later } from '../components/Later';
 import { Thumb } from '../components/Thumb';
 import { viewsCurve } from '../../shared/compare';
 import { formatAbsolute, formatRelative } from '../format';
@@ -158,14 +159,18 @@ function Detail({ data, now, view }: { data: PostDetail; now: number; view: View
             <DrivingPanel data={data} />
           </div>
           <div className="mt-4 lg:mt-6 grid gap-4 lg:gap-6 lg:grid-cols-2">
-            <SimilarPostPanel similar={data.similar} mine={mine} />
-            <TopCommentsPanel comments={data.comments} now={now} />
+            <Later>
+              <SimilarPostPanel similar={data.similar} mine={mine} />
+              <TopCommentsPanel comments={data.comments} now={now} />
+            </Later>
           </div>
           <section className="mt-4 lg:mt-6 tile p-4 sm:p-5" aria-labelledby="gaps-heading">
             <h2 id="gaps-heading" className="label mb-1">
               Capture gaps
             </h2>
-            <Gaps gaps={data.gaps} now={now} />
+            <Later>
+              <Gaps gaps={data.gaps} now={now} />
+            </Later>
           </section>
         </div>
       ) : (

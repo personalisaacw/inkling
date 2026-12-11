@@ -51,7 +51,16 @@ export function SegmentedControl<T extends string | number>({ label, options, va
   }, [options.length]);
 
   const optionKey = options.map((o) => String(o.value)).join('|');
-  useLayoutEffect(measure, [measure, optionKey, options.length]);
+  // The first measurement comes from the ResizeObserver below (it fires once after the first layout), so mounting
+  // the control does not force a layout in the middle of React's commit. Until then the active button paints its own fill.
+  const mounted = useRef(false);
+  useLayoutEffect(() => {
+    if (!mounted.current) {
+      mounted.current = true;
+      return;
+    }
+    measure();
+  }, [measure, optionKey, options.length]);
   useEffect(() => {
     const el = groupRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
