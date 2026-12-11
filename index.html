@@ -24,6 +24,7 @@
         try {
           var tz = encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone);
           var early = (window.__early = {});
+          window.__earlyAt = Date.now();
           ['/api/health', '/api/posts', '/api/account/overview', '/api/growth?range=week&tz=' + tz, '/api/goal?tz=' + tz].forEach(function (p) {
             var r = fetch(p, { redirect: 'manual', credentials: 'same-origin' });
             r.catch(function () {});
