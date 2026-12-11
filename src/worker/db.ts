@@ -1,6 +1,7 @@
 import { scrubSecrets, type IgComment, type IgMedia, type IgMediaInsights, type IgProfile } from './ig/client';
 
 const MIN_MS = 60_000;
+export const HOUR_MS = 3_600_000;
 
 export interface MediaRow {
   id: string;
@@ -164,20 +165,48 @@ export async function insertAccountSnapshots(
   );
 }
 
+const UPSERT_FOLLOWER_HOUR_SQL = `INSERT INTO follower_hour (account_id, hour, followers, source) VALUES (?, ?, ?, ?)
+       ON CONFLICT(account_id, hour) DO UPDATE SET followers=excluded.followers, source=excluded.source
+       WHERE follower_hour.source='rebuilt' OR excluded.source='recorded'`;
+
+/** A recorded write always wins; a rebuilt write never replaces a recorded row. */
+export async function upsertFollowerHour(
+  db: D1Database,
+  accountId: number,
+  hour: number,
+  followers: number,
+  source: 'recorded' | 'rebuilt',
+): Promise<void> {
+  await db.prepare(UPSERT_FOLLOWER_HOUR_SQL).bind(accountId, hour, followers, source).run();
+}
+
 export async function insertProfileSnapshot(
   db: D1Database,
   accountId: number,
   capturedAt: number,
   p: IgProfile,
 ): Promise<void> {
-  await db
+  const insert = db
     .prepare(
       `INSERT OR IGNORE INTO account_profile_snapshot (account_id, captured_at, capture_minute, followers_count, follows_count, media_count)
        VALUES (?, ?, ?, ?, ?, ?)`,
     )
-    .bind(accountId, capturedAt, Math.floor(capturedAt / MIN_MS), p.followersCount, p.followsCount, p.mediaCount)
-    .run();
+    .bind(accountId, capturedAt, Math.floor(capturedAt / MIN_MS), p.followersCount, p.followsCount, p.mediaCount);
+  const statements = [insert];
+  if (p.followersCount !== null) {
+    const hour = Math.floor(capturedAt / HOUR_MS) * HOUR_MS;
+    statements.push(db.prepare(UPSERT_FOLLOWER_HOUR_SQL).bind(accountId, hour, p.followersCount, 'recorded'));
+  }
+  await db.batch(statements);
 }
+
+// Same statement as the backfill at the end of migrations/0009_follower_growth.sql (a test keeps them identical).
+export const FOLLOWER_HOUR_BACKFILL_SQL = `INSERT INTO follower_hour SELECT account_id, (capture_minute/60)*3600000, followers_count, 'recorded' FROM account_profile_snapshot s WHERE followers_count IS NOT NULL AND capture_minute = (SELECT MAX(capture_minute) FROM account_profile_snapshot t WHERE t.account_id=s.account_id AND t.capture_minute/60 = s.capture_minute/60 AND t.followers_count IS NOT NULL);`;
+export const FOLLOWER_HOURS_SQL =
+  'SELECT hour, followers, source FROM follower_hour WHERE account_id = ? AND hour >= ? ORDER BY hour';
+export const FIRST_FOLLOWER_HOUR_SQL = 'SELECT MIN(hour) AS h FROM follower_hour WHERE account_id = ?';
+export const FIRST_RECORDED_HOUR_SQL =
+  "SELECT hour AS h, followers FROM follower_hour WHERE account_id = ? AND source='recorded' ORDER BY hour LIMIT 1";
 
 // Hot queries. All go through a primary-key prefix or an index (see tests/worker/query-plans.test.ts)
 // so D1 rows-read stays far below the free-plan 5M/day cap.
@@ -456,5 +485,9 @@ export const HOT_QUERIES: Record<string, { sql: string; binds: unknown[] }> = {
   prevCurves: { sql: PREV_CURVES_SQL, binds: [1, 1] },
   overviewFollowers: { sql: OVERVIEW_FOLLOWERS_SQL, binds: [1, 0] },
   overviewNewestProfile: { sql: OVERVIEW_NEWEST_PROFILE_SQL, binds: [1] },
+  followerHours: { sql: FOLLOWER_HOURS_SQL, binds: [1, 0] },
+  firstFollowerHour: { sql: FIRST_FOLLOWER_HOUR_SQL, binds: [1] },
+  firstRecordedHour: { sql: FIRST_RECORDED_HOUR_SQL, binds: [1] },
+  upsertFollowerHour: { sql: UPSERT_FOLLOWER_HOUR_SQL, binds: [1, 0, 1, 'recorded'] },
   overviewRecentViews: { sql: OVERVIEW_RECENT_VIEWS_SQL, binds: [1, 0] },
 };
