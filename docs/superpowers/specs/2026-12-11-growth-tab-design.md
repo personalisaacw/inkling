@@ -1,6 +1,6 @@
 # Growth tab: follower growth, explained simply
 
-Date: 2026-12-11 · Status: draft for approval · Path A (new feature), touches UI, architectural.
+Date: 2026-12-11 · Status: approved 2026-12-11 · Live checks for 100+ follower accounts: `docs/NEEDS-LIVE-TESTING.md` · Path A (new feature), touches UI, architectural.
 Mockups: `assets/2026-12-11-growth-tab/` (`placement.html`, `growth-page.html`, `growth-page-v2.html`, **`growth-page-v3-simple.html` is the approved direction**). Open them in a browser; they are static HTML.
 
 ## 1. Intent
