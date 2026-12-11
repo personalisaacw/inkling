@@ -27,7 +27,6 @@ export function resolveTimeZone(saved: string | null, tzParam: string | null): s
   return saved ?? (tzParam && isValidTimeZone(tzParam) ? tzParam : 'UTC');
 }
 
-/** The saved zone wins; otherwise the device zone if valid; otherwise UTC. */
 export async function loadGoalContext(
   db: D1Database,
   tzParam: string | null,

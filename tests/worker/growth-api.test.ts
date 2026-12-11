@@ -122,7 +122,6 @@ describe("GET /api/growth", () => {
   });
 
   it("summarises the last 7 days for Home", async () => {
-    await fillHours(8, 45, 0);
     // Make the last 7 days rise by 13 to 58.
     const last = Math.floor(PIN / HOUR) * HOUR;
     await db.prepare("DELETE FROM follower_hour").run();
@@ -145,5 +144,56 @@ describe("GET /api/growth", () => {
     expect([...dates].sort().reverse()).toEqual(dates);
     expect(b.days[b.days.length - 1].change).toBeNull();
     expect(b.days[0].change).not.toBeNull();
+  });
+
+  describe("moment snapshot rules", () => {
+    const postedAt = PIN - 3 * DAY;
+    const target = postedAt + 48 * HOUR;
+    beforeEach(async () => {
+      await fillHours(8, 50, 1);
+    });
+
+    it("anchors the end on the snapshot nearest +48h", async () => {
+      await addPost("r1", postedAt);
+      await addSnap(postedAt - 10 * MIN, 100);
+      await addSnap(target - 40 * MIN, 103);
+      await addSnap(target + 10 * MIN, 108);
+      expect((await get("/api/growth")).moments[0]).toMatchObject({ change: 8, end: target + 10 * MIN });
+    });
+
+    it("ignores an end snapshot more than an hour from +48h", async () => {
+      await addPost("r1", postedAt);
+      await addSnap(postedAt - 10 * MIN, 100);
+      await addSnap(target + 90 * MIN, 120);
+      expect((await get("/api/growth")).moments).toEqual([]);
+    });
+
+    it("uses the latest snapshot while a post is under 48h old", async () => {
+      const t0 = PIN - DAY;
+      await addPost("r1", t0);
+      await addSnap(t0 - 10 * MIN, 100);
+      await addSnap(PIN - 3 * HOUR, 104);
+      await addSnap(PIN - HOUR, 105);
+      expect((await get("/api/growth")).moments[0]).toMatchObject({ change: 5, inProgress: true, end: PIN - HOUR });
+    });
+
+    it("treats posts 5 minutes apart as one moment ending 48h after the second", async () => {
+      await addPost("r1", postedAt);
+      await addPost("r2", postedAt + 5 * MIN);
+      await addSnap(postedAt - 10 * MIN, 100);
+      await addSnap(postedAt + 48 * HOUR, 104);
+      await addSnap(postedAt + 5 * MIN + 48 * HOUR, 110);
+      const b = await get("/api/growth");
+      expect(b.moments).toHaveLength(1);
+      expect(b.moments[0]).toMatchObject({ postIds: ["r1", "r2"], change: 10 });
+    });
+
+    it("skips a snapshot captured seconds after the post and uses the earlier one", async () => {
+      await addPost("r1", postedAt);
+      await addSnap(postedAt - 10 * MIN, 100);
+      await addSnap(postedAt + 20_000, 999);
+      await addSnap(target, 107);
+      expect((await get("/api/growth")).moments[0]).toMatchObject({ change: 7, start: postedAt - 10 * MIN });
+    });
   });
 });
