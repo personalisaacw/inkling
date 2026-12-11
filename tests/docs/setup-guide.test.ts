@@ -5,10 +5,46 @@ import { describe, expect, it } from "vitest";
 
 const root = path.resolve(import.meta.dirname, "../..");
 const read = (rel: string) => readFileSync(path.join(root, rel), "utf8");
+// Returns null for a missing file so one absent doc gives a clear failure instead of a crash.
+const readOrNull = (rel: string): string | null => (existsSync(path.join(root, rel)) ? read(rel) : null);
 
-const readme = read("README.md");
-const setup = read("docs/SETUP.md");
-const docs = { "README.md": readme, "docs/SETUP.md": setup };
+const DOC_FILES = ["README.md", "docs/SETUP.md", "docs/TROUBLESHOOTING.md", "docs/REFERENCE.md"];
+const setup = readOrNull("docs/SETUP.md") ?? "";
+const troubleshooting = readOrNull("docs/TROUBLESHOOTING.md");
+const reference = readOrNull("docs/REFERENCE.md");
+// Only the docs that exist; the "doc files exist" test reports the missing ones.
+const docs: Record<string, string> = {};
+for (const f of DOC_FILES) {
+  const t = readOrNull(f);
+  if (t !== null) docs[f] = t;
+}
+
+// GitHub heading slug: lowercase, drop anything but letters, digits, spaces and "-", then spaces become "-".
+function githubSlug(heading: string): string {
+  return heading
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N} -]/gu, "")
+    .replace(/ /g, "-");
+}
+
+function headingSlugs(text: string): string[] {
+  const slugs: string[] = [];
+  let fenced = false;
+  for (const line of text.split("\n")) {
+    if (/^\s*```/.test(line)) fenced = !fenced;
+    const m = !fenced && /^#{1,6}\s+(.+?)\s*#*\s*$/.exec(line);
+    if (m) slugs.push(githubSlug(m[1]));
+  }
+  return slugs;
+}
+
+// The three D1 commands from the old guide (6455194:docs/SETUP.md). They hold no private values.
+const D1_COMMANDS = [
+  'npx wrangler d1 execute ig-dashboard --remote --command "UPDATE account SET backoff_until = NULL, backoff_step = 0, fail_streak = 0"',
+  'npx wrangler d1 execute ig-dashboard --remote --command "UPDATE account SET ig_user_id = NULL, username = NULL, views_breakdown = NULL"',
+  'npx wrangler d1 execute ig-dashboard --remote --command "UPDATE account SET views_breakdown = NULL"',
+];
 
 // SHA-256 of lowercased private values; the plaintext is deliberately not in the repo. To add one: node -e "console.log(require('crypto').createHash('sha256').update('<value>'.toLowerCase()).digest('hex'))"
 const BANNED = [
@@ -63,7 +99,7 @@ describe("setup guide", () => {
   });
 
   it("secrets named match the Worker env", () => {
-    const matches = [...setup.matchAll(/wrangler secret put ([A-Z][A-Z0-9_]*)/g)];
+    const matches = Object.values(docs).flatMap((t) => [...t.matchAll(/wrangler secret put ([A-Z][A-Z0-9_]*)/g)]);
     expect(matches.length).toBeGreaterThan(0);
     for (const m of matches) {
       expect(ALLOWED_SECRETS).toContain(m[1]);
@@ -95,10 +131,64 @@ describe("setup guide", () => {
       "business portfolio",
       "Instagram Tester",
       "instagram_manage_insights",
-      "You should now see",
+      "You should see",
+      "database_id",
+      "TROUBLESHOOTING.md",
+      "REFERENCE.md",
     ]) {
       expect(setup, `missing "${needle}"`).toContain(needle);
     }
     expect(setup).not.toContain("00000000-0000-0000-0000-000000000000");
+  });
+
+  it("all doc files exist", () => {
+    for (const f of DOC_FILES) {
+      expect(existsSync(path.join(root, f)), `${f} does not exist`).toBe(true);
+    }
+  });
+
+  it("githubSlug follows GitHub's rules", () => {
+    expect(githubSlug("5. Deploy to Cloudflare")).toBe("5-deploy-to-cloudflare");
+    expect(githubSlug('"No Instagram account is assigned to this token."')).toBe("no-instagram-account-is-assigned-to-this-token");
+    expect(githubSlug("When your token stops working")).toBe("when-your-token-stops-working");
+  });
+
+  it("relative links between docs point to a real file and heading", () => {
+    let count = 0;
+    for (const [file, text] of Object.entries(docs)) {
+      for (const m of text.matchAll(/\]\(([^)#\s:]*)(#[^)\s]*)?\)/g)) {
+        const [, target, anchor] = m;
+        if (target && !target.endsWith(".md")) continue;
+        if (!target && !anchor) continue;
+        count++;
+        const rel = target ? path.posix.join(path.posix.dirname(file), target) : file;
+        const dest = readOrNull(rel);
+        expect(dest, `${file}: link to ${rel} but it does not exist`).not.toBeNull();
+        if (anchor && dest !== null) {
+          expect(headingSlugs(dest), `${file}: ${rel}${anchor} has no matching heading`).toContain(anchor.slice(1));
+        }
+      }
+    }
+    expect(count).toBeGreaterThan(0);
+  });
+
+  it("SETUP.md stays short and plain", () => {
+    expect(setup.split("\n").length, "SETUP.md line count").toBeLessThanOrEqual(170);
+    expect(setup).not.toContain("label may differ");
+    expect(setup).not.toContain("\u2014");
+    expect(setup.match(/\[!WARNING\]/g)?.length ?? 0, "[!WARNING] count in SETUP.md").toBeLessThanOrEqual(1);
+  });
+
+  it("TROUBLESHOOTING.md keeps the three D1 commands exactly", () => {
+    expect(troubleshooting, "docs/TROUBLESHOOTING.md does not exist").not.toBeNull();
+    for (const cmd of D1_COMMANDS) {
+      expect(troubleshooting ?? "", `missing: ${cmd}`).toContain(cmd);
+    }
+  });
+
+  it("REFERENCE.md has the spike and the tuning knob", () => {
+    expect(reference, "docs/REFERENCE.md does not exist").not.toBeNull();
+    expect(reference ?? "").toContain("npm run spike");
+    expect(reference ?? "").toContain("BREAKOUT_MULTIPLIER");
   });
 });
