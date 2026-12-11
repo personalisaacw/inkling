@@ -1,7 +1,7 @@
 # Open and navigation speed: results
 
 Local seeded demo, Chromium, median of 5 runs. Phone = 390x844, 3x DPR, 4x CPU slowdown, 20 Mbps / 60 ms RTT. Desktop = 1440x900, no throttling.
-Before = `main` at `babed07`, re-measured with the fixed script (`before-recount.json`). After = `perf-smoothness` at `df565aa` (`after.json`).
+Before = `main` at `babed07`, re-measured with the fixed script (`before-recount.json`). After = `perf-smoothness` at `8cd49a0` (`after.json`, measured on that code).
 
 ## Summary
 
@@ -27,7 +27,7 @@ What the ceiling is, in plain words: 100x was asked for and cannot happen. The f
 
 Notes:
 1. `ms` here includes Playwright's click checks (a roughly constant 50 ms or more; see [README](README.md)), so tab switches cannot be told apart from a single frame by this number. The visible gain is in the worst frame, below.
-2. Growth: the "ready" marker waits for the Month chart with its own data (Month is the demo's default). An earlier version of the marker fired on the first canvas, which on `babed07` is Home's cached week chart that the page then swaps for the month chart; that made the branch look 60 ms slower (100 to 161 ms) when it was not. The tap-to-DOM timeline (same flow, phone): before, week chart at 77-82 ms, month chart at 181 ms; after, page at 40 ms, month chart at 104 ms. Desktop: before, week chart at 55 ms, month chart at 78 ms; after, page at 35 ms, month chart at 78 ms. The branch asks for the right range first, so it never shows the wrong chart. The chart is created one frame after the page (the split that removed the frozen frame): the page appears 20-40 ms earlier than before, the chart as soon as the first frame is out. Isolation and A/B are in the task 13 report, fix round 1.
+2. Growth: the "ready" marker waits for the Month chart with its own data (Month is the demo's default). An earlier version of the marker fired on the first canvas, which on `babed07` is Home's cached week chart that the page then swaps for the month chart; that made the branch look 60 ms slower (100 to 161 ms) when it was not. The tap-to-DOM timeline (same flow, phone): before, week chart at 77-82 ms, month chart at 181 ms; after, page at 40 ms, month chart at 104 ms. Desktop: before, week chart at 55 ms, month chart at 78 ms; after, page at 35 ms, month chart at 78 ms. The branch asks for the right range first, so it never shows the wrong chart. The chart is created one frame after the page (the split that removed the frozen frame): the page appears 20-40 ms earlier than before, the chart as soon as the first frame is out. Part of the Growth gain is the idle prefetch of Growth's data after Home loads: it runs once per session (`started` in `preload.ts`) with a 10 s `staleTime`, so a cold first open with no week data cached gets no benefit from it. Isolation and A/B are in the task 13 report, fix round 1.
 3. Open a post: `ms` waits for the post's chart canvas. On a phone that chart is below the screen (top at 964 px of 844), so it is created only when idle or scrolled to, 800-1000 ms after the tap instead of about 300 ms. What the user sees (the 420 ms morph, the first view of the post) is not slower, and the worst frame fell from 133 to 67 ms. It is a trade made on purpose for fewer frozen frames. If the chart is scrolled to, it starts within one frame.
 
 ## Frozen frames (phone, frames over 25 ms during the moment)
@@ -106,5 +106,5 @@ Layout and style differences found: none. All differing pixels sit on text and c
 - Local numbers: the network is the emulated 20 Mbps / 60 ms RTT, and the server is on the same machine. The live site adds real round trips, which the early requests and the saved cache are meant to hide.
 - Run-to-run spread on the phone profile is about +/- 10 %; the 3 ms and 5 ms gaps (desktop tab switches) are noise.
 - The demo data is random, so numbers and titles differ between captures.
-- Method: `before-recount.json` was measured on a temporary worktree at `babed07` (build and `wrangler dev` on port 8799) with this branch's `scripts/perf/`. Timings in it agree with the original `before.json` within noise; only the frozen-frame counts differ (the earlier counter was inflated).
+- Method: `before-recount.json` was measured on a temporary worktree at `babed07` (build and `wrangler dev` on port 8799) with this branch's `scripts/perf/`. Timings in it agree with the original `before.json` within noise, except Growth (its ready marker changed, see note 2) and the desktop open-a-post moment; the frozen-frame counts also differ (the earlier counter was inflated).
 - Not done: the 100x ask (impossible, above), zero frozen frames (one per moment stays, with proof).
