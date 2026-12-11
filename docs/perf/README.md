@@ -42,6 +42,12 @@ node scripts/perf/screens.mjs http://localhost:8799 <outDir>     # screenshots
   - `tbt`: blocking time during the moment, ms.
   - `loaf`: the three longest long-animation-frame entries (`duration`, and `sourceURL`, `sourceFunctionName`, `invoker` of the longest script in each), taken from the median-worst run.
 
+## Caveats
+
+- `ms` includes Playwright's click actionability checks (a roughly constant offset), and ends when a destination-only marker is present after the URL path changed (Posts list, Growth heading plus chart, Home tracking panel, post-page chart).
+- `openTrackedPostFromHome` runs in a second browser context per run (fresh Home, idle 2 s).
+- The `janky` and `worst` windows include the settle wait after the destination is ready.
+
 ## Files
 
 - `before.json`: baseline at commit `babed07`.

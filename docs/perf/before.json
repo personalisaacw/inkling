@@ -1,103 +1,29 @@
 {
  "label": "before",
  "phone-cold": {
-  "usable": 893,
-  "bytes": 371633,
+  "usable": 895,
+  "bytes": 371726,
   "fcp": 452,
   "lcp": 1008,
   "tbt": 59,
   "longest": 94,
-  "domInteractive": 92
+  "domInteractive": 90
  },
  "phone-warm": {
-  "usable": 250,
-  "bytes": 26591,
-  "fcp": 100,
-  "lcp": 652,
+  "usable": 270,
+  "bytes": 26683,
+  "fcp": 104,
+  "lcp": 656,
   "tbt": 0,
   "longest": 0,
-  "domInteractive": 17
+  "domInteractive": 21
  },
  "phone-interactions": {
   "toPosts": {
-   "ms": 126,
-   "frames": 54,
+   "ms": 158,
+   "frames": 56,
    "janky": 4,
    "worst": 83,
-   "tbt": 0,
-   "loaf": [
-    {
-     "duration": 60,
-     "sourceURL": "http://localhost:8799/assets/index-BvkaQmLd.js",
-     "sourceFunctionName": "",
-     "invoker": "ViewTransitionCallback"
-    }
-   ]
-  },
-  "openPost": {
-   "ms": 223,
-   "frames": 155,
-   "janky": 2,
-   "worst": 133,
-   "tbt": 0,
-   "loaf": [
-    {
-     "duration": 103,
-     "sourceURL": "http://localhost:8799/assets/index-BvkaQmLd.js",
-     "sourceFunctionName": "",
-     "invoker": "ViewTransitionCallback"
-    },
-    {
-     "duration": 51,
-     "sourceURL": "",
-     "sourceFunctionName": "",
-     "invoker": ""
-    }
-   ]
-  },
-  "toGrowth": {
-   "ms": 36,
-   "frames": 161,
-   "janky": 3,
-   "worst": 50,
-   "tbt": 0,
-   "loaf": []
-  },
-  "toHome": {
-   "ms": 50,
-   "frames": 215,
-   "janky": 4,
-   "worst": 50,
-   "tbt": 0,
-   "loaf": [
-    {
-     "duration": 52,
-     "sourceURL": "http://localhost:8799/assets/index-BvkaQmLd.js",
-     "sourceFunctionName": "",
-     "invoker": "ViewTransitionCallback"
-    }
-   ]
-  },
-  "toPosts2": {
-   "ms": 48,
-   "frames": 254,
-   "janky": 25,
-   "worst": 50,
-   "tbt": 0,
-   "loaf": [
-    {
-     "duration": 61,
-     "sourceURL": "http://localhost:8799/assets/index-BvkaQmLd.js",
-     "sourceFunctionName": "",
-     "invoker": "ViewTransitionCallback"
-    }
-   ]
-  },
-  "openTrackedPostFromHome": {
-   "ms": 80,
-   "frames": 73,
-   "janky": 1,
-   "worst": 67,
    "tbt": 0,
    "loaf": [
     {
@@ -108,8 +34,62 @@
     }
    ]
   },
+  "openPost": {
+   "ms": 220,
+   "frames": 155,
+   "janky": 2,
+   "worst": 133,
+   "tbt": 0,
+   "loaf": [
+    {
+     "duration": 118,
+     "sourceURL": "http://localhost:8799/assets/index-BvkaQmLd.js",
+     "sourceFunctionName": "",
+     "invoker": "ViewTransitionCallback"
+    }
+   ]
+  },
+  "toGrowth": {
+   "ms": 90,
+   "frames": 170,
+   "janky": 3,
+   "worst": 50,
+   "tbt": 0,
+   "loaf": []
+  },
+  "toHome": {
+   "ms": 93,
+   "frames": 231,
+   "janky": 4,
+   "worst": 50,
+   "tbt": 0,
+   "loaf": []
+  },
+  "toPosts2": {
+   "ms": 106,
+   "frames": 269,
+   "janky": 25,
+   "worst": 50,
+   "tbt": 0,
+   "loaf": []
+  },
+  "openTrackedPostFromHome": {
+   "ms": 145,
+   "frames": 77,
+   "janky": 1,
+   "worst": 67,
+   "tbt": 0,
+   "loaf": [
+    {
+     "duration": 67,
+     "sourceURL": "http://localhost:8799/assets/index-BvkaQmLd.js",
+     "sourceFunctionName": "",
+     "invoker": "ViewTransitionCallback"
+    }
+   ]
+  },
   "scrollPosts": {
-   "frames": 1127,
+   "frames": 189,
    "janky": 0,
    "worst": 17,
    "tbt": 0,
@@ -117,18 +97,18 @@
   }
  },
  "desktop-cold": {
-  "usable": 133,
-  "bytes": 371633,
+  "usable": 132,
+  "bytes": 371724,
   "fcp": 88,
-  "lcp": 568,
+  "lcp": 564,
   "tbt": 0,
   "longest": 0,
   "domInteractive": 6
  },
  "desktop-warm": {
-  "usable": 115,
-  "bytes": 26592,
-  "fcp": 84,
+  "usable": 114,
+  "bytes": 26684,
+  "fcp": 72,
   "lcp": 564,
   "tbt": 0,
   "longest": 0,
@@ -136,15 +116,15 @@
  },
  "desktop-interactions": {
   "toPosts": {
-   "ms": 56,
-   "frames": 55,
+   "ms": 144,
+   "frames": 60,
    "janky": 1,
    "worst": 50,
    "tbt": 0,
    "loaf": []
   },
   "openPost": {
-   "ms": 148,
+   "ms": 153,
    "frames": 155,
    "janky": 2,
    "worst": 67,
@@ -152,32 +132,32 @@
    "loaf": []
   },
   "toGrowth": {
-   "ms": 47,
-   "frames": 167,
+   "ms": 82,
+   "frames": 173,
    "janky": 0,
    "worst": 17,
    "tbt": 0,
    "loaf": []
   },
   "toHome": {
-   "ms": 50,
-   "frames": 223,
-   "janky": 0,
-   "worst": 17,
+   "ms": 79,
+   "frames": 227,
+   "janky": 2,
+   "worst": 33,
    "tbt": 0,
    "loaf": []
   },
   "toPosts2": {
-   "ms": 49,
-   "frames": 113,
+   "ms": 91,
+   "frames": 294,
    "janky": 0,
    "worst": 17,
    "tbt": 0,
    "loaf": []
   },
   "openTrackedPostFromHome": {
-   "ms": 53,
-   "frames": 74,
+   "ms": 106,
+   "frames": 77,
    "janky": 1,
    "worst": 33,
    "tbt": 0,
@@ -191,8 +171,8 @@
    ]
   },
   "scrollPosts": {
-   "frames": 349,
-   "janky": 2,
+   "frames": 1049,
+   "janky": 6,
    "worst": 33,
    "tbt": 0,
    "loaf": []
