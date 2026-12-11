@@ -150,15 +150,32 @@ Fixes tried for these floors and their results:
    `content-visibility: hidden` skip them). Probe: the screen is rendered in the root 800 ms after load, hidden that way,
    and shown when the path matches (the route itself renders nothing). Spec harness (`PERF=1`), median of 5, two runs each.
    - Growth (`toGrowth`): `33 ms / 1 frozen frame` both runs (attempts 33/33/33/33/33); unprobed `33 / 1` (50/33/33/33/33).
-     No gain.
-   - Posts, probed: `toPosts` (from Home) `17 ms / 0` in both runs (attempts 50/17/17/17/17 and 33/17/17/17/17);
-     `toPosts2` (Posts, Home, Posts again) `17 / 0` in both runs (all 17). Unprobed in the same session: `toPosts`
-     50 / 1 and 33 / 1 (50/50/33/33/50, 50/33/33/33/50), `toPosts2` 33 / 1 and 33 / 1. So for Posts the frame goes away.
-   - But the look changes: the kept list has already played its staggered entrance, so on arrival the rows are fully
-     drawn at 80 ms with no entrance and no cross-fade of the old screen (`keep-mounted-posts-probe-080.jpg` in
-     `docs/superpowers/specs/assets/2026-12-11-perf/`: shipped on the left, probe on the right). Behaviour would also
-     change (a mounted hidden list per tab: queries, timers, scroll position, tooltips). Reverted, not shipped; making
-     it keep the entrance would mean re-running the entrance on show, which is an architectural decision.
+     No gain (that probe's view transition was not checked for being aborted; Growth has no named elements to collide).
+   - Posts, first probe (CORRECTION): `toPosts` 17 ms / 0 and `toPosts2` 17 / 0, and the still looked different. That probe
+     was invalid: the hidden list kept its `view-transition-name`s, and `visibility: hidden` elements still count for name
+     collisions, so the browser aborted the view transition (`InvalidStateError: Snapshot capture failed`). With no view
+     transition there is no transition work, which is why the frame went away. Not a valid result.
+   - Posts, valid probe (patch: `.superpowers/sdd/2026-12-11-open-and-navigation-speed/keep-mounted-posts.patch`, not
+     shipped): the list is mounted once in the root, hidden (`visibility: hidden`, `height: 0; overflow: hidden`, absolute,
+     `inert`, names stripped by CSS while hidden), and when shown it replays the stagger (clears `data-staggered`, restarts
+     each row's animation, sets `data-vt-arrival` inside a view transition). The route renders a slot that shows it from a
+     layout effect, so the swap happens inside the view transition's update. The tapped-row morph works both ways (names
+     of rows past the 12th are cleared on the next tap). Spec harness, `PERF=1`, median of 5, two runs each, same session:
+     - probed `toPosts` 50 ms / 1 (67/50/50/50/50) and 50 / 1 (67/33/33/50/50); `toPosts2` 50 / 1 (all 50) and 50 / 1 (50/50/33/50/50)
+     - unprobed `toPosts` 50 / 1 (83/33/50/50/50) and 50 / 1 (50/33/33/50/50); `toPosts2` 33 / 1 (33/33/50/33/33) and 33 / 1 (50/33/50/33/33)
+     So with the look kept, the frozen frame stays (toPosts2 is, if anything, one step worse). Rendering the list was never
+     the cost: the first frame is the view-transition capture and swap.
+   - Stills, base vs probe, light, `keep-mounted/keepmounted-<width>-light-<moment>-<ms>.jpg` (toPosts and backToPosts, five
+     times each; shipped on the left, probe on the right): phone identical at all 10 stills (0 pixels differ). Desktop:
+     80-420 ms identical apart from at most 0.02 % of pixels at 80/160 ms of toPosts; at 0 ms a faint ghost of the new list's
+     header row shows through (2.1 % of pixels in toPosts, 1.5 % in backToPosts) plus live-data drift.
+   - Cost of the kept list (phone, Home open, from a script, not the spec): +975 DOM nodes (811 to 1786), 29 more hidden post
+     links in the document (35 against 6), JS heap 8.4 MB to 9.4 MB. Not focusable (the tab order still has the same 6 post
+     links, the wrapper is `inert`). It stays subscribed to `['posts']` (shared with Home, so no extra requests: 0 in 35 s in
+     both builds) and re-renders its 24 rows on every data change and on the 15 s `useNow` tick while hidden. Scroll position
+     behaves as today (back from a post and a tab switch both land at 0 in both builds). Size of the change: 2 files (`root.tsx`,
+     `posts.tsx`), about 50 added lines, plus the hand-written replay of the entrance, which has to track `styles.css`.
+   - Verdict: not worth it. It keeps the look but not the saved frame, and adds a hidden screen's cost.
 9. Further splitting React's render of one screen needs the screen's blocks mounted in separate commits. On Home that
    breaks the "saved list is complete on the first frame" contract of the reopen tests (tried; `reopen.spec.ts:36`,
    `home-multi-post.spec.ts:31`, `redesign-spotlight.spec.ts:58` failed; reverted); on the post screen the blocks
