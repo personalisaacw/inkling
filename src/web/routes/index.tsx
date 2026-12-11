@@ -1,5 +1,5 @@
 import { createRoute } from '@tanstack/react-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { HealthResponse } from '../../shared/api-types';
 import { useAccountOverview, useGrowth, useHealth, useNow, usePosts, useSimulatePost } from '../api';
 import { Button } from '../components/Button';
@@ -8,6 +8,7 @@ import { RefreshButton } from '../components/RefreshButton';
 import { QueryError } from '../components/QueryError';
 import { HomeSkeleton } from '../components/Skeleton';
 import { StatusBadge } from '../components/StatusBadge';
+import { preloadScreens } from '../preload';
 import { formatAbsolute, formatRelative } from '../format';
 import { GoalCapsule } from '../home/GoalCapsule';
 import { GoalTile } from '../home/GoalTile';
@@ -46,6 +47,11 @@ function HomePage() {
   const now = useNow();
   const newest = posts.data?.[0];
   const tracked = trackedPosts(posts.data ?? []);
+  const homeShown = posts.data !== undefined;
+  // Once Home's numbers are on screen, fetch the other screens in idle time.
+  useEffect(() => {
+    if (homeShown) preloadScreens();
+  }, [homeShown]);
 
   if (posts.isError && !posts.data) {
     return (
