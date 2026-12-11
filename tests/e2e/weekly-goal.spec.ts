@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-const hero = 'section[aria-labelledby="latest-heading"]';
+const hero = 'section[aria-labelledby^="latest-heading "]';
 
 test.describe('weekly goal: console', () => {
   test('no console errors or warnings on Home and /goal', async ({ page }) => {
@@ -17,7 +17,7 @@ test.describe('weekly goal: console', () => {
 });
 
 test.describe('weekly goal: Home tile', () => {
-  test('desktop: first in the right column, beside the hero', async ({ page }) => {
+  test('desktop: first tile in the sticky right column, top aligned with the first post card', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
     const tile = page.locator('[data-goal-tile]');
@@ -27,11 +27,14 @@ test.describe('weekly goal: Home tile', () => {
     const h = (await page.locator(hero).boundingBox())!;
     expect(Math.abs(t.y - h.y)).toBeLessThanOrEqual(1);
     expect(t.x).toBeGreaterThan(h.x + h.width);
+    const column = page.locator('[data-support-column]');
+    expect(await column.evaluate((el) => getComputedStyle(el).position)).toBe('sticky');
+    expect(await column.evaluate((el) => el.firstElementChild?.hasAttribute('data-goal-tile'))).toBe(true);
     await expect(tile).toContainText('Posts this week');
     await expect(tile.getByRole('link', { name: /^Posts this week:/ })).toBeVisible();
   });
 
-  test('phone: pinned above the latest post', async ({ page }) => {
+  test('phone: pinned above the first post card', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
     const tile = page.locator('[data-goal-tile]');
@@ -341,9 +344,13 @@ test.describe('weekly goal: phone mini capsule', () => {
   });
 
   test('short page: never shows', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 2000 });
+    await page.setViewportSize({ width: 390, height: 4000 });
     await page.goto('/');
     await expect(page.locator('.stagger[data-staggered]')).toBeAttached();
+    // Home grows with every tracked post, so size the viewport to the page: it must not scroll at all.
+    const full = await page.evaluate(() => document.documentElement.scrollHeight);
+    await page.setViewportSize({ width: 390, height: full + 200 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight)).toBe(true);
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await page.waitForTimeout(500);
     expect(await shown(page)).toBe(0);
