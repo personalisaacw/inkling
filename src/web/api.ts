@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { SessionExpiredError, classifyFailure, classifyResponse } from './apiResponse';
-import type { AccountOverview, GoalMonthResponse, GoalResponse, GoalSaveBody, HealthResponse, PostDetail, PostSummary, RefreshResponse } from '../shared/api-types';
+import type { AccountOverview, GoalMonthResponse, GoalResponse, GoalSaveBody, GrowthResponse, HealthResponse, PostDetail, PostSummary, RefreshResponse } from '../shared/api-types';
+import type { GrowthRange } from '../shared/growth';
 import { BACKSTOP_MS, detailRefetchInterval } from './refresh';
 
 export class ApiError extends Error {
@@ -112,6 +113,15 @@ export function useGoal() {
     queryKey: ['goal'],
     queryFn: () => request<GoalResponse>(`/api/goal?tz=${encodeURIComponent(deviceTimeZone())}`),
     ...LIST,
+  });
+}
+
+export function useGrowth(range: GrowthRange) {
+  return useQuery({
+    queryKey: ['growth', range],
+    queryFn: () => request<GrowthResponse>(`/api/growth?range=${range}&tz=${encodeURIComponent(deviceTimeZone())}`),
+    ...LIST,
+    placeholderData: keepPreviousData,
   });
 }
 

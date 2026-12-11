@@ -1,12 +1,18 @@
 export const NAV_TABS = [
   { to: '/', label: 'Home', icon: 'home' },
   { to: '/posts', label: 'Posts', icon: 'posts' },
-] as const satisfies readonly { to: '/' | '/posts'; label: 'Home' | 'Posts'; icon: 'home' | 'posts' }[];
+  { to: '/growth', label: 'Growth', icon: 'growth' },
+] as const satisfies readonly {
+  to: '/' | '/posts' | '/growth';
+  label: 'Home' | 'Posts' | 'Growth';
+  icon: 'home' | 'posts' | 'growth';
+}[];
 
 export function activeTabIndex(pathname: string): number {
   // The goal calendar is a Home sub-screen, so Home stays selected.
   if (pathname === '/' || pathname === '/goal') return 0;
   if (pathname === '/posts' || pathname.startsWith('/posts/')) return 1;
+  if (pathname === '/growth' || pathname.startsWith('/growth/')) return 2;
   return -1;
 }
 

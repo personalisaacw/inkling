@@ -10,7 +10,8 @@ export type IconName =
   | 'home'
   | 'posts'
   | 'style'
-  | 'external';
+  | 'external'
+  | 'growth';
 
 // 16px grid, drawn inline, round caps and joins. Colour comes from currentColor.
 const SHAPES: Record<IconName, ReactNode> = {
@@ -50,6 +51,7 @@ const SHAPES: Record<IconName, ReactNode> = {
       <path d="M2 8h12" />
     </>
   ),
+  growth: <path d="M14.5 4.5 9 10 6 7 1.5 11.5M10.5 4.5h4v4" />,
   external: <path d="M6.5 3H3.5a1 1 0 0 0-1 1v8.5a1 1 0 0 0 1 1H12a1 1 0 0 0 1-1v-3M9.5 2.5h4v4M13.5 2.5 7.5 8.5" />,
 };
 

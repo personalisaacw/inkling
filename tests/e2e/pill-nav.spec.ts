@@ -10,6 +10,15 @@ test.describe('keep', () => {
     await expect(n.getByRole('link', { name: 'Posts', exact: true })).toHaveAttribute('href', '/posts');
   });
 
+  test('Growth link has href /growth and becomes current after a click', async ({ page }) => {
+    await page.goto('/');
+    const growth = nav(page).getByRole('link', { name: 'Growth', exact: true });
+    await expect(growth).toHaveAttribute('href', '/growth');
+    await growth.click();
+    await page.waitForURL(/\/growth$/);
+    await expect(growth).toHaveAttribute('aria-current', 'page');
+  });
+
   test('Home is active only on /, Posts on /posts and /posts/$id', async ({ page }) => {
     const home = nav(page).getByRole('link', { name: 'Home', exact: true });
     const posts = nav(page).getByRole('link', { name: 'Posts', exact: true });
@@ -32,7 +41,7 @@ test.describe('keep', () => {
     test(`nav links are at least 44px tall at ${label}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await page.goto('/');
-      for (const name of ['Home', 'Posts']) {
+      for (const name of ['Home', 'Posts', 'Growth']) {
         const box = await nav(page).getByRole('link', { name, exact: true }).boundingBox();
         expect(box!.height).toBeGreaterThanOrEqual(44);
       }
@@ -127,6 +136,19 @@ test.describe('hold and slide', () => {
     await expect(link(page, 'Posts')).toHaveAttribute('data-status', 'active');
   });
 
+  test('hold and slide from Home to Growth navigates', async ({ page }) => {
+    await page.goto('/');
+    const home = await centre(page, 'Home');
+    const growth = await centre(page, 'Growth');
+    await page.mouse.move(home.x, home.y);
+    await page.mouse.down();
+    await page.waitForTimeout(250);
+    await page.mouse.move(growth.x, growth.y, { steps: 8 });
+    await page.mouse.up();
+    await expect(page).toHaveURL(/\/growth$/);
+    await expect(link(page, 'Growth')).toHaveAttribute('data-status', 'active');
+  });
+
   test('pointercancel keeps the route', async ({ page }) => {
     await page.goto('/');
     const home = await centre(page, 'Home');
@@ -187,6 +209,38 @@ test.describe('hold and slide', () => {
   });
 });
 
+test.describe('three tabs at 320px', () => {
+  const boxes = async (page: Page) => {
+    const out = [];
+    for (const name of ['Home', 'Posts', 'Growth']) out.push((await nav(page).getByRole('link', { name, exact: true }).boundingBox())!);
+    return out;
+  };
+  const check = async (page: Page) => {
+    const bs = await boxes(page);
+    for (const b of bs) {
+      expect(b.width).toBeGreaterThanOrEqual(44);
+      expect(b.height).toBeGreaterThanOrEqual(44);
+      expect(b.x).toBeGreaterThanOrEqual(0);
+      expect(b.x + b.width).toBeLessThanOrEqual(320);
+    }
+    for (let i = 1; i < bs.length; i++) expect(bs[i].x).toBeGreaterThanOrEqual(bs[i - 1].x + bs[i - 1].width - 0.5);
+  };
+
+  test('all three tabs fit, normal and shrunk', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto('/posts');
+    await expect(page.locator('main a[href^="/posts/"]').first()).toBeVisible();
+    await check(page);
+    for (let i = 0; i < 6; i++) {
+      await page.evaluate(() => window.scrollBy(0, 60));
+      await page.waitForTimeout(40);
+    }
+    await expect(nav(page)).toHaveAttribute('data-shrunk', '');
+    await page.waitForTimeout(400);
+    await check(page);
+  });
+});
+
 test.describe('shrink on scroll', () => {
   const scrollBy = async (page: Page, dy: number, times: number) => {
     for (let i = 0; i < times; i++) {
@@ -209,7 +263,7 @@ test.describe('shrink on scroll', () => {
       expect(await l.evaluate((el) => getComputedStyle(el).opacity)).toBe('0');
     }
     await page.waitForTimeout(400);
-    for (const name of ['Home', 'Posts']) {
+    for (const name of ['Home', 'Posts', 'Growth']) {
       const box = await nav(page).getByRole('link', { name, exact: true }).boundingBox();
       expect(box!.height).toBeGreaterThanOrEqual(44);
       expect(box!.width).toBeGreaterThanOrEqual(44);
@@ -396,6 +450,9 @@ test.describe('keyboard order and fix round', () => {
     await expect(home).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(nav(page).getByRole('link', { name: 'Posts', exact: true })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(nav(page).getByRole('link', { name: 'Growth', exact: true })).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
     await page.keyboard.press('Enter');
     await page.waitForURL(/\/posts$/);
   });

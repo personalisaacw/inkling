@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { Icon, type IconName } from '../../src/web/components/Icon';
 
-const names: IconName[] = ['views', 'reach', 'interactions', 'followers', 'clock', 'health', 'home', 'posts', 'style', 'external'];
+const names: IconName[] = ['views', 'reach', 'interactions', 'followers', 'clock', 'health', 'home', 'posts', 'style', 'external', 'growth'];
 
 describe('Icon', () => {
   for (const name of names) {
