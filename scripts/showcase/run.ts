@@ -19,6 +19,13 @@ if (!(await demoUp())) {
   process.exit(1);
 }
 
+// One capture so the health strip reads "Last capture just now" instead of "No capture yet".
+const tick = await fetch(`http://localhost:${port}/api/demo/tick`, { method: 'POST' });
+if (!tick.ok) {
+  console.error(`Showcase: demo tick failed (HTTP ${tick.status}) on port ${port}.`);
+  process.exit(1);
+}
+
 const wanted = process.argv.slice(2);
 const unknown = wanted.filter((id) => !SCENES.some((s) => s.id === id));
 if (unknown.length) {
