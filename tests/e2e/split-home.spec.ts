@@ -51,7 +51,7 @@ async function fixture(page: Page, o: Opts) {
   });
 }
 
-const hero = (page: Page) => page.locator('section[aria-labelledby="latest-heading"]');
+const hero = (page: Page) => page.locator('section[aria-labelledby^="latest-heading"]');
 const chart = (page: Page) => hero(page).getByRole('group', { name: /Chart values/ });
 const readout = (page: Page) => hero(page).locator('[aria-live]');
 

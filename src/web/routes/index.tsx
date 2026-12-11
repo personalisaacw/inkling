@@ -1,7 +1,7 @@
 import { createRoute } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
 import type { HealthResponse } from '../../shared/api-types';
-import { useAccountOverview, useHealth, useNow, usePost, usePosts, useSimulatePost } from '../api';
+import { useAccountOverview, useHealth, useNow, usePosts, useSimulatePost } from '../api';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { RefreshButton } from '../components/RefreshButton';
@@ -11,8 +11,9 @@ import { StatusBadge } from '../components/StatusBadge';
 import { formatAbsolute, formatRelative } from '../format';
 import { GoalCapsule } from '../home/GoalCapsule';
 import { GoalTile } from '../home/GoalTile';
-import { HeroTile } from '../home/HeroTile';
-import { AudienceTile, CaptureTile, FollowersTile, NonFollowerTile } from '../home/SupportTiles';
+import { AudienceTile, FollowersTile } from '../home/SupportTiles';
+import { TrackingPosts } from '../home/TrackingPosts';
+import { trackedPosts } from '../home/trackedPosts';
 import { armStagger } from '../motion';
 import { LIVE_WINDOW_MS } from '../refresh';
 import { useSpotlight } from '../surface/useSpotlight';
@@ -43,7 +44,7 @@ function HomePage() {
   const simulate = useSimulatePost();
   const now = useNow();
   const newest = posts.data?.[0];
-  const detail = usePost(newest?.id);
+  const tracked = trackedPosts(posts.data ?? []);
 
   if (posts.isError && !posts.data) {
     return (
@@ -84,23 +85,16 @@ function HomePage() {
             gridRef.current = el;
             armStagger(el);
           }}
-          className="stagger grid grid-cols-2 gap-4 lg:grid-cols-12 lg:gap-5 lg:items-start">
-          <HeroTile
-            post={newest}
-            detail={detail.data}
-            detailError={detail.isError}
-            now={now}
-            className="home-hero col-span-2 lg:col-span-8 lg:self-stretch"
-          />
-          <GoalTile cardRef={setGoalTile} />
-          <NonFollowerTile detail={detail.data} className="lg:col-span-4" />
-          <CaptureTile post={newest} health={health.data} now={now} className="lg:col-span-4" />
-          <FollowersTile
-            data={overview.data}
-            error={overview.isError ? overview.error : null}
-            className="col-span-2 lg:col-span-4"
-          />
-          <AudienceTile data={overview.data} now={now} className="col-span-2 lg:col-span-4" />
+          className="stagger grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5 lg:items-start">
+          <TrackingPosts posts={tracked} now={now} />
+          {/* Phone: the column dissolves (contents) so the goal tile can sit above the cards; lg: sticky column. */}
+          <div
+            data-support-column
+            className="stagger-panel contents lg:flex lg:flex-col lg:gap-5 lg:col-span-4 lg:sticky lg:top-20">
+            <GoalTile cardRef={setGoalTile} />
+            <FollowersTile data={overview.data} error={overview.isError ? overview.error : null} />
+            <AudienceTile data={overview.data} now={now} />
+          </div>
         </div>
       ) : (
         <EmptyState title="No posts yet" action={demoAction}>
