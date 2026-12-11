@@ -1,0 +1,130 @@
+// Usage: node measure.mjs <baseURL> <label>
+import { chromium } from '/Users/Isaac.Wang/Git/per/gram dash/node_modules/playwright/index.mjs';
+
+const BASE = process.argv[2] ?? 'http://localhost:8798';
+const LABEL = process.argv[3] ?? 'run';
+const RUNS = Number(process.env.RUNS ?? 5);
+
+const PROFILES = {
+  phone: { viewport: { width: 390, height: 844 }, cpu: 4, net: { latency: 60, downloadThroughput: (20e6) / 8, uploadThroughput: (5e6) / 8 }, mobile: true },
+  desktop: { viewport: { width: 1440, height: 900 }, cpu: 1, net: null, mobile: false },
+};
+
+const INIT = () => {
+  window.__lt = [];
+  new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lt.push({ s: e.startTime, d: e.duration }); }).observe({ type: 'longtask', buffered: true });
+  window.__lcp = 0;
+  new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lcp = e.startTime; }).observe({ type: 'largest-contentful-paint', buffered: true });
+};
+
+async function setup(ctx, page, p) {
+  const cdp = await ctx.newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: p.cpu });
+  await cdp.send('Network.enable');
+  if (p.net) await cdp.send('Network.emulateNetworkConditions', { offline: false, ...p.net });
+  return cdp;
+}
+
+const median = (a) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
+
+async function loadOnce(browser, p, warm) {
+  const ctx = await browser.newContext({ viewport: p.viewport, isMobile: p.mobile, hasTouch: p.mobile, deviceScaleFactor: p.mobile ? 3 : 1, serviceWorkers: 'allow' });
+  const page = await ctx.newPage();
+  await page.addInitScript(INIT);
+  const cdp = await setup(ctx, page, p);
+  if (warm) {
+    await page.goto(BASE + '/', { waitUntil: 'networkidle' });
+    await page.waitForTimeout(1500);
+  } else {
+    await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
+  }
+  let bytes = 0;
+  cdp.on('Network.loadingFinished', (e) => { bytes += e.encodedDataLength; });
+  const t0 = Date.now();
+  await page.goto(BASE + '/', { waitUntil: 'commit' });
+  // "Usable": first tracking post card rendered (an anchor to a post).
+  await page.waitForSelector('a[href^="/posts/"]', { timeout: 30000 });
+  const usable = Date.now() - t0;
+  await page.waitForTimeout(1200);
+  const m = await page.evaluate(() => {
+    const nav = performance.getEntriesByType('navigation')[0];
+    const fcp = performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? 0;
+    const tbt = window.__lt.reduce((a, t) => a + Math.max(0, t.d - 50), 0);
+    return { fcp, lcp: window.__lcp, tbt, longest: Math.max(0, ...window.__lt.map((t) => t.d)), domInteractive: nav?.domInteractive };
+  });
+  await ctx.close();
+  return { usable, bytes, ...m };
+}
+
+async function frames(page, fn) {
+  await page.evaluate(() => {
+    window.__f = []; window.__lt = [];
+    let last = performance.now();
+    const loop = (t) => { window.__f.push(t - last); last = t; if (window.__fon) requestAnimationFrame(loop); };
+    window.__fon = true; requestAnimationFrame(loop);
+  });
+  await fn();
+  return page.evaluate(() => {
+    window.__fon = false;
+    const f = window.__f.slice(1);
+    const janky = f.filter((d) => d > 25).length;
+    const worst = Math.max(0, ...f);
+    const tbt = window.__lt.reduce((a, t) => a + Math.max(0, t.d - 50), 0);
+    return { frames: f.length, janky, worst: Math.round(worst), tbt: Math.round(tbt) };
+  });
+}
+
+async function interactions(browser, p) {
+  const ctx = await browser.newContext({ viewport: p.viewport, isMobile: p.mobile, hasTouch: p.mobile, deviceScaleFactor: p.mobile ? 3 : 1 });
+  const page = await ctx.newPage();
+  await page.addInitScript(INIT);
+  await setup(ctx, page, p);
+  await page.goto(BASE + '/', { waitUntil: 'networkidle' });
+  await page.waitForSelector('a[href^="/posts/"]');
+  await page.waitForTimeout(1500);
+  const out = {};
+  const nav = async (name, href, ready) => {
+    const t0 = Date.now();
+    const fr = await frames(page, async () => {
+      await page.locator(`.pill-tab[href="${href}"], nav a[href="${href}"]`).first().click();
+      await page.waitForSelector(ready, { timeout: 15000 });
+      await page.waitForTimeout(900);
+    });
+    out[name] = { ms: Date.now() - t0 - 900, ...fr };
+  };
+  await nav('toPosts', '/posts', 'main a[href^="/posts/"]');
+  // Open the first post.
+  {
+    const t0 = Date.now();
+    const fr = await frames(page, async () => {
+      await page.locator('main a[href^="/posts/"]').first().click();
+      await page.waitForSelector('main canvas', { timeout: 15000 });
+      await page.waitForTimeout(1200);
+    });
+    out.openPost = { ms: Date.now() - t0 - 1200, ...fr };
+  }
+  await nav('toGrowth', '/growth', 'main canvas');
+  await nav('toHome', '/', 'main a[href^="/posts/"]');
+  await nav('toPosts2', '/posts', 'main a[href^="/posts/"]');
+  out.scrollPosts = await frames(page, async () => {
+    for (let i = 0; i < 20; i++) { await page.mouse.wheel(0, 300); await page.waitForTimeout(50); }
+    for (let i = 0; i < 20; i++) { await page.mouse.wheel(0, -300); await page.waitForTimeout(50); }
+    await page.waitForTimeout(300);
+  });
+  await ctx.close();
+  return out;
+}
+
+const browser = await chromium.launch();
+const result = { label: LABEL };
+for (const [name, p] of Object.entries(PROFILES)) {
+  for (const warm of [false, true]) {
+    const runs = [];
+    for (let i = 0; i < RUNS; i++) runs.push(await loadOnce(browser, p, warm));
+    const keys = Object.keys(runs[0]);
+    result[`${name}-${warm ? 'warm' : 'cold'}`] = Object.fromEntries(keys.map((k) => [k, Math.round(median(runs.map((r) => r[k] ?? 0)))]));
+  }
+  result[`${name}-interactions`] = await interactions(browser, p);
+}
+await browser.close();
+console.log(JSON.stringify(result, null, 1));
