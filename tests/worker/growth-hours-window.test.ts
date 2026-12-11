@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { loadGrowth, growthFromHours } from "../../src/worker/growth";
 import { defaultRange, enabledRanges, rangeStart, utcOffsetsBetween, type GrowthRange, type HourPoint } from "../../src/shared/growth";
 import { countingDb } from "./countingDb";
+import { growthFollowerHoursSql } from "../../src/worker/db";
 
 const MIN = 60_000;
 const HOUR = 3_600_000;
@@ -164,5 +165,17 @@ describe("follower hours window", () => {
       expect([...r.offsets].sort((a, b) => a - b)).toEqual([10.5 * HOUR, 11 * HOUR]);
       expect(r.transitions).toHaveLength(2);
     });
+  });
+});
+
+describe("growthFollowerHoursSql", () => {
+  it("needs at least one offset", () => {
+    expect(() => growthFollowerHoursSql([], [[0, 1]])).toThrow("needs at least one offset");
+  });
+  it("flags every offset and keeps the ranges", () => {
+    const sql = growthFollowerHoursSql([0, 3600000], [[5, 9]]);
+    expect(sql).toContain("AS k0");
+    expect(sql).toContain("AS k1");
+    expect(sql).toContain("(hour >= 5 AND hour <= 9)");
   });
 });
