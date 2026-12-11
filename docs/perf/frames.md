@@ -51,16 +51,18 @@ What is left is one first frame per moment. Details under "Documented exceptions
 | 1 | 72 named transition layers on Posts | `VT_ROWS = 12`: only the first 12 rows carry names; the tapped row is named at the tap (`nameRowForMorph`, in `onClickCapture`) and again when its list is shown again. Same morph, same names on every row anyone can see. | toPosts2 janky 20 -> 2 (frames timeline), `tbt` same |
 | 2 | Chart built in the screen's own task | `EChart` creates the chart in its own task after the first frame (rAF then setTimeout), one chart per task. `build` is read through a ref so refreshes before creation are not lost. Draw-in gate, fade, and sizes untouched. | openPost first task 55 -> 31 ms; toGrowth 42 -> 26 |
 | 3 | Forced layouts in the commit | `ViewsChart` / `GrowthChart` no longer measure width in `useLayoutEffect` (width is only read when someone points at the chart; the ResizeObserver reports it after the first layout). `SegmentedControl` skips its first synchronous measure (the ResizeObserver does it; until then the active button paints its own fill, which the component already did for first render). | openPost task 31 -> 18 ms, no forced style/layout in it |
-| 4 | Below-the-fold blocks rendered in the first task | `Later` (one rAF) for the Similar/Comments grid and the Gaps list on the post screen; Posts renders the first 12 rows and the rest one frame later. Everything deferred is invisible in the first frames (staggered entrance delays of 120 ms and more, or below the screen). | toPosts2 0-1 frozen |
-| 5 | A dozen charts created at once on Home | Chart queue: on-screen charts first, one per frame; below-the-screen charts wait for an idle gap that can hold one and are drawn finished (the draw-in would be over before anyone scrolls there). | reopen with 16 cards: 190 ms task -> none |
+| 4 | Below-the-fold blocks rendered in the first task | `Later` (one rAF) for the Similar/Comments grid and the Gaps list on the post screen; Posts renders the first 12 rows (plus the row the user came back from, so the back morph still has its target) and the rest one frame later. Everything deferred is invisible in the first frames (staggered entrance delays of 120 ms and more, or below the screen). | toPosts2 0-1 frozen |
+| 5 | A dozen charts created at once on Home | Chart queue: on-screen charts first, one per frame; below-the-screen charts wait for an idle gap that can hold one and are drawn finished (the draw-in would be over before anyone scrolls there). A scroll listener and a 400 ms idle timeout start a waiting chart as soon as it is on screen, so none stays blank (`src/web/charts/chartQueue.ts`, `tests/web/chartQueue.test.ts`). | reopen with 16 cards: 190 ms task -> none |
 | 6 | `toLocaleString` per row title | `formatAbsolute` uses one cached `Intl.DateTimeFormat` (same options, same output). | small (about 2 ms per 24 rows at 4x) |
 
 Tried and rejected (changes the look, measured and checked against screenshots):
 
 - `content-visibility: auto` on the Posts rows: halved layout (24 -> 16 ms) but the paint containment it adds changes
   how the named elements inside the rows are captured: rows 10-11 faded together with their row at 420 ms instead of
-  keeping their text at full strength, and content moved 1 px. Screenshot diff vs before: 2 % of the pixels at
-  240-420 ms. Reverted.
+  keeping their text at full strength, and content moved 1 px. Pixel diff of the same build with and without the rule
+  (desktop light, toPosts; two runs of the build without the rule are identical, 0 pixels): 3.3 % of the pixels differ at
+  80 ms, 5.6 % at 160, 3.6 % at 240 and 2.3 % at 420. Pictures: `content-visibility-diff-160.jpg` and
+  `content-visibility-diff-420.jpg` (without | with | difference). Reverted.
 - Mounting the Home tracked cards progressively: breaks `reopen.spec.ts` (saved list must be complete on first frame)
   and `home-multi-post.spec.ts`. Reverted; the chart queue (fix 5) covers the cost instead.
 - Removing `filter: blur(4px)` from `stagger-in` (the plan's prime suspect): measured, it barely moved the
@@ -70,24 +72,44 @@ Tried and rejected (changes the look, measured and checked against screenshots):
 
 ## Visual comparison
 
-`docs/superpowers/specs/assets/2026-12-11-perf/frames/sbs-<width>-<scheme>-<moment>-<ms>.jpg`: before on the left,
-after on the right, for toPosts, openPost, openTrackedPostFromHome, toGrowth, toHome at 80, 240 and 420 ms, phone
-(390) and desktop (1440), light and dark (60 images). Stills are taken by pausing and seeking every animation, so
-they are exact; canvases are hidden (the chart draws on its own clock) and the first-run style tip is hidden.
+All under `docs/superpowers/specs/assets/2026-12-11-perf/frames/`. Before on the left, after on the right (the red bar
+between). Stills are taken by pausing and seeking every animation, so they are exact. The simulated posts in the demo
+database are random, so titles in the list differ between the two sessions; layout, colour, spacing and timing do not.
 
-Pixel diff over all five times (0/80/160/240/420), before vs after, 100 pairs:
+- `sbs-<width>-<scheme>-<moment>-<ms>.jpg`: toPosts, openPost, openTrackedPostFromHome, toGrowth, toHome and
+  backToPosts (back from a row below the 12th, the F3 case) at 0, 80, 160, 240 and 420 ms, phone (390) and desktop
+  (1440), light and dark (120 images). Charts are hidden here (their draw-in runs on its own clock) and the first-run
+  style tip is hidden.
+- `charts-<width>-light-<moment>-<ms>.jpg`: the same moments with the charts visible (60 images): the growth chart
+  draw-in at 160 ms (line half drawn, markers in place, same in both), the post chart, Home cards.
+- The segmented control's indicator on Growth (Week / Month / 3 months / All): present in the first rendered frame in
+  both builds (`sbs-390-light-toGrowth-080/160/240.jpg`: the dark Month pill sits in the same place). It is the one
+  place where `SegmentedControl` skips its synchronous first measure; the active button paints its own fill until the
+  observer reports, so there is no frame without the pill.
+- `sbs-390-light-backToPosts-*`: the morph back to the list. The row that was open is named in the first commit
+  (F3), so it flies back to its place in both builds.
 
-- 80, 160, 240, 420 ms: identical, except (a) the demo data drifted between the two sessions ("+342 in the past 7
-  days" became "+339", a 130x14 px region on Home and on Posts-to-Home stills), and (b) one still of toGrowth at 240
-  ms in dark and light that differs between two runs of the same build (the harness races a pill transition; two runs
-  of the same build disagree with each other, and the other run equals before).
-- 0 ms: not comparable. The still is taken as the transition starts and the seek races it (before shows a faint
-  ghost of the destination, after shows none); the same pair of runs of one build differs the same way.
-- Nothing moved, no colour, no spacing, no easing change. The staggered entrance, the morph (names on the tapped
-  row, post header, views figure) and the chart draw-in are the same code.
-- Chart draw-in: unchanged code path (`DrawGate`, the 600 ms draw, the 620 ms fade, `redesign-motion` e2e passes). The
-  only change is when the chart is created: 1-2 frames after the screen mounts (about 16-33 ms), and for charts
-  below the screen, when the device is idle.
+Chart start, phone 4x, three runs each (`scripts/perf/chart-start.mjs`, ms from the tap to the canvas; coverage is how
+much of the chart's width is inked every 100 ms):
+
+| Chart | Before | After |
+|---|---|---|
+| Growth chart (on screen) | canvas at once; coverage 95 95 50 68 78 88 90 93 (draw-in) | canvas 3-13 ms later; coverage 95 95 25 60 75 85 90 93 (the same climb) |
+| Post chart, below the fold on a phone (top at 964 px of 844) | canvas 280-330 ms after the tap | canvas about 800-1000 ms after the tap (waits for idle time or its 400 ms timeout) |
+| Post chart, scrolled on screen 150 ms after the tap | canvas 3-7 ms after the scroll | canvas 17-26 ms after the scroll (one frame: the scroll listener starts it at once) |
+| Home, last tracked card scrolled to on reopen | finished at once | finished at once |
+
+The post chart is below the screen on a phone, so its later creation is not seen: the moment it scrolls on screen the
+queue creates it on the next frame. This is why the queue has a scroll listener and an idle timeout (F4). Before that
+fix a chart scrolled to within the first second could stay blank until the device went idle.
+
+Pixel diff over all five times, before vs after (`frames-diff.mjs`): 80, 160, 240, 420 ms identical apart from list
+titles and counters that drifted between sessions (random simulated posts, "+342 in the past 7 days" becoming "+339").
+0 ms: the still is taken as the transition starts, so the harness raced it; now it seeks, waits two frames, seeks again
+and screenshots at once, which gives the same first state in both builds. Nothing moved, no colour, no spacing, no
+easing change. The staggered entrance, the morph and the chart draw-in are the same code. The only change is when the
+chart is created: 1-2 frames after the screen mounts (about 16-33 ms), and for charts below the screen, when the device
+is idle.
 
 ## Documented exceptions
 
@@ -113,17 +135,37 @@ Fixes tried for these floors and their results:
 2. Removing forced layouts (fix 3): worth 14 ms.
 3. Rendering below-the-fold work later (fix 4): worth 3-8 ms.
 4. `content-visibility` (above): worth 8 ms of layout, rejected for changing the look.
-5. Splitting Growth's `setOption` into axes first and series second: not tried, the comment in `EChart.tsx` records
-   that any `setOption` during the 600 ms clip animation disturbs the draw-in ("slows it"); doing it before the draw
-   would change when hairlines and labels appear.
-6. Further splitting React's render of one screen needs the screen's blocks mounted in separate commits. On
-   Home that breaks the "saved list is complete on the first frame" contract of the reopen tests; on the post screen
-   the blocks above the fold are what the morph targets.
+5. Splitting Growth's `setOption` (axes and labels in the first task, series in the next): measured with the spec's own
+   harness, median of 3 attempts: toGrowth 33 / 1 (attempts 67/33/33), the same as without; toHome got worse (50 / 3
+   against 67 / 2). No gain, and it would change when axes and series appear. Not shipped.
+6. Creating charts only after the transition is over (`data-vt` cleared): toPosts 33 / 1 (from 50), toHome 67 / 1, but
+   toGrowth and openPost unchanged, and every chart starts at least 420 ms later than now. That changes the draw-in
+   start (look change). Not shipped. Splitting plus waiting together was worse (openPost 67).
+7. Charts are not the floor: with the charts removed entirely (NOCHART trace) toGrowth's worst frame is still 33 ms.
+   The JS-click trace shows each task under 25 ms (router 13-15, render 13-18, style + layout 15-24) landing in the
+   same vsync window.
+8. Keeping or pre-rendering the destination route: it would mean a hidden second mount of the destination (or of
+   every tab) before the tap and swapping it in. The render is only 13-18 ms of the 33+ ms first frame; style + layout
+   of the new tree (15-24 ms) cannot be done ahead because it depends on the old screen leaving. Not feasible without
+   a duplicate mount that changes behaviour (queries, focus, scroll) and still leaves the layout cost. Not tried.
+9. Further splitting React's render of one screen needs the screen's blocks mounted in separate commits. On Home that
+   breaks the "saved list is complete on the first frame" contract of the reopen tests (tried; `reopen.spec.ts:36`,
+   `home-multi-post.spec.ts:31`, `redesign-spotlight.spec.ts:58` failed; reverted); on the post screen the blocks
+   above the fold are what the morph targets.
 
 What would change the look to go lower: dropping the shared-element morph or the staggered entrance for the first
 frame, or drawing charts without the draw-in. Not done.
 
-The spec (`tests/e2e/perf-frames.spec.ts`) fails if a moment goes above the ceilings below (baseline was 133 / 83 /
-67 / 50 ms and up to 6 frozen frames): toPosts 67 ms / 2 frames, openPost 84 / 2, toGrowth 51 / 2, toHome 84 / 3,
-openTrackedPostFromHome 67 / 2, median of three attempts. The ceilings are the documented floors above, not the 25 ms
-target.
+The spec (`tests/e2e/perf-frames.spec.ts`) fails if a moment goes above the ceilings below. They come from the spec's
+own printed numbers (median of 5 attempts, three runs each), strictly below the old code and one step above the new:
+
+| Moment | Old code (dc36daf) worst ms / frozen | New code | Ceiling |
+|---|---|---|---|
+| toPosts | 50-67 / 7-8 | 33-50 / 1 | frozen <= 3 |
+| openPost | 100 / 1 | 50-67 / 1 | worst <= 84 |
+| toGrowth | 50 / 1 | 33 / 1 | worst <= 33 |
+| toHome | 117 / 2-3 | 50-67 / 2-3 | worst <= 84 |
+| openTrackedPostFromHome | 50 / 1 | 33-50 / 1 | none (cannot be told apart) |
+
+Run it with `E2E_PORT=8799 npx playwright test tests/e2e/perf-frames.spec.ts`. It is timing-based; rerun before
+trusting a failure on a busy machine. Run against dc36daf (temporary worktree) it failed 4 of 5 in all three runs.
