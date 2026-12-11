@@ -148,6 +148,65 @@ describe('persist', () => {
     expect(fresh.getQueryData(['growth', '30d'])).toEqual({ g: 1 });
   });
 
+  it('a failed refetch keeps the saved copy, with the original data age', async () => {
+    const storage = fakeStorage();
+    const qc = new QueryClient();
+    const lastGood = Date.now() - 2 * HOUR;
+    qc.setQueryData(['goal'], { goal: 1 }, { updatedAt: lastGood });
+    qc.setQueryData(['posts'], [post(1)], { updatedAt: lastGood });
+    const first = persistQueryCache(qc, storage, 'b1', { debounceMs: 0 });
+    qc.setQueryData(['health'], { ok: true });
+    await flush();
+    first();
+
+    // Reopen offline: restore, then every refetch fails (data stays, status becomes 'error').
+    const reopened = new QueryClient();
+    expect(restoreQueryCache(reopened, storage, Date.now(), 'b1')).toBe(true);
+    const stop = persistQueryCache(reopened, storage, 'b1', { debounceMs: 0 });
+    await reopened.fetchQuery({ queryKey: ['goal'], queryFn: () => Promise.reject(new Error('offline')), retry: false, staleTime: 0 }).catch(() => {});
+    await reopened.fetchQuery({ queryKey: ['posts'], queryFn: () => Promise.reject(new Error('offline')), retry: false, staleTime: 0 }).catch(() => {});
+    await flush();
+    stop();
+    expect(reopened.getQueryState(['goal'])?.status).toBe('error');
+    expect(storage.getItem(KEY)).not.toBeNull();
+
+    // The second reopen still has the numbers, and their age still counts from the last good data.
+    const second = new QueryClient();
+    expect(restoreQueryCache(second, storage, Date.now(), 'b1')).toBe(true);
+    expect(second.getQueryData(['goal'])).toEqual({ goal: 1 });
+    expect(second.getQueryData(['posts'])).toEqual([post(1)]);
+    expect(second.getQueryState(['goal'])?.dataUpdatedAt).toBe(lastGood);
+    expect(second.getQueryState(['goal'])?.status).toBe('success');
+    expect(second.getQueryState(['goal'])?.error).toBeNull();
+  });
+
+  it('one query failing does not drop it while the rest are saved', async () => {
+    const storage = fakeStorage();
+    const qc = seeded();
+    const stop = persistQueryCache(qc, storage, 'b1', { debounceMs: 0 });
+    await qc.fetchQuery({ queryKey: ['growth', '30d'], queryFn: () => Promise.reject(new Error('500')), retry: false, staleTime: 0 }).catch(() => {});
+    await flush();
+    stop();
+    const fresh = new QueryClient();
+    restoreQueryCache(fresh, storage, Date.now(), 'b1');
+    expect(fresh.getQueryData(['growth', '30d'])).toEqual({ g: 1 });
+  });
+
+  it('session expiry leaves storage empty even when the saved copy came from failed queries', async () => {
+    const storage = fakeStorage();
+    const qc = seeded();
+    const stopSave = persistQueryCache(qc, storage, 'b1', { debounceMs: 0 });
+    qc.setQueryData(['goal'], { goal: 2 });
+    await flush();
+    const stopClear = clearOnSessionExpiry(qc, storage);
+    await qc.fetchQuery({ queryKey: ['goal'], queryFn: () => Promise.reject(new SessionExpiredError()), retry: false, staleTime: 0 }).catch(() => {});
+    await flush();
+    await flush();
+    stopClear();
+    stopSave();
+    expect(storage.getItem(KEY)).toBeNull();
+  });
+
   it('storage that throws or holds garbage is ignored', async () => {
     const qc = new QueryClient();
     const throwing = {
