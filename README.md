@@ -19,9 +19,9 @@ Views by the minute, drawn against your usual post, so you can see early if this
   <img src="docs/showcase/first-hour-light.png" width="100%" alt="Chart of a new post's views by the minute in its first hour, compared with the usual post.">
 </picture>
 
-### 2. Followers and non-followers
+### 2. Is it reaching new people?
 
-Who is watching: how many views came from people who follow you, and how many from people who don't.
+Posts take off when they reach people who don't follow you, so Inkling splits every view into followers and non-followers.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/showcase/audience-dark.png">
