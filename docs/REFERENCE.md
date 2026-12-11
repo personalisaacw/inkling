@@ -49,7 +49,7 @@ To check usage, go to the Cloudflare dashboard, **Storage & Databases** > **D1**
 
 | Command | What it does |
 |---|---|
-| `npm run demo` | Run the dashboard locally with fake data |
+| `npm run demo` | Run the dashboard locally with fake data; the **Simulate new post** button adds a fake post |
 | `npm run demo:reset` | Wipe and reseed the local demo data |
 | `npm run probe` | Check every Instagram call with your token |
 | `npm run spike` | Log one real post and the account split for 90 minutes |

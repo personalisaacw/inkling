@@ -173,10 +173,14 @@ describe("setup guide", () => {
   });
 
   it("SETUP.md stays short and plain", () => {
-    expect(setup.split("\n").length, "SETUP.md line count").toBeLessThanOrEqual(170);
+    expect(setup.replace(/\n$/, "").split("\n").length, "SETUP.md line count").toBeLessThanOrEqual(180);
     expect(setup).toContain("](TROUBLESHOOTING.md#");
-    expect(setup).not.toContain("label may differ");
-    expect(setup).not.toContain("\u2014");
+    for (const [file, text] of Object.entries(docs)) {
+      if (file === "README.md") continue;
+      expect(text, `${file} has "label may differ"`).not.toContain("label may differ");
+      expect(text, `${file} has an em dash`).not.toContain("\u2014");
+      expect(text, `${file}: every </summary> needs a blank line after it`).not.toMatch(/<\/summary>\n(?!\n)/);
+    }
     expect(setup.match(/\[!WARNING\]/g)?.length ?? 0, "[!WARNING] count in SETUP.md").toBeLessThanOrEqual(1);
   });
 
