@@ -111,8 +111,8 @@ export const SCENES: Scene[] = [
     id: 'audience',
     kind: 'phone',
     schemes: ['light', 'dark'],
-    title: 'Followers and non-followers',
-    caption: 'See who is watching: people who follow you, and people who found you.',
+    title: 'Reaching new people',
+    caption: 'Posts take off when non-followers start watching. See the split as it happens.',
     shots: [
       {
         id: 'audience',
