@@ -8,6 +8,28 @@ export function vtName(kind: 'th' | 'tt' | 'vv', postId: string): string {
   return `${kind}-${postId}`;
 }
 
+/**
+ * Rows of a long list that carry view-transition names from the start. Every named element becomes its own
+ * layer in the transition (three per row), and a few dozen of them cost a style recalculation on every frame of
+ * the 420ms animation. The first rows cover everything on screen after a tab switch; the row you tap is named
+ * the moment you tap it (`nameRowForMorph`), and again when you come back to the list.
+ */
+export const VT_ROWS = 12;
+let morphPostId: string | null = null;
+
+/** True when this row's shared elements should carry view-transition names in the render. */
+export function rowIsNamed(index: number, postId: string): boolean {
+  return index < VT_ROWS || postId === morphPostId;
+}
+
+/** Call from the row's click: names its shared elements (marked `data-vt`) before the transition captures the page. */
+export function nameRowForMorph(row: HTMLElement, postId: string): void {
+  morphPostId = postId;
+  row.querySelectorAll<HTMLElement>('[data-vt]').forEach((el) => {
+    el.style.viewTransitionName = el.dataset.vt ?? '';
+  });
+}
+
 /** Longest entrance: 420ms plus up to 8 steps of 40ms, with a margin. */
 export const STAGGER_MS = 900;
 

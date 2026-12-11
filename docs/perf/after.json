@@ -1,0 +1,160 @@
+{
+ "label": "final",
+ "phone-cold": {
+  "usable": 456,
+  "bytes": 359117,
+  "fcp": 384,
+  "lcp": 872,
+  "tbt": 10,
+  "longest": 60,
+  "domInteractive": 109
+ },
+ "phone-warm": {
+  "usable": 176,
+  "bytes": 14378,
+  "fcp": 132,
+  "lcp": 608,
+  "tbt": 0,
+  "longest": 0,
+  "domInteractive": 24
+ },
+ "phone-interactions": {
+  "toPosts": {
+   "ms": 117,
+   "frames": 58,
+   "janky": 1,
+   "worst": 67,
+   "tbt": 0,
+   "loaf": []
+  },
+  "openPost": {
+   "ms": 842,
+   "frames": 118,
+   "janky": 1,
+   "worst": 67,
+   "tbt": 0,
+   "loaf": [
+    {
+     "duration": 57,
+     "sourceURL": "http://localhost:8799/assets/index-D416R9pk.js",
+     "sourceFunctionName": "",
+     "invoker": "ViewTransitionCallback"
+    }
+   ]
+  },
+  "toGrowth": {
+   "ms": 161,
+   "frames": 61,
+   "janky": 1,
+   "worst": 33,
+   "tbt": 0,
+   "loaf": []
+  },
+  "toHome": {
+   "ms": 76,
+   "frames": 56,
+   "janky": 1,
+   "worst": 33,
+   "tbt": 0,
+   "loaf": []
+  },
+  "toPosts2": {
+   "ms": 73,
+   "frames": 57,
+   "janky": 1,
+   "worst": 33,
+   "tbt": 0,
+   "loaf": []
+  },
+  "openTrackedPostFromHome": {
+   "ms": 865,
+   "frames": 122,
+   "janky": 1,
+   "worst": 50,
+   "tbt": 0,
+   "loaf": []
+  },
+  "scrollPosts": {
+   "frames": 189,
+   "janky": 0,
+   "worst": 17,
+   "tbt": 0,
+   "loaf": []
+  }
+ },
+ "desktop-cold": {
+  "usable": 102,
+  "bytes": 376417,
+  "fcp": 92,
+  "lcp": 564,
+  "tbt": 0,
+  "longest": 0,
+  "domInteractive": 19
+ },
+ "desktop-warm": {
+  "usable": 79,
+  "bytes": 14372,
+  "fcp": 64,
+  "lcp": 524,
+  "tbt": 0,
+  "longest": 0,
+  "domInteractive": 26
+ },
+ "desktop-interactions": {
+  "toPosts": {
+   "ms": 143,
+   "frames": 60,
+   "janky": 1,
+   "worst": 50,
+   "tbt": 0,
+   "loaf": []
+  },
+  "openPost": {
+   "ms": 128,
+   "frames": 78,
+   "janky": 1,
+   "worst": 33,
+   "tbt": 0,
+   "loaf": []
+  },
+  "toGrowth": {
+   "ms": 121,
+   "frames": 60,
+   "janky": 0,
+   "worst": 17,
+   "tbt": 0,
+   "loaf": []
+  },
+  "toHome": {
+   "ms": 68,
+   "frames": 57,
+   "janky": 0,
+   "worst": 17,
+   "tbt": 0,
+   "loaf": []
+  },
+  "toPosts2": {
+   "ms": 84,
+   "frames": 58,
+   "janky": 0,
+   "worst": 17,
+   "tbt": 0,
+   "loaf": []
+  },
+  "openTrackedPostFromHome": {
+   "ms": 141,
+   "frames": 79,
+   "janky": 1,
+   "worst": 33,
+   "tbt": 0,
+   "loaf": []
+  },
+  "scrollPosts": {
+   "frames": 174,
+   "janky": 1,
+   "worst": 33,
+   "tbt": 0,
+   "loaf": []
+  }
+ }
+}
