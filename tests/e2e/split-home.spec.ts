@@ -55,9 +55,16 @@ const hero = (page: Page) => page.locator('section[aria-labelledby="latest-headi
 const chart = (page: Page) => hero(page).getByRole('group', { name: /Chart values/ });
 const readout = (page: Page) => hero(page).locator('[aria-live]');
 
+/** Scrolls the chart to the middle of the viewport (clear of the goal tile, capsule and floating nav on phones) and returns its box. */
+async function centredBox(page: Page) {
+  await chart(page).evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await page.waitForTimeout(300);
+  return (await chart(page).boundingBox())!;
+}
+
 /** Moves the mouse to a fraction of the chart's width (the plot's left and right edges are within a few px of it). */
 async function pointAt(page: Page, frac: number) {
-  const b = (await chart(page).boundingBox())!;
+  const b = await centredBox(page);
   await page.mouse.move(b.x + b.width * frac, b.y + b.height / 2);
 }
 
@@ -166,7 +173,7 @@ test.describe('home chart on touch (mobile)', () => {
     await page.goto('/');
     await expect(chart(page)).toBeVisible();
     await page.waitForTimeout(1200);
-    const b = (await chart(page).boundingBox())!;
+    const b = await centredBox(page);
     const pt = [{ x: b.x + b.width * 0.5, y: b.y + b.height / 2 }];
     // A touch press starts a drag and the chart clears when the finger lifts, so hold the press while checking.
     const cdp = await page.context().newCDPSession(page);
