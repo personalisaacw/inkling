@@ -30,6 +30,11 @@ export function rowIsNamed(index: number, postId: string): boolean {
   return index < VT_ROWS || postId === morphPostId;
 }
 
+/** Forget the opened row: once the whole list is rendered it needs no special first-commit treatment. */
+export function clearMorphRow(): void {
+  morphPostId = null;
+}
+
 /** Call from the row's click: names its shared elements (marked `data-vt`) before the transition captures the page. */
 export function nameRowForMorph(row: HTMLElement, postId: string): void {
   morphPostId = postId;
