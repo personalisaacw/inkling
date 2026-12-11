@@ -1,4 +1,4 @@
-<img src="docs/showcase/cover.png" width="100%" alt="Inkling on a phone: live views by the minute for a new post, a pill reading 0.9x vs your usual post, and a weekly posting goal.">
+<img src="docs/showcase/cover.png" width="100%" alt="The Inkling headline, 'Know in the first hour whether a post is taking off', beside the app on a laptop and a phone, with callouts for how a post compares with your usual, the weekly posting goal, and live views by the minute.">
 
 # Inkling
 
