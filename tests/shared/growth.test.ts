@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { addDays, localDate } from '../../src/shared/goal';
 import {
   DAY_MS,
   bucketPoints,
   compareToUsual,
   dailyPoints,
+  dayRows,
   defaultRange,
   enabledRanges,
   findMoments,
@@ -79,8 +81,24 @@ describe('bucketPoints', () => {
   it('all over 400 days returns weekly points', () => {
     const hs = hours(first, 400 * 24 + 1, (i) => i);
     const pts = bucketPoints(hs, 'all', 'UTC', now, first);
-    expect(pts.length).toBeGreaterThan(50);
-    expect(pts.length).toBeLessThan(62);
+    expect(pts).toHaveLength(58); // Mon 2025-11-03 .. Mon 2026-12-07 inclusive
+    for (let i = 1; i < pts.length - 1; i++) {
+      expect(pts[i].t - pts[i - 1].t).toBeGreaterThanOrEqual(6 * DAY_MS);
+      expect(pts[i].t - pts[i - 1].t).toBeLessThanOrEqual(8 * DAY_MS);
+      expect(localDate(pts[i].t, 'UTC')).toBe(addDays(localDate(pts[i - 1].t, 'UTC'), 7));
+    }
+  });
+  it('month is one daily point per local date from rangeStart', () => {
+    const pts = bucketPoints(hours(first, 400 * 24 + 1, (i) => i), 'month', 'UTC', now, first);
+    expect(pts).toHaveLength(31);
+    expect(localDate(pts[0].t, 'UTC')).toBe('2026-11-10');
+    expect(new Set(pts.map((p) => localDate(p.t, 'UTC'))).size).toBe(31);
+  });
+  it('3months is one daily point per local date from rangeStart', () => {
+    const pts = bucketPoints(hours(first, 400 * 24 + 1, (i) => i), '3months', 'UTC', now, first);
+    expect(pts).toHaveLength(91);
+    expect(localDate(pts[0].t, 'UTC')).toBe('2026-09-11');
+    expect(new Set(pts.map((p) => localDate(p.t, 'UTC'))).size).toBe(91);
   });
   it('all within a year is daily', () => {
     const f = now - 100 * DAY_MS;
@@ -209,4 +227,29 @@ describe('isGettingStarted', () => {
   it('under 24h', () => expect(isGettingStarted(now - 23 * HOUR, now)).toBe(true));
   it('over 24h', () => expect(isGettingStarted(now - 25 * HOUR, now)).toBe(false));
   it('null', () => expect(isGettingStarted(null, now)).toBe(true));
+});
+
+describe('dayRows', () => {
+  it('week range over 10 days: newest first, cut by local date, change vs previous day', () => {
+    const first = now - 10 * DAY_MS;
+    const rows = dayRows(hours(first, 10 * 24 + 1, (i) => i), 'week', 'UTC', now, first);
+    expect(rows).toHaveLength(8);
+    expect(rows[0]).toEqual({ date: '2026-12-10', followers: 240, change: 13, rebuilt: false });
+    expect(rows[rows.length - 1].date).toBe('2026-12-03');
+    expect(rows[rows.length - 1].change).toBe(24); // previous day (12-02) exists outside the range
+    expect(rows.map((r) => r.date)).toEqual([...rows.map((r) => r.date)].sort().reverse());
+  });
+  it('oldest row has change null when there is no previous day', () => {
+    const first = now - 3 * DAY_MS;
+    const rows = dayRows(hours(first, 3 * 24 + 1, (i) => i), 'all', 'UTC', now, first);
+    expect(rows[rows.length - 1].change).toBeNull();
+    expect(rows[0].change).not.toBeNull();
+  });
+  it('DST fall-back day in Toronto yields one row', () => {
+    const start = Date.UTC(2026, 9, 31, 4, 0);
+    const end = start + 72 * HOUR;
+    const rows = dayRows(hours(start, 73, (i) => i), 'all', 'America/Toronto', end, start);
+    expect(rows.filter((r) => r.date === '2026-11-01')).toHaveLength(1);
+    expect(rows.map((r) => r.date)).toEqual(['2026-11-02', '2026-11-01', '2026-10-31']);
+  });
 });

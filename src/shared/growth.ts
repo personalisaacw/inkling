@@ -1,4 +1,4 @@
-import { addDays, localDate, weekStart } from './goal';
+import { localDate, weekStart } from './goal';
 
 export type GrowthRange = 'week' | 'month' | '3months' | 'all';
 export const RANGE_DAYS = { week: 7, month: 30, '3months': 90 } as const;
@@ -222,7 +222,8 @@ export function findMoments(
     if (now >= target) {
       inProgress = false;
       for (const s of snaps) {
-        if (Math.abs(s.t - target) <= 60 * MIN_MS && (!endSnap || Math.abs(s.t - target) < Math.abs(endSnap.t - target))) {
+        const near = Math.abs(s.t - target) <= 60 * MIN_MS;
+        if (near && (!endSnap || Math.abs(s.t - target) < Math.abs(endSnap.t - target))) {
           endSnap = s;
         }
       }
