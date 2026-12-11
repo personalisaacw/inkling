@@ -102,7 +102,7 @@ export function demoBatchCutoff(since: number, until: number): number {
 
 /**
  * Deterministic follower count: ~12,000 base, +8/day drift, plus for each post at or before `t` a jump of
- * 30 + (p mod 7) * 6 followers spread linearly over the 48 h after it, minus a 4-follower dip spread over a day on
+ * 30 + (p mod 7) * 6 followers spread linearly over the 48 h after it, minus a 20-follower dip spread over a day (net about -12 that day) on
  * every 17th day since the epoch. Rounded down.
  */
 export function demoFollowers(t: number, postTimes: number[]): number {
@@ -113,7 +113,7 @@ export function demoFollowers(t: number, postTimes: number[]): number {
     const jump = 30 + (p % 7) * 6;
     v += jump * Math.min(1, (t - p) / (48 * 3_600_000));
   }
-  for (let k = 1; k * 17 <= days; k++) v -= 4 * Math.min(1, days - k * 17);
+  for (let k = 1; k * 17 <= days; k++) v -= 20 * Math.min(1, days - k * 17);
   return Math.floor(v);
 }
 

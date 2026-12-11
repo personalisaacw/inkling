@@ -57,21 +57,33 @@ describe("demoCurves", () => {
     expect(demoFollowers(1_800_000_000_000 + 86_400_000 * 5, [])).toBeGreaterThan(demoFollowers(1_800_000_000_000, []));
   });
 
-  it("followers never decrease and a post adds exactly its jump by p+48h", () => {
+  it("followers never decrease except on dip days, and a dip day ends lower than it started", () => {
     const H = 3_600_000;
-    const p = 1_800_000_000_000;
-    let prev = demoFollowers(p - 100 * H, [p]);
-    for (let t = p - 99 * H; t <= p + 100 * H; t += H) {
-      const v = demoFollowers(t, [p]);
-      expect(v).toBeGreaterThanOrEqual(prev);
+    const D = 24 * H;
+    const epoch = Date.UTC(2026, 0, 1);
+    const isDip = (t: number) => {
+      const d = (t - epoch) / D;
+      return d >= 17 && d % 17 < 1 + 1e-9 && Math.floor(d / 17) >= 1;
+    };
+    let prev = demoFollowers(epoch + 10 * D, []);
+    for (let t = epoch + 10 * D + H; t <= epoch + 60 * D; t += H) {
+      const v = demoFollowers(t, []);
+      if (!isDip(t)) expect(v).toBeGreaterThanOrEqual(prev);
       prev = v;
     }
+    for (const k of [1, 2, 3]) {
+      const start = epoch + 17 * k * D;
+      expect(demoFollowers(start + D, [])).toBeLessThan(demoFollowers(start, []));
+    }
+  });
+
+  it("a post adds exactly its jump by p+48h", () => {
+    const H = 3_600_000;
+    const p = 1_800_000_000_000;
     const jump = 30 + (p % 7) * 6;
     expect(demoFollowers(p + 48 * H, [p]) - demoFollowers(p + 48 * H, [])).toBe(jump);
     expect(demoFollowers(p + 24 * H, [p]) - demoFollowers(p + 24 * H, [])).toBe(jump / 2);
     expect(demoFollowers(p - 1, [p]) - demoFollowers(p - 1, [])).toBe(0);
-    // future posts have no effect
-    expect(demoFollowers(p - H, [p])).toBe(demoFollowers(p - H, []));
   });
 
   it("followers are continuous at 15 minute steps and deterministic", () => {
