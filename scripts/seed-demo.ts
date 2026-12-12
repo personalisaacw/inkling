@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { demoPlan, type DemoScenario } from './demoPlan';
 import { CAPTURE_END_MIN, pacificMidnight } from '../src/shared/schedule';
 import { addDays, firstTrackedWeek, localDate, weekStart } from '../src/shared/goal';
-import { demoAccountViews, demoBatchCutoff, demoComments, demoFollowers, demoMediaTotals, isBreakout } from '../src/shared/demoCurves';
+import { demoAccountViews, demoBatchCutoff, demoComments, demoFollowers, demoMediaTotals, demoProfileViews, demoReelExtras, demoReelLengthMs, isBreakout } from '../src/shared/demoCurves';
 
 const MIN = 60_000;
 const HOUR = 3_600_000;
@@ -117,7 +117,7 @@ for (const p of posts) {
   const status = (now - p.postedAt) / MIN >= endMin ? 'complete' : 'tracking';
   sql.push(
     `INSERT INTO demo_media (id, posted_at, seed, media_product_type, caption) VALUES (${q(p.id)}, ${p.postedAt}, ${p.seed}, ${q(p.type)}, ${q(p.caption)});`,
-    `INSERT INTO media (id, account_id, media_type, media_product_type, caption, permalink, thumbnail_url, posted_at, detected_at, status) VALUES (${q(p.id)}, 1, ${q(p.type === 'REELS' ? 'VIDEO' : 'IMAGE')}, ${q(p.type)}, ${q(p.caption)}, ${q(`https://www.instagram.com/p/${p.id}/`)}, NULL, ${p.postedAt}, ${p.postedAt}, ${q(status)});`,
+    `INSERT INTO media (id, account_id, media_type, media_product_type, caption, permalink, thumbnail_url, posted_at, detected_at, status, length_ms) VALUES (${q(p.id)}, 1, ${q(p.type === 'REELS' ? 'VIDEO' : 'IMAGE')}, ${q(p.type)}, ${q(p.caption)}, ${q(`https://www.instagram.com/p/${p.id}/`)}, NULL, ${p.postedAt}, ${p.postedAt}, ${q(status)}, ${p.type === 'REELS' ? demoReelLengthMs(p.seed) : 'NULL'});`,
   );
   const commentAge = Math.min((now - p.postedAt) / MIN, endMin);
   for (const c of demoComments(p.seed, commentAge)) {
@@ -129,8 +129,9 @@ for (const p of posts) {
   for (const age of captureAges((now - p.postedAt) / MIN, endMin)) {
     const t = p.postedAt + age * MIN;
     const d = demoMediaTotals(p.seed, age);
+    const x = demoReelExtras(p.seed, d, p.type === 'REELS');
     sql.push(
-      `INSERT INTO media_snapshot (media_id, captured_at, capture_minute, minutes_since_post, views, reach, likes, comments, shares, saved, total_interactions, follows, profile_visits, raw) VALUES (${q(p.id)}, ${t}, ${Math.floor(t / MIN)}, ${age}, ${n(d.views)}, ${n(d.reach)}, ${n(d.likes)}, ${n(d.comments)}, ${n(d.shares)}, ${n(d.saved)}, ${n(d.totalInteractions)}, ${n(d.follows)}, ${n(d.profileVisits)}, ${RAW});`,
+      `INSERT INTO media_snapshot (media_id, captured_at, capture_minute, minutes_since_post, views, reach, likes, comments, shares, saved, total_interactions, follows, profile_visits, skip_rate, avg_watch_ms, total_watch_ms, reposts, raw) VALUES (${q(p.id)}, ${t}, ${Math.floor(t / MIN)}, ${age}, ${n(d.views)}, ${n(d.reach)}, ${n(d.likes)}, ${n(d.comments)}, ${n(d.shares)}, ${n(d.saved)}, ${n(d.totalInteractions)}, ${n(d.follows)}, ${n(d.profileVisits)}, ${n(x.skipRate)}, ${n(x.avgWatchMs)}, ${n(x.totalWatchMs)}, ${x.reposts}, ${RAW});`,
     );
   }
 }
@@ -163,6 +164,28 @@ for (const p of basePosts) {
       const v = inGap(t) || inLateSplit(t) ? null : demoAccountViews(curvePosts, windowSince, demoBatchCutoff(windowSince, t));
       sql.push(accountSnapshotSql(t, windowSince, 'FOLLOWER', v?.follower ?? null));
       sql.push(accountSnapshotSql(t, windowSince, 'NON_FOLLOWER', v?.nonFollower ?? null));
+    }
+  }
+}
+
+// Hourly account readings for each post's first 2 days (the collector's cadence while a post is under 2 days old),
+// with a closing row for the previous day on the first poll after a Pacific midnight: profile visits, and follow-type
+// views so the post estimates have both inputs. The two split-gap fixture posts keep their gaps.
+const profileSeen = new Set<number>();
+const profileViewsSql = (t: number, windowSince: number) =>
+  `INSERT OR IGNORE INTO account_snapshot (account_id, captured_at, capture_minute, window_since, window_until, metric, breakdown_value, value, raw) VALUES (1, ${t}, ${Math.floor(t / MIN)}, ${windowSince}, ${t}, 'profile_views', '', ${demoProfileViews(curvePosts, windowSince, demoBatchCutoff(windowSince, t))}, ${RAW});`;
+for (const p of basePosts) {
+  for (let t = p.postedAt; t <= Math.min(now, p.postedAt + 2 * DAY + HOUR); t += HOUR) {
+    const minute = Math.floor(t / MIN);
+    if (profileSeen.has(minute)) continue;
+    profileSeen.add(minute);
+    const since = pacificMidnight(t);
+    const windows = since > pacificMidnight(t - HOUR) ? [pacificMidnight(t - HOUR), since] : [since];
+    for (const w of windows) {
+      sql.push(profileViewsSql(t, w));
+      if (p.id === gapPost.id || p.id === SPLIT_GAP_ID) continue;
+      const v = demoAccountViews(curvePosts, w, demoBatchCutoff(w, t));
+      sql.push(accountSnapshotSql(t, w, 'FOLLOWER', v.follower), accountSnapshotSql(t, w, 'NON_FOLLOWER', v.nonFollower));
     }
   }
 }

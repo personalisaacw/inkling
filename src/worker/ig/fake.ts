@@ -1,5 +1,5 @@
 import { pacificMidnight } from '../../shared/schedule';
-import { demoAccountViews, demoBatchCutoff, demoComments, demoFollowers, demoMediaTotals } from '../../shared/demoCurves';
+import { demoAccountViews, demoBatchCutoff, demoComments, demoFollowers, demoMediaTotals, demoProfileViews, demoReelExtras } from '../../shared/demoCurves';
 import {
   IgError,
   type AccountViews,
@@ -86,24 +86,23 @@ export class FakeInstagramClient implements InstagramClient {
     const ageMin = Math.max(0, (this.now() - row.posted_at) / MIN_MS);
     const totals = demoMediaTotals(row.seed, ageMin);
     const reel = productType === 'REELS';
-    const avgWatchMs = reel ? 3000 + (row.seed % 7) * 600 : null;
-    const data: IgMediaInsights = {
-      ...totals,
-      skipRate: reel ? 0.25 + (row.seed % 5) * 0.05 : null,
-      avgWatchMs,
-      totalWatchMs: avgWatchMs === null || totals.views === null ? null : avgWatchMs * totals.views,
-      reposts: Math.floor((totals.shares ?? 0) * 0.15),
-    };
+    const data: IgMediaInsights = { ...totals, ...demoReelExtras(row.seed, totals, reel) };
     return { data, raw: { demo: true }, usagePct: USAGE_PCT };
   }
 
   async mediaUrl(_mediaId: string): Promise<IgResult<string | null>> {
-    // Demo posts have no video file.
+    // Demo posts have no video file; fetching a length would also mean a network request. The seed sets length_ms directly.
     return { data: null, raw: { demo: true }, usagePct: USAGE_PCT };
   }
 
-  async accountProfileViews(_since: number, _until: number): Promise<IgResult<number | null>> {
-    return { data: null, raw: { demo: true }, usagePct: USAGE_PCT };
+  async accountProfileViews(since: number, until: number): Promise<IgResult<number | null>> {
+    // A running total for the day window, a steady share of the views the same window shows (see accountViewsByFollowType).
+    const { results } = await this.db
+      .prepare('SELECT posted_at, seed FROM demo_media WHERE posted_at < ?')
+      .bind(until)
+      .all<{ posted_at: number; seed: number }>();
+    const posts = results.map((r) => ({ postedAt: r.posted_at, seed: r.seed }));
+    return { data: demoProfileViews(posts, since, demoBatchCutoff(since, until)), raw: { demo: true }, usagePct: USAGE_PCT };
   }
 
   async mediaComments(mediaId: string): Promise<IgResult<IgComment[]>> {

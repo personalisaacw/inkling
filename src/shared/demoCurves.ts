@@ -92,6 +92,32 @@ export function demoAccountViews(
   return { follower: Math.round(follower), nonFollower: Math.round(nonFollower) };
 }
 
+/** Reel-only metrics for a post's current totals (skip rate 0-1, watch times in ms), plus reposts for any post. */
+export function demoReelExtras(
+  seed: number,
+  totals: { views: number | null; shares: number | null },
+  reel: boolean,
+): { skipRate: number | null; avgWatchMs: number | null; totalWatchMs: number | null; reposts: number } {
+  const avgWatchMs = reel ? 3000 + (seed % 7) * 600 : null;
+  return {
+    skipRate: reel ? 0.25 + (seed % 5) * 0.05 : null,
+    avgWatchMs,
+    totalWatchMs: avgWatchMs === null || totals.views === null ? null : avgWatchMs * totals.views,
+    reposts: Math.floor((totals.shares ?? 0) * 0.15),
+  };
+}
+
+/** Length of a demo Reel in ms, always longer than its average watch time. */
+export function demoReelLengthMs(seed: number): number {
+  return 15_000 + (seed % 6) * 5_000;
+}
+
+/** Profile visits over [since, until]: a steady 3% of the day's views, so it stays consistent with demoAccountViews. */
+export function demoProfileViews(posts: { postedAt: number; seed: number }[], since: number, until: number): number {
+  const v = demoAccountViews(posts, since, until);
+  return Math.round((v.follower + v.nonFollower) * 0.03);
+}
+
 /** End of the newest batch Meta has landed for a day window: batches cover 12 min and land 3 min late. Returns `since` when none has. */
 export function demoBatchCutoff(since: number, until: number): number {
   const BATCH = 12 * MIN_MS;
