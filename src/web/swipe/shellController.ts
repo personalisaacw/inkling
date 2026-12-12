@@ -9,6 +9,7 @@
 //    translateY(scroll - offset), written at rest only.
 import { SWIPE } from './params';
 import { springAtRest, springStep } from './physics';
+import { settleKeyframes } from './settleKeyframes';
 import { PendingNav } from './pendingNav';
 import { backgroundQueue } from './queue';
 import type { Mode } from './arbiter';
@@ -50,6 +51,13 @@ export interface ShellDeps {
   reducedMotion(): boolean;
 }
 
+/**
+ * How a tab settle is driven. 'raf' integrates the spring per frame; 'waapi' hands sampled keyframes to the compositor.
+ * The back-swipe stays on rAF either way (post, clip, counter-moved track and dim must move in lockstep, and the clip
+ * and shadow clamp at the page width, which one-animation-per-element keyframes would have to reproduce).
+ */
+export const SETTLE_ENGINE: 'raf' | 'waapi' = 'raf';
+
 interface Slide {
   to: number;
   index: Tab;
@@ -59,6 +67,11 @@ interface Slide {
   last: number;
   raf: number;
   go: boolean;
+  /** waapi engine: the running animation, and when it started (for the state at an interrupt). */
+  anim?: Animation;
+  t0?: number;
+  x0?: number;
+  v0?: number;
 }
 
 interface BackSlide {
@@ -224,7 +237,7 @@ export class ShellController implements SwipeHandle {
   grab(): number {
     const s = this.slide;
     if (s) {
-      cancelAnimationFrame(s.raf);
+      this.stopSlide(s);
       this.curX = s.x;
       this.slide = null;
     } else if (!this.moving) {
@@ -305,13 +318,13 @@ export class ShellController implements SwipeHandle {
     if (!this.slide && !this.moving) this.beginMotion(target);
     const W = this.width();
     const prev = this.slide;
-    const x = prev ? prev.x : this.moving ? this.curX : -this.visible * W;
+    const x0 = prev ? prev.x : this.moving ? this.curX : -this.visible * W;
     const v = prev ? prev.v : v0;
-    if (prev) cancelAnimationFrame(prev.raf);
+    if (prev) this.stopSlide(prev);
     const s: Slide = {
       to: -target * W,
       index: target,
-      x,
+      x: x0,
       v,
       zeta: this.deps.reducedMotion() ? SWIPE.zetaSettle : zeta,
       last: 0,
@@ -319,7 +332,43 @@ export class ShellController implements SwipeHandle {
       go,
     };
     this.slide = s;
-    s.raf = requestAnimationFrame((t) => this.frame(t));
+    if (SETTLE_ENGINE === 'waapi' && typeof this.refs.track.animate === 'function') this.startAnimation(s);
+    else s.raf = requestAnimationFrame((t) => this.frame(t));
+  }
+
+  /** waapi engine: the whole settle as one transform animation on the track. */
+  private startAnimation(s: Slide): void {
+    const { keyframes, durationMs } = settleKeyframes({ from: s.x, to: s.to, v0: s.v / 1000, response: SWIPE.response, zeta: s.zeta });
+    s.x0 = s.x;
+    s.v0 = s.v;
+    s.t0 = performance.now();
+    this.setTrackX(s.x);
+    const anim = this.refs.track.animate(keyframes, { duration: durationMs, fill: 'forwards' });
+    s.anim = anim;
+    anim.onfinish = () => {
+      if (this.slide !== s) return;
+      s.x = s.to;
+      s.v = 0;
+      this.setTrackX(s.to);
+      anim.cancel();
+      this.finish(s);
+    };
+  }
+
+  /** Stops a running settle and leaves s.x / s.v at where it was (what a grab or a retarget continues from). */
+  private stopSlide(s: Slide): void {
+    cancelAnimationFrame(s.raf);
+    const anim = s.anim;
+    if (!anim) return;
+    anim.onfinish = null;
+    const m = new DOMMatrixReadOnly(getComputedStyle(this.refs.track).transform);
+    anim.cancel();
+    s.anim = undefined;
+    // Position from what is on screen; velocity from the same spring, advanced by the time elapsed.
+    const r = springStep({ x: s.x0!, v: s.v0! }, s.to, Math.max(0, (performance.now() - s.t0!) / 1000), SWIPE.response, s.zeta);
+    s.x = m.m41;
+    s.v = r.v;
+    this.setTrackX(s.x);
   }
 
   private beginMotion(target: Tab): void {
@@ -386,7 +435,7 @@ export class ShellController implements SwipeHandle {
       return;
     }
     if (!s && !this.moving) return;
-    if (s) cancelAnimationFrame(s.raf);
+    if (s) this.stopSlide(s);
     this.slide = null;
     this.moving = false;
     this.refs.track.style.willChange = '';

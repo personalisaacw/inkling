@@ -61,6 +61,24 @@ Reading the table:
 - **Landing** (baseline 28 to 75 ms in one frame): the swap is now three measured frames. At 4x the medians of a tab or back commit (a, b, d, h) are 10.6 to 12.5 ms for the heaviest frame and 0.2 to 12.4 ms for the others (target 8 per frame, hard limit 16.7 asserted on every frame); a cancel is one frame of 2.1 ms (c) or 6.5 ms (e). The earlier claim that the role flip had taken the swap frame from 14.3 to 8.0 ms was partly cost moved out of the measured window (the flip ran in a later frame that nothing measured); the flip is now measured, and spread over two frames so each stays near 8 ms. At 6x the heaviest frame is 12.8 to 20.2 ms (a, b, d, h), a cancel 3.3 (c) or 9.5 ms (e); single worst attempts reach 19.6 ms at 4x (b) and 53.3 ms at 6x (b, in a run at load 6), which is why the hard limit is asserted on the median at 4x only.
 - **Touch to screen**: the handler of a touchmove runs in the same frame that draws it (the rAF that follows reads a frame start earlier than the handler, hence the negative medians); p95 stays under one frame.
 
+## Settle engine: rAF or Web Animations (Task 10)
+
+Decision: **`SETTLE_ENGINE = 'raf'`** in `src/web/swipe/shellController.ts`. The `waapi` engine (tab and pill-tap slides only; `settleKeyframes.ts` samples `springStep` at 60 fps into `translate3d` steps, no `linear()`) is kept behind the constant as a documented experiment, with its unit tests. The back-swipe stays on rAF under both settings: the post, the reveal clip, the counter-moved track and the dim must move in lockstep, and the clip and dim clamp at the page width, which separate keyframe sets would have to reproduce.
+
+Method: the full perf spec run once per engine, back to back on the same machine (waapi at load 2.73 at its start, rAF at 2.27; 8.4 minutes each). **Both passed 21 of 21**, so the ruling turned on main-thread cost. Medians, ms, 4x (6x in the same direction):
+
+| case | settle frame work (last moving frame), waapi / raf | swap window, waapi / raf |
+|---|---|---|
+| a tab commit | 1.9 / 1.9 (6x: 3.5 / 2.5) | 13.4 / 8.2 (6x: 20.1 / 13.0) |
+| b flick | 2.0 / 2.0 | 8.2 / 7.7 |
+| c cancel | 0.7 / 0.5 | 1.4 / 1.3 |
+| f during warm-up | 1.5 / 0.3 (6x: 2.6 / 0.9) | 13.0 / 8.1 (6x: 19.1 / 11.8) |
+| g after chart job | 1.2 / 0.5 (6x: 1.8 / 1.1) | 12.3 / 8.3 (6x: 20.8 / 12.3) |
+
+Back-swipe cases (d, e, h) are the same code under both settings; their differences are run noise. Late intervals and hitch ms/s were 0 for both engines in every case.
+
+Why waapi lost: the compositor drives the motion, but the finish still lands on the main thread (`onfinish`, then writing the end transform, cancelling the animation and the role swap), and that work was larger than the rAF engine's rest frame (the rAF engine has already written the final transform in the frame before). It gave no main-thread saving per settle frame (rAF's frames here are 0.3 to 2 ms), so it fails "main-thread cost no higher". Whether it helps in Low Power Mode (where WebKit throttles rAF) can only be seen on a phone: see `docs/NEEDS-LIVE-TESTING.md`. To try it there, set the constant to `'waapi'`; the gesture suites pass with either value.
+
 ## Floor, structure, memory
 
 | scenario | x | touchstart..first moving frame ms (app; floor) | last moving frame ms (app; floor) | layout / paint events touchstart..rest (app max; floor) | React commits | touchmove handler -> drawing frame, ms (median; p95) | layer memory MB at 4x (app; floor) | longest queued job after the gesture, ms |

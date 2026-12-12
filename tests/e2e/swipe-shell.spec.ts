@@ -65,13 +65,13 @@ test.describe('swipe shell (phone)', () => {
     await expect.poll(() => rows(page).count()).toBeGreaterThan(14);
     await growthReady(page);
     await scrollTo(page, 700);
-    // Sample the track on every frame so the slide itself is observable.
+    // Sample the track's computed transform on every frame so the slide itself is observable (rAF or Web Animations).
     await page.evaluate(() => {
       const w = window as unknown as { __s: { p: string; tr: string }[] };
       w.__s = [];
       const track = document.querySelector<HTMLElement>('.swipe-track')!;
       const tick = () => {
-        w.__s.push({ p: location.pathname, tr: track.style.transform });
+        w.__s.push({ p: location.pathname, tr: getComputedStyle(track).transform });
         requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
@@ -80,7 +80,7 @@ test.describe('swipe shell (phone)', () => {
     await expect(page).toHaveURL(/\/growth$/);
     const samples = await page.evaluate(() => (window as unknown as { __s: { p: string; tr: string }[] }).__s);
     // The page was sliding while the URL still said /posts.
-    const sliding = samples.filter((s) => s.p === '/posts' && s.tr.includes('translate3d'));
+    const sliding = samples.filter((s) => s.p === '/posts' && s.tr.startsWith('matrix'));
     expect(sliding.length).toBeGreaterThan(3);
     expect(new Set(sliding.map((s) => s.tr)).size).toBeGreaterThan(3);
     await tab(page, 'Posts').tap();

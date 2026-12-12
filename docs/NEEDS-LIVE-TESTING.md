@@ -36,6 +36,21 @@ What to check, on a newly connected account with 100+ followers:
    - The comparison chip is available straight away rather than "Learning…".
 6. **The failure path.** Where the metric is refused (`unsupported_metric` or `permission`), the state becomes `unavailable`. An account below 100 followers is skipped: the rebuild leaves its state untouched and tries again later. Nothing on the page breaks, and no capture is paused.
 
+### Swipe navigation (spec `docs/superpowers/specs/2026-12-12-swipe-navigation-design.md`)
+
+Status: ⬜ not checked
+
+Check these on an iPhone, installed to the Home Screen:
+
+1. **Low Power Mode settle.** With Low Power Mode on, swipe between tabs and back from a post. The settle should look as smooth as with it off If it stutters, set `SETTLE_ENGINE` to `'waapi'` in `shellController.ts` (tab slides only; `docs/perf/swipe-results.md`) and compare.
+2. **Status-bar tap.** Tap the status bar on each tab: it scrolls that tab to the top.
+3. **Edge back.** In the standalone app, an edge swipe goes back through the app's own animation, not Safari's. In Safari itself, check that the two do not fight.
+4. **Hitch meter.** Open `?swipe-meter=1` and swipe around. Hitch ms/s should stay near 0.
+5. **Long press.** A long press on blank page space opens the style gallery with no text-selection loupe or callout (relies on a `selectstart` `preventDefault`, verified in Chromium only).
+6. **Glass during a back-swipe.** With the glass surface style, the page looks the same during a back-swipe as before it (reveal-clip approach; the glass backdrop is not hidden).
+7. **Hold feedback.** The instant press feedback feels right and does not make a swipe or a scroll start feel heavy.
+8. **Fast first swipe to Growth.** It may briefly show the skeleton. Decide whether that is acceptable.
+
 ### Ideas not built yet (record here if they get built)
 - Showing follows and unfollows separately (Growth tab, Later list).
 - `online_followers` ("when your followers are online").
