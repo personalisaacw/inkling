@@ -19,6 +19,15 @@ export function formatAge(min: number): string {
   return m ? `${h} h ${m} min` : `${h} h`;
 }
 
+/**
+ * The age a series ended at, for notes. Real final captures land a fraction of a minute past the round mark (2880.6),
+ * so floor to whole minutes, and from 12 h to the whole hour; "48 h 1 min" would read as a wrong end.
+ */
+export function formatEndAge(min: number): string {
+  const whole = Math.floor(min);
+  return formatAge(whole >= 720 ? Math.floor(whole / 60) * 60 : whole);
+}
+
 /** Non-follower share of the estimated split (the two running totals need not add up to the views). */
 function splitShare(c: Capture): number | null {
   if (c.follower === null || c.nonFollower === null) return null;

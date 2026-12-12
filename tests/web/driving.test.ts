@@ -87,6 +87,12 @@ describe('paceRow', () => {
     expect(paceRow(pace({ final: true, atAgeMin: 5760 })).note).toBe('at 96 h');
     expect(paceRow(pace({ final: true, atAgeMin: 2880 })).note).toBe('at 48 h');
   });
+  it('final floors a real capture age (2880.6 is 48 h, not 48 h 1 min)', () => {
+    expect(paceRow(pace({ final: true, atAgeMin: 2880.6 })).note).toBe('at 48 h');
+    expect(paceRow(pace({ final: true, atAgeMin: 3600.4 })).note).toBe('at 60 h');
+    expect(paceRow(pace({ final: true, atAgeMin: 5760.2 })).note).toBe('at 96 h');
+    expect(paceRow(pace({ final: true, atAgeMin: 90.7 })).note).toBe('at 1 h 30 min');
+  });
   it('null pace is a dash', () => {
     expect(paceRow(null)).toEqual({ value: '–', verdict: null, note: null });
   });

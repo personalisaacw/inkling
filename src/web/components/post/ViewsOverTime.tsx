@@ -13,7 +13,7 @@ import {
   type WindowKey,
 } from '../../../shared/viewsSeries';
 import { CAPTURE_END_MIN } from '../../../shared/schedule';
-import { formatAge } from '../../charts/readout';
+import { formatAge, formatEndAge } from '../../charts/readout';
 import { clockTime } from '../../charts/splitSource';
 import { plottedFor } from '../../charts/viewsOption';
 import { useFlags } from '../../flags';
@@ -162,7 +162,7 @@ export function ViewsOverTime({ data, now }: Props) {
           </ul>
           {endedEarly && lastAgeMin !== null ? (
             <p className="m-0 mt-2 text-[13px] text-ink-3" data-testid="ended-early-note">
-              Tracking ended at {formatAge(lastAgeMin)} for this post.
+              Tracking ended at {formatEndAge(lastAgeMin)} for this post.
             </p>
           ) : null}
           {hint.mounted && hint.value ? (

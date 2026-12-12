@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Capture, Gap } from '../../src/shared/viewsSeries';
-import { formatAge, idleReadout, nearest, pointReadout } from '../../src/web/charts/readout';
+import { formatAge, formatEndAge, idleReadout, nearest, pointReadout } from '../../src/web/charts/readout';
 
 process.env.TZ = 'UTC';
 const cap = (ageMin: number, views: number, over: Partial<Capture> = {}): Capture => ({
@@ -102,5 +102,15 @@ describe('nearest with a split gap', () => {
   it('lets a capture gap win inside both', () => {
     const g: Gap = { fromMin: 20.33, toMin: 40.33, live: false };
     expect('gap' in nearest(caps, 30, [g], sg)).toBe(true);
+  });
+});
+
+describe('formatEndAge', () => {
+  it('floors to whole minutes, and from 12 h to the whole hour', () => {
+    expect(formatEndAge(2880.6)).toBe('48 h');
+    expect(formatEndAge(3600.4)).toBe('60 h');
+    expect(formatEndAge(5760.2)).toBe('96 h');
+    expect(formatEndAge(90.7)).toBe('1 h 30 min');
+    expect(formatEndAge(719.9)).toBe('11 h 59 min');
   });
 });

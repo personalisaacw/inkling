@@ -1,7 +1,7 @@
 import type { PreviousPost } from '../../shared/api-types';
 import type { MediaPoint } from '../../shared/types';
 import type { Pace } from '../../shared/usual';
-import { formatAge } from '../charts/readout';
+import { formatAge, formatEndAge } from '../charts/readout';
 import { formatExact } from '../format';
 
 export type Verdict = 'Higher' | 'Lower';
@@ -71,7 +71,7 @@ export function ratioRow(latest: MediaPoint, previous: PreviousPost[]): RatioRow
 /** Pace display: "1.3×" with Faster / Slower, or the raw gain on a cold start, with "at 96 h" (or the age it ended at) once capture has ended. */
 export function paceRow(pace: Pace | null): PaceRowModel {
   if (!pace) return { value: '–', verdict: null, note: null };
-  const note = pace.final ? `at ${formatAge(pace.atAgeMin)}` : null;
+  const note = pace.final ? `at ${formatEndAge(pace.atAgeMin)}` : null;
   if (pace.ratio === null) {
     // The span actually covered: a post younger than its stretch has only existed for atAgeMin.
     const span = Math.min(pace.stretchMin, pace.atAgeMin - Math.max(0, pace.atAgeMin - pace.stretchMin));
