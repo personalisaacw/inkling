@@ -1,4 +1,4 @@
-import type { PostInsight } from './api-types';
+import type { Estimate, PostInsight } from './api-types';
 import { pacificMidnight } from './schedule';
 import { USUAL_MAX, USUAL_MIN, viewsAtAge } from './usual';
 
@@ -6,10 +6,9 @@ const MIN_MS = 60_000;
 
 /** How long after posting an estimate keeps counting (and how long it stays "so far"). */
 export const ESTIMATE_WINDOW_MIN = 2880;
-/** Share of a span the account's views slices must cover before their total is trusted. */
-const COVERAGE_MIN = 0.9;
+/** Share of a span that slices must cover before their total is trusted (and before an estimate stops being partial). */
+export const MIN_COVERAGE = 0.9;
 
-export interface Estimate { value: number; partial: boolean; soFar: boolean }
 /** Epoch ms; account = the account total's change across the slice (null when unknown). */
 export interface Slice { from: number; to: number; account: number | null }
 
@@ -66,11 +65,15 @@ export function slicesFromLevels(points: { t: number; value: number }[], from: n
   return clip(out, from, to);
 }
 
+function coverage(slices: Slice[], from: number, to: number): number {
+  return to <= from ? 0 : slices.reduce((t, x) => t + (x.to - x.from), 0) / (to - from);
+}
+
 /** Sum of the slices' change over [from, to] (pro rata at the edges); null when the slices cover too little of it. */
 export function gainIn(slices: Slice[], from: number, to: number): number | null {
   const s = clip(slices, from, to);
   const covered = s.reduce((t, x) => t + (x.to - x.from), 0);
-  if (to <= from || covered < (to - from) * COVERAGE_MIN) return null;
+  if (to <= from || covered < (to - from) * MIN_COVERAGE) return null;
   return s.reduce((t, x) => t + (x.account ?? 0), 0);
 }
 
@@ -182,8 +185,9 @@ export function buildInsight(i: InsightInput): PostInsight {
 
   let profileVisits: Estimate | null = null;
   if (i.profileRows.some((r) => r.value !== null)) {
-    const r = splitByShare(slicesFromRunningTotals(i.profileRows, wFrom, wTo), postGain, (a, b) => gainIn(totalViews, a, b));
-    profileVisits = { ...r, soFar };
+    const slices = slicesFromRunningTotals(i.profileRows, wFrom, wTo);
+    const r = splitByShare(slices, postGain, (a, b) => gainIn(totalViews, a, b));
+    profileVisits = { value: r.value, partial: r.partial || coverage(slices, wFrom, wTo) < MIN_COVERAGE, soFar };
   }
 
   let newFollowers: Estimate | null = null;
@@ -201,7 +205,7 @@ export function buildInsight(i: InsightInput): PostInsight {
       return share === null ? null : g * share;
     };
     const r = splitByShare(slices, postNonFollower, (a, b) => gainIn(nonFollowerViews, a, b));
-    newFollowers = { ...r, soFar };
+    newFollowers = { value: r.value, partial: r.partial || coverage(slices, wFrom, wTo) < MIN_COVERAGE, soFar };
   }
 
   const reels = i.earlier.filter((e) => e.isReel);

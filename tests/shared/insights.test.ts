@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { slicesFromRunningTotals, splitByShare, ESTIMATE_WINDOW_MIN, type Slice } from "../../src/shared/insights";
+import { buildInsight, slicesFromRunningTotals, splitByShare, ESTIMATE_WINDOW_MIN, type InsightInput, type Slice } from "../../src/shared/insights";
 import { pacificMidnight } from "../../src/shared/schedule";
 
 const H = 3_600_000;
@@ -62,9 +62,11 @@ describe("splitByShare", () => {
   });
 
   it("two posts sharing a slice sum to at most the account change", () => {
-    const a = splitByShare([slice(100)], () => 70, () => 100).value;
-    const b = splitByShare([slice(100)], () => 90, () => 100).value;
-    expect(a + b).toBeLessThanOrEqual(200);
+    const a = splitByShare([slice(100)], () => 30, () => 100).value;
+    const b = splitByShare([slice(100)], () => 60, () => 100).value;
+    expect(a).toBe(30);
+    expect(b).toBe(60);
+    expect(a + b).toBeLessThanOrEqual(100);
     expect(splitByShare([slice(100)], () => 300, () => 100).value).toBe(100);
   });
 
@@ -82,5 +84,38 @@ describe("splitByShare", () => {
 
   it("exports the 2-day window", () => {
     expect(ESTIMATE_WINDOW_MIN).toBe(2880);
+  });
+});
+
+describe("buildInsight coverage and soFar", () => {
+  const MIN = 60_000;
+  const posted = day1 + H;
+  const input = (profileAt: number | null, nowAgeMin = 100, windowSince = day1): InsightInput => {
+    const t = profileAt === null ? posted : posted + profileAt * MIN;
+    const snaps = [0, 50, 100].map((a) => ({
+      t: posted + a * MIN, views: a * 10, reach: 1, shares: null, reposts: null, totalInteractions: null, skipRate: null, avgWatchMs: null,
+    }));
+    return {
+      postedAt: posted, now: posted + nowAgeMin * MIN, isReel: true, lengthMs: null, snaps,
+      profileRows: profileAt === null ? [{ capturedAt: day1 + H / 2, windowSince, value: 5 }] : [{ capturedAt: t, windowSince, value: 100 }],
+      viewRows: [{ capturedAt: posted + 100 * MIN, windowSince: day1, follower: 500, nonFollower: 500 }],
+      followerHours: [], nonFollowerShare: null, earlier: [],
+    };
+  };
+
+  it("is partial below 90% coverage of the elapsed window, and not at 91%", () => {
+    expect(buildInsight(input(89)).profileVisits?.partial).toBe(true);
+    expect(buildInsight(input(91)).profileVisits?.partial).toBe(false);
+  });
+
+  it("a window with no profile slice at all is partial, not a confident 0", () => {
+    const p = buildInsight(input(null)).profileVisits;
+    expect(p).toEqual({ value: 0, partial: true, soFar: true });
+  });
+
+  it("soFar is false once the post is older than 2880 minutes", () => {
+    const i = input(91, 3000);
+    expect(buildInsight(i).profileVisits?.soFar).toBe(false);
+    expect(buildInsight(input(91, 2879)).profileVisits?.soFar).toBe(true);
   });
 });

@@ -1,7 +1,6 @@
 import type { MetricValues } from './compare';
 import type { Pace } from './usual';
 import type { Comparison, DayRow, GrowthPoint, GrowthRange, Moment, PostRef } from './growth';
-import type { Estimate } from './insights';
 import type { Bucket, MediaPoint, MetaUpdate, MinuteRow, Traction } from './types';
 
 export interface HealthResponse {
@@ -37,6 +36,9 @@ export interface SimilarPost {
   curve: number[];
 }
 export interface TopComment { username: string | null; text: string; likeCount: number; at: number }
+
+/** A worked-out figure: partial when some hours were missing, soFar while the post is under 2 days old. */
+export interface Estimate { value: number; partial: boolean; soFar: boolean }
 
 export interface PostInsight {
   isReel: boolean;

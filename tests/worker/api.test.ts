@@ -590,7 +590,7 @@ describe("post detail Meta updates", () => {
 describe("post detail insight", () => {
   const H = 3_600_000;
   const win0 = pacificMidnight(PIN);
-  const NOW = win0 + 8 * H;
+  const NOW = win0 + 4 * H; // the last account capture, so the estimate window is fully covered
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(NOW);
@@ -658,8 +658,9 @@ describe("post detail insight", () => {
     for (const [h, f] of [[1, 1000], [2, 1010], [3, 1030], [4, 1040]] as const) await followerHour(win0 + h * H, f);
     const n = (await detail("P")).insight.newFollowers;
     expect(n?.soFar).toBe(true);
-    expect(n?.value).toBeGreaterThan(0);
-    expect(n?.value).toBeLessThanOrEqual(40);
+    expect(n?.partial).toBe(false);
+    // follower change 10/20/10 per hour; post non-follower views 75/150/75 (account share 0.75) of the account's 150/300/300: 5 + 10 + 2.5.
+    expect(n?.value).toBeCloseTo(17.5, 5);
     await db.prepare("DELETE FROM account_snapshot").run();
     expect((await detail("P")).insight.newFollowers).toBeNull();
   });

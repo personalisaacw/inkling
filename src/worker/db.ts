@@ -523,6 +523,7 @@ LEFT JOIN media_snapshot s ON s.media_id = m.id
 ORDER BY m.posted_at DESC`;
 /** Binds: account_id, posted_at, age minutes, earliest acceptable age. The 40 newest earlier posts with the values the usual ratios need, from their last snapshot in [earliest, age]. */
 export const PREV_INSIGHT_SQL = `SELECT m.media_product_type, s.views, s.reach, s.shares, s.total_interactions, s.skip_rate, s.avg_watch_ms
+-- 40, not 10: some earlier posts lack the value (new columns, Reels-only metrics) and we need 10 that have it.
 FROM (SELECT id, media_product_type, posted_at FROM media WHERE account_id = ?1 AND posted_at < ?2 ORDER BY posted_at DESC LIMIT 40) m
 JOIN media_snapshot s ON s.media_id = m.id
   AND s.capture_minute = (SELECT MAX(capture_minute) FROM media_snapshot WHERE media_id = m.id AND minutes_since_post <= ?3 AND minutes_since_post >= ?4)
