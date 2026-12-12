@@ -160,8 +160,9 @@ export class ShellController implements SwipeHandle {
   }
 
   /** After the router has reset the window scroll for a navigation: put the visible tab back where it was left. */
-  afterRender(): void {
-    if (this.modeNow !== 'tabs') return;
+  afterRender(samePath = false): void {
+    // Tapping the tab you are on scrolls it to the top, as today: leave the router's reset alone.
+    if (this.modeNow !== 'tabs' || (samePath && !this.slide)) return;
     const y = this.slide ? this.holdY : this.offset(this.visible);
     if (Math.abs(window.scrollY - y) > 1) this.scrollNow(y);
   }

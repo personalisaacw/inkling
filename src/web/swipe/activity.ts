@@ -2,6 +2,8 @@
 // read it imperatively (an inactive page must not re-render when a gesture starts), React hooks subscribe only
 // where a render is wanted.
 import { createContext, useCallback, useContext, useEffect, useReducer, useRef, useSyncExternalStore } from 'react';
+import type { QueryObserverResult } from '@tanstack/react-query';
+import { queryClient } from '../queryClient';
 import { backgroundQueue } from './queue';
 import type { Tab } from './scrollMemory';
 
@@ -44,17 +46,30 @@ export function useIsLive(tab: Tab): boolean {
 export const TabContext = createContext<Tab | null>(null);
 
 /**
+ * The result fields the pages read. Listing them keeps React Query's "render only for what you read" (an option
+ * function turns tracking off). `isFetching` matters only while the error panel is up (its retry state).
+ */
+type Field = keyof QueryObserverResult;
+
+export function liveFields(queryKey: readonly unknown[]): Field[] {
+  const fields: Field[] = ['data', 'error', 'isError', 'isPlaceholderData', 'status'];
+  if (queryClient.getQueryState(queryKey)?.status === 'error') fields.push('isFetching');
+  return fields;
+}
+
+/**
  * `notifyOnChangeProps` for the page queries. A page that is not on screen never renders for a data change when it
  * happens: the change is held and the page catches up through the background queue (which does not run during a
  * gesture or for 300 ms after it), so there is no commit mid-swipe and no render competing with a frame. A page
  * that becomes the active one with a change still held renders it at once. Outside the shell (desktop, the post
  * layer) the option is left unset: setting it would turn off React Query's "render only for what you read".
  */
-export function useLiveGate(): (() => never[] | undefined) | undefined {
+export function useLiveGate(queryKey: readonly unknown[]): (() => Field[] | undefined) | undefined {
   const tab = useContext(TabContext);
   const [, bump] = useReducer((n: number) => n + 1, 0);
   const missed = useRef(false);
   const queued = useRef(false);
+  const key = JSON.stringify(queryKey);
   useEffect(() => {
     if (tab === null) return;
     return subscribeActivity(() => {
@@ -64,7 +79,8 @@ export function useLiveGate(): (() => never[] | undefined) | undefined {
     });
   }, [tab]);
   const gate = useCallback(() => {
-    if (tab === null || state.activeTab === tab) return undefined;
+    if (tab === null) return undefined;
+    if (state.activeTab === tab) return liveFields(queryKey);
     missed.current = true;
     if (!queued.current) {
       queued.current = true;
@@ -76,7 +92,7 @@ export function useLiveGate(): (() => never[] | undefined) | undefined {
       }, 'low');
     }
     return [];
-  }, [tab]);
+  }, [tab, key]);
   return tab === null ? undefined : gate;
 }
 

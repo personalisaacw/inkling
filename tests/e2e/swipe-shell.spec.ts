@@ -231,6 +231,35 @@ test.describe('swipe shell (phone)', () => {
   });
 });
 
+test.describe('swipe shell (renders)', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 });
+
+  test('the active page does not re-render for a background refetch with unchanged data', async ({ page }) => {
+    await page.goto('/?swipe-test=1');
+    await growthReady(page);
+    const renders = () => page.evaluate(() => ((window as unknown as { __renders?: Record<string, number> }).__renders ?? {}).home ?? 0);
+    await expect.poll(renders).toBeGreaterThan(0);
+    let last = -1;
+    await expect
+      .poll(async () => {
+        const n = await renders();
+        const stable = n === last;
+        last = n;
+        await page.waitForTimeout(600);
+        return stable;
+      })
+      .toBe(true);
+    const before = await renders();
+    await page.evaluate(async () => {
+      const qc = (window as unknown as { __queryClient: { refetchQueries(o: { predicate: (q: { queryKey: unknown[] }) => boolean }): Promise<void> } }).__queryClient;
+      // Growth's payload changes on every fetch (it would legitimately render); the others are byte-identical.
+      await qc.refetchQueries({ predicate: (q) => ['posts', 'health', 'account-overview', 'goal'].includes(String(q.queryKey[0])) });
+    });
+    await page.waitForTimeout(500);
+    expect(await renders()).toBe(before);
+  });
+});
+
 test.describe('swipe shell (layout switch)', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 });
 

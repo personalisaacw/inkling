@@ -44,12 +44,12 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
 const LIST = { refetchInterval: BACKSTOP_MS, staleTime: 60_000, refetchOnWindowFocus: true } as const;
 
 export function useHealth() {
-  const notifyOnChangeProps = useLiveGate();
+  const notifyOnChangeProps = useLiveGate(['health']);
   return useQuery({ queryKey: ['health'], queryFn: () => request<HealthResponse>('/api/health'), ...LIST, notifyOnChangeProps });
 }
 
 export function usePosts({ enabled = true }: { enabled?: boolean } = {}) {
-  const notifyOnChangeProps = useLiveGate();
+  const notifyOnChangeProps = useLiveGate(['posts']);
   return useQuery({ queryKey: ['posts'], queryFn: () => request<PostSummary[]>('/api/posts'), ...LIST, enabled, notifyOnChangeProps });
 }
 
@@ -72,7 +72,7 @@ export function usePost(id: string | undefined) {
 }
 
 export function useAccountOverview() {
-  const notifyOnChangeProps = useLiveGate();
+  const notifyOnChangeProps = useLiveGate(['account-overview']);
   return useQuery({
     queryKey: ['account-overview'],
     queryFn: () => request<AccountOverview>('/api/account/overview'),
@@ -125,7 +125,7 @@ export const goalPath = (tz: string) => `/api/goal?tz=${encodeURIComponent(tz)}`
 export const growthPath = (range: GrowthRange, tz: string) => `/api/growth?range=${range}&tz=${encodeURIComponent(tz)}`;
 
 export function useGoal() {
-  const notifyOnChangeProps = useLiveGate();
+  const notifyOnChangeProps = useLiveGate(['goal']);
   return useQuery({
     queryKey: ['goal'],
     queryFn: () => request<GoalResponse>(goalPath(deviceTimeZone())),
@@ -142,7 +142,7 @@ export function growthQuery(range: GrowthRange) {
 }
 
 export function useGrowth(range: GrowthRange) {
-  const notifyOnChangeProps = useLiveGate();
+  const notifyOnChangeProps = useLiveGate(['growth', range]);
   return useQuery({
     ...growthQuery(range),
     ...LIST,

@@ -14,6 +14,7 @@ import { isPhone } from './swipe/usePhone';
 import { isTabPath } from './swipe/paths';
 import { clearOnSessionExpiry, persistQueryCache, restoreQueryCache } from './persist';
 import { queryClient } from './queryClient';
+import { SWIPE_TEST } from './swipe/testHooks';
 import './styles.css';
 
 const routeTree = rootRoute.addChildren([indexRoute, postsRoute, postRoute, goalRoute, growthRoute]);
@@ -28,7 +29,8 @@ if (!prefersReducedMotion()) {
     // else, and every navigation off a phone, keeps the view transition.
     router.update({
       defaultViewTransition: {
-        types: ({ fromLocation, toLocation }) => (isPhone() && isTabPath(fromLocation?.pathname) && isTabPath(toLocation.pathname) ? false : []),
+        // Tapping the tab you are on is not a slide: it keeps the crossfade and the scroll to top.
+        types: ({ fromLocation, toLocation }) => (isPhone() && isTabPath(fromLocation?.pathname) && isTabPath(toLocation.pathname) && fromLocation?.pathname !== toLocation.pathname ? false : []),
       },
     });
   });
@@ -53,6 +55,7 @@ const storage = (() => {
 restoreQueryCache(queryClient, storage, Date.now(), __BUILD_ID__);
 persistQueryCache(queryClient, storage, __BUILD_ID__);
 clearOnSessionExpiry(queryClient, storage);
+if (SWIPE_TEST) (window as unknown as { __queryClient: typeof queryClient }).__queryClient = queryClient;
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

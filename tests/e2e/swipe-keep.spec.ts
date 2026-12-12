@@ -152,6 +152,18 @@ test.describe('swipe keep (phone)', () => {
       .toBe(true);
   });
 
+  test('tapping the tab you are already on scrolls to top with a view transition', async ({ page }) => {
+    const count = await countTransitions(page);
+    await page.goto('/posts');
+    await expect.poll(() => rows(page).count()).toBeGreaterThan(14);
+    await scrollTo(page, 700);
+    const before = await count();
+    await tab(page, 'Posts').tap();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    await expect(page).toHaveURL(/\/posts$/);
+    expect(await count()).toBeGreaterThan(before);
+  });
+
   test('long-press on the background opens the style gallery', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('.tile').first()).toBeVisible();
