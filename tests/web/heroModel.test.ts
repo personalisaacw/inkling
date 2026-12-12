@@ -121,8 +121,9 @@ describe('heroModel', () => {
     expect(heroModel(p, d, NOW).chip).toEqual({ text: '↓ 0.5× your usual', tone: 'down' });
   });
 
-  it('keeps the chip for a final capture at 2880.4 when the usual stops at 2880', () => {
+  it('keeps the chip for a finished post whose final capture is at 2880.4 when the usual stops at 2880', () => {
     const p = post(2900, 2880);
+    p.status = 'complete';
     p.latest = { views: 2880, t: p.postedAt + 2880.4 * MIN } as PostSummary['latest'];
     const d = {
       post: p, minute: [], previous: [],
@@ -130,6 +131,36 @@ describe('heroModel', () => {
       usual: { ages: [0, 2880], views: [0, 2880] },
     } as unknown as PostDetail;
     expect(heroModel(p, d, NOW).chip).toEqual({ text: '↑ 1.0× your usual', tone: 'up' });
+  });
+
+  it('gives a live post no end tolerance: a tracking post at 2930 against a usual ending at 2880 has no ratio', () => {
+    const p = post(2930, 2880);
+    p.latest = { views: 2880, t: p.postedAt + 2930 * MIN } as PostSummary['latest'];
+    const d = {
+      post: p, minute: [], previous: [],
+      points: [{ t: p.postedAt + 2930 * MIN, views: 2880 }],
+      usual: { ages: [0, 2880], views: [0, 2880] },
+    } as unknown as PostDetail;
+    expect(heroModel(p, d, NOW).ratio).toBeNull();
+  });
+
+  it('picks the window that holds a finished post, so a post that ended at 48 h gets the 48 h chart', () => {
+    const p = post(3500, 2880);
+    p.status = 'complete';
+    const d = {
+      post: p, minute: [], previous: [], usual: null,
+      points: [{ t: p.postedAt + 0.4 * MIN, views: 1 }, { t: p.postedAt + 2880.4 * MIN, views: 2880 }],
+    } as unknown as PostDetail;
+    expect(heroModel(p, d, NOW).chart?.win).toBe('48h');
+  });
+
+  it('keeps the age-based window for a tracking post at 3500', () => {
+    const p = post(3500, 2880);
+    const d = {
+      post: p, minute: [], previous: [], usual: null,
+      points: [{ t: p.postedAt + 0.4 * MIN, views: 1 }, { t: p.postedAt + 2880.4 * MIN, views: 2880 }],
+    } as unknown as PostDetail;
+    expect(heroModel(p, d, NOW).chart?.win).toBe('96h');
   });
 
   it('ratio exactly 1.0 is tone up', () => {
