@@ -123,6 +123,12 @@ test.describe('back-swipe on a post (phone)', () => {
     const x = await postX(page);
     expect(x).toBeLessThan(-20);
     expect(x).toBeGreaterThan(-120);
+    // The strip revealed on the right is the page background: the list (and the Growth page parked beside it) is clipped away.
+    const rev = await page.evaluate(() => document.querySelector('.swipe-reveal')!.getBoundingClientRect().right);
+    expect(rev).toBeLessThanOrEqual(0.5);
+    const g = await pageEl(page, 2).boundingBox();
+    const clip = await page.evaluate(() => document.querySelector('.swipe-reveal')!.getBoundingClientRect().toJSON());
+    expect(g!.x >= clip.right || g!.x + g!.width <= clip.left).toBe(true);
     await f.pause(150);
     await f.up();
     await expect.poll(async () => Math.abs(await postX(page)) < 0.6, { timeout: 5000 }).toBe(true);
@@ -131,6 +137,7 @@ test.describe('back-swipe on a post (phone)', () => {
 
   test('mid-swipe shows the list at -30% parallax with dim', async ({ page }) => {
     await openPost(page);
+    const before = await page.evaluate(() => getComputedStyle(document.querySelector('.swipe-post')!).backgroundColor);
     const f = await Touches.on(page);
     const p = await titlePoint(page);
     await f.down(p);
@@ -140,14 +147,21 @@ test.describe('back-swipe on a post (phone)', () => {
     const prog = x / W;
     expect(prog).toBeGreaterThan(0.4);
     expect(prog).toBeLessThan(0.6);
-    expect(await trackX(page)).toBeCloseTo(-W - 0.3 * W * (1 - prog), 0);
+    expect((await trackX(page)) + (await tx(page, '.swipe-reveal'))).toBeCloseTo(-W - 0.3 * W * (1 - prog), 0);
     expect(await dimOpacity(page)).toBeCloseTo(0.1 * (1 - prog), 2);
     // The list is on screen under the post, the other tabs are not.
     expect(await page.evaluate(() => getComputedStyle(document.querySelector('.swipe-track')!).opacity)).toBe('1');
     const under = await pageEl(page, 1).boundingBox();
     expect(Math.round(under!.x)).toBe(Math.round(-0.3 * W * (1 - prog)));
-    // The post hides the list behind it (an unpainted post would show the list through its text).
-    expect(await page.evaluate(() => getComputedStyle(document.querySelector('.swipe-post')!).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
+    // The post is painted exactly as at rest (no opaque fill: the glass surface keeps its backdrop behind it); the list
+    // is hidden behind it by a clip that ends at the post's left edge.
+    expect(await page.evaluate(() => getComputedStyle(document.querySelector('.swipe-post')!).backgroundColor)).toBe(before);
+    const reveal = await page.evaluate(() => {
+      const r = document.querySelector('.swipe-reveal')!.getBoundingClientRect();
+      const post = document.querySelector('.swipe-post')!.getBoundingClientRect();
+      return { right: r.right, postLeft: post.left };
+    });
+    expect(Math.abs(reveal.right - reveal.postLeft)).toBeLessThan(1);
     // Dim and shadow are their own layers moved by opacity only.
     const will = await page.evaluate(() => ({
       post: getComputedStyle(document.querySelector('.swipe-post')!).willChange,
@@ -218,6 +232,40 @@ test.describe('back-swipe on a post (phone)', () => {
     await expect.poll(() => rows(page).count()).toBeGreaterThan(14);
     await expect(pageEl(page, 1).getByRole('status')).toHaveCount(0);
   });
+
+  for (const mode of ['standalone', 'safari'] as const) {
+    test(`edge drag over the chart on a post: ${mode === 'standalone' ? 'goes back and does not scrub' : 'scrubs (Safari keeps the edge)'}`, async ({ page }) => {
+      if (mode === 'standalone') await standalone(page);
+      await openPost(page);
+      const chart = page.getByTestId('views-over-time').locator('[data-swipe-ignore]').first();
+      await expect(chart).toBeVisible();
+      // On phones the chart card sits inside the page padding; widen it so its plot reaches the screen edge.
+      await page.addStyleTag({ content: '.swipe-post [data-swipe-ignore] { margin-left: -30px; }' });
+      await page.waitForTimeout(500);
+      await chart.scrollIntoViewIfNeeded();
+      const b = (await chart.boundingBox())!;
+      expect(b.x).toBeLessThan(19);
+      const knob = page.locator('.swipe-post [data-knob]').first();
+      const f = await Touches.on(page);
+      const p = { x: 18, y: b.y + b.height / 2 };
+      await f.down(p);
+      await f.drag({ x: p.x + 120, y: p.y }, 15);
+      if (mode === 'standalone') {
+        expect(await postX(page)).toBeGreaterThan(60);
+        await expect(knob).toHaveCount(0);
+        await f.drag({ x: p.x + 230, y: p.y }, 10);
+        await expect(knob).toHaveCount(0);
+        await f.pause(150);
+        await f.up();
+        await expect(page).toHaveURL(/\/posts$/);
+      } else {
+        await expect(knob).toBeVisible();
+        expect(await postX(page)).toBe(0);
+        await f.up();
+        expect(await path(page)).toMatch(/^\/posts\/[^/]+$/);
+      }
+    });
+  }
 
   test('standalone left-edge touchstart is default-prevented; Safari tab is not', async ({ page }) => {
     const probe = async () => {

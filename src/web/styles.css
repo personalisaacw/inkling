@@ -400,6 +400,11 @@ button:active:not(:disabled),
   overflow: clip;
   overflow-anchor: none;
 }
+.swipe-reveal {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+}
 .swipe-track {
   position: absolute;
   inset: 0;

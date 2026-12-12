@@ -28,6 +28,7 @@ export function SwipeShell() {
   const mode = modeOf(pathname);
   const index = tabOf(pathname);
   const clipRef = useRef<HTMLDivElement>(null);
+  const revealRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const pageRefs = useRef<HTMLDivElement[]>([]);
   const postRef = useRef<HTMLDivElement>(null);
@@ -74,6 +75,7 @@ export function SwipeShell() {
     const c = new ShellController(
       {
         clip: clipRef.current!,
+        reveal: revealRef.current!,
         track: trackRef.current!,
         pages: pageRefs.current,
         root: clipRef.current!.closest<HTMLElement>('.page-root')!,
@@ -109,24 +111,26 @@ export function SwipeShell() {
 
   return (
     <div ref={clipRef} className="swipe-clip" data-mode={mode}>
-      <div ref={trackRef} className="swipe-track">
-        {TABS.map((i) => (
-          <div
-            key={i}
-            ref={(el) => void (el && (pageRefs.current[i] = el))}
-            className="swipe-page"
-            data-i={i}
-            data-stagger={i === firstTab ? undefined : 'off'}
-          >
-            <TabContext.Provider value={i}>
-              <Frozen frozen={!isLive(getActivity(), i)}>{i === 2 && !growthOn ? null : pages[i]}</Frozen>
-            </TabContext.Provider>
-          </div>
-        ))}
+      <div ref={revealRef} className="swipe-reveal">
+        <div ref={trackRef} className="swipe-track">
+          {TABS.map((i) => (
+            <div
+              key={i}
+              ref={(el) => void (el && (pageRefs.current[i] = el))}
+              className="swipe-page"
+              data-i={i}
+              data-stagger={i === firstTab ? undefined : 'off'}
+            >
+              <TabContext.Provider value={i}>
+                <Frozen frozen={!isLive(getActivity(), i)}>{i === 2 && !growthOn ? null : pages[i]}</Frozen>
+              </TabContext.Provider>
+            </div>
+          ))}
+        </div>
+        {mode === 'post' ? <div ref={dimRef} className="swipe-dim" aria-hidden="true" /> : null}
       </div>
       {mode === 'post' ? (
         <>
-          <div ref={dimRef} className="swipe-dim" aria-hidden="true" />
           <div ref={postRef} className="swipe-post">
             <div ref={shadowRef} className="swipe-shadow" aria-hidden="true" />
             <Outlet />

@@ -24,6 +24,8 @@ const SCROLL_REST_MS = 120;
 
 export interface ShellRefs {
   clip: HTMLElement;
+  /** Clips the list (and its dim) to the strip left of the post while a back-swipe runs. */
+  reveal: HTMLElement;
   track: HTMLElement;
   pages: HTMLElement[];
   /** The `.page-root` that holds the header, the clip and the bottom padding. */
@@ -348,16 +350,14 @@ export class ShellController implements SwipeHandle {
     this.place(window.scrollY);
     // A post shorter than the screen must still have the list behind its whole height.
     const room = window.innerHeight - clip.getBoundingClientRect().top;
-    const short = clip.offsetHeight < room;
-    if (short) clip.style.minHeight = px(room);
+    if (clip.offsetHeight < room) clip.style.minHeight = px(room);
     track.style.opacity = '1';
     track.style.willChange = 'transform';
+    // The list is revealed through a clip that ends at the post's left edge, so the post is never painted opaque.
+    this.refs.reveal.style.willChange = 'transform';
     const { postLayer, dim, shadow } = this.els;
     if (postLayer) {
       postLayer.style.willChange = 'transform';
-      // The post is see-through at rest (the glass surface shows its backdrop through it); while it slides it must hide the list.
-      postLayer.style.background = 'var(--paper)';
-      if (short) postLayer.style.minHeight = px(room);
     }
     if (dim) {
       dim.style.willChange = 'opacity';
@@ -376,7 +376,11 @@ export class ShellController implements SwipeHandle {
     const p = Math.max(0, Math.min(1, x / W));
     const { postLayer, dim } = this.els;
     if (postLayer) postLayer.style.transform = `translate3d(${px(x)},0,0)`;
-    this.refs.track.style.transform = `translate3d(${px(-W - SWIPE.backParallax * W * (1 - p))},0,0)`;
+    // The clip is the strip left of the post: [x - W, x] in screen space, with the track counter-moved so the list
+    // keeps its own position (-30% -> 0). Left of the start (x < 0) the clip is entirely off screen.
+    const rx = Math.min(x, W) - W;
+    this.refs.reveal.style.transform = `translate3d(${px(rx)},0,0)`;
+    this.refs.track.style.transform = `translate3d(${px(-W - SWIPE.backParallax * W * (1 - p) - rx)},0,0)`;
     if (dim) dim.style.opacity = String(Math.round(SWIPE.backDim * (1 - p) * 1000) / 1000);
   }
 
@@ -436,8 +440,10 @@ export class ShellController implements SwipeHandle {
   private clearBack(): void {
     this.backing = false;
     this.backX = 0;
-    const { clip, track } = this.refs;
+    const { clip, track, reveal } = this.refs;
     clip.style.minHeight = '';
+    reveal.style.transform = '';
+    reveal.style.willChange = '';
     track.style.opacity = '';
     track.style.willChange = '';
     track.style.transform = restTransform(this.visible);
@@ -445,8 +451,6 @@ export class ShellController implements SwipeHandle {
     if (postLayer) {
       postLayer.style.transform = '';
       postLayer.style.willChange = '';
-      postLayer.style.background = '';
-      postLayer.style.minHeight = '';
     }
     if (dim) {
       dim.style.opacity = '';
