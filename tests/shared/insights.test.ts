@@ -71,7 +71,7 @@ describe("splitByShare", () => {
   });
 
   it("a slice with account views null contributes 0 and marks partial", () => {
-    expect(splitByShare([slice(100)], () => 5, () => null)).toEqual({ value: 0, partial: true });
+    expect(splitByShare([slice(100)], () => 5, () => null, 10 * H)).toEqual({ value: 0, partial: true });
     expect(splitByShare([slice(100)], () => null, () => 10)).toEqual({ value: 0, partial: true });
     expect(splitByShare([slice(null)], () => 5, () => 10)).toEqual({ value: 0, partial: true });
   });
@@ -102,6 +102,13 @@ describe("splitByShare", () => {
     it("a carried change not yet resolved is forgiven within 70 min of the end, partial when older", () => {
       expect(splitByShare([sl(0, 10, 3)], post, () => 0, 60 * MIN).partial).toBe(false);
       expect(splitByShare([sl(0, 10, 3)], post, () => 0, 100 * MIN).partial).toBe(true);
+    });
+
+    it("a slice whose account reading has not landed yet is forgiven within 70 min of the end, partial when older", () => {
+      const lagging = (a: number, b: number) => (b <= 67 * MIN ? acct(a, b) : null);
+      const slices = [sl(0, 60, 4), sl(60, 120, 6)];
+      expect(splitByShare(slices, post, lagging, 130 * MIN)).toEqual({ value: 2, partial: false });
+      expect(splitByShare(slices, post, lagging, 200 * MIN)).toEqual({ value: 2, partial: true });
     });
 
     it("a real null still marks partial and drops the carry", () => {

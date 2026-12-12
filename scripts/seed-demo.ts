@@ -175,8 +175,9 @@ for (const p of basePosts) {
 // Hourly account readings while any post is under 2 days old, as the collector polls them (one account-wide hourly
 // cadence, so the readings of all posts share one grid): profile visits and follow-type views, with a closing row for
 // the previous day on the first poll after a Pacific midnight. The split-gap fixture windows keep their missing counts.
-// On the hour, like the follower_hour rows the new-follower estimate lines these readings up with.
-const GRID_PHASE = 0;
+// Seven minutes past the hour, as real polls land: the follower_hour rows the new-follower estimate lines these
+// readings up with stay on the hour, so the last follower slice ends after the latest account reading.
+const GRID_PHASE = 7 * MIN;
 const profileViewsSql = (t: number, windowSince: number) =>
   `INSERT OR IGNORE INTO account_snapshot (account_id, captured_at, capture_minute, window_since, window_until, metric, breakdown_value, value, raw) VALUES (1, ${t}, ${Math.floor(t / MIN)}, ${windowSince}, ${t}, 'profile_views', '', ${demoProfileViews(curvePosts, windowSince, demoBatchCutoff(windowSince, t))}, ${RAW});`;
 const firstPost = Math.min(...basePosts.map((p) => p.postedAt));
