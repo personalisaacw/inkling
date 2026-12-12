@@ -29,11 +29,14 @@ fs.mkdirSync(path.join(OUT, 'traces'), { recursive: true });
  */
 const FIRST_FLICK = 'the flick gives the finger one frame between touchstart and the first move, so the layer promotion (Paint, Layerize, Commit of the real pages, about 4 ms at 4x) lands in the first moving frame; the floor promotes empty layers';
 const FIRST_BACK = 'the list under the post is opacity 0 at rest and is first painted for the back-swipe, and the commit carries the real layers (post, list, dim, shadow); the floor page moves empty ones';
+const FIRST_TABS = 'the shell\'s own begin bookkeeping (activity listeners, queue pause, neighbour placement: about 0.6 ms of script at 4x) and the commit of the real layer tree; measured 0.1 to 0.2 ms over floor + 1 at 4x, up to 0.8 ms over at 6x';
 const FIRST_BOOT = 'the swipe starts while the page is still booting (entrance animations, first data commits); that work is not the swipe\'s';
 const LAST = 'the per-frame commit of the moving layers carries the app\'s real layer tree (chart canvases, pill backdrop layers); the floor moves empty layers';
 const BOOT = 'the swipe starts while the page is still booting: Home\'s entrance animations (stagger with blur), chart build and first data commits run underneath it';
 const MEM = 'the estimate is every drawing layer fully rasterised at 3x; the moving track is three pages tall (about 2400 px), where Chromium rasterises only the tiles near the viewport. Even the empty floor page reads 27 to 57 MB';
 const EXCEPTIONS: Record<string, { why: string; max: number }> = {
+  'a:first': { why: FIRST_TABS, max: 3 },
+  'c:first': { why: FIRST_TABS, max: 3 },
   'b:first': { why: FIRST_FLICK, max: 10 },
   'd:first': { why: FIRST_BACK, max: 8 },
   'e:first': { why: FIRST_BACK, max: 8 },
