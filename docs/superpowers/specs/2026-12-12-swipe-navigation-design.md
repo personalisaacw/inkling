@@ -118,6 +118,14 @@ Shared-element names: view-transition names on non-active pages must be suppress
 - Layer memory mid-swipe ≤ viewport-sized layers (report the number; target under 50 MB in Chromium's estimate).
 - Apple's hitch time ratio = 0 ms/s in all scenarios.
 
+**Outcome of the proof (as built; numbers and traces in `docs/perf/swipe-results.md`).** The targets above are the design goals; these are the ones not met exactly, each a named, ceilinged exception in `tests/e2e/perf-swipe.spec.ts`:
+- *First and last moving frame within 1 ms of the floor:* met for tab swipes at 4x except the flick toward Growth (b: the layer promotion lands in the first frame, because a flick's first move comes one frame after touchstart) and the back-swipe (d, e: the real post, list, dim and shadow layers cost more to commit than the floor's empty ones). The last moving frame is 1 to 3 ms over the floor everywhere, from committing the real layer tree. No frame is late.
+- *Role-swap frame ≤ 8 ms:* the swap is spread over three frames (rest and router commit, then the `data-active` flip, then the `inert` flip), each measured and asserted under 16.7 ms at 4x; the first two sit at about 8 ms, the third at 0 to 3 ms.
+- *Zero Layout / Paint / style / React from touchstart to rest:* met for a to e (the back-swipe's list is pre-painted at touchstart, before the first move). Not met for swipes begun in the first second of the page's life (f, g), which share the gesture with Home's first mount; bounded by ceilings (layouts ≤ 25, paints ≤ 50, React commits ≤ 2, style elements ≤ 800).
+- *Background-queue slices ≤ 8 ms:* a Home chart build is one unsplittable ECharts call (about 12.7 ms at 4x). It runs as a single queue job and never inside a gesture.
+- *Hold feedback:* on phones the long-press feedback starts 100 ms after pointerdown (restyling about 790 elements at pointerdown costs 14 ms in the first frames); scoping the no-select style to the pressed element did not make an immediate version reach the floor.
+- *Layer memory under 50 MB:* not met (87 to 125 MB tabs, 186 MB back by Chromium's upper bound; the empty floor reads 27 and 57 MB).
+
 Where a target cannot be met, the report must include the trace showing the remaining cost, what was tried, and why it is outside our control (e.g. compositor or browser internals).
 
 **On device:** a frame meter (debug flag) shows rAF rate, late frames and hitch ms/s per swipe, for the user's final check, including Low Power Mode.
