@@ -62,19 +62,21 @@ interface Scenario {
   /** Where the page opens. Back scenarios open the newest completed post. */
   url: string;
   commit: boolean;
+  /** The path the gesture ends on ('same': the one it started on). */
+  end: string;
   /** Start the gesture as soon as this is true (the warm-up scenarios), else once the page is warm. */
   early?: 'home' | 'chart';
   g(page: Page): Promise<{ x0: number; y0: number; dx: number; ms: number; holdMs?: number }>;
 }
 
 const SCENARIOS: Scenario[] = [
-  { key: 'a', name: 'slow tab commit (Home to Posts, 60% drag)', kind: 'tabs', url: '/', commit: true, g: async (p) => ({ x0: 300, y0: await safeY(p, 300, AVOID), dx: -0.6 * W, ms: 600 }) },
-  { key: 'b', name: 'flick toward Growth (Posts to Growth)', kind: 'tabs', url: '/posts', commit: true, g: async (p) => ({ x0: 300, y0: await safeY(p, 300, AVOID), dx: -130, ms: 100 }) },
-  { key: 'c', name: 'tab cancel (Growth, 30% drag right, release)', kind: 'tabs', url: '/growth', commit: false, g: async (p) => ({ x0: 90, y0: await safeY(p, 90, AVOID), dx: 0.3 * W, ms: 400, holdMs: 120 }) },
-  { key: 'd', name: 'back commit (post edge swipe, 60%)', kind: 'post', url: 'POST', commit: true, g: async (p) => ({ x0: 6, y0: await safeY(p, 30, AVOID), dx: 0.6 * W, ms: 300 }) },
-  { key: 'e', name: 'back cancel (post edge swipe, 25%, hold)', kind: 'post', url: 'POST', commit: false, g: async (p) => ({ x0: 6, y0: await safeY(p, 30, AVOID), dx: 0.25 * W, ms: 350, holdMs: 120 }) },
-  { key: 'f', name: 'swipe during warm-up (Home to Posts, started when Home is ready)', kind: 'tabs', url: '/', commit: true, early: 'home', g: async (p) => ({ x0: 300, y0: await safeY(p, 300, AVOID), dx: -0.6 * W, ms: 600 }) },
-  { key: 'g', name: 'swipe right after the growth-chart warm job (Home to Posts)', kind: 'tabs', url: '/', commit: true, early: 'chart', g: async (p) => ({ x0: 300, y0: await safeY(p, 300, AVOID), dx: -0.6 * W, ms: 600 }) },
+  { key: 'a', end: '/posts', name: 'slow tab commit (Home to Posts, 60% drag)', kind: 'tabs', url: '/', commit: true, g: async (p) => ({ x0: 300, y0: await safeY(p, 300, AVOID), dx: -0.6 * W, ms: 600 }) },
+  { key: 'b', end: '/growth', name: 'flick toward Growth (Posts to Growth)', kind: 'tabs', url: '/posts', commit: true, g: async (p) => ({ x0: 300, y0: await safeY(p, 300, AVOID), dx: -130, ms: 100 }) },
+  { key: 'c', end: '/growth', name: 'tab cancel (Growth, 30% drag right, release)', kind: 'tabs', url: '/growth', commit: false, g: async (p) => ({ x0: 90, y0: await safeY(p, 90, AVOID), dx: 0.3 * W, ms: 400, holdMs: 120 }) },
+  { key: 'd', end: '/posts', name: 'back commit (post edge swipe, 60%)', kind: 'post', url: 'POST', commit: true, g: async (p) => ({ x0: 6, y0: await safeY(p, 30, AVOID), dx: 0.6 * W, ms: 300 }) },
+  { key: 'e', end: 'same', name: 'back cancel (post edge swipe, 25%, hold)', kind: 'post', url: 'POST', commit: false, g: async (p) => ({ x0: 6, y0: await safeY(p, 30, AVOID), dx: 0.25 * W, ms: 350, holdMs: 120 }) },
+  { key: 'f', end: '/posts', name: 'swipe during warm-up (Home to Posts, started when Home is ready)', kind: 'tabs', url: '/', commit: true, early: 'home', g: async (p) => ({ x0: 300, y0: await safeY(p, 300, AVOID), dx: -0.6 * W, ms: 600 }) },
+  { key: 'g', end: '/posts', name: 'swipe right after the growth-chart warm job (Home to Posts)', kind: 'tabs', url: '/', commit: true, early: 'chart', g: async (p) => ({ x0: 300, y0: await safeY(p, 300, AVOID), dx: -0.6 * W, ms: 600 }) },
 ];
 
 const standalone = (page: Page) =>
@@ -110,6 +112,7 @@ interface Attempt {
 
 /** One gesture, traced, on the app (`floor` false) or the calibration page. */
 async function attempt(page: Page, cdp: Awaited<ReturnType<typeof newPhone>>['cdp'], sc: Scenario, rate: number, floor: boolean, tracePath?: string): Promise<Attempt> {
+  const startPath = new URL(page.url()).pathname;
   const g = await sc.g(page);
   if (floor) g.y0 = 500;
   await throttle(cdp, rate);
@@ -117,12 +120,24 @@ async function attempt(page: Page, cdp: Awaited<ReturnType<typeof newPhone>>['cd
   await page.evaluate(() => (window as any).__startFrames());
   const settled = page.evaluate((c) => (window as any).__settled(c), sc.commit);
   await gesture(cdp, g);
-  await settled;
+  const outcome = await settled;
   const pageRun = (await page.evaluate(() => (window as any).__stopFrames())) as PageRun;
   const events = await stop();
   await throttle(cdp, 1);
   if (tracePath) fs.writeFileSync(tracePath, JSON.stringify({ traceEvents: events }));
-  return { m: measureGesture(pageRun, analyze(events)) };
+  const m = measureGesture(pageRun, analyze(events));
+  // A run in which no gesture happened must fail, not report zeros: the marks, the commit and the landing are checked.
+  const where = `${sc.key} ${rate}x ${floor ? 'floor' : 'app'}`;
+  if (outcome !== 'settled') throw new Error(`${where}: the swipe never came to rest (settle wait timed out)`);
+  if (!m.hasBegin || !m.hasRest) throw new Error(`${where}: no swipe:begin / swipe:rest mark in the trace (begin ${m.hasBegin}, rest ${m.hasRest}): the gesture did not start`);
+  if (m.intervals.length < 10 || m.moveToFrame.length < 3) throw new Error(`${where}: only ${m.intervals.length} frames and ${m.moveToFrame.length} touchmoves recorded`);
+  if (sc.commit && !m.rendered) throw new Error(`${where}: a commit scenario without swipe:rendered`);
+  if (!floor) {
+    const want = sc.end === 'same' ? startPath : sc.end;
+    await expect.poll(() => new URL(page.url()).pathname, { message: `${where}: landed on the wrong route`, timeout: 3000 }).toBe(want);
+    if (!sc.commit && pageRun.marks.some((x) => x[0] === 'swipe:rendered')) throw new Error(`${where}: a cancel navigated`);
+  }
+  return { m };
 }
 
 /** Composited layers halfway through the drag, one untraced gesture at 1x (layer structure does not depend on throttling). */
@@ -141,7 +156,11 @@ async function layerMemory(page: Page, cdp: Awaited<ReturnType<typeof newPhone>>
   return mem;
 }
 
-const med = (xs: Attempt[], f: (m: GestureMetrics) => number) => r1(median(xs.map((x) => f(x.m)).filter((n) => !Number.isNaN(n))));
+const med = (xs: Attempt[], f: (m: GestureMetrics) => number) => {
+  const v = xs.map((x) => f(x.m));
+  if (v.some((n) => Number.isNaN(n))) throw new Error('a metric is missing from the trace (NaN): the gesture did not run as expected');
+  return r1(median(v));
+};
 const results: Record<string, unknown> = {};
 
 test.afterAll(() => {
@@ -205,6 +224,7 @@ test.describe('swipe perf @perf', () => {
             floorLast: med(floor, (m) => m.lastMovingMs),
             appLast: med(app, (m) => m.lastMovingMs),
             swapMs: med(app, (m) => m.swapMs),
+            swapEachMedian: Array.from({ length: Math.max(...app.map((a) => a.m.swapEach.length)) }, (_, i) => r1(median(app.map((a) => a.m.swapEach[i] ?? 0)))),
             swapMsMax: Math.max(...app.map((a) => a.m.swapMs)),
             floorSwapMs: med(floor, (m) => m.swapMs),
             dragLayouts: Math.max(...app.map((a) => a.m.dragLayouts)),
@@ -238,7 +258,10 @@ test.describe('swipe perf @perf', () => {
             else expect.soft(app, `${what} frame ${app} ms vs floor ${flr} ms (+${scale} ms: 1 ms at 4x, scaled with the throttle)`).toBeLessThanOrEqual(flr + scale);
           }
           // Role swap: 8 ms is the target (reported in the table), 16.7 ms the hard limit, at 4x.
-          if (rate === 4 && sc.commit) expect.soft(row.swapMs, 'role-swap frame ms (hard limit)').toBeLessThan(16.7);
+          // Every frame of the swap window counts: the rest frame, the router's commit, and the deferred role flip.
+          if (rate === 4) {
+            for (const [i, ms] of row.swapEachMedian.entries()) expect.soft(ms, `role-swap window frame ${i} (of ${row.swapEachMedian.length}) ms, hard limit; frames ${row.swapEachMedian.join(' ')}`).toBeLessThan(16.7);
+          }
           // Nothing structural during the drag and the spring. The one Layout and Paint a gesture owes is the layer
           // promotion at touchstart (will-change), which the floor page pays too; nothing beyond what the floor does.
           if (!ex('structure')) {

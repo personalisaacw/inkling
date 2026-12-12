@@ -69,14 +69,16 @@ function instrument(): void {
   // Resolves 350 ms after the spring came to rest (and, for a commit, the router rendered): one pending evaluate, so the
   // harness does not poll (a poll is main-thread work inside the gesture it is measuring).
   w.__settled = (commit: boolean) =>
-    new Promise<void>((resolve) => {
+    new Promise<string>((resolve) => {
       let rest = false;
+      let fallback = 0;
       const orig = performance.mark;
       const check = (name: string) => {
         if (name === 'swipe:rest') rest = true;
         if (rest && (!commit || name === 'swipe:rendered') && (name === 'swipe:rendered' || !commit)) {
           performance.mark = orig;
-          setTimeout(resolve, 350);
+          clearTimeout(fallback);
+          setTimeout(() => resolve('settled'), 350);
         }
       };
       performance.mark = ((name: string, o?: PerformanceMarkOptions) => {
@@ -84,7 +86,7 @@ function instrument(): void {
         if (name.startsWith('swipe:')) check(name);
         return r;
       }) as typeof performance.mark;
-      setTimeout(resolve, 15_000);
+      fallback = window.setTimeout(() => resolve('timeout'), 15_000);
     });
   w.__startFrames = () => {
     P.frames = [];
@@ -254,6 +256,8 @@ export interface TraceMarks {
   begin: number | null;
   rest: number | null;
   rendered: number | null;
+  /** The deferred data-active / inert flip after the settle. */
+  roles: number | null;
   stop: number | null;
 }
 
@@ -280,6 +284,7 @@ export function analyze(events: Ev[]): Analysis {
   const begin = first('swipe:begin', lo);
   const rest = first('swipe:rest', begin ?? lo);
   const rendered = first('swipe:rendered', rest ?? lo);
+  const roles = first('swipe:roles', rest ?? lo);
   const xs = events.filter((e) => onMain(e) && e.ph === 'X' && e.dur != null && e.ts + e.dur >= lo && e.ts <= hi);
   const st = selfTimes(xs);
   const bmf = events
@@ -321,7 +326,7 @@ export function analyze(events: Ev[]): Analysis {
     for (const k of Object.keys(f.b)) f.b[k] = r1(f.b[k]);
   }
   return {
-    marks: { touchstart, begin, rest, rendered, stop },
+    marks: { touchstart, begin, rest, rendered, roles, stop },
     frames,
     tasks: (from, to, ms) =>
       st
@@ -350,6 +355,10 @@ export interface GestureMetrics {
   /** The role swap: frames from the one holding swipe:rest through the one holding the next swipe:rendered. */
   swapMs: number;
   swapFrames: number;
+  /** Main-thread ms of each frame in the swap window (rest frame first). */
+  swapEach: number[];
+  hasBegin: boolean;
+  hasRest: boolean;
   /** touchstart .. last moving frame (the spring's last write). */
   dragLayouts: number;
   dragPaints: number;
@@ -392,8 +401,10 @@ export function measureGesture(run: PageRun, a: Analysis): GestureMetrics {
   const iB = idx(a.marks.begin);
   const iR = idx(a.marks.rest);
   const iD = idx(a.marks.rendered);
+  const iRo = idx(a.marks.roles);
   const drag = iT >= 0 && iR > 0 ? frames.slice(iT, iR) : [];
-  const swapEnd = iD >= iR ? iD : iR;
+  // The window runs from the frame holding the rest mark through the later of the router's render and the role flip.
+  const swapEnd = Math.max(iR, iD, iRo);
   const swap = iR >= 0 ? frames.slice(iR, swapEnd + 1) : [];
   const sum = (fs: Frame[], k: 'layouts' | 'paints' | 'react') => fs.reduce((s, x) => s + x[k], 0);
   const trimmed = run.moves.filter((m) => m.raf && m.end);
@@ -406,6 +417,9 @@ export function measureGesture(run: PageRun, a: Analysis): GestureMetrics {
     lastMovingMs: iR > 0 ? frames[iR - 1].total : NaN,
     swapMs: swap.length ? Math.max(...swap.map((x) => x.total)) : NaN,
     swapFrames: swap.length,
+    swapEach: swap.map((x) => x.total),
+    hasBegin: a.marks.begin != null,
+    hasRest: a.marks.rest != null,
     dragLayouts: sum(drag, 'layouts'),
     dragPaints: sum(drag, 'paints'),
     dragStyleEls: Math.max(0, ...drag.map((x) => x.styleEls)),
@@ -418,7 +432,7 @@ export function measureGesture(run: PageRun, a: Analysis): GestureMetrics {
     frameDump: frames
       .slice(Math.max(0, iT), Math.min(frames.length, swapEnd + 3))
       .filter((x) => x.total > 0.4 || x.layouts || x.paints || x.react)
-      .map((x) => `#${x.i} ${x.total}ms ${JSON.stringify(x.b)} styleEls ${x.styleEls} layouts ${x.layouts} paints ${x.paints} react ${x.react} ${x.i === iB ? '[begin]' : ''}${x.i === iR ? '[rest]' : ''}${x.i === iD ? '[rendered]' : ''} ${x.script.join(' | ')}`),
+      .map((x) => `#${x.i} ${x.total}ms ${JSON.stringify(x.b)} styleEls ${x.styleEls} layouts ${x.layouts} paints ${x.paints} react ${x.react} ${x.i === iB ? '[begin]' : ''}${x.i === iR ? '[rest]' : ''}${x.i === iD ? '[rendered]' : ''}${x.i === iRo ? '[roles]' : ''} ${x.script.join(' | ')}`),
   };
 }
 
