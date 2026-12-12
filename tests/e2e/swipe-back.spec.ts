@@ -33,16 +33,22 @@ const dimOpacity = (page: Page) =>
   page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.swipe-dim')!).opacity));
 
 /** Opens the first post of the list. Returns its path. */
-async function openPost(page: Page, scrollY = 0): Promise<string> {
+async function openPost(page: Page, scrollY = 0, withChart = false): Promise<string> {
   await page.goto('/posts');
   await expect.poll(() => rows(page).count()).toBeGreaterThan(14);
   if (scrollY) {
     await page.evaluate((y) => window.scrollTo(0, y), scrollY);
     await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBeGreaterThan(scrollY - 2);
   }
-  const idx = await rows(page).evaluateAll((els) => els.findIndex((e) => e.getBoundingClientRect().top > 120));
-  const href = (await rows(page).nth(idx).getAttribute('href'))!;
-  await rows(page).nth(idx).tap();
+  let row = rows(page).nth(await rows(page).evaluateAll((els) => els.findIndex((e) => e.getBoundingClientRect().top > 120)));
+  if (withChart) {
+    // The newest post can be one the demo just simulated (earlier specs do): no data yet, so no chart to drag over.
+    const done = ((await (await page.request.get('/api/posts')).json()) as { id: string; status: string }[]).find((p) => p.status === 'complete');
+    row = page.locator(`main ul > li a[href="/posts/${done!.id}"]`);
+    await row.scrollIntoViewIfNeeded();
+  }
+  const href = (await row.getAttribute('href'))!;
+  await row.tap();
   await expect(page).toHaveURL(new RegExp(`${href}$`));
   await expect(page.getByTestId('views-over-time')).toBeVisible();
   await page.waitForTimeout(400);
@@ -236,7 +242,7 @@ test.describe('back-swipe on a post (phone)', () => {
   for (const mode of ['standalone', 'safari'] as const) {
     test(`edge drag over the chart on a post: ${mode === 'standalone' ? 'goes back and does not scrub' : 'scrubs (Safari keeps the edge)'}`, async ({ page }) => {
       if (mode === 'standalone') await standalone(page);
-      await openPost(page);
+      await openPost(page, 0, true);
       const chart = page.getByTestId('views-over-time').locator('[data-swipe-ignore]').first();
       await expect(chart).toBeVisible();
       // On phones the chart card sits inside the page padding; widen it so its plot reaches the screen edge.
