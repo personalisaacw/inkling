@@ -86,6 +86,9 @@ export function attachSwipe(handle: SwipeHandle, _nav: SwipeNav, opts: SwipeOpts
     const leftEdge = owner.kind === 'pager' ? owner.edge === 'left' : owner.edge;
     if (leftEdge && e.cancelable) e.preventDefault();
     backgroundQueue.gestureStart();
+    // The layers that would move go to the compositor now, before the finger has moved: the first moving frame then
+    // only writes a transform. A scroll or a tap hands them back (release / end).
+    handle.prepare();
     g = { id: t.identifier, owner, mode, x0: t.clientX, y0: t.clientY, lock: 'pending', anchor: 0, base: 0, index: 0, x: 0, samples: [{ t: e.timeStamp, x: t.clientX }] };
     // A touch during a settle catches the page where it is: the drag starts now, with nothing to decide.
     if (caught !== null) {
@@ -149,6 +152,7 @@ export function attachSwipe(handle: SwipeHandle, _nav: SwipeNav, opts: SwipeOpts
    * back) holds the gesture open and ends it itself, 300 ms after it settles.
    */
   function release(): void {
+    handle.unprepare();
     if (!handle.sliding()) backgroundQueue.gestureEnd();
   }
 
@@ -158,7 +162,7 @@ export function attachSwipe(handle: SwipeHandle, _nav: SwipeNav, opts: SwipeOpts
     g = null;
     if (!cur) return;
     if (cur.lock === 'pending') return release();
-    if (cur.lock === 'ignored') return;
+    if (cur.lock === 'ignored') return void handle.unprepare();
     const W = handle.width();
     const v = cancelled ? 0 : releaseVelocity(cur.samples, at);
     if (cur.owner.kind === 'back') {

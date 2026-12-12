@@ -28,6 +28,13 @@ export interface SwipeHandle {
    * the track's current x. A later slideTo continues from that x.
    */
   grab(): number;
+  /**
+   * A touch that may become a swipe has started: puts the layers that would move on the compositor now (will-change),
+   * so the first moving frame has no layer to build. Idempotent. `unprepare` undoes it when the touch turns out to be
+   * a scroll or a tap (a swipe that begins takes it over and clears it at rest).
+   */
+  prepare(): void;
+  unprepare(): void;
   /** The width of one page, px. */
   width(): number;
   /** Writes the track position directly (px, 0 = first tab at rest). For gestures; no React, no layout. */

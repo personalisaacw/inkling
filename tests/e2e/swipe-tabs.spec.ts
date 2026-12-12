@@ -165,7 +165,9 @@ test.describe('swipe tabs (phone)', () => {
     const p = await body(page);
     await f.down(p);
     await f.drag({ x: p.x - 13, y: p.y }, 4);
-    expect(await page.locator('.swipe-track').evaluate((t) => (t as HTMLElement).style.willChange)).toBe('');
+    // The layer is put on the compositor at touchstart (prepare), but nothing moves and no motion has begun.
+    expect(await page.locator('.swipe-track').evaluate((t) => (t as HTMLElement).style.willChange)).toBe('transform');
+    expect(await page.locator('.swipe-track').evaluate((t) => (t as HTMLElement).style.transform)).not.toContain('translate3d');
     expect(Math.abs(await trackX(page))).toBeLessThan(0.5);
     await f.drag({ x: p.x - 15, y: p.y }, 1);
     await f.drag({ x: p.x - 40, y: p.y }, 8);
@@ -174,6 +176,21 @@ test.describe('swipe tabs (phone)', () => {
     await f.pause(150);
     await f.up();
     await atRest(page, 0);
+  });
+
+  test('a tap or a vertical scroll hands the prepared layer back', async ({ page }) => {
+    await ready(page, '/posts');
+    const f = await Touches.on(page);
+    const p = await body(page);
+    const wc = () => page.locator('.swipe-track').evaluate((t) => (t as HTMLElement).style.willChange);
+    await f.down(p);
+    expect(await wc()).toBe('transform');
+    await f.up();
+    await expect.poll(wc).toBe('');
+    await f.down(p);
+    await f.drag({ x: p.x, y: p.y - 60 }, 6);
+    await expect.poll(wc).toBe('');
+    await f.up();
   });
 
   test('drag mid-chart scrubs and does not page', async ({ page }) => {

@@ -57,14 +57,19 @@ export function mountFloor(kind: string): void {
     track.style.transform = `translate3d(${px(-W - SWIPE.backParallax * W * (1 - p) - rx)},0,0)`;
     dim!.style.opacity = String(Math.round(SWIPE.backDim * (1 - p) * 1000) / 1000);
   };
-  const begin = () => {
-    testMark('swipe:begin');
+  // Like the shell: the layers go to the compositor at touchstart, before the finger has moved.
+  const prepare = () => {
     track.style.willChange = 'transform';
     if (post) {
       reveal.style.willChange = 'transform';
       postEl!.style.willChange = 'transform';
       dim!.style.willChange = 'opacity';
       shadow!.style.willChange = 'opacity';
+    }
+  };
+  const begin = () => {
+    testMark('swipe:begin');
+    if (post) {
       dim!.style.opacity = String(SWIPE.backDim);
       shadow!.style.opacity = '1';
       track.style.opacity = '1';
@@ -87,6 +92,7 @@ export function mountFloor(kind: string): void {
   const onStart = (e: TouchEvent) => {
     if (g || e.touches.length > 1) return;
     cancelAnimationFrame(raf);
+    prepare();
     const t = e.changedTouches[0];
     g = { x0: t.clientX, y0: t.clientY, lock: 'pending', x: 0, samples: [{ t: e.timeStamp, x: t.clientX }], anchor: 0 };
   };

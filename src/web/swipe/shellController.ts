@@ -101,6 +101,8 @@ export class ShellController implements SwipeHandle {
   /** A committed back-swipe has put the post off screen and is waiting for the route to follow. */
   private leaving = false;
   private gestureOn = false;
+  /** will-change is set for a touch that has not started moving anything yet (prepare). */
+  private prepared = false;
 
   constructor(
     private refs: ShellRefs,
@@ -169,6 +171,30 @@ export class ShellController implements SwipeHandle {
     return this.pageW || window.innerWidth;
   }
 
+  prepare(): void {
+    if (this.prepared || this.moving) return;
+    this.prepared = true;
+    this.willChange('transform');
+  }
+
+  unprepare(): void {
+    if (!this.prepared) return;
+    this.prepared = false;
+    if (!this.moving) this.willChange('');
+  }
+
+  /** The will-change of every layer a gesture in the current mode moves (beginMotion / beginBack set the same). */
+  private willChange(v: 'transform' | ''): void {
+    const { track, reveal } = this.refs;
+    track.style.willChange = v;
+    if (this.modeNow !== 'post') return;
+    reveal.style.willChange = v;
+    const { postLayer, dim, shadow } = this.els;
+    if (postLayer) postLayer.style.willChange = v;
+    if (dim) dim.style.willChange = v && 'opacity';
+    if (shadow) shadow.style.willChange = v && 'opacity';
+  }
+
   grab(): number {
     const s = this.slide;
     if (s) {
@@ -203,6 +229,11 @@ export class ShellController implements SwipeHandle {
   /** The route changed to `mode` / tab `index`. A tab change inside tab mode slides; anything else snaps. */
   routeChanged(mode: Mode, index: Tab): void {
     if (mode !== this.modeNow) {
+      if (this.prepared) {
+        this.prepared = false;
+        this.refs.track.style.willChange = '';
+        this.refs.reveal.style.willChange = '';
+      }
       this.cancelSlide();
       this.leaving = false;
       this.modeNow = mode;
@@ -265,6 +296,7 @@ export class ShellController implements SwipeHandle {
 
   private beginMotion(target: Tab): void {
     this.moving = true;
+    this.prepared = false;
     this.holdY = window.scrollY;
     save(this.visible, this.holdY);
     setActivity({ gesture: true });
@@ -353,6 +385,7 @@ export class ShellController implements SwipeHandle {
     const { clip, track } = this.refs;
     this.backing = true;
     this.moving = true;
+    this.prepared = false;
     this.backX = 0;
     this.holdY = window.scrollY;
     this.openGesture();
