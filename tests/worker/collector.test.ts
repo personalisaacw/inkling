@@ -69,7 +69,7 @@ describe("runTick", () => {
     expect(m.posted_at).toBe(NOW - 2 * MIN);
     expect(m.detected_at).toBe(NOW);
     expect(await count("SELECT COUNT(*) n FROM media_snapshot WHERE media_id='m1'")).toBe(1);
-    expect(await count("SELECT COUNT(*) n FROM account_snapshot")).toBe(2);
+    expect(await count("SELECT COUNT(*) n FROM account_snapshot WHERE metric='views'")).toBe(2);
     expect(await count("SELECT COUNT(*) n FROM account_profile_snapshot")).toBe(1);
     expect((await db.prepare("SELECT last_tick_at FROM account").first<any>()).last_tick_at).toBe(NOW);
   });
@@ -79,7 +79,7 @@ describe("runTick", () => {
     await runTick(env, NOW);
     await runTick(env, NOW);
     expect(await count("SELECT COUNT(*) n FROM media_snapshot")).toBe(1);
-    expect(await count("SELECT COUNT(*) n FROM account_snapshot")).toBe(2);
+    expect(await count("SELECT COUNT(*) n FROM account_snapshot WHERE metric='views'")).toBe(2);
     expect(await count("SELECT COUNT(*) n FROM account_profile_snapshot")).toBe(1);
   });
 
@@ -1175,10 +1175,33 @@ describe("post insights capture", () => {
     expect(calls.mediaUrl).toHaveLength(1);
   });
 
+  it("spaces failed length attempts at least 60 minutes apart", async () => {
+    await demoPost("m1", T - 2 * MIN);
+    const { client, calls } = spy({ url: async () => null });
+    await runTick(env, T, client);
+    await runTick(env, T + 30 * MIN, client);
+    await runTick(env, T + 59 * MIN, client);
+    expect(calls.mediaUrl).toHaveLength(1);
+    await runTick(env, T + 65 * MIN, client);
+    expect(calls.mediaUrl).toHaveLength(2);
+  });
+
+  it("a token error from the length lookup propagates and does not count an attempt", async () => {
+    await demoPost("m1", T - 2 * MIN);
+    const { client } = spy({
+      url: async () => {
+        throw new IgError("token", "Error validating access token", 190);
+      },
+    });
+    const r = await runTick(env, T, client);
+    expect(r.error).toContain("Error validating access token");
+    expect((await media("m1")).length_attempts).toBe(0);
+  });
+
   it("counts a response without media_url as a failed attempt and stops after 3", async () => {
     await demoPost("m1", T - 2 * MIN);
     const { client, calls } = spy({ url: async () => null });
-    for (let i = 0; i < 5; i++) await runTick(env, T + i * MIN, client);
+    for (let i = 0; i < 5; i++) await runTick(env, T + i * 60 * MIN, client);
     expect(calls.mediaUrl).toHaveLength(3);
     expect(await media("m1")).toEqual({ length_ms: null, length_attempts: 3 });
     expect(fetchCalls).toBe(0);
@@ -1197,7 +1220,7 @@ describe("post insights capture", () => {
     expect(await media("m1")).toEqual({ length_ms: null, length_attempts: 1 });
     vi.stubGlobal("fetch", async () => new Response("nope", { status: 403 }));
     const ok = spy();
-    await runTick(env, T + MIN, ok.client);
+    await runTick(env, T + 60 * MIN, ok.client);
     expect(await media("m1")).toEqual({ length_ms: null, length_attempts: 2 });
   });
 
@@ -1266,18 +1289,63 @@ describe("post insights capture", () => {
     expect((await pv()).results).toHaveLength(0);
   });
 
-  it("a profile_views failure or an empty answer does not fail the tick", async () => {
-    await demoPost("m1", T - 2 * MIN);
-    const bad = spy({
-      views: async () => {
-        throw new IgError("other", "nope", 1);
-      },
+  for (const [label, views] of [
+    ["throws", async () => { throw new IgError("other", "nope", 1); }],
+    ["answers null", async () => null],
+  ] as const) {
+    it(`a profile_views call that ${label} is stored as a null row, not retried within 60 min, and retried at 60`, async () => {
+      await demoPost("m1", T - 2 * MIN);
+      const { client, calls } = spy({ views });
+      const r = await runTick(env, T, client);
+      expect(r.error).toBeNull();
+      const rows = (await pv()).results;
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ value: null, breakdown_value: "", captured_at: T });
+      await runTick(env, T + 30 * MIN, client);
+      await runTick(env, T + 59 * MIN, client);
+      expect(calls.profileViews).toHaveLength(1);
+      await runTick(env, T + 60 * MIN, client);
+      expect(calls.profileViews).toHaveLength(2);
     });
-    const r = await runTick(env, T, bad.client);
-    expect(r.error).toBeNull();
-    expect((await pv()).results).toHaveLength(0);
-    const empty = spy({ views: async () => null });
-    await runTick(env, T + MIN, empty.client);
-    expect((await pv()).results).toHaveLength(0);
+  }
+
+  it("a token error from profile_views propagates", async () => {
+    await demoPost("m1", T - 2 * MIN);
+    const { client } = spy({ views: async () => { throw new IgError("token", "Error validating access token", 190); } });
+    const r = await runTick(env, T, client);
+    expect(r.error).toContain("Error validating access token");
   });
+
+  it("makes one closing call for the previous Pacific day on the first poll after rollover, and stores it", async () => {
+    await demoPost("m1", T - 2 * MIN);
+    const { client, calls } = spy();
+    await runTick(env, T, client);
+    const next = pacificMidnight(T + 26 * 3600_000);
+    const t2 = next + 5 * MIN;
+    await runTick(env, t2, client);
+    expect(calls.profileViews).toEqual([[pacificMidnight(T), T], [pacificMidnight(T), t2], [next, t2]]);
+    const closing = await db.prepare("SELECT * FROM account_snapshot WHERE metric='profile_views' AND window_since = ? AND captured_at = ?").bind(pacificMidnight(T), t2).all<any>();
+    expect(closing.results).toHaveLength(1);
+    expect(closing.results[0]).toMatchObject({ window_until: t2, value: 9, breakdown_value: "" });
+    expect((await pv(next)).results).toHaveLength(1);
+    await runTick(env, t2 + 60 * MIN, client);
+    expect(calls.profileViews).toHaveLength(4);
+  });
+
+  it("makes no closing call when the newest profile_views row is already today", async () => {
+    await demoPost("m1", T - 2 * MIN);
+    const { client, calls } = spy();
+    await runTick(env, T, client);
+    await runTick(env, T + 60 * MIN, client);
+    expect(calls.profileViews.map((c) => c[0])).toEqual([pacificMidnight(T), pacificMidnight(T)]);
+  });
+
+  it("makes no closing call when no post is young at rollover", async () => {
+    await trackedPost("old", T - 3 * 24 * 60 * MIN, null);
+    await db.prepare("INSERT INTO account_snapshot (account_id, captured_at, capture_minute, window_since, window_until, metric, breakdown_value, value, raw) VALUES (1, ?, ?, ?, ?, 'profile_views', '', 3, '{}')").bind(T, T / MIN, pacificMidnight(T), T).run();
+    const { client, calls } = spy();
+    await runTick(env, pacificMidnight(T + 26 * 3600_000) + 5 * MIN, client);
+    expect(calls.profileViews).toEqual([]);
+  });
+
 });

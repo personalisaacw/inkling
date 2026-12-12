@@ -19,6 +19,7 @@ export interface MediaRow {
   comments_error: string | null;
   length_ms: number | null;
   length_attempts: number;
+  length_tried_at: number | null;
 }
 
 /** Returns the id of the first account row, inserting a placeholder (ig_user_id NULL) when the table is empty. */
@@ -260,7 +261,7 @@ const LAST_MEDIA_SQL =
 const LAST_ACCOUNT_SQL =
   "SELECT captured_at AS t FROM account_snapshot WHERE account_id = ? AND metric = 'views' ORDER BY capture_minute DESC LIMIT 1";
 const LAST_ACCOUNT_WINDOW_SQL =
-  "SELECT window_since AS w FROM account_snapshot WHERE account_id = ? AND metric = 'views' ORDER BY capture_minute DESC, window_since DESC LIMIT 1";
+  "SELECT window_since AS w FROM account_snapshot WHERE account_id = ? AND metric = ? ORDER BY capture_minute DESC, window_since DESC LIMIT 1";
 const LAST_PROFILE_SQL =
   'SELECT captured_at AS t FROM account_profile_snapshot WHERE account_id = ? ORDER BY capture_minute DESC LIMIT 1';
 const GAP_INSERT_SQL = `INSERT INTO capture_gap (media_id, expected_at, reason)
@@ -283,14 +284,14 @@ export async function lastProfileViewsCapture(db: D1Database, accountId: number)
   return r?.t ?? null;
 }
 
-/** Stores a profile_views running total for the Pacific day that began at `windowSince`. */
+/** Stores a profile_views running total for the Pacific day that began at `windowSince`; a null value marks a failed or empty attempt, so the hourly gate still applies. */
 export async function insertProfileViews(
   db: D1Database,
   accountId: number,
   capturedAt: number,
   windowSince: number,
   windowUntil: number,
-  value: number,
+  value: number | null,
   raw: unknown,
 ): Promise<void> {
   await db
@@ -302,11 +303,11 @@ export async function insertProfileViews(
     .run();
 }
 
-/** Records the outcome of one Reel length lookup: the length when found, and always one more attempt. */
-export async function setReelLength(db: D1Database, mediaId: string, lengthMs: number | null): Promise<void> {
+/** Records the outcome of one Reel length lookup: the length when found, one more attempt, and when it was made. */
+export async function setReelLength(db: D1Database, mediaId: string, lengthMs: number | null, now: number): Promise<void> {
   await db
-    .prepare('UPDATE media SET length_ms = COALESCE(?, length_ms), length_attempts = length_attempts + 1 WHERE id = ?')
-    .bind(lengthMs, mediaId)
+    .prepare('UPDATE media SET length_ms = COALESCE(?, length_ms), length_attempts = length_attempts + 1, length_tried_at = ? WHERE id = ?')
+    .bind(lengthMs, now, mediaId)
     .run();
 }
 
@@ -315,9 +316,13 @@ export async function lastAccountCapture(db: D1Database, accountId: number): Pro
   return r?.t ?? null;
 }
 
-/** window_since of the newest account snapshot (ties at one minute resolve to the newer window). */
-export async function lastAccountWindow(db: D1Database, accountId: number): Promise<number | null> {
-  const r = await db.prepare(LAST_ACCOUNT_WINDOW_SQL).bind(accountId).first<{ w: number }>();
+/** window_since of the newest account snapshot of a metric (ties at one minute resolve to the newer window). */
+export async function lastAccountWindow(
+  db: D1Database,
+  accountId: number,
+  metric: 'views' | 'profile_views' = 'views',
+): Promise<number | null> {
+  const r = await db.prepare(LAST_ACCOUNT_WINDOW_SQL).bind(accountId, metric).first<{ w: number }>();
   return r?.w ?? null;
 }
 
@@ -548,7 +553,7 @@ FROM (SELECT capture_minute, MIN(captured_at) AS captured_at,
 export const HOT_QUERIES: Record<string, { sql: string; binds: unknown[] }> = {
   lastMediaCapture: { sql: LAST_MEDIA_SQL, binds: ['m'] },
   lastAccountCapture: { sql: LAST_ACCOUNT_SQL, binds: [1] },
-  lastAccountWindow: { sql: LAST_ACCOUNT_WINDOW_SQL, binds: [1] },
+  lastAccountWindow: { sql: LAST_ACCOUNT_WINDOW_SQL, binds: [1, 'views'] },
   lastProfileCapture: { sql: LAST_PROFILE_SQL, binds: [1] },
   recordGapDedupe: { sql: GAP_INSERT_SQL, binds: ['m', 1, 'r'] },
   lastErrorGap: { sql: LATEST_ERROR_GAP_SQL, binds: ['m'] },
