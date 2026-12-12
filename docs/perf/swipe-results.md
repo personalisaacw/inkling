@@ -77,6 +77,8 @@ Method: the full perf spec run once per engine, back to back on the same machine
 
 Back-swipe cases (d, e, h) are the same code under both settings; their differences are run noise. Late intervals and hitch ms/s were 0 for both engines in every case.
 
+Final state (`SETTLE_ENGINE = 'raf'`, code of e696944): three consecutive full runs passed, 21 of 21 each (8.4 minutes each; load averages 4.90, 2.68 and 2.47 at their starts, 2.68, 2.47 and 2.89 at their ends).
+
 Why waapi lost: the compositor drives the motion, but the finish still lands on the main thread (`onfinish`, then writing the end transform, cancelling the animation and the role swap), and that work was larger than the rAF engine's rest frame (the rAF engine has already written the final transform in the frame before). It gave no main-thread saving per settle frame (rAF's frames here are 0.3 to 2 ms), so it fails "main-thread cost no higher". Whether it helps in Low Power Mode (where WebKit throttles rAF) can only be seen on a phone: see `docs/NEEDS-LIVE-TESTING.md`. To try it there, set the constant to `'waapi'`; the gesture suites pass with either value.
 
 ## Floor, structure, memory
