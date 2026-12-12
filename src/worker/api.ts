@@ -12,6 +12,7 @@ import type {
 } from '../shared/api-types';
 import { mostSimilar, viewsCurve, type MetricValues } from '../shared/compare';
 import { clampEarlier, pace, usualCurve, USUAL_MAX, END_TOLERANCE_MIN } from '../shared/usual';
+import { buildInsight, ESTIMATE_WINDOW_MIN } from '../shared/insights';
 import { captures } from '../shared/viewsSeries';
 import { bucketSeries, computeBaseline, metaUpdates, minuteSeries, traction, withShares } from '../shared/metrics';
 import type { AccountPoint, MediaPoint } from '../shared/types';
@@ -26,6 +27,9 @@ import {
   PREV_AT_AGE_SQL,
   PREV_CURVES_SQL,
   PREV_FIRST_HOUR_SQL,
+  PREV_INSIGHT_SQL,
+  PROFILE_VIEWS_SQL,
+  FOLLOWER_RECORDED_RANGE_SQL,
   POST_ACCOUNT_SQL,
   POST_GAPS_SQL,
   POST_NEXT_SQL,
@@ -61,6 +65,9 @@ interface SnapRow {
   total_interactions: number | null;
   follows: number | null;
   profile_visits: number | null;
+  skip_rate?: number | null;
+  avg_watch_ms?: number | null;
+  reposts?: number | null;
 }
 
 function toPoint(r: SnapRow): MediaPoint {
@@ -201,7 +208,7 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
     const m = await db
       .prepare(MEDIA_BY_ID_SQL)
       .bind(c.req.param('id'))
-      .first<MediaSummaryRow & { account_id: number; comments_fetched_at: number | null; comments_error: string | null }>();
+      .first<MediaSummaryRow & { account_id: number; comments_fetched_at: number | null; comments_error: string | null; length_ms: number | null }>();
     if (!m) return c.json({ error: 'not_found' }, 404);
 
     const { results: snaps } = await db
@@ -322,13 +329,75 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
       .bind(m.id)
       .all<{ username: string | null; text: string; like_count: number; commented_at: number }>();
 
+    // Estimates read the first 2 days of the account's running totals, one extra day back for the midnight start.
+    const estFrom = m.posted_at;
+    const estTo = Math.min(Date.now(), m.posted_at + ESTIMATE_WINDOW_MIN * MIN_MS);
+    const rangeBinds = [m.account_id, Math.floor(pacificMidnight(estFrom) / MIN_MS), Math.floor((estTo + 2 * 3_600_000) / MIN_MS)];
+    const { results: viewRows } = await db
+      .prepare(POST_ACCOUNT_SQL)
+      .bind(...rangeBinds)
+      .all<{ captured_at: number; window_since: number; follower: number | null; non_follower: number | null }>();
+    const { results: profileRows } = await db
+      .prepare(PROFILE_VIEWS_SQL)
+      .bind(...rangeBinds)
+      .all<{ captured_at: number; window_since: number; value: number | null }>();
+    const { results: hourRows } = await db
+      .prepare(FOLLOWER_RECORDED_RANGE_SQL)
+      .bind(m.account_id, Math.floor(estFrom / 3_600_000) * 3_600_000, estTo + 3_600_000)
+      .all<{ hour: number; followers: number }>();
+    const { results: earlierInsight } =
+      compareAgeMin === null
+        ? { results: [] }
+        : await db
+            .prepare(PREV_INSIGHT_SQL)
+            .bind(m.account_id, m.posted_at, compareAgeMin, compareAgeMin - END_TOLERANCE_MIN)
+            .all<{
+              media_product_type: string | null;
+              views: number | null;
+              reach: number | null;
+              shares: number | null;
+              total_interactions: number | null;
+              skip_rate: number | null;
+              avg_watch_ms: number | null;
+            }>();
+    const trac = traction(minute, latest ? toPoint(latest) : null);
+    const insight = buildInsight({
+      postedAt: m.posted_at,
+      now: Date.now(),
+      isReel: m.media_product_type === 'REELS',
+      lengthMs: m.length_ms,
+      snaps: snaps.map((r) => ({
+        t: r.captured_at,
+        views: r.views,
+        reach: r.reach,
+        shares: r.shares,
+        reposts: r.reposts ?? null,
+        totalInteractions: r.total_interactions,
+        skipRate: r.skip_rate ?? null,
+        avgWatchMs: r.avg_watch_ms ?? null,
+      })),
+      profileRows: profileRows.map((r) => ({ capturedAt: r.captured_at, windowSince: r.window_since, value: r.value })),
+      viewRows: viewRows.map((r) => ({ capturedAt: r.captured_at, windowSince: r.window_since, follower: r.follower, nonFollower: r.non_follower })),
+      followerHours: hourRows,
+      nonFollowerShare: trac.nonFollowerShare,
+      earlier: earlierInsight.map((r) => ({
+        isReel: r.media_product_type === 'REELS',
+        views: r.views,
+        reach: r.reach,
+        shares: r.shares,
+        totalInteractions: r.total_interactions,
+        skipRate: r.skip_rate,
+        avgWatchMs: r.avg_watch_ms,
+      })),
+    });
+
     const body: PostDetail = {
       post: summary(m, latest, snaps.length, gaps.length),
       minute,
       metaUpdates: metaUpdatesInHour,
       fiveMin,
       hourly,
-      traction: traction(minute, latest ? toPoint(latest) : null),
+      traction: trac,
       gaps: gaps.map((g) => ({ expectedAt: g.expected_at, reason: g.reason })),
       points: media,
       compareAgeMin,
@@ -336,6 +405,7 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
       similar,
       usual,
       pace: paceNow,
+      insight,
       comments: {
         items: commentRows.map((c) => ({ username: c.username, text: c.text, likeCount: c.like_count, at: c.commented_at })),
         error: m.comments_error === 'permission' || m.comments_error === 'other' ? m.comments_error : null,

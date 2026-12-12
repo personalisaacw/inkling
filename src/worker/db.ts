@@ -479,7 +479,7 @@ export async function adoptTokenHash(db: D1Database, id: number, hash: string): 
 // ---- API read queries (explicit columns only: never pull the `raw` payloads) ----
 
 const SNAP_COLS =
-  'captured_at, views, reach, likes, comments, shares, saved, total_interactions, follows, profile_visits';
+  'captured_at, views, reach, likes, comments, shares, saved, total_interactions, follows, profile_visits, skip_rate, avg_watch_ms, reposts';
 
 /** One query for the post list: summary + latest snapshot + capture and gap counts, all via PK/index. */
 export const POSTS_SQL = `SELECT m.id, m.caption, m.permalink, m.thumbnail_url, m.media_product_type, m.posted_at, m.status,
@@ -493,7 +493,7 @@ LEFT JOIN media_snapshot s ON s.media_id = m.id
 ORDER BY m.posted_at DESC`;
 
 export const MEDIA_BY_ID_SQL =
-  'SELECT id, account_id, caption, permalink, thumbnail_url, media_product_type, posted_at, status, comments_fetched_at, comments_error FROM media WHERE id = ?';
+  'SELECT id, account_id, caption, permalink, thumbnail_url, media_product_type, posted_at, status, comments_fetched_at, comments_error, length_ms FROM media WHERE id = ?';
 export const TOP_COMMENTS_SQL =
   'SELECT username, text, like_count, commented_at FROM media_comment WHERE media_id = ? ORDER BY like_count DESC, commented_at DESC LIMIT 3';
 export const POST_SNAPSHOTS_SQL = `SELECT ${SNAP_COLS} FROM media_snapshot WHERE media_id = ? ORDER BY capture_minute`;
@@ -503,6 +503,13 @@ export const POST_ACCOUNT_SQL = `SELECT MIN(captured_at) AS captured_at, window_
          FROM account_snapshot
          WHERE account_id = ? AND capture_minute BETWEEN ? AND ? AND metric = 'views'
          GROUP BY capture_minute, window_since ORDER BY capture_minute, window_since`;
+/** Binds: account_id, first capture minute, last capture minute. Profile-visit running totals (a NULL value is a failed hourly call). */
+export const PROFILE_VIEWS_SQL = `SELECT captured_at, window_since, value FROM account_snapshot
+  WHERE account_id = ? AND capture_minute BETWEEN ? AND ? AND metric = 'profile_views' AND breakdown_value = ''
+  ORDER BY capture_minute, window_since`;
+/** Binds: account_id, first hour, last hour (epoch ms). */
+export const FOLLOWER_RECORDED_RANGE_SQL =
+  "SELECT hour, followers FROM follower_hour WHERE account_id = ? AND hour BETWEEN ? AND ? AND source = 'recorded' ORDER BY hour";
 export const POST_NEXT_SQL =
   'SELECT posted_at FROM media WHERE account_id = ? AND posted_at > ? ORDER BY posted_at LIMIT 1';
 export const POST_GAPS_SQL = 'SELECT expected_at, reason FROM capture_gap WHERE media_id = ? ORDER BY expected_at';
@@ -512,6 +519,12 @@ const PREV_MEDIA_15 = `SELECT id, caption, thumbnail_url, media_product_type, po
 export const PREV_AT_AGE_SQL = `SELECT m.id, m.posted_at, s.views, s.reach, s.likes, s.comments, s.shares, s.saved, s.follows, s.profile_visits
 FROM (${PREV_MEDIA_15}) m
 LEFT JOIN media_snapshot s ON s.media_id = m.id
+  AND s.capture_minute = (SELECT MAX(capture_minute) FROM media_snapshot WHERE media_id = m.id AND minutes_since_post <= ?3 AND minutes_since_post >= ?4)
+ORDER BY m.posted_at DESC`;
+/** Binds: account_id, posted_at, age minutes, earliest acceptable age. The 40 newest earlier posts with the values the usual ratios need, from their last snapshot in [earliest, age]. */
+export const PREV_INSIGHT_SQL = `SELECT m.media_product_type, s.views, s.reach, s.shares, s.total_interactions, s.skip_rate, s.avg_watch_ms
+FROM (SELECT id, media_product_type, posted_at FROM media WHERE account_id = ?1 AND posted_at < ?2 ORDER BY posted_at DESC LIMIT 40) m
+JOIN media_snapshot s ON s.media_id = m.id
   AND s.capture_minute = (SELECT MAX(capture_minute) FROM media_snapshot WHERE media_id = m.id AND minutes_since_post <= ?3 AND minutes_since_post >= ?4)
 ORDER BY m.posted_at DESC`;
 /** Binds: account_id, posted_at. First-hour views for the same 15 posts, plus the columns SimilarPost needs. */
@@ -565,6 +578,9 @@ export const HOT_QUERIES: Record<string, { sql: string; binds: unknown[] }> = {
   topComments: { sql: TOP_COMMENTS_SQL, binds: ['m'] },
   postNext: { sql: POST_NEXT_SQL, binds: [1, 0] },
   prevAtAge: { sql: PREV_AT_AGE_SQL, binds: [1, 1, 5, 0] },
+  prevInsight: { sql: PREV_INSIGHT_SQL, binds: [1, 1, 5, 0] },
+  profileViews: { sql: PROFILE_VIEWS_SQL, binds: [1, 0, 1] },
+  followerRecordedRange: { sql: FOLLOWER_RECORDED_RANGE_SQL, binds: [1, 0, 1] },
   prevFirstHour: { sql: PREV_FIRST_HOUR_SQL, binds: [1, 1] },
   prevCurves: { sql: PREV_CURVES_SQL, binds: [1, 1] },
   overviewNewestProfile: { sql: OVERVIEW_NEWEST_PROFILE_SQL, binds: [1] },

@@ -1,6 +1,7 @@
 import type { MetricValues } from './compare';
 import type { Pace } from './usual';
 import type { Comparison, DayRow, GrowthPoint, GrowthRange, Moment, PostRef } from './growth';
+import type { Estimate } from './insights';
 import type { Bucket, MediaPoint, MetaUpdate, MinuteRow, Traction } from './types';
 
 export interface HealthResponse {
@@ -37,6 +38,30 @@ export interface SimilarPost {
 }
 export interface TopComment { username: string | null; text: string; likeCount: number; at: number }
 
+export interface PostInsight {
+  isReel: boolean;
+  skipRate: number | null;
+  avgWatchMs: number | null;
+  lengthMs: number | null;
+  views: number | null;
+  reach: number | null;
+  shares: number | null;
+  reposts: number | null;
+  totalInteractions: number | null;
+  /** Worked out from account profile visits; null when profile_views is unavailable. */
+  profileVisits: Estimate | null;
+  /** Worked out from follower changes; null without follower or account-view data. */
+  newFollowers: Estimate | null;
+  /** Medians of the last 10 earlier posts that have the value (3 needed; Reels only for hook and watch). hook is 1 - skip rate; watch is ms. */
+  usual: {
+    hook: number | null;
+    watch: number | null;
+    viewsPerAccount: number | null;
+    sharesPerReach: number | null;
+    interactionsPerReach: number | null;
+  };
+}
+
 export interface PostDetail {
   post: PostSummary;
   minute: MinuteRow[];
@@ -59,6 +84,7 @@ export interface PostDetail {
   usual: { ages: number[]; views: number[] } | null;
   /** Latest-stretch gain vs the median of earlier posts; null with no captures. */
   pace: Pace | null;
+  insight: PostInsight;
   comments: { items: TopComment[]; error: 'permission' | 'other' | null; fetchedAt: number | null };
 }
 

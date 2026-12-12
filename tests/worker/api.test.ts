@@ -40,6 +40,7 @@ beforeEach(async () => {
     "media_snapshot",
     "account_snapshot",
     "account_profile_snapshot",
+    "follower_hour",
     "capture_gap",
     "media",
     "demo_media",
@@ -583,5 +584,123 @@ describe("post detail Meta updates", () => {
       { t: P + 40 * MIN, from: P + 10 * MIN, follower: 10, nonFollower: 10, share: 0.5 },
       { t: P + 70 * MIN, from: P + 40 * MIN, follower: 10, nonFollower: 40, share: 0.8 },
     ]);
+  });
+});
+
+describe("post detail insight", () => {
+  const H = 3_600_000;
+  const win0 = pacificMidnight(PIN);
+  const NOW = win0 + 8 * H;
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const detail = async (id: string) => (await (await get(`/api/posts/${id}`)).json()) as PostDetail;
+  const setSnap = (id: string, ageMin: number, cols: Record<string, number | null>) => {
+    const keys = Object.keys(cols);
+    return db
+      .prepare(`UPDATE media_snapshot SET ${keys.map((k) => `${k} = ?`).join(", ")} WHERE media_id = ? AND minutes_since_post = ?`)
+      .bind(...keys.map((k) => cols[k]), id, ageMin)
+      .run();
+  };
+  const profileRow = (t: number, v: number | null) =>
+    db.prepare("INSERT INTO account_snapshot VALUES (1, ?, ?, ?, ?, 'profile_views', '', ?, '{}')").bind(t, Math.floor(t / MIN), win0, t, v).run();
+  const followerHour = (hour: number, followers: number) =>
+    db.prepare("INSERT INTO follower_hour (account_id, hour, followers, source) VALUES (1, ?, ?, 'recorded')").bind(hour, followers).run();
+
+  async function seedPost() {
+    const posted = win0 + H;
+    await addPost("P", posted);
+    for (const [age, v] of [[0, 0], [60, 100], [120, 300], [180, 400]] as const) await addSnap("P", posted, age, v);
+    await setSnap("P", 180, { skip_rate: 0.25, avg_watch_ms: 4000, reposts: 3, shares: 7, total_interactions: 40 });
+    await db.prepare("UPDATE media SET length_ms = 15000 WHERE id = 'P'").run();
+    for (const [h, f, nf] of [[2, 100, 300], [3, 200, 600], [4, 300, 900]] as const) await insAcct(win0 + h * H, win0, f, nf);
+    return posted;
+  }
+
+  it("has the real columns", async () => {
+    await seedPost();
+    const { insight } = await detail("P");
+    expect(insight).toMatchObject({
+      isReel: true, skipRate: 0.25, avgWatchMs: 4000, lengthMs: 15000, views: 400, reach: 400, shares: 7, reposts: 3, totalInteractions: 40,
+    });
+  });
+
+  it("profileVisits is null when there are no profile_views rows", async () => {
+    await seedPost();
+    expect((await detail("P")).insight.profileVisits).toBeNull();
+  });
+
+  it("works out profile visits from the account's slices, and marks it so far under 2 days", async () => {
+    await seedPost();
+    for (const [h, v] of [[2, 40], [3, 80], [4, 120]] as const) await profileRow(win0 + h * H, v);
+    const p = (await detail("P")).insight.profileVisits;
+    expect(p?.soFar).toBe(true);
+    expect(p?.partial).toBe(false);
+    expect(p?.value).toBeCloseTo(40, 5);
+  });
+
+  it("skips a NULL profile_views row instead of calling the estimate partial", async () => {
+    await seedPost();
+    await profileRow(win0 + 2 * H, 40);
+    await profileRow(win0 + 3 * H, null);
+    await profileRow(win0 + 4 * H, 120);
+    const p = (await detail("P")).insight.profileVisits;
+    expect(p?.partial).toBe(false);
+    expect(p?.value).toBeGreaterThan(0);
+  });
+
+  it("works out new followers from follower_hour, so far under 2880 min; null without account views", async () => {
+    await seedPost();
+    for (const [h, f] of [[1, 1000], [2, 1010], [3, 1030], [4, 1040]] as const) await followerHour(win0 + h * H, f);
+    const n = (await detail("P")).insight.newFollowers;
+    expect(n?.soFar).toBe(true);
+    expect(n?.value).toBeGreaterThan(0);
+    expect(n?.value).toBeLessThanOrEqual(40);
+    await db.prepare("DELETE FROM account_snapshot").run();
+    expect((await detail("P")).insight.newFollowers).toBeNull();
+  });
+
+  it("new followers are null without follower data", async () => {
+    await seedPost();
+    expect((await detail("P")).insight.newFollowers).toBeNull();
+  });
+
+  describe("usual", () => {
+    const baseT = win0 - 5 * 86_400_000;
+    async function earlier(id: string, n: number, skip: number | null, product = "REELS") {
+      const posted = baseT + n * 1000 * MIN;
+      await addPost(id, posted);
+      await db.prepare("UPDATE media SET media_product_type = ? WHERE id = ?").bind(product, id).run();
+      await addSnap(id, posted, 180, 100 * n);
+      await setSnap(id, 180, { skip_rate: skip, avg_watch_ms: skip === null ? null : 1000 * n, reach: 100, shares: n, total_interactions: 10 * n });
+    }
+
+    it("hook is the median of 1 - skip rate over earlier reels, needing 3", async () => {
+      await seedPost();
+      await earlier("E1", 1, 0.2);
+      await earlier("E2", 2, 0.4);
+      expect((await detail("P")).insight.usual.hook).toBeNull();
+      await earlier("E3", 3, 0.6);
+      await earlier("F1", 4, 0.9, "FEED"); // not a reel: ignored for hook and watch
+      const u = (await detail("P")).insight.usual;
+      expect(u.hook).toBeCloseTo(0.6, 5);
+      expect(u.watch).toBe(2000);
+    });
+
+    it("uses only posts that have the value", async () => {
+      await seedPost();
+      await earlier("E1", 1, 0.2);
+      await earlier("E2", 2, null);
+      await earlier("E3", 3, 0.4);
+      const u = (await detail("P")).insight.usual;
+      expect(u.hook).toBeNull();
+      expect(u.sharesPerReach).toBeCloseTo(0.02, 5); // median of 1/100, 2/100, 3/100
+      expect(u.interactionsPerReach).toBeCloseTo(0.2, 5);
+      expect(u.viewsPerAccount).toBeGreaterThan(0);
+    });
   });
 });
