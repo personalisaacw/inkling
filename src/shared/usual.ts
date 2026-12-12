@@ -143,8 +143,8 @@ function lastCaptureAgeMin(p: PostSummary): number | null {
 /**
  * Aligned with posts (newest first). Final ratio for posts whose tracking has finished (complete, or 96 h old),
  * else null. Each is compared only with earlier posts that were tracked about as long as it was, so a 96 h post is
- * never measured against posts that stopped at 48 h. Longer-tracked earlier posts are admitted by design (older
- * posts are shorter in practice).
+ * never measured against posts that stopped at 48 h. Earlier posts tracked longer are admitted by design: a
+ * legacy post captured to 60 h is older and longer, and still counts for a post that ended at 48 h.
  */
 export function finalUsualRatios(posts: PostSummary[], now: number): (number | null)[] {
   return posts.map((p, i) => {
