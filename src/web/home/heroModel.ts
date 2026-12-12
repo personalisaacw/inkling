@@ -1,6 +1,6 @@
 import type { PostDetail, PostSummary } from '../../shared/api-types';
 import { type Capture, type Gap, type WindowKey, captures, defaultWindow, findGaps, resample } from '../../shared/viewsSeries';
-import { formatUsual, viewsAtAge } from '../../shared/usual';
+import { END_TOLERANCE_MIN, formatUsual, viewsAtAge } from '../../shared/usual';
 import { CAPTURE_END_MIN } from '../../shared/schedule';
 import { LIVE_WINDOW_MS } from '../refresh';
 
@@ -39,7 +39,7 @@ function chart(post: PostSummary, detail: PostDetail, now: number): HeroChart {
  * Latest views over the usual value at the latest capture's age; null without a usual curve. A post that has
  * reached 96 h is read at its 96 h point (the clamped capture, at exactly 5760), never its later captures; a
  * finished post that ended earlier is read at its own last capture. The usual curve stops where earlier posts
- * stop, so a capture a hair past its last age (2880.4 against 2880) reads at that last age.
+ * stop, so a capture within END_TOLERANCE_MIN past its last age (2880.4 against 2880) reads at that last age.
  */
 function soFarRatio(post: PostSummary, detail: PostDetail | undefined): number | null {
   const pts = detail ? usualPoints(detail) : null;
@@ -56,7 +56,7 @@ function soFarRatio(post: PostSummary, detail: PostDetail | undefined): number |
   if (views === null || views === undefined) return null;
   const lastUsualAge = pts[pts.length - 1].ageMin;
   const readAge = Math.min(age, CAPTURE_END_MIN);
-  const usual = viewsAtAge(pts, readAge > lastUsualAge && readAge - lastUsualAge < 1 ? lastUsualAge : readAge);
+  const usual = viewsAtAge(pts, readAge > lastUsualAge && readAge - lastUsualAge <= END_TOLERANCE_MIN ? lastUsualAge : readAge);
   return usual === null || usual <= 0 ? null : views / usual;
 }
 

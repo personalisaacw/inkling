@@ -4,6 +4,8 @@ import { CAPTURE_END_MIN } from './schedule';
 
 /** Minimum number of earlier posts needed before "your usual" means anything. */
 export const USUAL_MIN = 3;
+/** How far (minutes) a series may end short of another's end and still be read at its own last capture; one hourly capture interval. */
+export const END_TOLERANCE_MIN = 60;
 
 /** views / mean of the non-null previous values. Null if views is null, fewer than 3 valid values, or mean is 0. */
 export function usualRatio(
@@ -114,7 +116,10 @@ export function pace(
   const gained = gain(mine, start, atAgeMin);
   if (gained === null) return null;
   const theirs = earlier.flatMap((p) => {
-    const g = gain(p, start, atAgeMin);
+    // Posts end at their own 2880.x / 5760.x, so one that stopped a little short is read at its last capture.
+    const theirLast = p.length ? p[p.length - 1].ageMin : 0;
+    const to = atAgeMin > theirLast && atAgeMin - theirLast <= END_TOLERANCE_MIN && theirLast > start ? theirLast : atAgeMin;
+    const g = gain(p, start, to);
     return g === null ? [] : [g];
   });
   const usual = theirs.length < USUAL_MIN ? null : median(theirs);
@@ -136,7 +141,8 @@ function lastCaptureAgeMin(p: PostSummary): number | null {
 /**
  * Aligned with posts (newest first). Final ratio for posts whose tracking has finished (complete, or 96 h old),
  * else null. Each is compared only with earlier posts that were tracked about as long as it was, so a 96 h post is
- * never measured against posts that stopped at 48 h.
+ * never measured against posts that stopped at 48 h. Longer-tracked earlier posts are admitted by design (older
+ * posts are shorter in practice).
  */
 export function finalUsualRatios(posts: PostSummary[], now: number): (number | null)[] {
   return posts.map((p, i) => {
@@ -148,7 +154,7 @@ export function finalUsualRatios(posts: PostSummary[], now: number): (number | n
       views,
       posts.slice(i + 1, i + 16).map((q) => {
         const qAge = lastCaptureAgeMin(q);
-        return qAge !== null && qAge >= age - 60 ? (q.latest?.views ?? null) : null;
+        return qAge !== null && qAge >= age - END_TOLERANCE_MIN ? (q.latest?.views ?? null) : null;
       }),
     );
   });

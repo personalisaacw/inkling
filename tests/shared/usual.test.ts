@@ -161,7 +161,7 @@ describe('pace', () => {
     expect(pace(lin(1, 30), earlier, 90)!.atAgeMin).toBe(30);
   });
   it('has no verdict with fewer than 3 earlier posts reaching the stretch end', () => {
-    const p = pace(lin(4, 30), [lin(1, 100), lin(2, 100), lin(3, 20)], 30)!;
+    const p = pace(lin(4, 30), [lin(1, 100), lin(2, 100), lin(3, 10)], 30)!;
     expect(p.ratio).toBeNull();
     expect(p.usual).toBeNull();
     expect(p.mine).toBeCloseTo(60);
