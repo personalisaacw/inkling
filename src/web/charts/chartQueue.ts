@@ -4,6 +4,8 @@
  * the screen waits for an idle moment big enough to hold it and is drawn finished, with no draw-in. If it is scrolled
  * on screen while it waits, it is created at once (with its draw-in), idle room or not.
  */
+import { backgroundQueue } from '../swipe/queue';
+
 export interface IdleDeadline {
   timeRemaining(): number;
   didTimeout: boolean;
@@ -101,13 +103,24 @@ function onScreen(el: HTMLElement): boolean {
   return r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < window.innerWidth;
 }
 
+/**
+ * A chart is built (about 12 ms at 4x) only while no swipe is running or settling: during one the build waits in the
+ * background queue, which resumes 300 ms after the gesture. Off phones the queue is never paused, so this is a no-op.
+ */
+const whenFree = (run: () => void) => {
+  if (!backgroundQueue.paused) return run();
+  backgroundQueue.add(run, 'low');
+};
+const FREE_DEADLINE: IdleDeadline = { timeRemaining: () => IDLE_NEEDED_MS, didTimeout: false };
+
 export const chartQueue = createChartQueue<HTMLElement>({
   onScreen,
   raf: (cb) => void requestAnimationFrame(cb),
-  timeout: (cb, ms) => void setTimeout(cb, ms),
+  timeout: (cb, ms) => void setTimeout(() => whenFree(cb), ms),
   idle: (cb, timeout) => {
-    if (typeof requestIdleCallback === 'function') requestIdleCallback(cb, { timeout });
-    else setTimeout(() => cb({ timeRemaining: () => IDLE_NEEDED_MS, didTimeout: false }), 50);
+    const run = (d: IdleDeadline) => (backgroundQueue.paused ? whenFree(() => cb(FREE_DEADLINE)) : cb(d));
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout });
+    else setTimeout(() => run({ timeRemaining: () => IDLE_NEEDED_MS, didTimeout: false }), 50);
   },
 });
 
