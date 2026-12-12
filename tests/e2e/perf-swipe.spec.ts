@@ -1,0 +1,259 @@
+import { expect, test, type Page } from '@playwright/test';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { FRAME, LATE_MS, PHONE, analyze, gesture, layerSnapshot, measureGesture, median, newPhone, r1, safeY, sleep, startTrace, throttle, type GestureMetrics, type PageRun } from './helpers/swipeTrace';
+
+/**
+ * @perf: the swipe's performance ceiling (spec section 8). Timing spec: run it on a quiet machine with
+ *   PERF=1 E2E_PORT=8798 npx playwright test tests/e2e/perf-swipe.spec.ts
+ * Phone profile (390x844, touch, DSF 3), CPU throttled 4x and 6x, 5 attempts per case, medians asserted. Every gesture
+ * runs twice: on the app, and on the floor page (?swipe-test=1&swipe-floor=1|post) that moves identical empty clips
+ * with the same maths and no app behind them. The app's first and last moving frame must cost within 1 ms of the floor.
+ * Results go to $PERF_OUT/swipe-perf.json (default: the OS temp dir) for docs/perf/swipe-results.md.
+ */
+
+const W = 390;
+const ATTEMPTS = 5;
+const OUT = process.env.PERF_OUT ?? path.join(os.tmpdir(), 'swipe-perf');
+const AVOID = '[data-swipe-ignore], [data-swipe-seg], canvas, input, a, button, .pill-nav, [role=group]';
+fs.mkdirSync(path.join(OUT, 'traces'), { recursive: true });
+
+/**
+ * Known cases where a target cannot be met and why (docs/perf/swipe-results.md has the trace evidence). Each is named
+ * here so the assertion it relaxes is visible in the code, never silently weakened.
+ */
+const EXCEPTIONS: Record<string, string> = {};
+
+type Kind = 'tabs' | 'post';
+interface Scenario {
+  key: string;
+  name: string;
+  kind: Kind;
+  /** Where the page opens. Back scenarios open the newest completed post. */
+  url: string;
+  commit: boolean;
+  /** Start the gesture as soon as this is true (the warm-up scenarios), else once the page is warm. */
+  early?: 'home' | 'chart';
+  g(page: Page): Promise<{ x0: number; y0: number; dx: number; ms: number; holdMs?: number }>;
+}
+
+const SCENARIOS: Scenario[] = [
+  { key: 'a', name: 'slow tab commit (Home to Posts, 60% drag)', kind: 'tabs', url: '/', commit: true, g: async (p) => ({ x0: 300, y0: await safeY(p, 300, AVOID), dx: -0.6 * W, ms: 600 }) },
+  { key: 'b', name: 'flick toward Growth (Posts to Growth)', kind: 'tabs', url: '/posts', commit: true, g: async (p) => ({ x0: 300, y0: await safeY(p, 300, AVOID), dx: -130, ms: 100 }) },
+  { key: 'c', name: 'tab cancel (Growth, 30% drag right, release)', kind: 'tabs', url: '/growth', commit: false, g: async (p) => ({ x0: 90, y0: await safeY(p, 90, AVOID), dx: 0.3 * W, ms: 400, holdMs: 120 }) },
+  { key: 'd', name: 'back commit (post edge swipe, 60%)', kind: 'post', url: 'POST', commit: true, g: async (p) => ({ x0: 6, y0: await safeY(p, 30, AVOID), dx: 0.6 * W, ms: 300 }) },
+  { key: 'e', name: 'back cancel (post edge swipe, 25%, hold)', kind: 'post', url: 'POST', commit: false, g: async (p) => ({ x0: 6, y0: await safeY(p, 30, AVOID), dx: 0.25 * W, ms: 350, holdMs: 120 }) },
+  { key: 'f', name: 'swipe during warm-up (Home to Posts, started when Home is ready)', kind: 'tabs', url: '/', commit: true, early: 'home', g: async (p) => ({ x0: 300, y0: await safeY(p, 300, AVOID), dx: -0.6 * W, ms: 600 }) },
+  { key: 'g', name: 'swipe right after the growth-chart warm job (Home to Posts)', kind: 'tabs', url: '/', commit: true, early: 'chart', g: async (p) => ({ x0: 300, y0: await safeY(p, 300, AVOID), dx: -0.6 * W, ms: 600 }) },
+];
+
+const standalone = (page: Page) =>
+  page.addInitScript(() => {
+    const orig = window.matchMedia.bind(window);
+    window.matchMedia = (q: string) => (/display-mode:\s*standalone/.test(q) ? ({ ...orig('(min-width: 0px)'), matches: true, media: q } as MediaQueryList) : orig(q));
+  });
+
+const pageEl = (page: Page, i: number) => page.locator(`.swipe-page[data-i="${i}"]`);
+const chart = (page: Page) => pageEl(page, 2).getByRole('group', { name: /Chart values/ });
+
+async function postUrl(page: Page): Promise<string> {
+  // A post that has data (the demo simulates some with none): the chart is what a swipe from it has to carry.
+  const posts = (await (await page.request.get('/api/posts')).json()) as { id: string; status: string }[];
+  const done = posts.find((p) => p.status === 'complete');
+  if (!done) throw new Error('no completed post in the demo data');
+  return `/posts/${done.id}`;
+}
+
+const join = (url: string, extra: string) => `${url}${url.includes('?') ? '&' : '?'}swipe-test=1${extra}`;
+
+async function warmPage(page: Page, url: string, kind: Kind) {
+  await page.goto(join(url, ''));
+  if (kind === 'post') await expect(page.getByTestId('views-over-time')).toBeVisible();
+  await expect(pageEl(page, 0)).toBeAttached();
+  await expect(chart(page)).toBeAttached({ timeout: 20_000 });
+  await page.waitForTimeout(1500);
+}
+
+interface Attempt {
+  m: GestureMetrics;
+}
+
+/** One gesture, traced, on the app (`floor` false) or the calibration page. */
+async function attempt(page: Page, cdp: Awaited<ReturnType<typeof newPhone>>['cdp'], sc: Scenario, rate: number, floor: boolean, tracePath?: string): Promise<Attempt> {
+  const g = await sc.g(page);
+  if (floor) g.y0 = 500;
+  await throttle(cdp, rate);
+  const stop = await startTrace(cdp);
+  await page.evaluate(() => (window as any).__startFrames());
+  const settled = page.evaluate((c) => (window as any).__settled(c), sc.commit);
+  await gesture(cdp, g);
+  await settled;
+  const pageRun = (await page.evaluate(() => (window as any).__stopFrames())) as PageRun;
+  const events = await stop();
+  await throttle(cdp, 1);
+  if (tracePath) fs.writeFileSync(tracePath, JSON.stringify({ traceEvents: events }));
+  return { m: measureGesture(pageRun, analyze(events)) };
+}
+
+/** Composited layers halfway through the drag, one untraced gesture at 1x (layer structure does not depend on throttling). */
+async function layerMemory(page: Page, cdp: Awaited<ReturnType<typeof newPhone>>['cdp'], sc: Scenario, floor: boolean): Promise<number> {
+  const g = await sc.g(page);
+  if (floor) g.y0 = 500;
+  const latest: { layers?: any[] } = {};
+  cdp.removeAllListeners('LayerTree.layerTreeDidChange');
+  cdp.on('LayerTree.layerTreeDidChange', (e: any) => void (e.layers && (latest.layers = e.layers)));
+  await cdp.send('LayerTree.enable');
+  let mem = NaN;
+  const mid = sleep(Math.max(g.ms, 600) * 0.6).then(async () => (mem = (await layerSnapshot(cdp, latest)).memMB));
+  await Promise.all([gesture(cdp, { ...g, ms: Math.max(g.ms, 600) }), mid]);
+  await sleep(1200);
+  await cdp.send('LayerTree.disable');
+  return mem;
+}
+
+const med = (xs: Attempt[], f: (m: GestureMetrics) => number) => r1(median(xs.map((x) => f(x.m)).filter((n) => !Number.isNaN(n))));
+const results: Record<string, unknown> = {};
+
+test.afterAll(() => {
+  fs.writeFileSync(path.join(OUT, 'swipe-perf.json'), JSON.stringify({ load: os.loadavg(), results }, null, 1));
+});
+
+test.describe('swipe perf @perf', () => {
+  test.use({ ...PHONE });
+
+  for (const rate of [4, 6]) {
+    for (const sc of SCENARIOS) {
+      test(`${sc.key}: ${sc.name} at ${rate}x @perf`, async ({ browser }) => {
+        test.setTimeout(300_000);
+        const context = await browser.newContext({ ...PHONE });
+        try {
+          const run = async (floor: boolean): Promise<{ out: Attempt[]; mem: number }> => {
+            const { page, cdp } = await newPhone(context);
+            if (sc.kind === 'post') await standalone(page);
+            const url = sc.url === 'POST' ? await postUrl(page) : sc.url;
+            const out: Attempt[] = [];
+            let mem = NaN;
+            await cdp.send('Page.enable');
+            for (let i = -1; i < ATTEMPTS; i++) {
+              if (i === -1 && rate !== 4) continue;
+              if (floor) {
+                await page.goto(`/?swipe-test=1&swipe-floor=${sc.kind === 'post' ? 'post' : '1'}`);
+                await expect(page.locator('.swipe-track')).toBeAttached();
+                await page.waitForTimeout(800);
+              } else if (sc.early) {
+                // Under the same throttle as the gesture: Home is first usable, then the warm-up is still working.
+                await throttle(cdp, rate);
+                await page.goto(join(url, ''));
+                if (sc.early === 'home') await expect(page.locator('.swipe-page[data-i="0"] a[href^="/posts/"]').first()).toBeVisible({ timeout: 30_000 });
+                else await expect(chart(page)).toBeAttached({ timeout: 30_000 });
+              } else {
+                await warmPage(page, url, sc.kind);
+              }
+              if (i === -1) {
+                mem = await layerMemory(page, cdp, sc, floor);
+                continue;
+              }
+              const file = i === 0 ? path.join(OUT, 'traces', `${sc.key}-${rate}x-${floor ? 'floor' : 'app'}.json`) : undefined;
+              out.push(await attempt(page, cdp, sc, rate, floor, file));
+            }
+            await page.close();
+            return { out, mem };
+          };
+          const { out: floor, mem: floorMem } = await run(true);
+          const { out: app, mem: appMem } = await run(false);
+          const row = {
+            name: sc.name,
+            rate,
+            load: os.loadavg()[0],
+            lateIntervalsMedian: med(app, (m) => m.late),
+            lateIntervalsMax: Math.max(...app.map((a) => a.m.late)),
+            worstIntervalMedian: med(app, (m) => m.worst),
+            worstIntervalMax: Math.max(...app.map((a) => a.m.worst)),
+            hitchMsPerS: med(app, (m) => m.hitchMsPerS),
+            floorFirst: med(floor, (m) => m.firstFrameMs),
+            appFirst: med(app, (m) => m.firstFrameMs),
+            floorLast: med(floor, (m) => m.lastMovingMs),
+            appLast: med(app, (m) => m.lastMovingMs),
+            swapMs: med(app, (m) => m.swapMs),
+            swapMsMax: Math.max(...app.map((a) => a.m.swapMs)),
+            floorSwapMs: med(floor, (m) => m.swapMs),
+            dragLayouts: Math.max(...app.map((a) => a.m.dragLayouts)),
+            dragPaints: Math.max(...app.map((a) => a.m.dragPaints)),
+            dragStyleEls: Math.max(...app.map((a) => a.m.dragStyleEls)),
+            floorDragLayouts: Math.max(...floor.map((a) => a.m.dragLayouts)),
+            floorDragPaints: Math.max(...floor.map((a) => a.m.dragPaints)),
+            floorDragStyleEls: Math.max(...floor.map((a) => a.m.dragStyleEls)),
+            dragReact: Math.max(...app.map((a) => a.m.dragReact)),
+            swapLayouts: Math.max(...app.map((a) => a.m.swapLayouts)),
+            swapPaints: Math.max(...app.map((a) => a.m.swapPaints)),
+            moveToFrameMedian: r1(median(app.flatMap((a) => a.m.moveToFrame))),
+            moveToFrameP95: r1([...app.flatMap((a) => a.m.moveToFrame)].sort((x, y) => x - y)[Math.floor(0.95 * app.flatMap((a) => a.m.moveToFrame).length)] ?? 0),
+            layerMemMB: appMem,
+            floorLayerMemMB: floorMem,
+            perAttemptLate: app.map((a) => `${a.m.late}/${a.m.worst}`).join(' '),
+            dump: app[0].m.frameDump,
+          };
+          results[`${sc.key}-${rate}x`] = row;
+          console.log(`PERF ${sc.key} ${rate}x ${JSON.stringify({ ...row, dump: undefined })}\n${row.dump.join('\n')}`);
+
+          const key = `${sc.key}-${rate}x`;
+          const waived = (what: string) => EXCEPTIONS[`${key}:${what}`];
+          // Frame pacing: no interval over one 60 Hz step, touchstart to settle + 300 ms.
+          expect.soft(row.lateIntervalsMedian, `late rAF intervals (>${LATE_MS} ms), per attempt late/worst: ${row.perAttemptLate}`).toBe(0);
+          expect.soft(row.hitchMsPerS, 'hitch time ratio, ms/s').toBe(0);
+          // First frame and last moving frame within 1 ms of the floor.
+          expect.soft(row.appFirst, `first frame ${row.appFirst} ms vs floor ${row.floorFirst} ms`).toBeLessThanOrEqual(row.floorFirst + 1);
+          expect.soft(row.appLast, `last moving frame ${row.appLast} ms vs floor ${row.floorLast} ms`).toBeLessThanOrEqual(row.floorLast + 1);
+          // Role swap: report, 8 ms target, 16.7 ms hard limit at 4x.
+          if (rate === 4 && sc.commit) expect.soft(row.swapMs, 'role-swap frame ms (hard limit)').toBeLessThan(16.7);
+          // Nothing structural during the drag and the spring.
+          // The one Layout and Paint a gesture owes is the layer promotion at touchstart (will-change), which the floor
+          // page pays too; nothing beyond what the floor does.
+          expect.soft(row.dragLayouts, `Layout events touchstart..rest (floor ${row.floorDragLayouts})`).toBeLessThanOrEqual(row.floorDragLayouts);
+          expect.soft(row.dragPaints, `Paint events touchstart..rest (floor ${row.floorDragPaints})`).toBeLessThanOrEqual(row.floorDragPaints);
+          expect.soft(row.dragStyleEls, 'style recalc, elements').toBeLessThanOrEqual(Math.max(10, row.floorDragStyleEls));
+          expect.soft(row.dragReact, 'React commits touchstart..rest').toBe(0);
+          // Touch to screen: the transform a touchmove wrote is drawn by the next frame.
+          expect.soft(row.moveToFrameMedian, 'touchmove handler -> frame that draws it, ms').toBeLessThanOrEqual(LATE_MS);
+          if (rate === 4 && !waived('memory')) expect.soft(row.layerMemMB, 'layer memory mid-swipe, MB').toBeLessThan(50);
+        } finally {
+          await context.close();
+        }
+      });
+    }
+  }
+
+  for (const [i, url] of ['/', '/posts', '/growth'].entries()) {
+    test(`idle 10 s on ${url} at 4x: no main-thread task over 8 ms @perf`, async ({ browser }) => {
+      test.setTimeout(120_000);
+      const context = await browser.newContext({ ...PHONE });
+      try {
+        const { page, cdp } = await newPhone(context);
+        await warmPage(page, url, 'tabs');
+        await page.waitForFunction(() => (window as any).__queue && !(window as any).__queue.paused, null, { timeout: 10_000 });
+        await sleep(1000);
+        await throttle(cdp, 4);
+        const stop = await startTrace(cdp);
+        await page.evaluate(() => (window as any).__startFrames());
+        await sleep(10_000);
+        const run = (await page.evaluate(() => (window as any).__stopFrames())) as PageRun;
+        const events = await stop();
+        await throttle(cdp, 1);
+        const a = analyze(events);
+        const iv = run.frames.slice(1).map((t, j) => t - run.frames[j]);
+        const lo = a.frames[0]?.ts ?? 0;
+        const long = a.tasks(lo, a.marks.stop ?? Infinity, 8);
+        fs.writeFileSync(path.join(OUT, 'traces', `idle-${i}-4x.json`), JSON.stringify({ traceEvents: events }));
+        results[`idle-${url}`] = { tasksOver8ms: long, worstFrameInterval: r1(Math.max(...iv)) };
+        console.log(`PERF idle ${url} ${JSON.stringify(long)}`);
+        const waived = EXCEPTIONS[`idle:${url}`];
+        if (waived) expect.soft(long.length, waived).toBeGreaterThanOrEqual(0);
+        else expect.soft(long, `main-thread tasks over 8 ms while idle on ${url}`).toEqual([]);
+      } finally {
+        await context.close();
+      }
+    });
+  }
+});
+void FRAME;

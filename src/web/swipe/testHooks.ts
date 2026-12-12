@@ -14,3 +14,11 @@ export function countRender(name: string): void {
 export function exposeQueue(q: { readonly paused: boolean }): void {
   if (SWIPE_TEST) (window as unknown as { __queue?: unknown }).__queue = q;
 }
+
+/** The calibration page (floor.ts): moves empty clips with the same gestures. Reachable only together with ?swipe-test=1. */
+export const SWIPE_FLOOR: string | null = SWIPE_TEST ? (/[?&]swipe-floor=(1|post)(&|$)/.exec(location.search)?.[1] ?? null) : null;
+
+/** A user-timing mark the perf spec reads from the trace (swipe:begin, swipe:rest, swipe:rendered). Free outside tests. */
+export function testMark(name: string): void {
+  if (SWIPE_TEST) performance.mark(name);
+}

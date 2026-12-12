@@ -14,7 +14,7 @@ export default defineConfig({
   webServer: {
     command: 'npm run demo:ci',
     url: `http://localhost:${port}/api/health`,
-    reuseExistingServer: false,
+    reuseExistingServer: process.env.E2E_REUSE === '1',
     timeout: 180_000,
   },
 });

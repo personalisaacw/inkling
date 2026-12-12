@@ -14,7 +14,8 @@ import { isPhone } from './swipe/usePhone';
 import { isTabPath } from './swipe/paths';
 import { clearOnSessionExpiry, persistQueryCache, restoreQueryCache } from './persist';
 import { queryClient } from './queryClient';
-import { SWIPE_TEST } from './swipe/testHooks';
+import { SWIPE_FLOOR, SWIPE_TEST } from './swipe/testHooks';
+import { startMeterIfEnabled } from './swipe/meter';
 import './styles.css';
 
 const routeTree = rootRoute.addChildren([indexRoute, postsRoute, postRoute, goalRoute, growthRoute]);
@@ -57,10 +58,17 @@ persistQueryCache(queryClient, storage, __BUILD_ID__);
 clearOnSessionExpiry(queryClient, storage);
 if (SWIPE_TEST) (window as unknown as { __queryClient: typeof queryClient }).__queryClient = queryClient;
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>
-  </StrictMode>,
-);
+startMeterIfEnabled();
+const floorKind = SWIPE_FLOOR;
+if (floorKind) {
+  // Test-only calibration page for the perf spec; its code is a separate chunk that no user path loads.
+  void import('./swipe/floor').then((m) => m.mountFloor(floorKind));
+} else {
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    </StrictMode>,
+  );
+}

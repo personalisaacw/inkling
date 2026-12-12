@@ -15,6 +15,8 @@ import type { Mode } from './arbiter';
 import { setActivity } from './activity';
 import type { SwipeEls, SwipeHandle } from './handle';
 import { offsetFor, save, type Tab } from './scrollMemory';
+import { meterSettled } from './meter';
+import { testMark } from './testHooks';
 
 /** The clip extends past the page by this much so tile shadows are not cut at the page edges. */
 export const SLACK_TOP = 16;
@@ -228,6 +230,7 @@ export class ShellController implements SwipeHandle {
 
   /** After the router has reset the window scroll for a navigation: put the visible tab back where it was left. */
   afterRender(samePath = false): void {
+    testMark('swipe:rendered');
     // Tapping the tab you are on scrolls it to the top, as today: leave the router's reset alone.
     const busy = this.slide !== null || this.moving;
     if (this.modeNow !== 'tabs' || (samePath && !busy)) return;
@@ -268,6 +271,7 @@ export class ShellController implements SwipeHandle {
     backgroundQueue.gestureStart();
     this.place(window.scrollY);
     this.refs.track.style.willChange = 'transform';
+    testMark('swipe:begin');
   }
 
   private frame(t: number): void {
@@ -287,6 +291,7 @@ export class ShellController implements SwipeHandle {
   }
 
   private finish(s: Slide): void {
+    testMark('swipe:rest');
     this.slide = null;
     this.moving = false;
     this.refs.track.style.willChange = '';
@@ -297,6 +302,7 @@ export class ShellController implements SwipeHandle {
       if (this.slide || this.moving) return;
       setActivity({ gesture: false });
       backgroundQueue.gestureEnd();
+      meterSettled();
     };
     const nav = s.go ? this.navigateTo(s.index) : undefined;
     if (!nav) return done();
@@ -326,6 +332,7 @@ export class ShellController implements SwipeHandle {
     this.refs.track.style.willChange = '';
     setActivity({ gesture: false });
     backgroundQueue.gestureEnd();
+    meterSettled();
   }
 
   // ---------- back-swipe (post over the Posts list) ----------
@@ -370,6 +377,7 @@ export class ShellController implements SwipeHandle {
       shadow.style.willChange = 'opacity';
       shadow.style.opacity = '1';
     }
+    testMark('swipe:begin');
   }
 
   setBackX(x: number): void {
@@ -417,6 +425,7 @@ export class ShellController implements SwipeHandle {
   }
 
   private finishBack(s: BackSlide): void {
+    testMark('swipe:rest');
     this.backSlide = null;
     this.moving = false;
     if (!s.commit) {
@@ -479,6 +488,7 @@ export class ShellController implements SwipeHandle {
     this.gestureOn = false;
     setActivity({ gesture: false });
     backgroundQueue.gestureEnd();
+    meterSettled();
   }
 
   // ---------- geometry ----------
