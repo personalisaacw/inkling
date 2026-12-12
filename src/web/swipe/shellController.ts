@@ -177,12 +177,36 @@ export class ShellController implements SwipeHandle {
     if (this.prepared || this.moving) return;
     this.prepared = true;
     this.willChange('transform');
+    if (this.modeNow === 'post') this.prePaintList(true);
+  }
+
+  /** The list under the post is shown through the reveal clip, which at x = 0 sits entirely off screen: paint it now, hidden. */
+  private prePaintList(on: boolean): void {
+    const { track, reveal } = this.refs;
+    const { dim, shadow } = this.els;
+    if (on) {
+      const W = this.width();
+      track.style.opacity = '1';
+      reveal.style.transform = `translate3d(${px(-W)},0,0)`;
+      track.style.transform = `translate3d(${px(-SWIPE.backParallax * W)},0,0)`;
+      if (dim) dim.style.opacity = String(SWIPE.backDim);
+      if (shadow) shadow.style.opacity = '1';
+      return;
+    }
+    track.style.opacity = '';
+    reveal.style.transform = '';
+    track.style.transform = restTransform(this.visible);
+    if (dim) dim.style.opacity = '';
+    if (shadow) shadow.style.opacity = '';
   }
 
   unprepare(): void {
     if (!this.prepared) return;
     this.prepared = false;
-    if (!this.moving) this.willChange('');
+    if (!this.moving) {
+      this.willChange('');
+      if (this.modeNow === 'post') this.prePaintList(false);
+    }
   }
 
   /** The will-change of every layer a gesture in the current mode moves (beginMotion / beginBack set the same). */

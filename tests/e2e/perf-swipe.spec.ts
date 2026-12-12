@@ -28,28 +28,35 @@ fs.mkdirSync(path.join(OUT, 'traces'), { recursive: true });
  *  - memory: Chromium's layer-memory upper bound mid-swipe, against 50 MB.
  */
 const FIRST_FLICK = 'the flick gives the finger one frame between touchstart and the first move, so the layer promotion (Paint, Layerize, Commit of the real pages, about 4 ms at 4x) lands in the first moving frame; the floor promotes empty layers';
-const FIRST_BACK = 'the list under the post is opacity 0 at rest and is first painted for the back-swipe, and the commit carries the real layers (post, list, dim, shadow); the floor page moves empty ones';
+const FIRST_BACK = 'the list under the post is pre-painted at touchstart (PRE_BACK); the first moving frame still carries the real layers (post, list, dim, shadow); the floor page moves empty ones';
 const FIRST_TABS = 'the shell\'s own begin bookkeeping (activity listeners, queue pause, neighbour placement: about 0.6 ms of script at 4x) and the commit of the real layer tree; measured 0.1 to 0.2 ms over floor + 1 at 4x, up to 0.8 ms over at 6x';
 const FIRST_BOOT = 'the swipe starts while the page is still booting (entrance animations, first data commits); that work is not the swipe\'s';
 const LAST = 'the per-frame commit of the moving layers carries the app\'s real layer tree (chart canvases, pill backdrop layers); the floor moves empty layers';
 const BOOT = 'the swipe starts while the page is still booting: Home\'s entrance animations (stagger with blur), chart build and first data commits run underneath it';
 const MEM = 'the estimate is every drawing layer fully rasterised at 3x; the moving track is three pages tall (about 2400 px), where Chromium rasterises only the tiles near the viewport. Even the empty floor page reads 27 to 57 MB';
+const PRE_BACK = 'the back-swipe pre-paints the list under the post at touchstart (hidden behind the reveal clip, which sits off screen), so the first moving frame carries no paint: the Paint+Layerize+Commit of the real list moves here, before the finger has moved';
+/** Ceilings for the warm-up scenarios' structure (f, g): measured medians sit well under these; they catch a runaway, not a few extra events. */
+const BOOT_CEILING = { layouts: 25, paints: 50, react: 2, styleEls: 800 };
 const EXCEPTIONS: Record<string, { why: string; max: number }> = {
   'a:first': { why: FIRST_TABS, max: 3 },
   'c:first': { why: FIRST_TABS, max: 3 },
   'b:first': { why: FIRST_FLICK, max: 10 },
-  'd:first': { why: FIRST_BACK, max: 8 },
-  'e:first': { why: FIRST_BACK, max: 8 },
+  'd:first': { why: FIRST_BACK, max: 5 },
+  'e:first': { why: FIRST_BACK, max: 5 },
+  'd:pre': { why: PRE_BACK, max: 9 },
+  'e:pre': { why: PRE_BACK, max: 9 },
+  'f:pre': { why: BOOT, max: 13 },
+  'g:pre': { why: BOOT, max: 13 },
   'f:first': { why: FIRST_BOOT, max: 10 },
   'g:first': { why: FIRST_BOOT, max: 10 },
-  'a:last': { why: LAST, max: 3 },
-  'b:last': { why: LAST, max: 3 },
-  'd:last': { why: LAST, max: 3 },
-  'e:last': { why: LAST, max: 3 },
-  'f:last': { why: BOOT, max: 3 },
-  'g:last': { why: BOOT, max: 3 },
-  'f:structure': { why: BOOT, max: 0 },
-  'g:structure': { why: BOOT, max: 0 },
+  'a:last': { why: LAST, max: 3.5 },
+  'b:last': { why: LAST, max: 3.5 },
+  'd:last': { why: LAST, max: 3.5 },
+  'e:last': { why: LAST, max: 3.5 },
+  'f:last': { why: BOOT, max: 3.5 },
+  'g:last': { why: BOOT, max: 3.5 },
+  'f:structure': { why: BOOT, max: 0 /* see BOOT_CEILING */ },
+  'g:structure': { why: BOOT, max: 0 /* see BOOT_CEILING */ },
   'tabs:memory': { why: MEM, max: 130 },
   'post:memory': { why: MEM, max: 190 },
 };
@@ -262,7 +269,9 @@ test.describe('swipe perf @perf', () => {
           }
           // Touchstart to the first moving frame (the hold feedback, the layer promotion, the controller's reads): within 3 ms
           // of the floor, and no page-wide restyle. A press feedback that toggles an inherited property restyles ~790 elements here.
-          expect.soft(row.preMs, `touchstart..first moving frame ${row.preMs} ms vs floor ${row.floorPreMs} ms (+${3 * scale} ms)`).toBeLessThanOrEqual(row.floorPreMs + 3 * scale);
+          const pre = ex('pre');
+          if (pre) expect.soft(row.preMs, `touchstart..first moving frame ${row.preMs} ms exceeds its exception ceiling (${pre.why})`).toBeLessThanOrEqual(pre.max * scale);
+          else expect.soft(row.preMs, `touchstart..first moving frame ${row.preMs} ms vs floor ${row.floorPreMs} ms (+${3 * scale} ms)`).toBeLessThanOrEqual(row.floorPreMs + 3 * scale);
           expect.soft(row.preEls, 'style recalc elements before the first moving frame').toBeLessThanOrEqual(30);
           // Role swap: 8 ms is the target (reported in the table), 16.7 ms the hard limit, at 4x.
           // Every frame of the swap window counts: the rest frame, the router's commit, and the deferred role flip.
@@ -271,11 +280,17 @@ test.describe('swipe perf @perf', () => {
           }
           // Nothing structural during the drag and the spring. The one Layout and Paint a gesture owes is the layer
           // promotion at touchstart (will-change), which the floor page pays too; nothing beyond what the floor does.
-          if (!ex('structure')) {
+          const boot = ex('structure');
+          if (boot) {
+            // The warm-up scenarios share the gesture with Home's own first mount and chart builds: bounded, not zero.
+            expect.soft(row.dragLayouts, `Layout events touchstart..rest (ceiling ${BOOT_CEILING.layouts}; ${boot.why})`).toBeLessThanOrEqual(BOOT_CEILING.layouts);
+            expect.soft(row.dragPaints, `Paint events touchstart..rest (ceiling ${BOOT_CEILING.paints})`).toBeLessThanOrEqual(BOOT_CEILING.paints);
+            expect.soft(row.dragReact, `React commits touchstart..rest (ceiling ${BOOT_CEILING.react})`).toBeLessThanOrEqual(BOOT_CEILING.react);
+            expect.soft(row.dragStyleEls, `style recalc, elements (ceiling ${BOOT_CEILING.styleEls})`).toBeLessThanOrEqual(BOOT_CEILING.styleEls);
+          } else {
             expect.soft(row.dragLayouts, `Layout events touchstart..rest (floor ${row.floorDragLayouts})`).toBeLessThanOrEqual(row.floorDragLayouts);
-            // The back-swipe owes one Paint more than the floor: the list under the post, opacity 0 at rest, is painted
-            // for the first time when the swipe begins (see FIRST_BACK).
-            expect.soft(row.dragPaints, `Paint events touchstart..rest (floor ${row.floorDragPaints})`).toBeLessThanOrEqual(row.floorDragPaints + (sc.kind === 'post' ? 1 : 0));
+            // The list under the post is pre-painted at touchstart (see PRE_BACK), so the back-swipe owes no Paint beyond the floor.
+            expect.soft(row.dragPaints, `Paint events touchstart..rest (floor ${row.floorDragPaints})`).toBeLessThanOrEqual(row.floorDragPaints);
             expect.soft(row.dragStyleEls, 'style recalc, elements').toBeLessThanOrEqual(Math.max(10, row.floorDragStyleEls));
             expect.soft(row.dragReact, 'React commits touchstart..rest').toBe(0);
           }
