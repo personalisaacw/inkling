@@ -82,6 +82,7 @@ const EXCEPTIONS: Record<string, { why: string; max: number; at6?: number }> = {
   'b:last': { why: LAST, max: 3 },
   'c:last': { why: LAST, max: 3 },
   'd:last': { why: LAST, max: 3 },
+  'h:last': { why: LAST, max: 3 },
   'e:last': { why: LAST, max: 3 },
   'f:last': { why: BOOT, max: 3 },
   'g:last': { why: BOOT, max: 3 },
