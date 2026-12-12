@@ -38,8 +38,11 @@ export interface ShellRefs {
 export interface ShellDeps {
   /** Navigates to the tab (after a slide came to rest). */
   navigate(tab: Tab): Promise<unknown> | void;
-  /** Make sure the Growth page is mounted (it is lazy). */
-  ensureGrowth(): void;
+  /**
+   * A slide or drag came to rest: finish whatever the background warm-up has not (Growth, when a fast swipe got
+   * there first). Never mounts anything itself; it queues the remaining steps as high-priority jobs.
+   */
+  settled(): void;
   /** Navigates to the Posts list exactly as "← Posts" does, minus the view transition (the motion already happened). */
   back(): Promise<unknown> | void;
   reducedMotion(): boolean;
@@ -263,7 +266,6 @@ export class ShellController implements SwipeHandle {
     save(this.visible, this.holdY);
     setActivity({ gesture: true });
     backgroundQueue.gestureStart();
-    if (target === 2) this.deps.ensureGrowth();
     this.place(window.scrollY);
     this.refs.track.style.willChange = 'transform';
   }
@@ -289,6 +291,7 @@ export class ShellController implements SwipeHandle {
     this.moving = false;
     this.refs.track.style.willChange = '';
     this.settleSwap(s.index);
+    this.deps.settled();
     const done = () => {
       // A slide or drag that started while the route resolved owns the flag now.
       if (this.slide || this.moving) return;

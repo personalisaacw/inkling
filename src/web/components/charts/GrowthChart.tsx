@@ -7,6 +7,7 @@ import { swipeOwnsEdge } from '../../swipe/owned';
 import { EChart } from './EChart';
 
 const HEIGHT = 200;
+export const GROWTH_CHART_HEIGHT = HEIGHT;
 
 interface Props {
   points: GrowthPoint[];

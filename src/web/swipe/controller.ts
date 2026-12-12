@@ -111,13 +111,13 @@ export function attachSwipe(handle: SwipeHandle, _nav: SwipeNav, opts: SwipeOpts
       if (lock === 'pending') return;
       if (lock === 'vertical') {
         g.lock = 'ignored';
-        backgroundQueue.gestureEnd();
+        release();
         return; // native scroll proceeds; the listener never calls preventDefault for it
       }
       const base = g.owner.kind === 'back' ? handle.backGrab() : handle.grab();
       if (base === null) {
         g.lock = 'ignored';
-        backgroundQueue.gestureEnd();
+        release();
         return;
       }
       g.lock = 'horizontal';
@@ -144,12 +144,20 @@ export function attachSwipe(handle: SwipeHandle, _nav: SwipeNav, opts: SwipeOpts
     end(e.type === 'touchcancel', e.timeStamp);
   };
 
+  /**
+   * This touch is over without a motion of its own. The queue resumes unless a slide is running: that slide (tab or
+   * back) holds the gesture open and ends it itself, 300 ms after it settles.
+   */
+  function release(): void {
+    if (!handle.sliding()) backgroundQueue.gestureEnd();
+  }
+
   /** The finger left the screen (or the system took it): spring to where the release says. */
   function end(cancelled: boolean, at = performance.now()): void {
     const cur = g;
     g = null;
     if (!cur) return;
-    if (cur.lock === 'pending') return backgroundQueue.gestureEnd();
+    if (cur.lock === 'pending') return release();
     if (cur.lock === 'ignored') return;
     const W = handle.width();
     const v = cancelled ? 0 : releaseVelocity(cur.samples, at);

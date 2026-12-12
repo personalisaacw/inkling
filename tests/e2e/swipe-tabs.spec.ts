@@ -432,4 +432,114 @@ test.describe('swipe tabs (phone)', () => {
     await expect(nav(page)).toHaveAttribute('data-shrunk', '');
     expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(120);
   });
+
+  // ---- Task 8: staged warm-up ----
+  const chart = (page: Page) => pageEl(page, 2).getByRole('group', { name: /Chart values/ });
+  const growthSkeleton = (page: Page) => pageEl(page, 2).getByRole('status');
+  /** Records every animation frame (a slow one is a dropped frame) and the queue's pause flag from the first frame on. */
+  const record = (page: Page) =>
+    page.addInitScript(() => {
+      const w = window as unknown as { __f: number[]; __q: [number, boolean, boolean][] };
+      w.__f = [];
+      w.__q = [];
+      const tick = (t: number) => {
+        w.__f.push(t);
+        const q = (window as unknown as { __queue?: { paused: boolean } }).__queue;
+        const tr = document.querySelector<HTMLElement>('.swipe-track')?.style.transform ?? '';
+        if (q) w.__q.push([t, q.paused, tr.includes('translate3d')]);
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+  const frames = (page: Page) => page.evaluate(() => (window as unknown as { __f: number[] }).__f);
+  const gaps = (f: number[], from: number, to: number) => {
+    const w = f.filter((t) => t >= from && t <= to);
+    return w.slice(1).map((t, i) => t - w[i]);
+  };
+  const now = (page: Page) => page.evaluate(() => performance.now());
+  const MAX_FRAME = 16.8;
+
+  test('a swipe during warm-up drops no frames and finishes warm-up after', async ({ page }) => {
+    await record(page);
+    await page.goto('/?swipe-test=1');
+    await expect(pageEl(page, 0).locator('h1')).toBeVisible();
+    await page.waitForTimeout(50);
+    const f = await Touches.on(page);
+    const p = await body(page);
+    const from = await now(page);
+    await f.down(p);
+    await f.drag({ x: p.x - 200, y: p.y }, 14);
+    await f.up();
+    await atRest(page, 1);
+    const to = await now(page);
+    const g = gaps(await frames(page), from, to);
+    const worst = Math.max(...g);
+    console.log(`warm-up swipe: ${g.length} frames, max interval ${worst.toFixed(1)} ms`);
+    expect(g.length).toBeGreaterThan(10);
+    expect(worst).toBeLessThanOrEqual(MAX_FRAME + 0.01); // timestamps carry float noise (16.8000000001)
+    // The queue woke 300 ms after the slide and finished the job: Growth is whole.
+    await expect(chart(page)).toBeVisible({ timeout: 15_000 });
+    await expect(growthSkeleton(page)).toHaveCount(0);
+  });
+
+  test('a swipe to a cold Growth shows its skeleton, mounts nothing mid-slide, and fills in after settle', async ({ page }) => {
+    // Hold Growth's data back so the warm-up cannot have finished by the time the finger is down.
+    await page.route('**/api/growth*', async (route) => {
+      await new Promise((r) => setTimeout(r, 1500));
+      await route.continue();
+    });
+    await record(page);
+    await page.goto('/?swipe-test=1');
+    await expect(pageEl(page, 0).locator('h1')).toBeVisible();
+    await page.waitForTimeout(50);
+    const f = await Touches.on(page);
+    const p = await body(page);
+    // A long drag from Home: Growth is two pages away, so it is on screen before the finger lifts.
+    await f.down(p);
+    await f.drag({ x: p.x - 300, y: p.y }, 12);
+    await f.up();
+    await atRest(page, 1);
+    // Both Growth and its chart are absent (the skeleton stands in) while the track moved.
+    await expect(growthSkeleton(page)).toHaveCount(1);
+    await expect(chart(page)).toHaveCount(0);
+    const f2 = await Touches.on(page);
+    const p2 = await body(page);
+    await f2.down(p2);
+    await f2.drag({ x: p2.x - 300, y: p2.y }, 12);
+    await expect(growthSkeleton(page)).toHaveCount(1);
+    await expect(chart(page)).toHaveCount(0);
+    await f2.up();
+    await atRest(page, 2);
+    await expect(page).toHaveURL(/\/growth$/);
+    await expect(growthSkeleton(page)).toHaveCount(1);
+    await expect(chart(page)).toBeVisible({ timeout: 15_000 });
+    await expect(growthSkeleton(page)).toHaveCount(0);
+  });
+
+  test('the queue stays paused through a release slide and 300 ms after it', async ({ page }) => {
+    await record(page);
+    await page.goto('/?swipe-test=1');
+    await expect(pageEl(page, 0).locator('h1')).toBeVisible();
+    await page.waitForTimeout(600);
+    const f = await Touches.on(page);
+    const p = await body(page);
+    await f.down(p);
+    await f.drag({ x: p.x - 250, y: p.y }, 12);
+    const up = await now(page);
+    await f.up();
+    await atRest(page, 1);
+    await page.waitForTimeout(600);
+    const q = await page.evaluate(() => (window as unknown as { __q: [number, boolean, boolean][] }).__q);
+    // The slide runs from the release until the track drops its drag transform (written per frame) for good.
+    const after = q.filter(([t]) => t >= up);
+    const rest = after.find(([, , moving], i) => !moving && after.slice(i).every(([, , m]) => !m))![0];
+    const slide = after.filter(([t]) => t < rest);
+    console.log(`slide ${(rest - up).toFixed(0)} ms, ${slide.length} frames; first unpaused ${(after.find(([t, p]) => t >= rest && !p)![0] - rest).toFixed(0)} ms after rest`);
+    expect(slide.length).toBeGreaterThan(5);
+    expect(slide.every(([, paused]) => paused)).toBe(true);
+    const held = after.filter(([t]) => t >= rest && t < rest + 285);
+    expect(held.length).toBeGreaterThan(10);
+    expect(held.every(([, paused]) => paused)).toBe(true);
+    expect(after.some(([t, paused]) => t > rest + 300 && !paused)).toBe(true);
+  });
 });

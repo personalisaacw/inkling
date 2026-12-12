@@ -328,4 +328,41 @@ test.describe('back-swipe on a post (phone)', () => {
     await page.evaluate(() => ((window as unknown as { __stop: boolean }).__stop = true));
     expect(await page.evaluate(() => (window as unknown as { __min: number }).__min)).toBeGreaterThanOrEqual(-0.5);
   });
+
+  test('the queue stays paused through a back slide and 300 ms after it', async ({ page }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as { __q: [number, boolean, boolean][] };
+      w.__q = [];
+      const tick = (t: number) => {
+        const q = (window as unknown as { __queue?: { paused: boolean } }).__queue;
+        const post = document.querySelector<HTMLElement>('.swipe-post');
+        if (q) w.__q.push([t, q.paused, !!post && post.style.transform.includes('translate3d')]);
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    await page.goto('/posts?swipe-test=1');
+    await expect.poll(() => rows(page).count()).toBeGreaterThan(14);
+    await rows(page).first().tap();
+    await expect(page.getByTestId('views-over-time')).toBeVisible();
+    await page.waitForTimeout(600);
+    const f = await Touches.on(page);
+    const p = await titlePoint(page);
+    await f.down(p);
+    await f.drag({ x: p.x + 80, y: p.y }, 8);
+    await f.pause(120); // a slow release: springs back
+    const up = await page.evaluate(() => performance.now());
+    await f.up();
+    await page.waitForTimeout(1200);
+    const q = await page.evaluate(() => (window as unknown as { __q: [number, boolean, boolean][] }).__q);
+    const after = q.filter(([t]) => t >= up);
+    const rest = after.find(([, , moving], i) => !moving && after.slice(i).every(([, , m]) => !m))![0];
+    const slide = after.filter(([t]) => t < rest);
+    expect(slide.length).toBeGreaterThan(5);
+    expect(slide.every(([, paused]) => paused)).toBe(true);
+    const held = after.filter(([t]) => t >= rest && t < rest + 285);
+    expect(held.length).toBeGreaterThan(10);
+    expect(held.every(([, paused]) => paused)).toBe(true);
+    expect(after.some(([t, paused]) => t > rest + 300 && !paused)).toBe(true);
+  });
 });

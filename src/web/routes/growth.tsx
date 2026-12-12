@@ -1,4 +1,5 @@
 import { createRoute, lazyRouteComponent } from '@tanstack/react-router';
+import { loadGrowthPage } from '../growth/growthChunk';
 import { prefetchGrowth, storedGrowthRange } from '../growth/prefetchGrowth';
 import { queryClient } from '../queryClient';
 import { rootRoute } from './root';
@@ -9,5 +10,5 @@ export const growthRoute = createRoute({
   path: '/growth',
   // Fire and forget: warm the same key the page will ask for, but never hold navigation.
   loader: () => prefetchGrowth(queryClient, storedGrowthRange()),
-  component: lazyRouteComponent(() => import('../growth/GrowthPage'), 'GrowthPage'),
+  component: lazyRouteComponent(loadGrowthPage, 'GrowthPage'),
 });

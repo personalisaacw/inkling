@@ -48,9 +48,11 @@ export function useHealth() {
   return useQuery({ queryKey: ['health'], queryFn: () => request<HealthResponse>('/api/health'), ...LIST, notifyOnChangeProps });
 }
 
+export const postsQuery = () => ({ queryKey: ['posts'] as const, queryFn: () => request<PostSummary[]>('/api/posts') });
+
 export function usePosts({ enabled = true }: { enabled?: boolean } = {}) {
   const notifyOnChangeProps = useLiveGate(['posts']);
-  return useQuery({ queryKey: ['posts'], queryFn: () => request<PostSummary[]>('/api/posts'), ...LIST, enabled, notifyOnChangeProps });
+  return useQuery({ ...postsQuery(), ...LIST, enabled, notifyOnChangeProps });
 }
 
 /** The post-detail query, shared by the hook and the route loader that warms it before navigation. */

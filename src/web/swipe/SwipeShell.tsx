@@ -1,24 +1,38 @@
 // Phone layout for /, /posts, /growth and /posts/$id: the three tab pages stay mounted side by side (never hidden),
 // the post sits over the Posts page. Everything that moves is written by ShellController, not by React.
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Outlet, useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
 import { PostsPage } from '../routes/posts';
 import { HomePage } from '../routes/index';
-import { prefetchGrowth, storedGrowthRange } from '../growth/prefetchGrowth';
+import { GrowthSkeleton } from '../growth/GrowthSkeleton';
+import { loadGrowthPage, loadedGrowthPage } from '../growth/growthChunk';
+import { markAllChartsReady } from '../growth/warmGate';
 import { prefersReducedMotion } from '../motion';
-import { queryClient } from '../queryClient';
 import { NAV_TABS } from '../nav/pillNav';
 import { TabContext, getActivity, isLive } from './activity';
 import { attachSwipe } from './controller';
 import { Frozen } from './freeze';
-import { setSwipeHandle } from './handle';
+import { getSwipeHandle, setSwipeHandle } from './handle';
 import { isStandalone } from './owned';
 import { modeOf, tabOf } from './paths';
-import { backgroundQueue } from './queue';
 import type { Tab } from './scrollMemory';
+import { backgroundQueue } from './queue';
+import { exposeQueue } from './testHooks';
 import { ShellController } from './shellController';
+import { setWarmHost, startWarmup } from './warmup';
 
-const GrowthPage = lazy(() => import('../growth/GrowthPage').then((m) => ({ default: m.GrowthPage })));
+const LazyGrowth = lazy(() => loadGrowthPage().then((m) => ({ default: m.GrowthPage })));
+/** Once the chunk has arrived the page renders directly, so mounting it in a warm-up job commits in that job. */
+function GrowthSlot() {
+  const Loaded = loadedGrowthPage();
+  if (Loaded) return <Loaded />;
+  return (
+    <Suspense fallback={<GrowthSkeleton />}>
+      <LazyGrowth />
+    </Suspense>
+  );
+}
 const TABS: Tab[] = [0, 1, 2];
 
 export function SwipeShell() {
@@ -37,29 +51,40 @@ export function SwipeShell() {
   const ctl = useRef<ShellController | null>(null);
   // Only the screen shown when the shell mounts plays the staggered entrance.
   const firstTab = useRef<number>(mode === 'tabs' ? index : -1).current;
-  // Growth (lazy, with the charting library) mounts at idle; a slide to it mounts it at once.
+  // Growth (lazy, with the charting library) is warmed in small background steps (warmup.ts). Its tree mounts in one of
+  // them and never during a gesture or slide; until then its page shows the Growth skeleton.
   const [growthOn, setGrowthOn] = useState(mode === 'tabs' && index === 2);
   const growthOnRef = useRef(growthOn);
   growthOnRef.current = growthOn;
-  const ensureGrowth = useCallback(() => {
-    if (growthOnRef.current) return;
-    growthOnRef.current = true;
-    prefetchGrowth(queryClient, storedGrowthRange());
-    setGrowthOn(true);
+  // Opened on Growth: it mounts whole with the shell, chart included.
+  if (growthOn) markAllChartsReady();
+  useEffect(() => {
+    setWarmHost({
+      mountGrowth: () => {
+        if (growthOnRef.current) return;
+        growthOnRef.current = true;
+        flushSync(() => setGrowthOn(true));
+      },
+      growthMounted: () => growthOnRef.current,
+    });
+    return () => setWarmHost(null);
   }, []);
   useEffect(() => {
-    if (growthOnRef.current) return;
-    backgroundQueue.add(ensureGrowth, 'low');
-  }, [ensureGrowth]);
+    exposeQueue(backgroundQueue);
+    const h = getSwipeHandle();
+    if (h) startWarmup(h);
+  }, []);
+  const settled = useCallback(() => {
+    const h = getSwipeHandle();
+    if (h) startWarmup(h, undefined, 'high');
+  }, []);
 
   // Stable elements: a page re-renders only for its own state and queries, never because the route changed.
   const pages = useMemo(
     () => [
       <HomePage key="home" />,
       <PostsPage key="posts" />,
-      <Suspense key="growth" fallback={null}>
-        <GrowthPage />
-      </Suspense>,
+      <GrowthSlot key="growth" />,
     ],
     [],
   );
@@ -83,7 +108,7 @@ export function SwipeShell() {
         dim: () => dimRef.current,
         shadow: () => shadowRef.current,
       },
-      { navigate: (tab) => goto.current(tab), back: () => goBack.current(), ensureGrowth, reducedMotion: prefersReducedMotion },
+      { navigate: (tab) => goto.current(tab), back: () => goBack.current(), settled, reducedMotion: prefersReducedMotion },
     );
     ctl.current = c;
     c.attach(mode, index);
@@ -122,7 +147,7 @@ export function SwipeShell() {
               data-stagger={i === firstTab ? undefined : 'off'}
             >
               <TabContext.Provider value={i}>
-                <Frozen frozen={!isLive(getActivity(), i)}>{i === 2 && !growthOn ? null : pages[i]}</Frozen>
+                <Frozen frozen={!isLive(getActivity(), i)}>{i === 2 && !growthOn ? <GrowthSkeleton /> : pages[i]}</Frozen>
               </TabContext.Provider>
             </div>
           ))}

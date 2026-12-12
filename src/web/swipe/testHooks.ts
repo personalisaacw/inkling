@@ -9,3 +9,8 @@ export function countRender(name: string): void {
   const r = (w.__renders ??= {});
   r[name] = (r[name] ?? 0) + 1;
 }
+
+/** Lets e2e tests read the background queue's `paused` flag (window.__queue). */
+export function exposeQueue(q: { readonly paused: boolean }): void {
+  if (SWIPE_TEST) (window as unknown as { __queue?: unknown }).__queue = q;
+}

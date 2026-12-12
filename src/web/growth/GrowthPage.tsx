@@ -5,15 +5,16 @@ import { defaultRange, isGettingStarted } from '../../shared/growth';
 import { chartAria, FOLLOWERS_NOW, gettingStarted, headline, HOW_WE_KNOW, noChangeYet, periodPhrase, POSTS_LEGEND, REBUILT_LEGEND } from '../../shared/growthCopy';
 import { useGrowth } from '../api';
 import { EmptyState } from '../components/EmptyState';
-import { GrowthChart } from '../components/charts/GrowthChart';
+import { GrowthChart, GROWTH_CHART_HEIGHT } from '../components/charts/GrowthChart';
 import { QueryError } from '../components/QueryError';
 import { SegmentedControl } from '../components/SegmentedControl';
-import { Skeleton } from '../components/Skeleton';
 import { Tooltip } from '../components/Tooltip';
 import { formatCompact, formatExact } from '../format';
 import { armStagger } from '../motion';
 import { AfterPosts } from './AfterPosts';
 import { GrowthHeader } from './GrowthHeader';
+import { GrowthSkeleton, Title } from './GrowthSkeleton';
+import { useChartReady } from './warmGate';
 import { GrowthSheet } from './GrowthSheet';
 import { initialRange } from './initialRange';
 import { queryClient } from '../queryClient';
@@ -30,26 +31,6 @@ function readStored(): string | null {
   }
 }
 
-const Title = () => <h1 className="m-0 mb-3 px-1 text-[1.25rem] font-[650] tracking-[-0.01em]">Growth</h1>;
-
-function GrowthSkeleton() {
-  return (
-    <div role="status" className="max-w-[40rem] mx-auto">
-      <span className="sr-only">Loading</span>
-      <Title />
-      <div className="grid gap-4">
-        <div className="px-1 grid gap-2">
-          <Skeleton className="h-7 w-3/4" />
-          <Skeleton className="h-5 w-40 rounded-pill" />
-        </div>
-        <Skeleton className="h-11 w-[260px] max-w-full justify-self-start" />
-        <Skeleton className="h-[280px] w-full" />
-        <Skeleton className="h-32 w-full" />
-      </div>
-    </div>
-  );
-}
-
 function HowWeKnow({ onMore }: { onMore: () => void }) {
   return (
     <p className="m-0 px-1 text-xs leading-[1.45] text-ink-3">
@@ -64,6 +45,7 @@ function HowWeKnow({ onMore }: { onMore: () => void }) {
 export function GrowthPage() {
   const [range, setRange] = useState<GrowthRange>(() => initialRange(readStored(), queryClient.getQueryData<GrowthResponse>(['growth', 'week'])?.enabledRanges));
   const [sheet, setSheet] = useState(false);
+  const chartReady = useChartReady(0);
   const q = useGrowth(range);
   const data = q.data;
 
@@ -143,7 +125,16 @@ export function GrowthPage() {
           options={ORDER.map((r) => ({ value: r, label: LABELS[r], disabled: !data.enabledRanges.includes(r) }))}
         />
         <section className="tile p-4" aria-label="Followers over time" aria-busy={q.isPlaceholderData}>
-          {drawn ? (
+          {drawn && !chartReady ? (
+            // The phone shell's warm-up mounts the chart in a job of its own: the same box, so nothing moves when it arrives.
+            <>
+              <div className="flex flex-wrap items-baseline gap-x-2.5 min-h-[2.1rem]">
+                <span>{count}</span>
+                <span className="text-sm text-ink-3">{FOLLOWERS_NOW}</span>
+              </div>
+              <div className="mt-1" style={{ height: GROWTH_CHART_HEIGHT }} />
+            </>
+          ) : drawn ? (
             <GrowthChart
               key={data.range}
               points={data.points}
