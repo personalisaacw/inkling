@@ -115,10 +115,12 @@ export function pace(
   const start = Math.max(0, atAgeMin - stretchMin);
   const gained = gain(mine, start, atAgeMin);
   if (gained === null) return null;
+  const final = last >= CAPTURE_END_MIN || opts.ended === true;
   const theirs = earlier.flatMap((p) => {
-    // Posts end at their own 2880.x / 5760.x, so one that stopped a little short is read at its last capture.
+    // A finished post is read at its own end, and posts end at their own 2880.x / 5760.x, so an earlier one that
+    // stopped a little short is read at its last capture. A live post keeps the strict rule: no data, no vote.
     const theirLast = p.length ? p[p.length - 1].ageMin : 0;
-    const to = atAgeMin > theirLast && atAgeMin - theirLast <= END_TOLERANCE_MIN && theirLast > start ? theirLast : atAgeMin;
+    const to = final && atAgeMin > theirLast && atAgeMin - theirLast <= END_TOLERANCE_MIN && theirLast > start ? theirLast : atAgeMin;
     const g = gain(p, start, to);
     return g === null ? [] : [g];
   });
@@ -129,7 +131,7 @@ export function pace(
     mine: gained,
     usual,
     atAgeMin,
-    final: last >= CAPTURE_END_MIN || opts.ended === true,
+    final,
   };
 }
 

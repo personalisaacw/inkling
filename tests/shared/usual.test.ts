@@ -148,6 +148,31 @@ describe('pace', () => {
     expect(p.ratio).not.toBeNull();
     expect(p.ratio!).toBeCloseTo(2, 0);
   });
+  describe('earlier posts ending at slightly different ages', () => {
+    const fin = (k: number, end: number) => pts([2.2, 2 * k], [2520.4, 2520 * k], [end, end * k]);
+    it('a final post reads each earlier post at its own end', () => {
+      const e = [fin(1, 2880.1), fin(2, 2880.3), fin(3, 2880.4)];
+      const p = pace(fin(4, 2880.4), e, 3000, { ended: true })!;
+      // Each series is read from the 2520.4 capture (2520 * k views) to its own last capture (end * k).
+      const theirs = [1, 2, 3].map((k, i) => k * ([2880.1, 2880.3, 2880.4][i] - 2520)).sort((a, b) => a - b);
+      expect(p.usual).toBeCloseTo(theirs[1]);
+      expect(p.ratio).not.toBeNull();
+      expect(p.ratio!).toBeCloseTo(p.mine / theirs[1]);
+    });
+    it('excludes an earlier post that ended 2 h short of a final one', () => {
+      const e = [fin(1, 2880.1), fin(2, 2880.3), fin(3, 2760)];
+      const p = pace(fin(4, 2880.4), e, 3000, { ended: true })!;
+      expect(p.usual).toBeNull();
+      expect(p.ratio).toBeNull();
+    });
+    it('keeps the strict rule for a post that is still tracking', () => {
+      const e = [fin(1, 2880.1), fin(2, 2880.3), fin(3, 2880.4)];
+      const p = pace(fin(4, 2880.4), e, 2880.4)!;
+      expect(p.final).toBe(false);
+      expect(p.usual).toBeNull();
+      expect(p.ratio).toBeNull();
+    });
+  });
   it('freezes a legacy post captured to 3600 at 3600 when it has ended', () => {
     const legacy = (k: number) => [...pts([1, k], [2520, 2520 * k], [2880, 2880 * k]), { ageMin: 3240, views: 3240 * k }, { ageMin: 3600, views: 3600 * k }];
     const e = [1, 2, 3].map(legacy);
@@ -161,7 +186,7 @@ describe('pace', () => {
     expect(pace(lin(1, 30), earlier, 90)!.atAgeMin).toBe(30);
   });
   it('has no verdict with fewer than 3 earlier posts reaching the stretch end', () => {
-    const p = pace(lin(4, 30), [lin(1, 100), lin(2, 100), lin(3, 10)], 30)!;
+    const p = pace(lin(4, 30), [lin(1, 100), lin(2, 100), lin(3, 20)], 30)!;
     expect(p.ratio).toBeNull();
     expect(p.usual).toBeNull();
     expect(p.mine).toBeCloseTo(60);
