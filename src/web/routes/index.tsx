@@ -20,6 +20,7 @@ import { armStagger } from '../motion';
 import { queryClient } from '../queryClient';
 import { LIVE_WINDOW_MS } from '../refresh';
 import { useSpotlight } from '../surface/useSpotlight';
+import { countRender } from '../swipe/testHooks';
 import { rootRoute } from './root';
 
 
@@ -37,7 +38,8 @@ function HealthStrip({ health, now }: { health: HealthResponse | undefined; now:
   );
 }
 
-function HomePage() {
+export function HomePage() {
+  countRender('home');
   const health = useHealth();
   const gridRef = useRef<HTMLDivElement>(null);
   const [goalTile, setGoalTile] = useState<HTMLElement | null>(null);

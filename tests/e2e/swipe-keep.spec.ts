@@ -166,12 +166,14 @@ test.describe('swipe keep (phone)', () => {
 
   test('chart drag scrubs the readout', async ({ page }) => {
     await page.goto('/growth');
-    const chart = page.getByRole('group', { name: /Chart values/ });
+    // The phone shell mounts all three tab pages: look inside the one on screen (structure only, behaviour unchanged).
+    const screen = page.locator('.swipe-page[data-active]');
+    const chart = screen.getByRole('group', { name: /Chart values/ });
     await expect(chart).toBeVisible();
     await chart.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     await page.waitForTimeout(800); // the chart's draw-in
     const b = (await chart.boundingBox())!;
-    const readout = page.locator('main span.num.text-ink-2').first();
+    const readout = screen.locator('span.num.text-ink-2').first();
     const start = { x: b.x + b.width * 0.5, y: b.y + b.height / 2 };
     const finger = await Finger.on(page);
     await finger.down(start);

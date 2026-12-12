@@ -1,7 +1,9 @@
 import { Link } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import { useGoal } from '../api';
 import { capsuleModel } from '../goal/goalModel';
+import { TabContext, getActivity, subscribeActivity } from '../swipe/activity';
 
 const PHONE = '(max-width: 639px)';
 
@@ -9,7 +11,12 @@ const PHONE = '(max-width: 639px)';
 export function GoalCapsule({ tile }: { tile: HTMLElement | null }) {
   const goal = useGoal();
   const [phone, setPhone] = useState(() => window.matchMedia(PHONE).matches);
-  const [shown, setShown] = useState(false);
+  const [scrolledAway, setShown] = useState(false);
+  // In the phone shell the page is a containing block for fixed children, so the capsule is portaled to <body>;
+  // it then shows only while Home is the page on screen.
+  const inShell = useContext(TabContext) !== null;
+  const homeActive = useSyncExternalStore(subscribeActivity, () => getActivity().activeTab === 0, () => true);
+  const shown = scrolledAway && (!inShell || homeActive);
 
   useEffect(() => {
     const mq = window.matchMedia(PHONE);
@@ -35,7 +42,7 @@ export function GoalCapsule({ tile }: { tile: HTMLElement | null }) {
   if (!phone || !m) return null;
 
   const seg = m.segments;
-  return (
+  const link = (
     <Link
       to="/goal"
       data-goal-capsule
@@ -63,4 +70,5 @@ export function GoalCapsule({ tile }: { tile: HTMLElement | null }) {
       </span>
     </Link>
   );
+  return inShell ? createPortal(link, document.body) : link;
 }

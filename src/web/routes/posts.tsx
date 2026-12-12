@@ -14,6 +14,7 @@ import { Tooltip } from '../components/Tooltip';
 import { finalUsualRatios, formatUsual } from '../../shared/usual';
 import { formatAbsolute, formatCompact, formatExact, formatRelative } from '../format';
 import { useSpotlight } from '../surface/useSpotlight';
+import { countRender } from '../swipe/testHooks';
 import { rootRoute } from './root';
 
 function Num({ value }: { value: number | null | undefined }) {
@@ -88,7 +89,8 @@ function Row({ p, now, ratio, i }: { p: PostSummary; now: number; ratio: number 
   );
 }
 
-function PostsPage() {
+export function PostsPage() {
+  countRender('posts');
   const rootRef = useRef<HTMLElement>(null);
   useSpotlight(rootRef);
   const posts = usePosts();

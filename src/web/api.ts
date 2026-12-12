@@ -5,6 +5,7 @@ import type { AccountOverview, GoalMonthResponse, GoalResponse, GoalSaveBody, Gr
 import type { GrowthRange } from '../shared/growth';
 import { dropEarly, takeEarly } from './early';
 import { BACKSTOP_MS, detailRefetchInterval } from './refresh';
+import { useLiveGate, useTickGate } from './swipe/activity';
 
 export class ApiError extends Error {
   constructor(
@@ -43,11 +44,13 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
 const LIST = { refetchInterval: BACKSTOP_MS, staleTime: 60_000, refetchOnWindowFocus: true } as const;
 
 export function useHealth() {
-  return useQuery({ queryKey: ['health'], queryFn: () => request<HealthResponse>('/api/health'), ...LIST });
+  const notifyOnChangeProps = useLiveGate();
+  return useQuery({ queryKey: ['health'], queryFn: () => request<HealthResponse>('/api/health'), ...LIST, notifyOnChangeProps });
 }
 
 export function usePosts({ enabled = true }: { enabled?: boolean } = {}) {
-  return useQuery({ queryKey: ['posts'], queryFn: () => request<PostSummary[]>('/api/posts'), ...LIST, enabled });
+  const notifyOnChangeProps = useLiveGate();
+  return useQuery({ queryKey: ['posts'], queryFn: () => request<PostSummary[]>('/api/posts'), ...LIST, enabled, notifyOnChangeProps });
 }
 
 /** The post-detail query, shared by the hook and the route loader that warms it before navigation. */
@@ -69,10 +72,12 @@ export function usePost(id: string | undefined) {
 }
 
 export function useAccountOverview() {
+  const notifyOnChangeProps = useLiveGate();
   return useQuery({
     queryKey: ['account-overview'],
     queryFn: () => request<AccountOverview>('/api/account/overview'),
     ...LIST,
+    notifyOnChangeProps,
   });
 }
 
@@ -120,10 +125,12 @@ export const goalPath = (tz: string) => `/api/goal?tz=${encodeURIComponent(tz)}`
 export const growthPath = (range: GrowthRange, tz: string) => `/api/growth?range=${range}&tz=${encodeURIComponent(tz)}`;
 
 export function useGoal() {
+  const notifyOnChangeProps = useLiveGate();
   return useQuery({
     queryKey: ['goal'],
     queryFn: () => request<GoalResponse>(goalPath(deviceTimeZone())),
     ...LIST,
+    notifyOnChangeProps,
   });
 }
 
@@ -135,10 +142,12 @@ export function growthQuery(range: GrowthRange) {
 }
 
 export function useGrowth(range: GrowthRange) {
+  const notifyOnChangeProps = useLiveGate();
   return useQuery({
     ...growthQuery(range),
     ...LIST,
     placeholderData: keepPreviousData,
+    notifyOnChangeProps,
   });
 }
 
@@ -181,12 +190,16 @@ export function useSaveReelLength(id: string) {
   });
 }
 
-/** Re-renders every `ms` so relative times stay current. */
+/**
+ * Re-renders every `ms` so relative times stay current. On a page of the phone shell that is not on screen the tick
+ * goes through the background queue (see useTickGate), so it never renders during a gesture.
+ */
 export function useNow(ms = 15_000): number {
   const [now, setNow] = useState(() => Date.now());
+  const tick = useTickGate();
   useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), ms);
+    const id = setInterval(() => tick(() => setNow(Date.now())), ms);
     return () => clearInterval(id);
-  }, [ms]);
+  }, [ms, tick]);
   return now;
 }

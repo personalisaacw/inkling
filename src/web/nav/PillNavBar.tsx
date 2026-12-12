@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Pointer
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import { Icon } from '../components/Icon';
 import { HOLD_MS, nearestEnabled, startsDrag, tryCapture } from '../components/segmented';
+import { getSwipeHandle } from '../swipe/handle';
 import { NAV_TABS, activeTabIndex, nextShrunk } from './pillNav';
 
 interface Press {
@@ -13,6 +14,14 @@ interface Press {
 }
 
 const NONE_DISABLED = NAV_TABS.map(() => false);
+
+/** On a phone's tab pager a pill tap slides to the tab instead of navigating at once. True when it took the tap. */
+function slideInstead(i: number): boolean {
+  const h = getSwipeHandle();
+  if (!h || h.mode() !== 'tabs' || (i === h.activeIndex() && !h.sliding())) return false;
+  h.slideTo(i);
+  return true;
+}
 
 export function PillNav({ inert }: { inert?: boolean }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -141,7 +150,7 @@ export function PillNav({ inert }: { inert?: boolean }) {
     const tab = tabs()[idx];
     glass?.style.setProperty('--bubble-x', `${tab.offsetLeft}px`);
     glass?.style.setProperty('--bubble-w', `${tab.offsetWidth}px`);
-    navigate({ to: NAV_TABS[idx].to });
+    if (!slideInstead(idx)) navigate({ to: NAV_TABS[idx].to });
   };
 
   return (
@@ -183,6 +192,10 @@ export function PillNav({ inert }: { inert?: boolean }) {
             key={tab.to}
             to={tab.to}
             draggable={false}
+            onClick={(e) => {
+              if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+              if (slideInstead(i)) e.preventDefault();
+            }}
             className="pill-tab"
             activeOptions={tab.to === '/' ? { exact: true } : undefined}
             // Home sub-screens (the goal calendar) are not the exact route, so mark the tab by hand.

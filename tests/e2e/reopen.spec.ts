@@ -100,7 +100,8 @@ test.describe('reopen from the saved cache', () => {
     await firstVisit(page);
     await page.route('**/api/**', (route) => route.fulfill({ status: 401, body: '{}' }));
     await page.reload();
-    await expect(page.getByText('Sign in to see your posts')).toBeVisible();
+    // The phone shell mounts every tab page, and Posts shows the same error: Home's is the one on screen.
+    await expect(page.getByText('Sign in to see your posts').first()).toBeVisible();
     await expect(page.locator(CARD)).toHaveCount(0);
     await expect.poll(() => page.evaluate(() => localStorage.getItem('inkling-qc'))).toBeNull();
   });

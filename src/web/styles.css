@@ -389,3 +389,60 @@ button:active:not(:disabled),
 .goal-day[data-today] .goal-letter { color: var(--ink); font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 1023.98px) { .goal-tile { order: -1; } }
 @media (min-width: 1024px) { .home-hero { grid-row: span 5 / span 5; } }
+
+/* ---- Phone shell (swipe navigation): three tab pages mounted side by side. See swipe/shellController.ts. ----
+   The clip is the only in-flow box; its height is set to the active page's height, so the window scrolls exactly as it
+   did with a single outlet. It extends 16px above and 32px below the page (and cancels that with negative margins) so
+   tile shadows are not cut at the page edges. Pages are never hidden: absolute, real size, real layout. */
+.swipe-clip {
+  position: relative;
+  margin: -16px -1rem -32px;
+  overflow: clip;
+  overflow-anchor: none;
+}
+.swipe-track {
+  position: absolute;
+  inset: 0;
+}
+.swipe-page {
+  position: absolute;
+  top: 0;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 16px 1rem 32px;
+  contain: layout paint style;
+}
+.swipe-page[data-i="0"] { left: 0; }
+.swipe-page[data-i="1"] { left: 100%; }
+.swipe-page[data-i="2"] { left: 200%; }
+/* Only the first screen shown at app start plays the staggered entrance. */
+.swipe-page[data-stagger="off"] .stagger > *,
+.swipe-page[data-stagger="off"] .stagger-panel > * { animation: none; }
+/* Shared-element names live on the page on screen only: the three mounted pages (and the post) must never clash. */
+.swipe-page:not([data-active]) [style*="view-transition-name"],
+.swipe-page:not([data-active]) [data-vt] { view-transition-name: none !important; }
+/* Post over the Posts list: the list is the underlay (laid out, unseen until the back-swipe), the post is in flow. */
+.swipe-clip[data-mode="post"] .swipe-track { opacity: 0; }
+.swipe-post {
+  position: relative;
+  z-index: 2;
+  padding: 16px 1rem 32px;
+}
+.swipe-dim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+}
+.swipe-shadow {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  box-shadow: -2px 0 12px rgba(0, 0, 0, 0.04);
+  opacity: 0;
+  pointer-events: none;
+}

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, Outlet, createRootRoute } from '@tanstack/react-router';
+import { Link, Outlet, createRootRoute, useRouterState } from '@tanstack/react-router';
 import { EmptyState } from '../components/EmptyState';
 import { Mark } from '../components/brand/Mark';
 import { brand } from '../../brand/brand';
@@ -11,12 +11,18 @@ import { useSurface } from '../surface/surface';
 import { useLongPress } from '../surface/useLongPress';
 import { HeaderMenu } from '../components/HeaderMenu';
 import { PillNav } from '../nav/PillNavBar';
+import { SwipeShell } from '../swipe/SwipeShell';
+import { isShellPath } from '../swipe/paths';
+import { usePhone } from '../swipe/usePhone';
 
 function Shell() {
   // The Shell only needs the list for the glass backdrop, so it does not poll it for the other styles.
   const [surface] = useSurface();
   const posts = usePosts({ enabled: surface === 'glass' });
   const [gallery, setGallery] = useState(false);
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  // Phones show the pager (three mounted tab pages) on the tab and post routes; everything else is the plain outlet.
+  const swipe = usePhone() && isShellPath(pathname);
   const pageRef = useLongPress<HTMLDivElement>(() => setGallery(true));
   return (
     <>
@@ -41,7 +47,7 @@ function Shell() {
         </div>
       </header>
       <main className="pt-6 sm:pt-10">
-        <Outlet />
+        {swipe ? <SwipeShell /> : <Outlet />}
       </main>
     </div>
     <SurfaceGallery open={gallery} onClose={() => setGallery(false)} />

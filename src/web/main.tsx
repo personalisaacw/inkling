@@ -10,6 +10,8 @@ import { postRoute } from './routes/post';
 import { postsRoute } from './routes/posts';
 import { rootRoute } from './routes/root';
 import { prefersReducedMotion, trackViewTransitions } from './motion';
+import { isPhone } from './swipe/usePhone';
+import { isTabPath } from './swipe/paths';
 import { clearOnSessionExpiry, persistQueryCache, restoreQueryCache } from './persist';
 import { queryClient } from './queryClient';
 import './styles.css';
@@ -22,7 +24,13 @@ if (!prefersReducedMotion()) {
   trackViewTransitions();
   const off = router.subscribe('onResolved', () => {
     off();
-    router.update({ defaultViewTransition: true });
+    // On phones a change between tabs is the pager's slide (no crossfade, scroll remembered per tab); anything
+    // else, and every navigation off a phone, keeps the view transition.
+    router.update({
+      defaultViewTransition: {
+        types: ({ fromLocation, toLocation }) => (isPhone() && isTabPath(fromLocation?.pathname) && isTabPath(toLocation.pathname) ? false : []),
+      },
+    });
   });
 }
 
