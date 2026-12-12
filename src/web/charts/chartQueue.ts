@@ -5,6 +5,7 @@
  * on screen while it waits, it is created at once (with its draw-in), idle room or not.
  */
 import { backgroundQueue } from '../swipe/queue';
+import type { BackgroundQueue } from '../swipe/queue';
 
 export interface IdleDeadline {
   timeRemaining(): number;
@@ -106,22 +107,37 @@ function onScreen(el: HTMLElement): boolean {
 /**
  * A chart is built (about 12 ms at 4x) only while no swipe is running or settling: during one the build waits in the
  * background queue, which resumes 300 ms after the gesture. Off phones the queue is never paused, so this is a no-op.
+ * One chart build cannot be split (ECharts creates and lays out in a single call), so it runs as one queue job and is
+ * a named exception to the 8 ms slice (docs/perf/swipe-results.md); it never runs inside a gesture.
  */
-const whenFree = (run: () => void) => {
-  if (!backgroundQueue.paused) return run();
-  backgroundQueue.add(run, 'low');
-};
 const FREE_DEADLINE: IdleDeadline = { timeRemaining: () => IDLE_NEEDED_MS, didTimeout: false };
+
+export function gestureAware(
+  q: Pick<BackgroundQueue, 'paused' | 'add'>,
+  base: Pick<QueueDeps<never>, 'timeout' | 'idle'>,
+): Pick<QueueDeps<never>, 'timeout' | 'idle'> {
+  const whenFree = (run: () => void) => {
+    if (!q.paused) return run();
+    q.add(run, 'low');
+  };
+  return {
+    timeout: (cb, ms) => base.timeout(() => whenFree(cb), ms),
+    idle: (cb, timeout) => base.idle((d) => (q.paused ? whenFree(() => cb(FREE_DEADLINE)) : cb(d)), timeout),
+  };
+}
+
+const browserTimers: Pick<QueueDeps<never>, 'timeout' | 'idle'> = {
+  timeout: (cb, ms) => void setTimeout(cb, ms),
+  idle: (cb, timeout) => {
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(cb, { timeout });
+    else setTimeout(() => cb({ timeRemaining: () => IDLE_NEEDED_MS, didTimeout: false }), 50);
+  },
+};
 
 export const chartQueue = createChartQueue<HTMLElement>({
   onScreen,
   raf: (cb) => void requestAnimationFrame(cb),
-  timeout: (cb, ms) => void setTimeout(() => whenFree(cb), ms),
-  idle: (cb, timeout) => {
-    const run = (d: IdleDeadline) => (backgroundQueue.paused ? whenFree(() => cb(FREE_DEADLINE)) : cb(d));
-    if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout });
-    else setTimeout(() => run({ timeRemaining: () => IDLE_NEEDED_MS, didTimeout: false }), 50);
-  },
+  ...gestureAware(backgroundQueue, browserTimers),
 });
 
 // A chart that waits for idle time is started on the next frame once a scroll brings it on screen.

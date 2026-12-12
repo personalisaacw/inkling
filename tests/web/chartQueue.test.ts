@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createChartQueue, type IdleDeadline } from '../../src/web/charts/chartQueue';
+import { IDLE_NEEDED_MS, createChartQueue, gestureAware, type IdleDeadline } from '../../src/web/charts/chartQueue';
 
 type El = { visible: boolean };
 
@@ -117,5 +117,60 @@ describe('chart queue', () => {
     advance(100);
     idles.shift()!.cb(busy);
     expect(ran).toEqual([false]);
+  });
+});
+
+describe('gestureAware (the production wrapper around the browser timers)', () => {
+  const fake = () => {
+    const added: (() => void)[] = [];
+    const q = { paused: false, add: (job: () => void) => void added.push(job) };
+    const timers: (() => void)[] = [];
+    const idles: ((d: IdleDeadline) => void)[] = [];
+    const g = gestureAware(q, { timeout: (cb) => void timers.push(cb), idle: (cb) => void idles.push(cb) });
+    return { q, added, timers, idles, g };
+  };
+
+  it('runs the timeout callback at once when no gesture is running', () => {
+    const { g, timers, added } = fake();
+    let ran = 0;
+    g.timeout(() => ran++, 0);
+    timers[0]();
+    expect(ran).toBe(1);
+    expect(added).toHaveLength(0);
+  });
+
+  it('holds the timeout callback in the background queue while a gesture runs, and nothing builds meanwhile', () => {
+    const { g, timers, added, q } = fake();
+    q.paused = true;
+    let ran = 0;
+    g.timeout(() => ran++, 0);
+    timers[0]();
+    expect(ran).toBe(0);
+    expect(added).toHaveLength(1);
+    added[0]();
+    expect(ran).toBe(1);
+  });
+
+  it('passes the real idle deadline through when free', () => {
+    const { g, idles } = fake();
+    const seen: IdleDeadline[] = [];
+    g.idle((d) => seen.push(d), 400);
+    const d: IdleDeadline = { timeRemaining: () => 3, didTimeout: false };
+    idles[0](d);
+    expect(seen).toEqual([d]);
+  });
+
+  it('defers an idle build made during a gesture and hands it a full-size deadline when the queue resumes', () => {
+    const { g, idles, added, q } = fake();
+    q.paused = true;
+    const seen: IdleDeadline[] = [];
+    g.idle((d) => seen.push(d), 400);
+    idles[0]({ timeRemaining: () => 0, didTimeout: true });
+    expect(seen).toHaveLength(0);
+    expect(added).toHaveLength(1);
+    added[0]();
+    expect(seen).toHaveLength(1);
+    expect(seen[0].timeRemaining()).toBeGreaterThanOrEqual(IDLE_NEEDED_MS);
+    expect(seen[0].didTimeout).toBe(false);
   });
 });
