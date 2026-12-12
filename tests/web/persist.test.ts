@@ -22,7 +22,8 @@ function fakeStorage(init: Record<string, string> = {}): Storage {
   };
 }
 
-const post = (i: number, status = 'tracking') => ({ id: `p${i}`, postedAt: 1000 + i, status }) as unknown as PostSummary;
+const BASE = Date.now() - 60_000; // recent, so Home's two-day card limit keeps these posts
+const post = (i: number, status = 'tracking') => ({ id: `p${i}`, postedAt: BASE + i, status }) as unknown as PostSummary;
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
 function seeded(posts: PostSummary[] = [post(1)]) {

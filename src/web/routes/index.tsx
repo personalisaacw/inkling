@@ -48,7 +48,7 @@ function HomePage() {
   const simulate = useSimulatePost();
   const now = useNow();
   const newest = posts.data?.[0];
-  const tracked = trackedPosts(posts.data ?? []);
+  const tracked = trackedPosts(posts.data ?? [], now);
   const homeShown = posts.data !== undefined;
   // Once Home's numbers are on screen, fetch the other screens in idle time.
   useEffect(() => {
