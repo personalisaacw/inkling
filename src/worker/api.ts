@@ -11,7 +11,7 @@ import type {
   RefreshResponse,
 } from '../shared/api-types';
 import { mostSimilar, viewsCurve, type MetricValues } from '../shared/compare';
-import { clampEarlier, pace, usualCurve, USUAL_MAX } from '../shared/usual';
+import { clampEarlier, pace, usualCurve, USUAL_MAX, END_TOLERANCE_MIN } from '../shared/usual';
 import { captures } from '../shared/viewsSeries';
 import { bucketSeries, computeBaseline, metaUpdates, minuteSeries, traction, withShares } from '../shared/metrics';
 import type { AccountPoint, MediaPoint } from '../shared/types';
@@ -253,7 +253,7 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
     if (compareAgeMin !== null) {
       const { results: prevRows } = await db
         .prepare(PREV_AT_AGE_SQL)
-        .bind(m.account_id, m.posted_at, compareAgeMin)
+        .bind(m.account_id, m.posted_at, compareAgeMin, compareAgeMin - END_TOLERANCE_MIN)
         .all<PrevAtAgeRow>();
       previous = prevRows.map((r) => ({
         id: r.id,

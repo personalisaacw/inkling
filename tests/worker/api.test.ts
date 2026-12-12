@@ -189,6 +189,19 @@ describe("post detail comparison", () => {
     expect(d.previous[0].values.views).toBeNull();
   });
 
+  it("does not compare a post read past 48 h with an earlier post's 48 h final", async () => {
+    await addPost("A", base, "complete");
+    await addPost("B", base + 100 * MIN, "complete");
+    await addPost("C", base + 5000 * MIN);
+    await addSnap("A", base, 2880, 100);
+    await addSnap("B", base + 100 * MIN, 3990, 200);
+    await addSnap("C", base + 5000 * MIN, 4000, 300);
+    const d = await detail("C");
+    const byId = Object.fromEntries(d.previous.map((p) => [p.id, p.values.views]));
+    expect(byId.A).toBeNull();
+    expect(byId.B).toBe(200);
+  });
+
   it("limits to the 15 newest earlier posts", async () => {
     for (let i = 0; i < 17; i++) await addPost(`E${i}`, base + i * 100 * MIN);
     await addPost("T", base + 5000 * MIN);

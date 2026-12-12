@@ -461,11 +461,11 @@ export const POST_NEXT_SQL =
 export const POST_GAPS_SQL = 'SELECT expected_at, reason FROM capture_gap WHERE media_id = ? ORDER BY expected_at';
 const PREV_MEDIA_15 = `SELECT id, caption, thumbnail_url, media_product_type, posted_at
       FROM media WHERE account_id = ?1 AND posted_at < ?2 ORDER BY posted_at DESC LIMIT 15`;
-/** Binds: account_id, posted_at, age minutes. The 15 newest earlier posts with their last snapshot at or before that age. */
+/** Binds: account_id, posted_at, age minutes, earliest acceptable age. The 15 newest earlier posts with their last snapshot in [earliest, age]; a post with none there gets null values, so a post read late is never compared with an earlier post's earlier final. */
 export const PREV_AT_AGE_SQL = `SELECT m.id, m.posted_at, s.views, s.reach, s.likes, s.comments, s.shares, s.saved, s.follows, s.profile_visits
 FROM (${PREV_MEDIA_15}) m
 LEFT JOIN media_snapshot s ON s.media_id = m.id
-  AND s.capture_minute = (SELECT MAX(capture_minute) FROM media_snapshot WHERE media_id = m.id AND minutes_since_post <= ?3)
+  AND s.capture_minute = (SELECT MAX(capture_minute) FROM media_snapshot WHERE media_id = m.id AND minutes_since_post <= ?3 AND minutes_since_post >= ?4)
 ORDER BY m.posted_at DESC`;
 /** Binds: account_id, posted_at. First-hour views for the same 15 posts, plus the columns SimilarPost needs. */
 export const PREV_FIRST_HOUR_SQL = `SELECT m.id, m.caption, m.thumbnail_url, m.media_product_type, m.posted_at, s.captured_at, s.views
@@ -517,7 +517,7 @@ export const HOT_QUERIES: Record<string, { sql: string; binds: unknown[] }> = {
   postGaps: { sql: POST_GAPS_SQL, binds: ['m'] },
   topComments: { sql: TOP_COMMENTS_SQL, binds: ['m'] },
   postNext: { sql: POST_NEXT_SQL, binds: [1, 0] },
-  prevAtAge: { sql: PREV_AT_AGE_SQL, binds: [1, 1, 5] },
+  prevAtAge: { sql: PREV_AT_AGE_SQL, binds: [1, 1, 5, 0] },
   prevFirstHour: { sql: PREV_FIRST_HOUR_SQL, binds: [1, 1] },
   prevCurves: { sql: PREV_CURVES_SQL, binds: [1, 1] },
   overviewNewestProfile: { sql: OVERVIEW_NEWEST_PROFILE_SQL, binds: [1] },
