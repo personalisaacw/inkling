@@ -1137,7 +1137,7 @@ describe("post insights capture", () => {
   ]);
 
   /** Fake client with call counters and overridable mediaUrl / accountProfileViews. */
-  function spy(opts: { url?: () => Promise<string | null>; views?: () => Promise<number | null> } = {}) {
+  function spy(opts: { url?: () => Promise<string | null>; views?: () => Promise<number | null>; viewsUsage?: (n: number) => number } = {}) {
     const fake = new FakeInstagramClient(db, () => T);
     const client = Object.create(fake) as InstagramClient;
     const calls = { mediaUrl: [] as string[], profileViews: [] as [number, number][] };
@@ -1147,7 +1147,7 @@ describe("post insights capture", () => {
     };
     client.accountProfileViews = async (since: number, until: number) => {
       calls.profileViews.push([since, until]);
-      return { data: await (opts.views ? opts.views() : Promise.resolve(9)), raw: {}, usagePct: 1 };
+      return { data: await (opts.views ? opts.views() : Promise.resolve(9)), raw: {}, usagePct: opts.viewsUsage ? opts.viewsUsage(calls.profileViews.length) : 1 };
     };
     return { client, calls };
   }
@@ -1308,6 +1308,40 @@ describe("post insights capture", () => {
       expect(calls.profileViews).toHaveLength(2);
     });
   }
+
+  it("a rate-limit error from the profile_views call stops the run instead of being swallowed", async () => {
+    await demoPost("m1", T - 2 * MIN);
+    const { client } = spy({ views: async () => { throw new IgError("rate_limit", "slow down", 4); } });
+    const r = await runTick(env, T, client);
+    expect(r.error).toContain("slow down");
+  });
+
+  it("a rate-limit error from the closing profile_views call stops the run", async () => {
+    await demoPost("m1", T - 2 * MIN);
+    let n = 0;
+    const { client } = spy({ views: async () => { if (++n === 2) throw new IgError("rate_limit", "slow down", 4); return 9; } });
+    await runTick(env, T, client);
+    const r = await runTick(env, pacificMidnight(T + 26 * 3600_000) + 5 * MIN, client);
+    expect(r.error).toContain("slow down");
+  });
+
+  it("when the closing call pushes usage over the guard, the main profile_views call is skipped with no null row", async () => {
+    await demoPost("m1", T - 2 * MIN);
+    const { client, calls } = spy({ viewsUsage: (n) => (n === 2 ? 90 : 1) });
+    await runTick(env, T, client);
+    const t2 = pacificMidnight(T + 26 * 3600_000) + 5 * MIN;
+    await runTick(env, t2, client);
+    expect(calls.profileViews).toHaveLength(2);
+    expect((await pv(pacificMidnight(t2))).results).toHaveLength(0);
+  });
+
+  it("a rate-limit error from the length lookup stops the run and does not count an attempt", async () => {
+    await demoPost("m1", T - 2 * MIN);
+    const { client } = spy({ url: async () => { throw new IgError("rate_limit", "slow down", 4); } });
+    const r = await runTick(env, T, client);
+    expect(r.error).toContain("slow down");
+    expect((await media("m1")).length_attempts).toBe(0);
+  });
 
   it("a token error from profile_views propagates", async () => {
     await demoPost("m1", T - 2 * MIN);

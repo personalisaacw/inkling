@@ -82,6 +82,7 @@ export async function makeClient(env: Env, db: D1Database, now: () => number): P
 
 const errMsg = (e: unknown) => scrubSecrets(e instanceof Error ? e.message : String(e));
 const isTokenError = (e: unknown) => e instanceof IgError && e.kind === 'token';
+const isRateLimit = (e: unknown) => e instanceof IgError && e.kind === 'rate_limit';
 
 /** Never throws: any abort is recorded in the report and in account.last_error. */
 export async function runTick(env: Env, now: number, client?: InstagramClient): Promise<TickReport> {
@@ -148,7 +149,7 @@ export async function runTick(env: Env, now: number, client?: InstagramClient): 
 
 /**
  * One attempt at a Reel's length: media_url, then the MP4 header. Every outcome (including no media_url, which
- * Instagram omits for some Reels) counts as an attempt. Best effort: only a token error is rethrown.
+ * Instagram omits for some Reels) counts as an attempt. Best effort: only a token or rate-limit error is rethrown (a rate-limited lookup does not count an attempt).
  */
 async function lookUpReelLength(
   db: D1Database,
@@ -163,7 +164,7 @@ async function lookUpReelLength(
     seen(r);
     if (r.data !== null) lengthMs = await fetchReelLengthMs(r.data);
   } catch (e) {
-    if (isTokenError(e)) throw e;
+    if (isTokenError(e) || isRateLimit(e)) throw e;
     console.warn(`reel length ${mediaId}: ${errMsg(e)}`);
   }
   try {
@@ -258,6 +259,7 @@ async function tick(
     }
     if (!isDue(lastAttempt, interval === 'final' ? 60 : interval, now)) continue;
     if (ageMin >= 60 && skip()) continue;
+    let lengthRateLimit: unknown = null;
     try {
       const r = await client.mediaInsights(m.id, m.media_product_type ?? '');
       seen(r);
@@ -270,7 +272,13 @@ async function tick(
         isDue(m.length_tried_at, LENGTH_RETRY_MIN, now) &&
         !skip()
       ) {
-        await lookUpReelLength(db, client, m.id, now, seen);
+        try {
+          await lookUpReelLength(db, client, m.id, now, seen);
+        } catch (e) {
+          // The post itself was captured, so a rate limit here is not a gap: stop the run once its bookkeeping is done.
+          if (!isRateLimit(e)) throw e;
+          lengthRateLimit = e;
+        }
       }
     } catch (e) {
       if (isTokenError(e)) throw e;
@@ -286,6 +294,7 @@ async function tick(
       // Post bookkeeping is done; a rate limit now stops the run. Other kinds (including permission) are per post.
       if (kind === 'rate_limit') throw e;
     }
+    if (lengthRateLimit !== null) throw lengthRateLimit;
   }
 
   // Account/profile cadence follows the ages of posts still being tracked.
@@ -355,15 +364,18 @@ async function tick(
           seen(closing);
           if (closing.data !== null) await insertProfileViews(db, accountId, now, prev, now, closing.data, closing.raw);
         } catch (e) {
-          if (isTokenError(e)) throw e;
+          if (isTokenError(e) || isRateLimit(e)) throw e;
           console.warn(`profile views closing call: ${errMsg(e)}`);
         }
       }
-      const r = await client.accountProfileViews(since, now);
-      seen(r);
-      await insertProfileViews(db, accountId, now, since, now, r.data, r.raw);
+      // The closing call may have pushed usage over the guard.
+      if (!skip()) {
+        const r = await client.accountProfileViews(since, now);
+        seen(r);
+        await insertProfileViews(db, accountId, now, since, now, r.data, r.raw);
+      }
     } catch (e) {
-      if (isTokenError(e)) throw e;
+      if (isTokenError(e) || isRateLimit(e)) throw e;
       console.warn(`profile views: ${errMsg(e)}`);
       await insertProfileViews(db, accountId, now, since, now, null, { error: errMsg(e) }).catch(() => {});
     }
