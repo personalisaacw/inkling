@@ -20,8 +20,9 @@ const env: Env = {
 };
 
 const igTime = (t: number) => new Date(t).toISOString().replace(/\.\d+Z$/, "+0000");
-const REEL_METRICS = "views,reach,likes,comments,shares,saved,total_interactions";
-const ALL_METRICS = `${REEL_METRICS},follows,profile_visits`;
+const BASE_METRICS = "views,reach,likes,comments,shares,saved,total_interactions";
+const REEL_METRICS = `${BASE_METRICS},reels_skip_rate,ig_reels_avg_watch_time,ig_reels_video_view_total_time,reposts`;
+const ALL_METRICS = `${BASE_METRICS},follows,profile_visits,reposts`;
 
 const REEL_POSTED = NOW - 5 * MIN;
 const FEED_POSTED = NOW - 2 * MIN;
@@ -54,6 +55,8 @@ function graph() {
     if (path === "/1789/insights") {
       // The follower-history rebuild (100+ followers) asks for follows_and_unfollows; it isn't an account-views poll.
       if (url.searchParams.get("metric") === "follows_and_unfollows") return json({ data: [] });
+      // The hourly profile views capture is not an account-views poll either.
+      if (url.searchParams.get("metric") === "profile_views") return json({ data: [{ name: "profile_views", total_value: { value: 7 } }] });
       const breakdown = url.searchParams.get("breakdown")!;
       state.accountInsights.push(breakdown);
       if (breakdown === state.badBreakdown) {
@@ -67,6 +70,8 @@ function graph() {
         : [];
       return json({ data: [{ name: "views", total_value: { value: 100, breakdowns: [{ results }] } }] });
     }
+    // Reel length lookup: Instagram omits media_url for some Reels, so no file is ever fetched in these tests.
+    if (path === "/1001") return json({ id: "1001" });
     const m = path.match(/^\/(1001|1002)\/insights$/);
     if (m) {
       const requested = url.searchParams.get("metric")!.split(",");
@@ -292,6 +297,10 @@ describe("account window is the Pacific day", () => {
     vi.stubGlobal("fetch", workersFetch((async (input: RequestInfo | URL) => {
       const url = new URL(String(input));
       const path = url.pathname.replace("/v27.0", "");
+      if (path === "/1001") return json({ id: "1001" });
+      if (path === "/1789/insights" && url.searchParams.get("metric") === "profile_views") {
+        return json({ data: [{ name: "profile_views", total_value: { value: 7 } }] });
+      }
       if (path === "/1789/insights") {
         requests.push({
           since: Number(url.searchParams.get("since")),
@@ -321,7 +330,7 @@ describe("account window is the Pacific day", () => {
     expect(requests).toHaveLength(1);
     expect(requests[0]).toMatchObject({ since: PACIFIC_DAY, breakdown: "follow_type" });
     const rows = await db
-      .prepare("SELECT window_since, breakdown_value, value FROM account_snapshot ORDER BY breakdown_value")
+      .prepare("SELECT window_since, breakdown_value, value FROM account_snapshot WHERE metric = 'views' ORDER BY breakdown_value")
       .all<any>();
     expect(rows.results).toEqual([
       { window_since: PACIFIC_DAY * 1000, breakdown_value: "FOLLOWER", value: 23 },
@@ -338,7 +347,7 @@ describe("account window is the Pacific day", () => {
     expect(r.accountSplitEmpty).toBe(true);
     expect(r.error).toBeNull();
     expect((await acct()).last_error).toBeNull();
-    const rows = await db.prepare("SELECT value FROM account_snapshot").all<any>();
+    const rows = await db.prepare("SELECT value FROM account_snapshot WHERE metric = 'views'").all<any>();
     expect(rows.results).toHaveLength(2);
     expect(rows.results.every((x) => x.value === null)).toBe(true);
     expect(warn).toHaveBeenCalledWith("account split: Meta returned no data for window since 2026-12-05T08:00:00.000Z");

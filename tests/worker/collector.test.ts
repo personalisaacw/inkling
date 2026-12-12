@@ -1126,3 +1126,158 @@ describe("back-off: hard and soft failures", () => {
     expect((await acct()).backoff_step).toBe(2);
   });
 });
+
+describe("post insights capture", () => {
+  const T = NOW;
+  const u32 = (n: number) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
+  const box = (type: string, payload: number[]) => [...u32(payload.length + 8), ...[...type].map((c) => c.charCodeAt(0)), ...payload];
+  const mp4 = new Uint8Array([
+    ...box("ftyp", [...[..."isom"].map((c) => c.charCodeAt(0)), 0, 0, 0, 0]),
+    ...box("moov", box("mvhd", [0, 0, 0, 0, ...u32(0), ...u32(0), ...u32(1000), ...u32(14200), ...new Array(80).fill(0)])),
+  ]);
+
+  /** Fake client with call counters and overridable mediaUrl / accountProfileViews. */
+  function spy(opts: { url?: () => Promise<string | null>; views?: () => Promise<number | null> } = {}) {
+    const fake = new FakeInstagramClient(db, () => T);
+    const client = Object.create(fake) as InstagramClient;
+    const calls = { mediaUrl: [] as string[], profileViews: [] as [number, number][] };
+    client.mediaUrl = async (id: string) => {
+      calls.mediaUrl.push(id);
+      return { data: await (opts.url ? opts.url() : Promise.resolve("https://cdn/v.mp4")), raw: {}, usagePct: 1 };
+    };
+    client.accountProfileViews = async (since: number, until: number) => {
+      calls.profileViews.push([since, until]);
+      return { data: await (opts.views ? opts.views() : Promise.resolve(9)), raw: {}, usagePct: 1 };
+    };
+    return { client, calls };
+  }
+  let fetchCalls = 0;
+  beforeEach(() => {
+    fetchCalls = 0;
+    vi.stubGlobal("fetch", async () => {
+      fetchCalls++;
+      return new Response(mp4, { status: 206 });
+    });
+    return () => vi.unstubAllGlobals();
+  });
+  const media = (id: string) => db.prepare("SELECT length_ms, length_attempts FROM media WHERE id = ?").bind(id).first<any>();
+  const pv = (since?: number) =>
+    db.prepare("SELECT * FROM account_snapshot WHERE metric='profile_views'" + (since ? " AND window_since=" + since : "")).all<any>();
+
+  it("looks up a new Reel's length once and stores it", async () => {
+    await demoPost("m1", T - 2 * MIN);
+    const { client, calls } = spy();
+    await runTick(env, T, client);
+    expect(calls.mediaUrl).toEqual(["m1"]);
+    expect(fetchCalls).toBe(1);
+    expect(await media("m1")).toEqual({ length_ms: 14200, length_attempts: 1 });
+    await runTick(env, T + MIN, client);
+    expect(calls.mediaUrl).toHaveLength(1);
+  });
+
+  it("counts a response without media_url as a failed attempt and stops after 3", async () => {
+    await demoPost("m1", T - 2 * MIN);
+    const { client, calls } = spy({ url: async () => null });
+    for (let i = 0; i < 5; i++) await runTick(env, T + i * MIN, client);
+    expect(calls.mediaUrl).toHaveLength(3);
+    expect(await media("m1")).toEqual({ length_ms: null, length_attempts: 3 });
+    expect(fetchCalls).toBe(0);
+  });
+
+  it("counts a thrown lookup or an unreadable file as a failed attempt, and the tick still succeeds", async () => {
+    await demoPost("m1", T - 2 * MIN);
+    const { client } = spy({
+      url: async () => {
+        throw new IgError("other", "boom", 1);
+      },
+    });
+    const r = await runTick(env, T, client);
+    expect(r.error).toBeNull();
+    expect(r.mediaCaptured).toEqual(["m1"]);
+    expect(await media("m1")).toEqual({ length_ms: null, length_attempts: 1 });
+    vi.stubGlobal("fetch", async () => new Response("nope", { status: 403 }));
+    const ok = spy();
+    await runTick(env, T + MIN, ok.client);
+    expect(await media("m1")).toEqual({ length_ms: null, length_attempts: 2 });
+  });
+
+  it("never looks up the length of a non-Reel", async () => {
+    await db.prepare("INSERT INTO demo_media (id, posted_at, seed, media_product_type, caption) VALUES ('f1', ?, 7, 'FEED', 'x')").bind(T - 2 * MIN).run();
+    const { client, calls } = spy();
+    await runTick(env, T, client);
+    expect(calls.mediaUrl).toEqual([]);
+    expect(await media("f1")).toEqual({ length_ms: null, length_attempts: 0 });
+  });
+
+  it("does not look up the length when the media capture failed", async () => {
+    await demoPost("m1", T - 2 * MIN);
+    const { client, calls } = spy();
+    client.mediaInsights = async () => {
+      throw new IgError("other", "weird", 1);
+    };
+    await runTick(env, T, client);
+    expect(calls.mediaUrl).toEqual([]);
+  });
+
+  it("writes the new snapshot columns", async () => {
+    await demoPost("m1", T - 2 * MIN);
+    const { client } = spy();
+    client.mediaInsights = async () => ({
+      data: { views: 10, reach: 8, likes: 1, comments: 0, shares: 1, saved: 0, totalInteractions: 2, follows: null, profileVisits: null, skipRate: 0.28, avgWatchMs: 4200, totalWatchMs: 42000, reposts: 3 },
+      raw: {},
+      usagePct: 1,
+    });
+    await runTick(env, T, client);
+    const s = await db.prepare("SELECT skip_rate, avg_watch_ms, total_watch_ms, reposts FROM media_snapshot WHERE media_id='m1'").first<any>();
+    expect(s).toEqual({ skip_rate: 0.28, avg_watch_ms: 4200, total_watch_ms: 42000, reposts: 3 });
+  });
+
+  it("captures profile_views with a since-midnight window, then only hourly", async () => {
+    await demoPost("m1", T - 2 * MIN);
+    const { client, calls } = spy();
+    await runTick(env, T, client);
+    const since = pacificMidnight(T);
+    expect(calls.profileViews).toEqual([[since, T]]);
+    const rows = (await pv()).results;
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ breakdown_value: "", value: 9, window_since: since, window_until: T, captured_at: T });
+    await runTick(env, T + 30 * MIN, client);
+    await runTick(env, T + 59 * MIN, client);
+    expect(calls.profileViews).toHaveLength(1);
+    await runTick(env, T + 60 * MIN, client);
+    expect(calls.profileViews).toHaveLength(2);
+  });
+
+  it("does not disturb the views cadence or the rollover check", async () => {
+    await demoPost("m1", T - 2 * MIN);
+    const { client } = spy();
+    await runTick(env, T, client);
+    const views = await count("SELECT COUNT(*) n FROM account_snapshot WHERE metric='views'");
+    expect(views).toBe(2);
+    await runTick(env, T + MIN, client);
+    expect(await count("SELECT COUNT(*) n FROM account_snapshot WHERE metric='views'")).toBe(4);
+  });
+
+  it("captures no profile_views when no post is under 2 days old", async () => {
+    await trackedPost("old", T - 3 * 24 * 60 * MIN, null);
+    const { client, calls } = spy();
+    await runTick(env, T, client);
+    expect(calls.profileViews).toEqual([]);
+    expect((await pv()).results).toHaveLength(0);
+  });
+
+  it("a profile_views failure or an empty answer does not fail the tick", async () => {
+    await demoPost("m1", T - 2 * MIN);
+    const bad = spy({
+      views: async () => {
+        throw new IgError("other", "nope", 1);
+      },
+    });
+    const r = await runTick(env, T, bad.client);
+    expect(r.error).toBeNull();
+    expect((await pv()).results).toHaveLength(0);
+    const empty = spy({ views: async () => null });
+    await runTick(env, T + MIN, empty.client);
+    expect((await pv()).results).toHaveLength(0);
+  });
+});

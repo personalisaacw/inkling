@@ -18,6 +18,9 @@ import {
   insertAccountSnapshots,
   insertMediaSnapshot,
   insertProfileSnapshot,
+  insertProfileViews,
+  lastProfileViewsCapture,
+  setReelLength,
   lastAccountCapture,
   lastAccountWindow,
   lastErrorGap,
@@ -36,6 +39,7 @@ import {
   upsertMedia,
 } from './db';
 import type { Env } from './env';
+import { fetchReelLengthMs } from './ig/mp4Length';
 import { IgError, RealInstagramClient, scrubSecrets, type IgProfile, type InstagramClient } from './ig/client';
 import { rebuildStep } from './rebuild';
 import { FakeInstagramClient } from './ig/fake';
@@ -47,6 +51,9 @@ const FINAL_AGE_MIN = CAPTURE_END_MIN;
 const FINAL_GRACE_MIN = 120;
 const MAX_FINAL_FAILURES = 3;
 const SOFT_STREAK_LIMIT = 3;
+const MAX_LENGTH_ATTEMPTS = 3;
+const PROFILE_VIEWS_INTERVAL_MIN = 60;
+const PROFILE_VIEWS_WINDOW_MIN = 2880;
 
 export interface TickReport {
   newMedia: string[];
@@ -136,6 +143,31 @@ export async function runTick(env: Env, now: number, client?: InstagramClient): 
     note(errMsg(e));
   }
   return report;
+}
+
+/**
+ * One attempt at a Reel's length: media_url, then the MP4 header. Every outcome (including no media_url, which
+ * Instagram omits for some Reels) counts as an attempt. Best effort: it never throws.
+ */
+async function lookUpReelLength(
+  db: D1Database,
+  client: InstagramClient,
+  mediaId: string,
+  seen: (r: { usagePct: number }) => void,
+): Promise<void> {
+  let lengthMs: number | null = null;
+  try {
+    const r = await client.mediaUrl(mediaId);
+    seen(r);
+    if (r.data !== null) lengthMs = await fetchReelLengthMs(r.data);
+  } catch (e) {
+    console.warn(`reel length ${mediaId}: ${errMsg(e)}`);
+  }
+  try {
+    await setReelLength(db, mediaId, lengthMs);
+  } catch (e) {
+    console.warn(`reel length ${mediaId}: ${errMsg(e)}`);
+  }
 }
 
 /** What a tick learned about the recent-posts call, for the back-off decision in runTick. */
@@ -229,6 +261,9 @@ async function tick(
       await insertMediaSnapshot(db, m.id, now, ageMin, r.data, r.raw);
       report.mediaCaptured.push(m.id);
       if (interval === 'final') await markComplete(db, m.id);
+      if (m.media_product_type === 'REELS' && m.length_ms === null && m.length_attempts < MAX_LENGTH_ATTEMPTS && !skip()) {
+        await lookUpReelLength(db, client, m.id, seen);
+      }
     } catch (e) {
       if (isTokenError(e)) throw e;
       const kind = e instanceof IgError ? e.kind : 'other';
@@ -291,6 +326,24 @@ async function tick(
       }
       outcome.soft.push(errMsg(e));
       note(`account poll: ${errMsg(e)}`);
+    }
+  }
+
+  // Profile visits: a running total for the Pacific day, hourly while any post is under 2 days old. Best effort: a
+  // failure is only logged (the next tick retries), never a soft failure, note or gap. Token errors still abort.
+  if (
+    hotAges.some((a) => a >= 0 && a < PROFILE_VIEWS_WINDOW_MIN) &&
+    isDue(await lastProfileViewsCapture(db, accountId), PROFILE_VIEWS_INTERVAL_MIN, now) &&
+    !skip()
+  ) {
+    try {
+      const since = pacificMidnight(now);
+      const r = await client.accountProfileViews(since, now);
+      seen(r);
+      if (r.data !== null) await insertProfileViews(db, accountId, now, since, now, r.data, r.raw);
+    } catch (e) {
+      if (isTokenError(e)) throw e;
+      console.warn(`profile views: ${errMsg(e)}`);
     }
   }
 

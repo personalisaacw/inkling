@@ -66,7 +66,13 @@ export interface IgProfile {
   mediaCount: number | null;
 }
 
-export type IgMediaInsights = Omit<MediaPoint, 't'>;
+export type IgMediaInsights = Omit<MediaPoint, 't'> & {
+  /** Fraction of views that left within 3 seconds, 0 to 1 (Instagram reports a percentage). */
+  skipRate: number | null;
+  avgWatchMs: number | null;
+  totalWatchMs: number | null;
+  reposts: number | null;
+};
 
 export interface IgComment {
   id: string;
@@ -90,6 +96,10 @@ export interface InstagramClient {
     since: number,
     until: number,
   ): Promise<IgResult<AccountViews>>;
+  /** The video file URL of a media item; null when Instagram omits it (some Reels, e.g. licensed music). */
+  mediaUrl(mediaId: string): Promise<IgResult<string | null>>;
+  /** Profile views over [since, until) (epoch ms, since a Pacific midnight); null when Meta returns no value. */
+  accountProfileViews(since: number, until: number): Promise<IgResult<number | null>>;
   /** Follows and unfollows over [dayStart, dayEnd) (epoch ms); nulls when Meta returns no breakdown results. */
   followsAndUnfollows(
     dayStart: number,
@@ -116,6 +126,7 @@ const MEDIA_METRICS = [
   'total_interactions',
   'follows',
   'profile_visits',
+  'reposts',
 ] as const;
 
 const REEL_METRICS: readonly string[] = [
@@ -126,9 +137,13 @@ const REEL_METRICS: readonly string[] = [
   'shares',
   'saved',
   'total_interactions',
+  'reels_skip_rate',
+  'ig_reels_avg_watch_time',
+  'ig_reels_video_view_total_time',
+  'reposts',
 ];
-const STORY_METRICS: readonly string[] = ['views', 'reach', 'shares', 'total_interactions', 'follows', 'profile_visits'];
-const MAX_METRIC_REMOVALS = 3;
+const STORY_METRICS: readonly string[] = ['views', 'reach', 'shares', 'total_interactions', 'follows', 'profile_visits', 'reposts'];
+const MAX_METRIC_REMOVALS = 6;
 
 export function metricsFor(productType: string): string[] {
   if (productType === 'REELS') return [...REEL_METRICS];
@@ -152,6 +167,10 @@ const METRIC_KEY: Record<string, keyof IgMediaInsights> = {
   total_interactions: 'totalInteractions',
   follows: 'follows',
   profile_visits: 'profileVisits',
+  reels_skip_rate: 'skipRate',
+  ig_reels_avg_watch_time: 'avgWatchMs',
+  ig_reels_video_view_total_time: 'totalWatchMs',
+  reposts: 'reposts',
 };
 
 const USAGE_FIELDS = ['call_count', 'total_cputime', 'total_time'];
@@ -380,12 +399,38 @@ export class RealInstagramClient implements InstagramClient {
       totalInteractions: null,
       follows: null,
       profileVisits: null,
+      skipRate: null,
+      avgWatchMs: null,
+      totalWatchMs: null,
+      reposts: null,
     };
     for (const item of (result.body.data ?? []) as any[]) {
       const key = METRIC_KEY[item?.name];
-      if (key) out[key] = numOrNull(item.values?.[0]?.value ?? item.total_value?.value);
+      if (!key) continue;
+      const value = numOrNull(item.values?.[0]?.value ?? item.total_value?.value);
+      // Instagram reports the skip rate as a percentage; it is stored as a 0 to 1 fraction.
+      out[key] = key === 'skipRate' && value !== null ? value / 100 : value;
     }
     return { data: out, raw: result.body, usagePct: result.usagePct };
+  }
+
+  async mediaUrl(mediaId: string): Promise<IgResult<string | null>> {
+    checkMediaId(mediaId);
+    const { body, usagePct } = await this.get(`/${mediaId}`, { fields: 'media_url' });
+    const url = typeof body?.media_url === 'string' && body.media_url !== '' ? body.media_url : null;
+    return { data: url, raw: { id: body?.id ?? mediaId }, usagePct };
+  }
+
+  async accountProfileViews(since: number, until: number): Promise<IgResult<number | null>> {
+    const { id } = await this.userId();
+    const r = await this.get(`/${id}/insights`, {
+      metric: 'profile_views',
+      period: 'day',
+      metric_type: 'total_value',
+      since: String(Math.floor(since / 1000)),
+      until: String(Math.floor(until / 1000)),
+    });
+    return { data: numOrNull(r.body?.data?.[0]?.total_value?.value), raw: r.body, usagePct: r.usagePct };
   }
 
   async mediaComments(mediaId: string): Promise<IgResult<IgComment[]>> {

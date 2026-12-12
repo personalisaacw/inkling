@@ -17,6 +17,8 @@ export interface MediaRow {
   status: string;
   comments_fetched_at: number | null;
   comments_error: string | null;
+  length_ms: number | null;
+  length_attempts: number;
 }
 
 /** Returns the id of the first account row, inserting a placeholder (ig_user_id NULL) when the table is empty. */
@@ -119,8 +121,8 @@ export async function insertMediaSnapshot(
 ): Promise<void> {
   await db
     .prepare(
-      `INSERT OR IGNORE INTO media_snapshot (media_id, captured_at, capture_minute, minutes_since_post, views, reach, likes, comments, shares, saved, total_interactions, follows, profile_visits, raw)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT OR IGNORE INTO media_snapshot (media_id, captured_at, capture_minute, minutes_since_post, views, reach, likes, comments, shares, saved, total_interactions, follows, profile_visits, skip_rate, avg_watch_ms, total_watch_ms, reposts, raw)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .bind(
       mediaId,
@@ -136,6 +138,10 @@ export async function insertMediaSnapshot(
       d.totalInteractions,
       d.follows,
       d.profileVisits,
+      d.skipRate,
+      d.avgWatchMs,
+      d.totalWatchMs,
+      d.reposts,
       scrubSecrets(JSON.stringify(raw ?? null)),
     )
     .run();
@@ -252,9 +258,9 @@ export const FOLLOWER_SNAP_NEAREST_SQL =
 const LAST_MEDIA_SQL =
   'SELECT captured_at AS t FROM media_snapshot WHERE media_id = ? ORDER BY capture_minute DESC LIMIT 1';
 const LAST_ACCOUNT_SQL =
-  'SELECT captured_at AS t FROM account_snapshot WHERE account_id = ? ORDER BY capture_minute DESC LIMIT 1';
+  "SELECT captured_at AS t FROM account_snapshot WHERE account_id = ? AND metric = 'views' ORDER BY capture_minute DESC LIMIT 1";
 const LAST_ACCOUNT_WINDOW_SQL =
-  'SELECT window_since AS w FROM account_snapshot WHERE account_id = ? ORDER BY capture_minute DESC, window_since DESC LIMIT 1';
+  "SELECT window_since AS w FROM account_snapshot WHERE account_id = ? AND metric = 'views' ORDER BY capture_minute DESC, window_since DESC LIMIT 1";
 const LAST_PROFILE_SQL =
   'SELECT captured_at AS t FROM account_profile_snapshot WHERE account_id = ? ORDER BY capture_minute DESC LIMIT 1';
 const GAP_INSERT_SQL = `INSERT INTO capture_gap (media_id, expected_at, reason)
@@ -266,6 +272,42 @@ const LATEST_ERROR_GAP_SQL =
 export async function lastMediaCapture(db: D1Database, mediaId: string): Promise<number | null> {
   const r = await db.prepare(LAST_MEDIA_SQL).bind(mediaId).first<{ t: number }>();
   return r?.t ?? null;
+}
+
+const LAST_PROFILE_VIEWS_SQL =
+  "SELECT captured_at AS t FROM account_snapshot WHERE account_id = ? AND metric = 'profile_views' ORDER BY capture_minute DESC LIMIT 1";
+
+/** Time of the newest profile_views capture, or null. */
+export async function lastProfileViewsCapture(db: D1Database, accountId: number): Promise<number | null> {
+  const r = await db.prepare(LAST_PROFILE_VIEWS_SQL).bind(accountId).first<{ t: number }>();
+  return r?.t ?? null;
+}
+
+/** Stores a profile_views running total for the Pacific day that began at `windowSince`. */
+export async function insertProfileViews(
+  db: D1Database,
+  accountId: number,
+  capturedAt: number,
+  windowSince: number,
+  windowUntil: number,
+  value: number,
+  raw: unknown,
+): Promise<void> {
+  await db
+    .prepare(
+      `INSERT OR IGNORE INTO account_snapshot (account_id, captured_at, capture_minute, window_since, window_until, metric, breakdown_value, value, raw)
+       VALUES (?, ?, ?, ?, ?, 'profile_views', '', ?, ?)`,
+    )
+    .bind(accountId, capturedAt, Math.floor(capturedAt / MIN_MS), windowSince, windowUntil, value, scrubSecrets(JSON.stringify(raw ?? null)))
+    .run();
+}
+
+/** Records the outcome of one Reel length lookup: the length when found, and always one more attempt. */
+export async function setReelLength(db: D1Database, mediaId: string, lengthMs: number | null): Promise<void> {
+  await db
+    .prepare('UPDATE media SET length_ms = COALESCE(?, length_ms), length_attempts = length_attempts + 1 WHERE id = ?')
+    .bind(lengthMs, mediaId)
+    .run();
 }
 
 export async function lastAccountCapture(db: D1Database, accountId: number): Promise<number | null> {

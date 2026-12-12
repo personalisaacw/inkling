@@ -38,7 +38,7 @@ describe("FakeInstagramClient", () => {
 
   it("mediaInsights uses demo curve", async () => {
     const r = await mk().mediaInsights("b", "FEED");
-    expect(r.data).toEqual(demoMediaTotals(4, 10));
+    expect(r.data).toMatchObject(demoMediaTotals(4, 10));
   });
 
   it("accountViewsByFollowType refuses a since that is not a Pacific midnight", async () => {

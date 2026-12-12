@@ -13,7 +13,7 @@ beforeEach(async () => {
 
 describe("stored raw payloads are scrubbed", () => {
   it("insertMediaSnapshot stores no token text", async () => {
-    const d = { views: 1, reach: 1, likes: 1, comments: 1, shares: 1, saved: 1, totalInteractions: 1, follows: 1, profileVisits: 1 };
+    const d = { views: 1, reach: 1, likes: 1, comments: 1, shares: 1, saved: 1, totalInteractions: 1, follows: 1, profileVisits: 1, skipRate: null, avgWatchMs: null, totalWatchMs: null, reposts: null };
     await insertMediaSnapshot(db, "1", 60_000, 1, d, raw);
     const r = await db.prepare("SELECT raw FROM media_snapshot").first<{ raw: string }>();
     expect(r!.raw).not.toContain("SECRET123");

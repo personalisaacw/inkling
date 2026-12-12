@@ -77,14 +77,33 @@ export class FakeInstagramClient implements InstagramClient {
     return { data, raw: { demo: true }, usagePct: USAGE_PCT };
   }
 
-  async mediaInsights(mediaId: string, _productType: string): Promise<IgResult<IgMediaInsights>> {
+  async mediaInsights(mediaId: string, productType: string): Promise<IgResult<IgMediaInsights>> {
     const row = await this.db
       .prepare('SELECT * FROM demo_media WHERE id = ?')
       .bind(mediaId)
       .first<DemoRow>();
     if (!row) throw new IgError('other', `Unknown demo media ${mediaId}`);
     const ageMin = Math.max(0, (this.now() - row.posted_at) / MIN_MS);
-    return { data: demoMediaTotals(row.seed, ageMin), raw: { demo: true }, usagePct: USAGE_PCT };
+    const totals = demoMediaTotals(row.seed, ageMin);
+    const reel = productType === 'REELS';
+    const avgWatchMs = reel ? 3000 + (row.seed % 7) * 600 : null;
+    const data: IgMediaInsights = {
+      ...totals,
+      skipRate: reel ? 0.25 + (row.seed % 5) * 0.05 : null,
+      avgWatchMs,
+      totalWatchMs: avgWatchMs === null || totals.views === null ? null : avgWatchMs * totals.views,
+      reposts: Math.floor((totals.shares ?? 0) * 0.15),
+    };
+    return { data, raw: { demo: true }, usagePct: USAGE_PCT };
+  }
+
+  async mediaUrl(_mediaId: string): Promise<IgResult<string | null>> {
+    // Demo posts have no video file.
+    return { data: null, raw: { demo: true }, usagePct: USAGE_PCT };
+  }
+
+  async accountProfileViews(_since: number, _until: number): Promise<IgResult<number | null>> {
+    return { data: null, raw: { demo: true }, usagePct: USAGE_PCT };
   }
 
   async mediaComments(mediaId: string): Promise<IgResult<IgComment[]>> {

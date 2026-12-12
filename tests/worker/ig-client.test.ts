@@ -235,24 +235,26 @@ describe("RealInstagramClient", () => {
     await expect(new RealInstagramClient("T", { igUserId: "1789", fetchFn: fn }).me()).rejects.toMatchObject({ name: "IgError", kind: "other" });
   });
 
-  const REEL_METRICS = "views,reach,likes,comments,shares,saved,total_interactions";
+  const REEL_METRICS =
+    "views,reach,likes,comments,shares,saved,total_interactions,reels_skip_rate,ig_reels_avg_watch_time,ig_reels_video_view_total_time,reposts";
   const metricsOf = (u: string) => new URL(u).searchParams.get("metric") ?? "";
   const e100 = (message: string, extra: object = {}) => ({ error: { message, type: "OAuthException", code: 100, ...extra } });
 
-  it("REELS requests exactly the 7 reel metrics", async () => {
+  it("REELS requests the 7 reel metrics plus skip rate, watch times and reposts", async () => {
     const { fn, urls } = mockFetch([{ body: insightsFull }]);
     await new RealInstagramClient("T", { igUserId: "1789", fetchFn: fn }).mediaInsights("1001", "REELS");
     expect(metricsOf(urls[0]!)).toBe(REEL_METRICS);
   });
 
-  it("STORY requests the 6 story metrics; FEED and unknown request all 9", async () => {
+  it("STORY requests the 6 story metrics plus reposts; FEED and unknown request all 10", async () => {
     const story = mockFetch([{ body: insightsFull }]);
     await new RealInstagramClient("T", { igUserId: "1789", fetchFn: story.fn }).mediaInsights("1001", "STORY");
-    expect(metricsOf(story.urls[0]!)).toBe("views,reach,shares,total_interactions,follows,profile_visits");
+    expect(metricsOf(story.urls[0]!)).toBe("views,reach,shares,total_interactions,follows,profile_visits,reposts");
     for (const t of ["FEED", ""]) {
       const f = mockFetch([{ body: insightsFull }]);
       await new RealInstagramClient("T", { igUserId: "1789", fetchFn: f.fn }).mediaInsights("1001", t);
-      expect(metricsOf(f.urls[0]!).split(",")).toHaveLength(9);
+      expect(metricsOf(f.urls[0]!).split(",")).toHaveLength(10);
+      expect(metricsOf(f.urls[0]!).split(",")).toContain("reposts");
     }
   });
 
@@ -268,11 +270,68 @@ describe("RealInstagramClient", () => {
     expect(r.data.shares).toBe(7);
   });
 
-  it("gives up after 3 removals with unsupported_metric", async () => {
+  it("gives up after 6 removals with unsupported_metric", async () => {
     const mk = (m: string) => ({ body: e100(`(#100) metric not supported: ${m}`), status: 400 });
-    const { fn, urls } = mockFetch([mk("follows"), mk("profile_visits"), mk("saved"), mk("shares")]);
+    const { fn, urls } = mockFetch(["follows", "profile_visits", "saved", "shares", "reposts", "comments", "likes"].map(mk));
     await expect(new RealInstagramClient("T", { igUserId: "1789", fetchFn: fn }).mediaInsights("1001", "FEED")).rejects.toMatchObject({ kind: "unsupported_metric" });
-    expect(urls).toHaveLength(4);
+    expect(urls).toHaveLength(7);
+  });
+
+  it("parses the new reel metrics, converting skip rate from percent to a 0-1 fraction", async () => {
+    const body = {
+      data: [
+        { name: "views", values: [{ value: 1000 }] },
+        { name: "reels_skip_rate", values: [{ value: 28 }] },
+        { name: "ig_reels_avg_watch_time", values: [{ value: 4200 }] },
+        { name: "ig_reels_video_view_total_time", values: [{ value: 4200000 }] },
+        { name: "reposts", values: [{ value: 3 }] },
+      ],
+    };
+    const r = await new RealInstagramClient("T", { igUserId: "1789", fetchFn: mockFetch([{ body }]).fn }).mediaInsights("1001", "REELS");
+    expect(r.data).toMatchObject({ skipRate: 0.28, avgWatchMs: 4200, totalWatchMs: 4200000, reposts: 3 });
+  });
+
+  it("leaves the new fields null when absent", async () => {
+    const r = await new RealInstagramClient("T", { igUserId: "1789", fetchFn: mockFetch([{ body: insightsFull }]).fn }).mediaInsights("1001", "FEED");
+    expect(r.data).toMatchObject({ skipRate: null, avgWatchMs: null, totalWatchMs: null, reposts: null });
+  });
+
+  it("removes a rejected reels_skip_rate, retries, and still parses the rest", async () => {
+    const ok = { data: [{ name: "views", values: [{ value: 5 }] }, { name: "reposts", values: [{ value: 2 }] }] };
+    const { fn, urls } = mockFetch([
+      { body: e100("(#100) The following metrics are not supported for this media: reels_skip_rate"), status: 400 },
+      { body: ok },
+    ]);
+    const r = await new RealInstagramClient("T", { igUserId: "1789", fetchFn: fn }).mediaInsights("1001", "REELS");
+    expect(urls).toHaveLength(2);
+    expect(metricsOf(urls[1]!)).not.toContain("reels_skip_rate");
+    expect(metricsOf(urls[1]!)).toContain("ig_reels_avg_watch_time");
+    expect(r.data).toMatchObject({ views: 5, reposts: 2, skipRate: null });
+  });
+
+  it("mediaUrl reads media_url, and returns null when Instagram omits it", async () => {
+    const a = mockFetch([{ body: { id: "1001", media_url: "https://cdn/x.mp4" } }]);
+    const r = await new RealInstagramClient("T", { igUserId: "1789", fetchFn: a.fn }).mediaUrl("1001");
+    expect(r.data).toBe("https://cdn/x.mp4");
+    expect(new URL(a.urls[0]!).pathname).toMatch(/\/1001$/);
+    expect(new URL(a.urls[0]!).searchParams.get("fields")).toBe("media_url");
+    const b = mockFetch([{ body: { id: "1001" } }]);
+    expect((await new RealInstagramClient("T", { igUserId: "1789", fetchFn: b.fn }).mediaUrl("1001")).data).toBeNull();
+  });
+
+  it("accountProfileViews asks for a total_value profile_views over the window", async () => {
+    const a = mockFetch([{ body: { data: [{ name: "profile_views", total_value: { value: 17 } }] } }]);
+    const r = await new RealInstagramClient("T", { igUserId: "1789", fetchFn: a.fn }).accountProfileViews(1_800_000_000_000, 1_800_003_600_000);
+    expect(r.data).toBe(17);
+    const q = new URL(a.urls[0]!).searchParams;
+    expect(new URL(a.urls[0]!).pathname).toMatch(/\/1789\/insights$/);
+    expect(q.get("metric")).toBe("profile_views");
+    expect(q.get("metric_type")).toBe("total_value");
+    expect(q.get("period")).toBe("day");
+    expect(q.get("since")).toBe("1800000000");
+    expect(q.get("until")).toBe("1800003600");
+    const e = mockFetch([{ body: { data: [] } }]);
+    expect((await new RealInstagramClient("T", { igUserId: "1789", fetchFn: e.fn }).accountProfileViews(1, 2)).data).toBeNull();
   });
 
   it("ignores metric names listed after 'must be one of'", async () => {
@@ -289,7 +348,7 @@ describe("RealInstagramClient", () => {
       { body: insightsFull },
     ]);
     await new RealInstagramClient("T", { igUserId: "1789", fetchFn: fn }).mediaInsights("1001", "FEED");
-    expect(metricsOf(urls[1]!)).toBe("views,reach,likes,comments,shares,saved,total_interactions,profile_visits");
+    expect(metricsOf(urls[1]!)).toBe("views,reach,likes,comments,shares,saved,total_interactions,profile_visits,reposts");
   });
 
   it("code 100 off the insights endpoints is 'other'; subcode 33 is not_found anywhere", async () => {

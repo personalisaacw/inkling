@@ -1,5 +1,6 @@
 // Pure helpers for scripts/spike.ts (unit-tested in tests/shared/spike.test.ts).
-import type { IgErrorKind, IgMediaInsights } from '../src/worker/ig/client';
+import type { IgErrorKind } from '../src/worker/ig/client';
+import type { MediaPoint } from '../src/shared/types';
 
 /** Parse a `.dev.vars` file: KEY=VALUE per line, `#` comments, optional surrounding quotes. */
 export function parseDevVars(text: string): Record<string, string> {
@@ -42,7 +43,7 @@ export const CSV_HEADER = [
 export interface SpikeSample {
   t: number;
   minutesSincePost: number;
-  media: IgMediaInsights;
+  media: Omit<MediaPoint, 't'>;
   /** Account views by `breakdown=follow_type` (window: post time .. now). */
   follower: number | null;
   nonFollower: number | null;
