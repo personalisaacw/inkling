@@ -49,7 +49,9 @@ fs.mkdirSync(path.join(OUT, 'traces'), { recursive: true });
  *    post) fails every scenario: the preEls ceilings are 2 to 22 elements, 369 for f at 6x (one calibration run recorded a
  *    307-element recalc of the booting page before the first move);
  *  - layouts / paints / react: a Layout or Paint for every frame, or a React commit during the drag, exceeds them;
- *  - job: a longer unsplittable chart build (a doubled one fails); mem: more layers kept at full size.
+ *  - job: a longer unsplittable chart build, by more than the margin (a build done twice in one job measured 22 / 22.2 ms
+ *    at 4x against 21.5 / 23.7, so it is NOT reliably caught: see docs/perf/swipe-results.md); mem: more layers kept at
+ *    full size.
  * Reasons (the targets these scenarios do not meet, against the floor page): REASON below, per scenario.
  */
 const HOLD = 'user-approved: instant hold feedback chosen on device, 2026-12-12 (the press shrinks and fades <main>; its transition promotes and repaints it in the first frames)';
