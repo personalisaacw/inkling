@@ -29,7 +29,7 @@ fs.mkdirSync(path.join(OUT, 'traces'), { recursive: true });
  *  - memory: Chromium's layer-memory upper bound mid-swipe, against 50 MB.
  */
 /**
- * One method for every ceiling in this spec (they live in helpers/perfCeilings.ts, generated from three consecutive full
+ * One method for every ceiling in this spec (they live in helpers/perfCeilings.ts, generated from five full
  * runs, 4x and 6x each, per scenario): milliseconds = max(median x 1.3, median + 2 ms x rate/4); Layout and Paint events =
  * measured max + 2; recalculated elements = measured max + 20 % (at least +2); React commits = measured max (+2 only
  * where it is not 0); layer memory = median x 1.3. A ceiling is never set from a single loaded outlier: a run that fails
