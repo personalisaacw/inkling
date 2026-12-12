@@ -54,8 +54,9 @@ export function useLongPress<T extends HTMLElement>(onFire: () => void): RefObje
       guarding = true;
       window.clearTimeout(guardTimer);
       start = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
-      // A touch on a big element skips the no-select style (a mouse press always gets it, as before): it is inherited, so on a container (the page background) it restyled
-      // the whole subtree (about 210 elements on a post). Text cannot start a selection from empty background anyway.
+      // A touch on a big element skips the no-select style (a mouse press always gets it, as before): it is inherited, so on a
+      // container (the page background) it restyled the whole subtree (about 210 elements on a post). The selectstart guard
+      // below blocks a selection there instead, with no restyle.
       if (e.pointerType !== 'touch' || e.target.getElementsByTagName('*').length <= MAX_PRESS_SUBTREE) {
         pressEl = e.target;
         pressEl.setAttribute('data-press-target', '');
@@ -88,9 +89,17 @@ export function useLongPress<T extends HTMLElement>(onFire: () => void): RefObje
     const menu = (e: Event) => {
       if (guarding || start) e.preventDefault();
     };
+    // No text selection (word selection, the iOS loupe) may start while a press is pending or just ended, whatever the
+    // pressed element's size and pointer type. An event listener, not a style: nothing is restyled, and selection outside a
+    // press works as before. On the document, not the root: once the hold fires the gallery (portalled to <body>) is under
+    // the still-down finger, and the browser's own long-press starts its selection there.
+    const noSelect = (e: Event) => {
+      if (guarding || start) e.preventDefault();
+    };
 
     root.addEventListener('pointerdown', down);
     root.addEventListener('contextmenu', menu);
+    document.addEventListener('selectstart', noSelect);
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', end);
     window.addEventListener('pointercancel', end);
@@ -101,6 +110,7 @@ export function useLongPress<T extends HTMLElement>(onFire: () => void): RefObje
       stopSwallowing();
       root.removeEventListener('pointerdown', down);
       root.removeEventListener('contextmenu', menu);
+      document.removeEventListener('selectstart', noSelect);
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', end);
       window.removeEventListener('pointercancel', end);

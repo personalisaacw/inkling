@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { Touches } from './helpers/touch';
 
 test('surface set before paint', async ({ page }) => {
   // Record the first data-surface value seen from the earliest moment the document exists.
@@ -198,7 +199,7 @@ test('switching away from spotlight clears the light and applies live', async ({
     .toEqual(Array(n).fill(''));
 });
 
-test('touch hold: selection and context menu are suppressed only around a press', async ({ page }) => {
+test('mouse hold: selection and context menu are suppressed only around a press', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   await expect(page.locator('.tile').first()).toBeVisible();
@@ -230,6 +231,93 @@ test('touch hold: selection and context menu are suppressed only around a press'
   // Released: back to normal.
   expect(await ctxMenu()).toBe(false);
   expect(await sel()).not.toBe('none');
+});
+
+test.describe('touch hold (phone)', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 });
+
+  test('a touch hold on the empty background blocks a selection start; selection works with no press pending', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('.tile').first()).toBeVisible();
+    await page.waitForTimeout(1500);
+    // The documented long-press spot: empty page background, here a container with a big subtree (more than the
+    // 40 descendants that still get the scoped no-select style), so only the selectstart guard can stop a selection.
+    const find = () =>
+      page.evaluate(() => {
+        const main = document.querySelector('main')!;
+        const r = main.getBoundingClientRect();
+        for (let y = Math.max(r.top, 0) + 4; y < Math.min(r.bottom, innerHeight) - 120; y += 8) {
+          for (let x = 40; x < innerWidth - 40; x += 8) {
+            const el = document.elementFromPoint(x, y);
+            // Clear of anything interactive within 12 px: Chromium's touch adjustment snaps a touch to a nearby link.
+            const clear = [-12, 0, 12].every((dx) => [-12, 0, 12].every((dy) => {
+              const n = document.elementFromPoint(x + dx, y + dy);
+              return !!n && main.contains(n) && !n.closest('.tile, a, button, [role=group], svg, canvas, input, header');
+            }));
+            if (el && clear && el.getElementsByTagName('*').length > 40) return { x, y };
+          }
+        }
+        return null;
+      });
+    // The page settles (data, entrance) before the spot is trusted: the same spot twice, 500 ms apart.
+    let spot: { x: number; y: number } | null = null;
+    await expect
+      .poll(async () => {
+        const a = await find();
+        await page.waitForTimeout(500);
+        const b = await find();
+        spot = b;
+        return a !== null && b !== null && a.x === b.x && a.y === b.y;
+      })
+      .toBe(true);
+    expect(spot, 'an empty background spot on a big container').not.toBeNull();
+    // Record every selectstart and whether it was prevented (listener on window, after the app's own on the root).
+    await page.evaluate(() => {
+      const w = window as unknown as { __ss: string[] };
+      w.__ss = [];
+      window.addEventListener('selectstart', (e) => {
+        if (e.isTrusted) w.__ss.push(`${e.defaultPrevented} ${(e.target as Node).nodeName} inRoot=${!!document.querySelector('.page-root')?.contains(e.target as Node)}`);
+      });
+    });
+    // A selectstart on the element under the finger (once the gallery covers it, on the page's main).
+    const synthetic = (onMain = false) =>
+      page.evaluate(({ x, y, onMain }) => {
+        const e = new Event('selectstart', { bubbles: true, cancelable: true });
+        (onMain ? document.querySelector('main')! : document.elementFromPoint(x, y)!).dispatchEvent(e);
+        return e.defaultPrevented;
+      }, { ...spot!, onMain });
+    const collapsed = () => page.evaluate(() => getSelection()?.isCollapsed ?? true);
+    expect(await synthetic(), 'idle: a selection start is not blocked').toBe(false);
+
+    const t = await Touches.on(page);
+    await t.down(spot!);
+    await t.pause(150);
+    await expect(page.locator('.page-root')).toHaveAttribute('data-pressing', 'true');
+    expect(await synthetic(), 'pending touch press on a big container: selectstart is prevented').toBe(true);
+    await t.pause(600);
+    await expect(page.getByRole('dialog', { name: 'Surface style' })).toBeVisible();
+    expect(await synthetic(true), 'after the hold fired, finger still down: still prevented on the page').toBe(true);
+    expect(await collapsed(), 'no selection was made by the hold').toBe(true);
+    await t.up();
+    // Any real selectstart the browser fired during the hold was prevented too.
+    const real = await page.evaluate(() => (window as unknown as { __ss: string[] }).__ss);
+    expect(real.filter((r) => r.startsWith('false')), `real selectstart events during the hold: ${real.join(', ')}`).toEqual([]);
+    expect(await collapsed()).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: 'Surface style' })).toHaveCount(0);
+    await page.waitForTimeout(600);
+
+    // No press pending: selection is not blocked, by a selectstart or programmatically.
+    expect(await synthetic(), 'released: a selection start is not blocked').toBe(false);
+    const selected = await page.evaluate(() => {
+      const el = [...document.querySelectorAll('main p, main h1, main h2, main span')].find((e) => (e.textContent ?? '').trim().length > 3)!;
+      getSelection()!.selectAllChildren(el);
+      return getSelection()!.toString().length;
+    });
+    expect(selected).toBeGreaterThan(0);
+    await page.waitForTimeout(100);
+    expect(await collapsed(), 'a programmatic selection stays').toBe(false);
+  });
 });
 
 test('hint: live region is mounted empty first, pauses on hover, focus moves on dismiss', async ({ page }) => {
