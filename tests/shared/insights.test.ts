@@ -70,8 +70,7 @@ describe("splitByShare", () => {
     expect(splitByShare([slice(100)], () => 300, () => 100).value).toBe(100);
   });
 
-  it("a slice with account views 0 or null contributes 0 and marks partial", () => {
-    expect(splitByShare([slice(100)], () => 5, () => 0)).toEqual({ value: 0, partial: true });
+  it("a slice with account views null contributes 0 and marks partial", () => {
     expect(splitByShare([slice(100)], () => 5, () => null)).toEqual({ value: 0, partial: true });
     expect(splitByShare([slice(100)], () => null, () => 10)).toEqual({ value: 0, partial: true });
     expect(splitByShare([slice(null)], () => 5, () => 10)).toEqual({ value: 0, partial: true });
@@ -80,6 +79,42 @@ describe("splitByShare", () => {
   it("counts a negative follower change, clamping the final value at 0", () => {
     expect(splitByShare([slice(10), slice(-3)], () => 1, () => 1).value).toBe(7);
     expect(splitByShare([slice(-3)], () => 1, () => 1).value).toBe(0);
+  });
+
+  describe("account totals that land in batches", () => {
+    const MIN = 60_000;
+    const sl = (a: number, b: number, account: number | null): Slice => ({ from: a * MIN, to: b * MIN, account });
+    const post = (a: number, b: number) => (b - a) / MIN;
+    const acct = (a: number, b: number) => (2 * (b - a)) / MIN;
+    const WTO = 70 * MIN;
+
+    it("a zero-gain slice carries into the next one: same total as one long slice, not partial", () => {
+      const one = splitByShare([sl(0, 70, 5)], post, acct, WTO);
+      const two = splitByShare([sl(0, 10, 0), sl(10, 70, 5)], post, acct, WTO);
+      expect(one).toEqual({ value: 2.5, partial: false });
+      expect(two).toEqual(one);
+    });
+
+    it("a trailing zero-account slice never marks partial", () => {
+      expect(splitByShare([sl(0, 60, 4), sl(60, 100, 0)], post, acct, 100 * MIN).partial).toBe(false);
+    });
+
+    it("a carried change not yet resolved is forgiven within 70 min of the end, partial when older", () => {
+      expect(splitByShare([sl(0, 10, 3)], post, () => 0, 60 * MIN).partial).toBe(false);
+      expect(splitByShare([sl(0, 10, 3)], post, () => 0, 100 * MIN).partial).toBe(true);
+    });
+
+    it("a real null still marks partial and drops the carry", () => {
+      expect(splitByShare([sl(0, 10, 0), sl(10, 70, null)], post, acct, WTO).partial).toBe(true);
+      expect(splitByShare([sl(0, 70, 5)], () => null, acct, WTO).partial).toBe(true);
+    });
+
+    it("a gap between slices flushes the carry with the same rule", () => {
+      const quietThenBusy = (a: number, b: number) => (b <= 10 * MIN ? 0 : acct(a, b));
+      const r = splitByShare([sl(0, 10, 3), sl(200, 260, 4)], post, quietThenBusy, 260 * MIN);
+      expect(r.partial).toBe(true);
+      expect(r.value).toBe(2);
+    });
   });
 
   it("exports the 2-day window", () => {

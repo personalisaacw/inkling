@@ -86,23 +86,43 @@ export function gainIn(slices: Slice[], from: number, to: number): number | null
 /**
  * Σ slice.account × (post's gain ÷ account's gain) over the slices. A slice missing any input contributes nothing
  * and marks the result partial. The share is capped at 1, a negative slice change is kept, and the total is clamped at 0.
+ * Meta's account totals land in batches, so a slice where the account gained nothing is not missing data: it is carried
+ * into the next contiguous slice. A carry that never resolves marks partial only when it is not just the recent tail
+ * (older than 70 min before `wTo`) and its change is not zero.
  */
 export function splitByShare(
   slices: Slice[],
   postGainIn: (from: number, to: number) => number | null,
   accountGainIn: (from: number, to: number) => number | null,
+  wTo: number = slices.reduce((m, s) => Math.max(m, s.to), 0),
 ): { value: number; partial: boolean } {
   let total = 0;
   let partial = false;
+  let carry: { from: number; to: number; account: number } | null = null;
+  const flush = () => {
+    if (carry && carry.account !== 0 && carry.from < wTo - TAIL_FORGIVEN_MS) partial = true;
+    carry = null;
+  };
   for (const s of slices) {
-    const post = postGainIn(s.from, s.to);
-    const acct = accountGainIn(s.from, s.to);
-    if (s.account === null || post === null || acct === null || acct <= 0) {
+    if (carry && carry.to !== s.from) flush();
+    const from: number = carry ? carry.from : s.from;
+    const c: { from: number; to: number; account: number } | null = carry;
+    const account = s.account === null ? null : s.account + (c ? c.account : 0);
+    const post = postGainIn(from, s.to);
+    const acct = accountGainIn(from, s.to);
+    if (account === null || post === null || acct === null) {
       partial = true;
+      carry = null;
       continue;
     }
-    total += s.account * Math.min(1, Math.max(0, post) / acct);
+    if (acct <= 0) {
+      carry = { from, to: s.to, account };
+      continue;
+    }
+    total += account * Math.min(1, Math.max(0, post) / acct);
+    carry = null;
   }
+  flush();
   return { value: Math.max(0, total), partial };
 }
 
@@ -192,7 +212,7 @@ export function buildInsight(i: InsightInput): PostInsight {
   let profileVisits: Estimate | null = null;
   if (i.profileRows.some((r) => r.value !== null)) {
     const slices = slicesFromRunningTotals(i.profileRows, wFrom, wTo);
-    const r = splitByShare(slices, postGain, (a, b) => gainIn(totalViews, a, b));
+    const r = splitByShare(slices, postGain, (a, b) => gainIn(totalViews, a, b), wTo);
     profileVisits = { value: r.value, partial: r.partial || coverage(slices, wFrom, wTo) < MIN_COVERAGE, soFar };
   }
 
@@ -210,7 +230,7 @@ export function buildInsight(i: InsightInput): PostInsight {
       }
       return share === null ? null : g * share;
     };
-    const r = splitByShare(slices, postNonFollower, (a, b) => gainIn(nonFollowerViews, a, b));
+    const r = splitByShare(slices, postNonFollower, (a, b) => gainIn(nonFollowerViews, a, b), wTo);
     newFollowers = { value: r.value, partial: r.partial || coverage(slices, wFrom, wTo) < MIN_COVERAGE, soFar };
   }
 
