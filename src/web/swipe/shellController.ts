@@ -560,15 +560,26 @@ export class ShellController implements SwipeHandle {
     // a swipe that is most of the role-swap frame, so it goes to the next frame. Nothing is moving then and a touch
     // cannot land in between (it would catch the page, which is already at rest).
     cancelAnimationFrame(this.rolesRaf);
-    const roles = () => {
-      pages.forEach((p, i) => {
+    const flip = (list: number[]) =>
+      list.forEach((i) => {
         const on = mode === 'tabs' && i === index;
-        p.toggleAttribute('data-active', on);
-        p.inert = !on;
+        pages[i].toggleAttribute('data-active', on);
+        pages[i].inert = !on;
       });
-    };
-    if (deferRoles) this.rolesRaf = requestAnimationFrame(roles);
-    else roles();
+    const others = [0, 1, 2].filter((i) => i !== index);
+    if (deferRoles) {
+      // One page per frame (about half the restyle each): the page that becomes the active one first.
+      this.rolesRaf = requestAnimationFrame(() => {
+        flip([index]);
+        this.rolesRaf = requestAnimationFrame(() => {
+          flip(others);
+          testMark('swipe:roles');
+        });
+      });
+    } else {
+      flip([index, ...others]);
+      testMark('swipe:roles');
+    }
     track.style.transform = restTransform(index);
     this.curX = -index * this.width();
     if (mode === 'tabs') {
