@@ -5,6 +5,7 @@ import { ApiError, useAccountOverview, useNow, usePost } from '../api';
 import { gapReasonText, isWaiting, postStatus } from '../charts/quality';
 import { EmptyState } from '../components/EmptyState';
 import { AudienceSoon } from '../components/post/AudienceSoon';
+import { InsightTiles } from '../components/post/InsightTiles';
 import { DrivingPanel } from '../components/post/DrivingPanel';
 import { PostTabs, panelId, tabId, type PostTab } from '../components/post/PostTabs';
 import { MetricGrid } from '../components/post/MetricGrid';
@@ -128,8 +129,13 @@ function Detail({ data, now, view }: { data: PostDetail; now: number; view: View
   // Same source as Home's follower tile; null while loading or if it fails (the count line is then omitted).
   const followers = useAccountOverview().data?.latestFollowers ?? null;
   const metrics = useMemo(
-    () => (post.latest ? metricViews(post.latest, data.points, data.previous, view.mode === 'simple' ? 5 : view.range) : []),
-    [post.latest, data.points, data.previous, view.mode, view.range],
+    () => {
+      if (!post.latest) return [];
+      const all = metricViews(post.latest, data.points, data.previous, view.mode === 'simple' ? 5 : view.range);
+      // Instagram gives no per-post follows or profile visits for Reels; the Profile activity tile estimates them.
+      return data.insight.isReel ? all.filter((m) => m.key !== 'follows' && m.key !== 'profileVisits') : all;
+    },
+    [post.latest, data.points, data.previous, data.insight.isReel, view.mode, view.range],
   );
   if (isWaiting(post)) {
     return (
@@ -158,6 +164,7 @@ function Detail({ data, now, view }: { data: PostDetail; now: number; view: View
             <ViewsOverTime data={data} now={now} />
             <DrivingPanel data={data} />
           </div>
+          <InsightTiles data={data} now={now} />
           <div className="mt-4 lg:mt-6 grid gap-4 lg:gap-6 lg:grid-cols-2">
             <Later>
               <SimilarPostPanel similar={data.similar} mine={mine} />

@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest';
+import type { PostInsight } from '../../src/shared/api-types';
+import { insightRows, type Row } from '../../src/web/post/insightRows';
+
+const PARTIAL = 'Some hours are missing, so this is a low guess.';
+const base = (o: Partial<PostInsight> = {}): PostInsight => ({
+  isReel: true,
+  skipRate: 0.39,
+  avgWatchMs: 12600,
+  lengthMs: 26000,
+  views: 5400,
+  reach: 4200,
+  shares: 80,
+  reposts: 6,
+  totalInteractions: 410,
+  profileVisits: { value: 31.4, partial: false, soFar: false },
+  newFollowers: { value: 9.2, partial: false, soFar: false },
+  usual: { hook: 0.5, watch: 10000, viewsPerAccount: 1.1, sharesPerReach: 0.01, interactionsPerReach: 0.05 },
+  ...o,
+});
+const AGE = 3000;
+const find = (rows: Row[] | null, name: string): Row => rows!.find((r) => r.name === name)!;
+
+describe('insightRows', () => {
+  it('turns skip rate 0.39 into 61% watched past 3 seconds, worked out', () => {
+    const r = find(insightRows(base(), AGE).watch, 'Watched past 3 seconds');
+    expect(r.value).toBe('61%');
+    expect(r.source).toBe('Worked out');
+    expect(r.verdict).toBe('Higher');
+    expect(r.sheet.how).toContain('39%');
+    expect(r.sheet.how).toContain('61%');
+  });
+  it('shows average watch time in seconds with the reel length as a unit', () => {
+    const r = find(insightRows(base(), AGE).watch, 'Average watch time');
+    expect(r.value).toBe('12.6 s');
+    expect(r.unit).toBe('of 26 s');
+    expect(r.verdict).toBe('Higher');
+  });
+  it('drops the unit when the reel length is unknown', () => {
+    const r = find(insightRows(base({ lengthMs: null }), AGE).watch, 'Average watch time');
+    expect(r.value).toBe('12.6 s');
+    expect(r.unit).toBeUndefined();
+    expect(r.sheet.how).not.toContain('NaN');
+  });
+  it('shows a dash for a missing skip rate and explains why', () => {
+    const r = find(insightRows(base({ skipRate: null }), AGE).watch, 'Watched past 3 seconds');
+    expect(r.value).toBe('–');
+    expect(r.verdict).toBeNull();
+    expect(r.sheet.how).toContain('once more people have watched');
+  });
+  it('gives Shares no verdict under 1,000 reach, and interactions one from 100', () => {
+    const rows = insightRows(base({ reach: 900, views: 1000 }), AGE).interactions;
+    expect(find(rows, 'Shares').verdict).toBeNull();
+    const low = insightRows(base({ reach: 120, views: 200 }), AGE).interactions;
+    expect(find(low, 'Total interactions').verdict).not.toBeNull();
+    expect(find(insightRows(base({ reach: 90 }), AGE).interactions, 'Total interactions').verdict).toBeNull();
+  });
+  it('never gives Reposts or estimates a verdict', () => {
+    const r = insightRows(base(), AGE);
+    expect(find(r.interactions, 'Reposts').verdict).toBeNull();
+    expect(find(r.interactions, 'Reposts').source).toBe('From Instagram');
+    for (const row of r.profile) expect(row.verdict).toBeNull();
+  });
+  it('prefixes estimates with ~ and shows <1 for values under one', () => {
+    const p = insightRows(base({ newFollowers: { value: 0.4, partial: false, soFar: false } }), AGE).profile;
+    expect(find(p, 'New followers').value).toBe('~<1');
+    expect(find(p, 'Profile visits').value).toBe('~31');
+    expect(find(p, 'Profile visits').source).toBe('Estimated');
+  });
+  it('clamps a negative follower estimate at zero', () => {
+    const p = insightRows(base({ newFollowers: { value: -3, partial: false, soFar: false } }), AGE).profile;
+    expect(find(p, 'New followers').value).toBe('~0');
+  });
+  it('adds the exact partial note to the sheet when an estimate is partial', () => {
+    const p = insightRows(base({ profileVisits: { value: 12, partial: true, soFar: false } }), AGE).profile;
+    expect(find(p, 'Profile visits').sheet.how).toContain(PARTIAL);
+    expect(find(p, 'New followers').sheet.how).not.toContain(PARTIAL);
+  });
+  it('says "so far" while the post is under 2 days old', () => {
+    const young = insightRows(base({ profileVisits: { value: 12, partial: false, soFar: true } }), 600).profile;
+    expect(find(young, 'Profile visits').sheet.how).toContain('so far');
+    expect(find(insightRows(base(), 5000).profile, 'Profile visits').sheet.how).not.toContain('so far');
+  });
+  it('shows a dash and the unavailable sentence when profile visits are null', () => {
+    const r = find(insightRows(base({ profileVisits: null }), AGE).profile, 'Profile visits');
+    expect(r.value).toBe('–');
+    expect(r.sheet.how).toContain("Instagram doesn't share profile visits for this account yet.");
+  });
+  it('has no watch rows for a non-Reel', () => {
+    expect(insightRows(base({ isReel: false }), AGE).watch).toBeNull();
+  });
+  it("puts this post's own numbers in the how text", () => {
+    const r = insightRows(base(), AGE);
+    expect(find(r.watch, 'Views per account').sheet.how).toContain('5,400');
+    expect(find(r.watch, 'Views per account').sheet.how).toContain('4,200');
+    expect(find(r.interactions, 'Total interactions').sheet.how).toContain('410');
+    expect(find(r.interactions, 'Shares').sheet.how).toContain('80');
+  });
+  it('says when a verdict needs more earlier reels', () => {
+    const r = find(insightRows(base({ usual: { ...base().usual, hook: null } }), AGE).watch, 'Watched past 3 seconds');
+    expect(r.verdict).toBeNull();
+    expect(r.sheet.know).toContain('Higher or Lower appears once 3 earlier reels have this number.');
+  });
+});

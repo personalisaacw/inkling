@@ -248,15 +248,16 @@ test('no earlier posts: no percents, empty-state text everywhere', async ({ page
     d.similar = null;
   });
   await openBreakoutPost(page);
+  // The seeded post is a Reel, so its strip has six metrics (no Follows or Profile visits).
   const stats = page.getByRole('region', { name: 'Stats' });
-  await expect(stats.locator('> div')).toHaveCount(8);
+  await expect(stats.locator('> div')).toHaveCount(6);
   await expect(stats.getByText('%')).toHaveCount(0);
   await expect(page.getByText('Not enough earlier posts to compare yet.')).toBeVisible();
   await page.getByRole('button', { name: 'Analytical view' }).click();
   const grid = page.getByRole('region', { name: 'Metrics compared' });
   const cells = grid.locator('> div > div');
-  await expect(cells).toHaveCount(8);
-  await expect(grid.getByText('No earlier posts to compare')).toHaveCount(8);
+  await expect(cells).toHaveCount(6);
+  await expect(grid.getByText('No earlier posts to compare')).toHaveCount(6);
 });
 
 test('capture gaps: the list shows both and the chart still draws', async ({ page }) => {

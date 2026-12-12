@@ -1,0 +1,193 @@
+import type { Estimate, PostInsight } from '../../shared/api-types';
+import { formatExact } from '../format';
+import { verdictFor, type Verdict } from './driving';
+
+export type Source = 'From Instagram' | 'Worked out' | 'Estimated';
+export interface Row {
+  key: string;
+  name: string;
+  value: string;
+  unit?: string;
+  verdict: Verdict | null;
+  source: Source;
+  sheet: { tells: string; how: string; know: string };
+}
+
+const DASH = '–';
+const DAY_MIN = 2 * 24 * 60;
+const PARTIAL = 'Some hours are missing, so this is a low guess.';
+const USUAL_NOTE = 'Higher and Lower compare this post with your usual post.';
+const NEEDS_REELS = 'Higher or Lower appears once 3 earlier reels have this number.';
+const SKIP_NOTE = 'Instagram marks skip rate as an estimate it is still refining, and only gives it for Reels.';
+const SPLIT_NOTE = 'Estimates get less certain when you post several times close together.';
+const SO_FAR = ' The post is under 2 days old, so this is the total so far and will grow.';
+
+const one = (n: number) => n.toFixed(1);
+const pct = (n: number) => `${Math.round(n * 100)}%`;
+const secs = (ms: number) => `${one(ms / 1000)} s`;
+const plural = (n: number, a: string, b: string) => (n === 1 ? a : b);
+const verdict = (mine: number | null, usual: number | null): Verdict | null =>
+  mine === null || usual === null ? null : verdictFor(mine, [usual, usual, usual]);
+
+function estimateText(e: Estimate): string {
+  const v = Math.max(0, e.value);
+  if (v > 0 && v < 0.5) return '~<1';
+  return `~${formatExact(Math.round(v))}`;
+}
+
+/** Builds the three tiles' rows. `watch` is null for anything that is not a Reel. */
+export function insightRows(i: PostInsight, ageMin: number): { watch: Row[] | null; interactions: Row[]; profile: Row[] } {
+  const views = i.views ?? 0;
+  const reach = i.reach ?? 0;
+  const shares = i.shares;
+  const inter = i.totalInteractions;
+  const n = (v: number) => formatExact(v);
+  const reelNote = (usual: number | null) => (usual === null ? NEEDS_REELS : USUAL_NOTE);
+
+  let watch: Row[] | null = null;
+  if (i.isReel) {
+    const hook = i.skipRate === null ? null : 1 - i.skipRate;
+    const vpp = i.views !== null && reach > 0 ? views / reach : null;
+    const avg = i.avgWatchMs;
+    const length = i.lengthMs === null ? null : Number((i.lengthMs / 1000).toFixed(1));
+    watch = [
+      {
+        key: 'hook',
+        name: 'Watched past 3 seconds',
+        value: hook === null ? DASH : pct(hook),
+        verdict: verdict(hook, i.usual.hook),
+        source: 'Worked out',
+        sheet: {
+          tells: 'How well your opening hooks people. The first 3 seconds decide whether Instagram keeps showing your reel.',
+          how:
+            i.skipRate === null
+              ? 'Instagram shares the opening numbers once more people have watched.'
+              : `Instagram says ${pct(i.skipRate)} of views skipped in the first 3 seconds. 100% − ${pct(i.skipRate)} = ${pct(hook!)}.`,
+          know: `${SKIP_NOTE} ${reelNote(i.usual.hook)}`,
+        },
+      },
+      {
+        key: 'avg',
+        name: 'Average watch time',
+        value: avg === null ? DASH : secs(avg),
+        ...(avg !== null && length !== null ? { unit: `of ${length} s` } : {}),
+        verdict: verdict(avg, i.usual.watch),
+        source: avg !== null && i.lengthMs !== null ? 'Worked out' : 'From Instagram',
+        sheet: {
+          tells: 'How long a typical view lasted. Reels that people watch to the end tend to be shown to more people.',
+          how:
+            avg === null
+              ? 'Instagram shares the average watch time once more people have watched.'
+              : i.lengthMs === null
+                ? `Instagram says the average view lasted ${secs(avg)}. Inkling shows the number as given.`
+                : `Instagram says the average view lasted ${secs(avg)} and the reel is ${length} seconds long, so a typical view saw ${pct(avg / i.lengthMs)} of it.`,
+          know: `${i.lengthMs === null ? "Instagram doesn't give the length of reels that use licensed music, so only the seconds are shown." : "The reel's length is read from the video file."} ${reelNote(i.usual.watch)}`,
+        },
+      },
+      {
+        key: 'vpp',
+        name: 'Views per account',
+        value: vpp === null ? DASH : one(vpp),
+        verdict: verdict(vpp, i.usual.viewsPerAccount),
+        source: 'Worked out',
+        sheet: {
+          tells: 'Above 1 means people watched again. Replays are a good sign that people liked it enough to watch twice.',
+          how: vpp === null ? 'Needs both views and the accounts reached.' : `It had ${n(views)} views from ${n(reach)} accounts. ${n(views)} ÷ ${n(reach)} = ${one(vpp)}.`,
+          know: `Someone who watches twice counts as one account but two views. ${USUAL_NOTE}`,
+        },
+      },
+    ];
+  }
+
+  const per1k = shares !== null && reach >= 1000 ? (shares / reach) * 1000 : null;
+  const per100 = inter !== null && reach >= 100 ? (inter / reach) * 100 : null;
+  const interactions: Row[] = [
+    {
+      key: 'shares',
+      name: 'Shares',
+      value: shares === null ? DASH : n(shares),
+      verdict: per1k === null ? null : verdict(shares! / reach, i.usual.sharesPerReach),
+      source: 'Worked out',
+      sheet: {
+        tells: "People who sent this post to someone. It is Instagram's strongest sign a post will spread.",
+        how:
+          shares === null
+            ? 'Instagram has not shared this number yet.'
+            : `${n(shares)} ${plural(shares, 'person', 'people')} sent it${per1k === null ? '.' : `, out of ${n(reach)} reached. ${n(shares)} ÷ ${n(reach)} × 1,000 = ${one(per1k)} per 1,000 reached.`}`,
+        know: `The rate behind Higher and Lower only counts once at least 1,000 people were reached. ${USUAL_NOTE}`,
+      },
+    },
+    {
+      key: 'reposts',
+      name: 'Reposts',
+      value: i.reposts === null ? DASH : n(i.reposts),
+      verdict: null,
+      source: 'From Instagram',
+      sheet: {
+        tells: 'People who shared it to their own followers. A repost puts your post in front of people who have never seen you.',
+        how: i.reposts === null ? 'Instagram has not shared this number yet.' : `Instagram reports ${n(i.reposts)} ${plural(i.reposts, 'repost', 'reposts')}. Inkling shows the number as given.`,
+        know: "Reposts are separate from shares: a share goes to one person, a repost goes to all of someone's followers. Reposts never get a Higher or Lower.",
+      },
+    },
+    {
+      key: 'inter',
+      name: 'Total interactions',
+      value: inter === null ? DASH : n(inter),
+      verdict: per100 === null ? null : verdict(inter! / reach, i.usual.interactionsPerReach),
+      source: 'Worked out',
+      sheet: {
+        tells: 'Likes, comments, shares and saves added together. It shows how many of the people who saw it did something about it.',
+        how:
+          inter === null
+            ? 'Instagram has not shared this number yet.'
+            : `Instagram counts ${n(inter)} interactions across ${n(reach)} accounts reached${per100 === null ? '.' : `. ${n(inter)} ÷ ${n(reach)} × 100 = ${one(per100)} per 100 reached.`}`,
+        know: `The rate behind Higher and Lower only counts once at least 100 people were reached. ${USUAL_NOTE}`,
+      },
+    },
+  ];
+
+  const profile: Row[] = [
+    estimateRow({
+      key: 'visits',
+      name: 'Profile visits',
+      est: i.profileVisits,
+      ageMin,
+      tells: 'Visits to your profile in its first 2 days, split by views. A step before people follow you.',
+      how: (v, e) =>
+        `Each hour in its first 2 days, we take the profile visits on your whole account and give this post the share of your views it got that hour. Added up: about ${n(v)}${i.reach && i.reach >= 1000 ? `, or ${one((v / i.reach) * 1000)} per 1,000 reached` : ''}.${e.soFar ? SO_FAR : ''}`,
+      unavailable: "Instagram doesn't share profile visits for this account yet.",
+      know: `Instagram does not say which post a profile visit came from, so this is our best split. ${SPLIT_NOTE}`,
+    }),
+    estimateRow({
+      key: 'follows',
+      name: 'New followers',
+      est: i.newFollowers,
+      ageMin,
+      tells: 'Followers gained in its first 2 days, split by non-follower views. Shows roughly how many new followers this post brought in.',
+      how: (v, e) =>
+        `Each hour in its first 2 days, we take the followers your account gained minus the ones it lost, and give this post the share of non-follower views it got that hour. Added up: about ${n(v)}.${e.soFar ? SO_FAR : ''}`,
+      unavailable: "Inkling can't work this out yet. It needs your follower counts and your account's views for the hours since posting.",
+      know: `Instagram does not say which post a follower came from, and people who unfollow in the same hour are taken off the total. ${SPLIT_NOTE}`,
+    }),
+  ];
+
+  return { watch, interactions, profile };
+}
+
+function estimateRow(a: {
+  key: string;
+  name: string;
+  est: Estimate | null;
+  ageMin: number;
+  tells: string;
+  how: (rounded: number, e: Estimate) => string;
+  unavailable: string;
+  know: string;
+}): Row {
+  const base = { key: a.key, name: a.name, verdict: null, source: 'Estimated' as const };
+  if (a.est === null) return { ...base, value: DASH, sheet: { tells: a.tells, how: a.unavailable, know: a.know } };
+  const e: Estimate = { ...a.est, soFar: a.est.soFar || a.ageMin < DAY_MIN };
+  const rounded = Math.round(Math.max(0, e.value));
+  const how = `${a.how(rounded, e)}${e.partial ? ` ${PARTIAL}` : ''}`;
+  return { ...base, value: estimateText(e), sheet: { tells: a.tells, how, know: a.know } };
+}
