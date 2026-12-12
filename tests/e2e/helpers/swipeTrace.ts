@@ -362,6 +362,10 @@ export interface GestureMetrics {
   preEls: number;
   hasBegin: boolean;
   hasRest: boolean;
+  hasRoles: boolean;
+  /** Longest queued job (a timer or idle callback task over 8 ms) that started touchstart..rest, and rest..rest+700 ms (where a held chart build runs). */
+  jobInGestureMs: number;
+  jobAfterMs: number;
   /** touchstart .. last moving frame (the spring's last write). */
   dragLayouts: number;
   dragPaints: number;
@@ -374,6 +378,12 @@ export interface GestureMetrics {
   moveToFrame: number[];
   rendered: boolean;
   frameDump: string[];
+}
+
+/** The longest main-thread task over 8 ms whose top call is a timer or an idle callback (a queued job, such as a chart build), in [from, to] (trace us). */
+function queuedJobMs(a: Analysis, from: number | null, to: number | null): number {
+  if (from == null || to == null) return 0;
+  return Math.max(0, ...a.tasks(from, to, 8).filter((t) => /^(TimerFire|FireIdleCallback)/.test(t.what)).map((t) => t.dur));
 }
 
 /** One gesture's numbers from the page-side run (rAF log) and the trace. */
@@ -425,6 +435,9 @@ export function measureGesture(run: PageRun, a: Analysis): GestureMetrics {
     preEls: iT >= 0 && iB > iT ? Math.max(...frames.slice(iT, iB).map((x) => x.styleEls)) : 0,
     hasBegin: a.marks.begin != null,
     hasRest: a.marks.rest != null,
+    hasRoles: a.marks.roles != null,
+    jobInGestureMs: queuedJobMs(a, a.marks.touchstart, a.marks.rest),
+    jobAfterMs: queuedJobMs(a, a.marks.rest, a.marks.rest == null ? null : a.marks.rest + 700_000),
     dragLayouts: sum(drag, 'layouts'),
     dragPaints: sum(drag, 'paints'),
     dragStyleEls: Math.max(0, ...drag.map((x) => x.styleEls)),
