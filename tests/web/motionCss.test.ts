@@ -57,6 +57,7 @@ describe('hold feedback', () => {
     expect(switcher).not.toMatch(/\.page-root\[data-pressing\],\s*\n?\.page-root\[data-pressing\] main \{[^}]*user-select/);
     expect(hook).toContain("setAttribute('data-press-target'");
     expect(hook).toMatch(/getElementsByTagName\('\*'\)\.length <= MAX_PRESS_SUBTREE/);
+    expect(hook).toContain("e.pointerType !== 'touch'");
     expect(hook).toContain("removeAttribute('data-press-target'");
   });
 });

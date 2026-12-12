@@ -54,9 +54,9 @@ export function useLongPress<T extends HTMLElement>(onFire: () => void): RefObje
       guarding = true;
       window.clearTimeout(guardTimer);
       start = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
-      // Only a small element gets the no-select style: it is inherited, so on a container (the page background) it restyled
+      // A touch on a big element skips the no-select style (a mouse press always gets it, as before): it is inherited, so on a container (the page background) it restyled
       // the whole subtree (about 210 elements on a post). Text cannot start a selection from empty background anyway.
-      if (e.target.getElementsByTagName('*').length <= MAX_PRESS_SUBTREE) {
+      if (e.pointerType !== 'touch' || e.target.getElementsByTagName('*').length <= MAX_PRESS_SUBTREE) {
         pressEl = e.target;
         pressEl.setAttribute('data-press-target', '');
       }
