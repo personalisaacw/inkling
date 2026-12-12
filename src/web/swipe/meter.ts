@@ -33,7 +33,7 @@ export function startMeterIfEnabled(): (() => void) | null {
   const badge = document.createElement('pre');
   badge.setAttribute('data-frame-meter', '');
   badge.style.cssText =
-    'position:fixed;left:6px;top:calc(env(safe-area-inset-top) + 52px);margin:0;padding:3px 5px;font:10px/1.25 ui-monospace,monospace;background:rgba(0,0,0,.6);color:#7CFC9A;border-radius:5px;pointer-events:none;z-index:75;white-space:pre';
+    'position:fixed;left:6px;top:calc(env(safe-area-inset-top) + 52px);margin:0;padding:3px 5px;font:10px/1.25 ui-monospace,monospace;background:black;opacity:.75;color:lime;border-radius:5px;pointer-events:none;z-index:75;white-space:pre';
   document.body.appendChild(badge);
   const stop = startMeter(badge);
   return () => {

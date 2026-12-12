@@ -34,6 +34,8 @@ describe('gesture / queue balance (deferred item 3)', () => {
       width: () => 390,
       sliding: () => sliding,
       grab: () => 0,
+      prepare: () => {},
+      unprepare: () => {},
       setTrackX: () => {},
       slideTo: () => {},
     }) as unknown as SwipeHandle;
