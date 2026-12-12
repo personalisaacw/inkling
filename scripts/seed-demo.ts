@@ -20,16 +20,12 @@ const now = Math.floor(Date.now() / MIN) * MIN;
 const scenario: DemoScenario = process.env.DEMO_SCENARIO === 'live' ? 'live' : 'default';
 const isLive = scenario === 'live';
 // Default posts keep demo-seed-N in either scenario; the live post is demo-live-1.
-const FULL_ESTIMATE_ID = 'demo-seed-1';
 const basePosts = demoPlan(scenario).map((p, i) => {
   const id = isLive ? (i === 0 ? 'demo-live-1' : `demo-seed-${i}`) : `demo-seed-${i + 1}`;
   const at = Math.floor((now - p.ageH * HOUR) / MIN) * MIN;
   return {
     id,
-    // The main demo Reel is posted 5 minutes past an hour. The new-follower estimate splits each hour of the account's
-    // follower count between posts, and the account's views arrive in 12 minute batches, so a first stretch of only a few
-    // minutes before the hour can read 0 views and mark that estimate partial depending on the time of day.
-    postedAt: id === FULL_ESTIMATE_ID ? Math.floor(at / HOUR) * HOUR + 5 * MIN : at,
+    postedAt: at,
     seed: p.seed,
     type: p.type,
     caption: p.caption,
@@ -191,9 +187,6 @@ for (const t of gridTimes) {
   const since = pacificMidnight(t);
   const windows = since > pacificMidnight(t - HOUR) ? [pacificMidnight(t - HOUR), since] : [since];
   for (const w of windows) {
-    // Right after a Pacific midnight Meta has no batch for the new day yet (12 min batches, 3 min late), so a reading
-    // there is 0. Skip it: a zero-length stretch would mark estimates partial depending on the time of day.
-    if (w === since && demoBatchCutoff(w, t) === w) continue;
     sql.push(profileViewsSql(t, w));
     if (inGap(t) || inLateSplit(t)) continue;
     const v = demoAccountViews(curvePosts, w, demoBatchCutoff(w, t));
