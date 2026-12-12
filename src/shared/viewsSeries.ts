@@ -2,10 +2,10 @@ import { clampToCaptureEnd } from './captureEnd';
 import { CAPTURE_END_MIN, mediaIntervalMinutes } from './schedule';
 import type { MediaPoint, MinuteRow } from './types';
 
-export type WindowKey = '15m' | '1h' | '6h' | '12h' | '48h';
+export type WindowKey = '15m' | '1h' | '6h' | '12h' | '48h' | '96h';
 export type ChartView = 'all' | 'split';
 
-export const WINDOW_ORDER: WindowKey[] = ['15m', '1h', '6h', '12h', '48h'];
+export const WINDOW_ORDER: WindowKey[] = ['15m', '1h', '6h', '12h', '48h', '96h'];
 
 export const WINDOWS: Record<WindowKey, { maxMin: number; stepMin: number; unlockMin: number; ticks: { at: number; label: string }[] }> = {
   '15m': { maxMin: 15, stepMin: 1, unlockMin: 0, ticks: [{ at: 0, label: '0' }, { at: 5, label: '5m' }, { at: 10, label: '10m' }, { at: 15, label: '15m' }] },
@@ -13,6 +13,7 @@ export const WINDOWS: Record<WindowKey, { maxMin: number; stepMin: number; unloc
   '6h': { maxMin: 360, stepMin: 15, unlockMin: 60, ticks: [{ at: 0, label: '0' }, { at: 120, label: '2h' }, { at: 240, label: '4h' }, { at: 360, label: '6h' }] },
   '12h': { maxMin: 720, stepMin: 30, unlockMin: 360, ticks: [{ at: 0, label: '0' }, { at: 240, label: '4h' }, { at: 480, label: '8h' }, { at: 720, label: '12h' }] },
   '48h': { maxMin: 2880, stepMin: 120, unlockMin: 720, ticks: [{ at: 0, label: '0' }, { at: 720, label: '12h' }, { at: 1440, label: '24h' }, { at: 2160, label: '36h' }, { at: 2880, label: '48h' }] },
+  '96h': { maxMin: 5760, stepMin: 240, unlockMin: 2880, ticks: [{ at: 0, label: '0' }, { at: 1440, label: '24h' }, { at: 2880, label: '48h' }, { at: 4320, label: '72h' }, { at: 5760, label: '96h' }] },
 };
 
 /** One cumulative capture. `follower` / `nonFollower` are running sums of the per-minute estimates, so each only grows; their sum can be below `views` when early minutes have no split. */
@@ -32,7 +33,7 @@ const GAP_FACTOR = 1.5;
 /** A post normally has its first split within this many minutes of posting; later than that is a gap. */
 const FIRST_SPLIT_MAX_AGE_MIN = 1.5;
 
-/** Cumulative captures to the post's 48 h point (later ones are ignored): running-high views, plus follower/non-follower running totals (plain sums of the per-minute estimates, not scaled to the views). */
+/** Cumulative captures to the post's 96 h point (later ones are ignored): running-high views, plus follower/non-follower running totals (plain sums of the per-minute estimates, not scaled to the views). */
 export function captures(points: MediaPoint[], rows: MinuteRow[], postedAt: number): Capture[] {
   const sorted = [...points].sort((a, b) => a.t - b.t);
   const rs = [...rows].sort((a, b) => a.minute - b.minute);
@@ -81,8 +82,8 @@ export interface Gap {
   live: boolean;
 }
 
-/** Gaps by the timing rule: interval > 1.5x the expected interval at the later age. */
-export function findGaps(caps: Capture[], nowAgeMin: number): Gap[] {
+/** Gaps by the timing rule: interval > 1.5x the expected interval at the later age. A post that `ended` (status complete) has no live gap: its line stops because tracking stopped, not because data is missing. */
+export function findGaps(caps: Capture[], nowAgeMin: number, opts?: { ended?: boolean }): Gap[] {
   const gaps: Gap[] = [];
   for (let i = 1; i < caps.length; i++) {
     const m = mediaIntervalMinutes(caps[i].ageMin);
@@ -93,7 +94,7 @@ export function findGaps(caps: Capture[], nowAgeMin: number): Gap[] {
     }
   }
   const last = caps[caps.length - 1];
-  if (last && last.ageMin < CAPTURE_END_MIN) {
+  if (last && !opts?.ended && last.ageMin < CAPTURE_END_MIN) {
     const expected = mediaIntervalMinutes(last.ageMin);
     if (typeof expected === 'number' && nowAgeMin - last.ageMin > GAP_FACTOR * expected) {
       gaps.push({ fromMin: last.ageMin, toMin: nowAgeMin, live: true });
@@ -147,5 +148,5 @@ export function unlockedWindows(ageMin: number, view: ChartView): WindowKey[] {
 
 /** The smallest window that holds the post's current age. */
 export function defaultWindow(ageMin: number): WindowKey {
-  return WINDOW_ORDER.find((k) => ageMin < WINDOWS[k].maxMin) ?? '48h';
+  return WINDOW_ORDER.find((k) => ageMin < WINDOWS[k].maxMin) ?? '96h';
 }

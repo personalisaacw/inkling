@@ -48,8 +48,9 @@ test('breakout post shows the Views over time tile', async ({ page }) => {
   const panel = page.getByTestId('views-over-time');
   await expect(panel.getByRole('heading', { name: 'Views over time' })).toBeVisible();
   await expect(panel.getByRole('button', { name: 'All', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await expect(panel.getByRole('button', { name: '48h' })).toHaveAttribute('aria-pressed', 'true');
-  for (const s of ['15m', '1h', '6h', '12h', '48h']) await expect(panel.getByRole('button', { name: s, exact: true })).toBeEnabled();
+  // The seeded breakout post is over 48 h old, so the 96h window is the default.
+  await expect(panel.getByRole('button', { name: '96h' })).toHaveAttribute('aria-pressed', 'true');
+  for (const s of ['15m', '1h', '6h', '12h', '48h', '96h']) await expect(panel.getByRole('button', { name: s, exact: true })).toBeEnabled();
   await panel.getByRole('button', { name: 'Follower vs Non-follower' }).click();
   await expect(panel.getByRole('button', { name: '1h', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(panel.getByRole('listitem').filter({ hasText: 'Non-followers' })).toBeVisible();
@@ -293,4 +294,5 @@ test('post still in its first hour: opens on 1h, later windows disabled', async 
   await expect(panel.getByRole('button', { name: '1h', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(panel.getByRole('button', { name: '12h' })).toBeDisabled();
   await expect(panel.getByRole('button', { name: '48h' })).toBeDisabled();
+  await expect(panel.getByRole('button', { name: '96h' })).toBeDisabled();
 });

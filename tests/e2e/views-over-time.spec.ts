@@ -22,6 +22,8 @@ interface Opts {
   splitFrom?: number;
   /** Replaces `pace` in the response; defaults to 1.3× your usual over a 15 min stretch. */
   pace?: { ratio: number | null; stretchMin: number; mine: number; usual: number | null; atAgeMin: number; final: boolean } | null;
+  /** The post's status in the response; defaults to 'tracking'. */
+  status?: 'tracking' | 'complete';
   /** Earlier posts' counts at the same age; defaults to none. */
   previous?: { views: number; reach: number; shares: number; saved: number }[];
 }
@@ -42,6 +44,7 @@ async function fixture(page: Page, o: Opts, flags: string[] | 500 = []) {
     }
     const kept = o.only !== undefined ? ages.slice(0, o.only) : ages;
     body.post.postedAt = postedAt;
+    body.post.status = o.status ?? 'tracking';
     body.points = kept.map((m) => ({ ...body.points[1], t: postedAt + m * MIN, views: views(m) }));
     const newest = body.points[body.points.length - 1];
     body.post.latest = newest ?? null;
@@ -125,7 +128,7 @@ for (const vp of [
       await expect(win.getByRole('button', { name: '12h' })).toHaveAttribute('aria-pressed', 'true');
       await tile(page).getByRole('button', { name: 'Follower vs Non-follower' }).click();
       await expect(tile(page).getByRole('button', { name: 'Follower vs Non-follower' })).toHaveAttribute('aria-pressed', 'true');
-      for (const k of ['6h', '12h', '48h']) await expect(win.getByRole('button', { name: k, exact: true })).toBeDisabled();
+      for (const k of ['6h', '12h', '48h', '96h']) await expect(win.getByRole('button', { name: k, exact: true })).toBeDisabled();
       await expect(win.getByRole('button', { name: '1h', exact: true })).toHaveAttribute('aria-pressed', 'true');
       await expect(tile(page).getByRole('listitem').filter({ hasText: /^Followers$/ })).toBeVisible();
       await expect(tile(page).getByRole('listitem').filter({ hasText: 'Your usual' })).toHaveCount(0);
@@ -168,7 +171,7 @@ for (const vp of [
       const win = tile(page).getByRole('group', { name: 'Time window' });
       const first = win.getByRole('button', { name: '15m', exact: true });
       await expect(first).toHaveAttribute('aria-pressed', 'true');
-      for (const k of ['1h', '6h', '12h', '48h']) await expect(win.getByRole('button', { name: k, exact: true })).toBeDisabled();
+      for (const k of ['1h', '6h', '12h', '48h', '96h']) await expect(win.getByRole('button', { name: k, exact: true })).toBeDisabled();
       await first.focus();
       await page.keyboard.press('ArrowRight');
       await expect(first).toHaveAttribute('aria-pressed', 'true');
@@ -451,9 +454,37 @@ for (const vp of [
     });
 
     test('pace after capture has ended says "at 48 h"', async ({ page }) => {
-      await fixture(page, { age: 3000, lastCapture: 2880, pace: { ratio: 1.1, stretchMin: 360, mine: 100, usual: 90, atAgeMin: 2880, final: true } });
+      await fixture(page, { age: 3000, lastCapture: 2880, status: 'complete', pace: { ratio: 1.1, stretchMin: 360, mine: 100, usual: 90, atAgeMin: 2880, final: true } });
       await page.goto(`/posts/${SEED_ID}`);
       await expect(row(page, 'Pace')).toContainText('at 48 h');
+    });
+
+    test('96h: disabled under 48 h, pressed by default over 48 h', async ({ page }) => {
+      await fixture(page, { age: 2000 });
+      await page.goto(`/posts/${SEED_ID}`);
+      const win = tile(page).getByRole('group', { name: 'Time window' });
+      await expect(win.getByRole('button', { name: '96h', exact: true })).toBeDisabled();
+      await expect(win.getByRole('button', { name: '48h', exact: true })).toHaveAttribute('aria-pressed', 'true');
+      await expect(tile(page).getByTestId('ended-early-note')).toHaveCount(0);
+      await page.unrouteAll();
+      await fixture(page, { age: 4000 });
+      await page.goto(`/posts/${SEED_ID}`);
+      await expect(win.getByRole('button', { name: '96h', exact: true })).toBeEnabled();
+      await expect(win.getByRole('button', { name: '96h', exact: true })).toHaveAttribute('aria-pressed', 'true');
+      await expect(tile(page).getByTestId('ended-early-note')).toHaveCount(0);
+    });
+
+    test('a post that ended at 48 h: note on 96h, no gap band, nothing on 48h, pace at 48 h', async ({ page }) => {
+      await fixture(page, { age: 6000, lastCapture: 2880, status: 'complete', pace: { ratio: 1.1, stretchMin: 360, mine: 100, usual: 90, atAgeMin: 2880, final: true } });
+      await page.goto(`/posts/${SEED_ID}`);
+      const win = tile(page).getByRole('group', { name: 'Time window' });
+      await expect(win.getByRole('button', { name: '96h', exact: true })).toHaveAttribute('aria-pressed', 'true');
+      await expect(tile(page).getByTestId('ended-early-note')).toHaveText('Tracking ended at 48 h for this post.');
+      await expect(tile(page)).not.toContainText('No data yet');
+      await expect(tile(page).getByTestId('gap-hint')).toHaveCount(0);
+      await expect(row(page, 'Pace')).toContainText('at 48 h');
+      await win.getByRole('button', { name: '48h', exact: true }).click();
+      await expect(tile(page).getByTestId('ended-early-note')).toHaveCount(0);
     });
 
     test('verdicts need 3 earlier posts: Higher / Lower with them, none below, never on the other rows', async ({ page }) => {

@@ -86,6 +86,13 @@ describe('resample', () => {
     expect(r.map((c) => c.ageMin)).toEqual(range(0, 60, 3));
     expect(r).toHaveLength(21);
   });
+  it('96h on a full post stays small, on the 4 h grid and ends at 5760', () => {
+    const ages = [...range(0, 59), ...range(60, 719, 5), ...range(720, 5760, 60)];
+    const r = resample(ages.map(cap), '96h');
+    expect(r.length).toBeLessThanOrEqual(30);
+    r.slice(0, -1).forEach((c) => expect(c.ageMin % 240).toBe(0));
+    expect(r[r.length - 1].ageMin).toBe(5760);
+  });
   it('48h on a full post stays small and on the 2 h grid', () => {
     const ages = [...range(0, 59), ...range(60, 719, 5), ...range(720, 2880, 60)];
     const r = resample(ages.map(cap), '48h');
@@ -119,7 +126,12 @@ describe('findGaps', () => {
     expect(findGaps(caps, 40)).toContainEqual({ fromMin: 26, toMin: 40, live: true });
   });
   it('has no live gap after capture ends', () => {
-    expect(findGaps([cap(2820), cap(2880)], 4000)).toEqual([]);
+    expect(findGaps([cap(5700), cap(5760)], 7000)).toEqual([]);
+  });
+  it('a post whose capture stopped at 48 h has a live gap, unless it ended', () => {
+    const caps = [cap(2820), cap(2880)];
+    expect(findGaps(caps, 3000)).toEqual([{ fromMin: 2880, toMin: 3000, live: true }]);
+    expect(findGaps(caps, 3000, { ended: true })).toEqual([]);
   });
   it('uses the interval at the later capture age', () => {
     const caps = [...range(780, 1800, 60), ...range(1920, 2040, 60)].map(cap);
@@ -142,11 +154,15 @@ describe('windows', () => {
     expect(labels('6h')).toEqual(['0', '2h', '4h', '6h']);
     expect(labels('12h')).toEqual(['0', '4h', '8h', '12h']);
     expect(labels('48h')).toEqual(['0', '12h', '24h', '36h', '48h']);
+    expect(labels('96h')).toEqual(['0', '24h', '48h', '72h', '96h']);
   });
   it('unlockedWindows', () => {
     expect(unlockedWindows(10, 'all')).toEqual(['15m']);
     expect(unlockedWindows(61, 'all')).toEqual(['15m', '1h', '6h']);
     expect(unlockedWindows(5000, 'split')).toEqual(['15m', '1h']);
+    expect(unlockedWindows(2879, 'all')).not.toContain('96h');
+    expect(unlockedWindows(2880, 'all')).toContain('96h');
+    expect(unlockedWindows(2880, 'split')).not.toContain('96h');
   });
   it('defaultWindow', () => {
     expect(defaultWindow(0)).toBe('15m');
@@ -154,11 +170,14 @@ describe('windows', () => {
     expect(defaultWindow(15)).toBe('1h');
     expect(defaultWindow(700)).toBe('12h');
     expect(defaultWindow(800)).toBe('48h');
+    expect(defaultWindow(2000)).toBe('48h');
+    expect(defaultWindow(3000)).toBe('96h');
+    expect(defaultWindow(9000)).toBe('96h');
   });
 });
 
 /** Capture ages as the collector really lands them: a fixed fractional offset, 1 min to 1 h, 5 min to 12 h, hourly after. */
-function realisticAges(offset: number, first = 2, end = 2880): number[] {
+function realisticAges(offset: number, first = 2, end = 5760): number[] {
   const ages: number[] = [];
   for (let a = first; a < 60; a += 1) ages.push(a + offset - Math.floor(offset));
   let a = ages[ages.length - 1] + 5;
@@ -172,7 +191,7 @@ function realisticAges(offset: number, first = 2, end = 2880): number[] {
 
 describe('resample with real fractional capture ages (C1)', () => {
   const offsets = [0.1, 0.33, 0.67, 0.9];
-  const build = (offset: number, first = 2, end = 2880) =>
+  const build = (offset: number, first = 2, end = 5760) =>
     captures(realisticAges(offset, first, end).map((a) => pt(a, Math.round(a * 3 + 1))), [], T0);
   for (const win of ['6h', '12h', '48h'] as const) {
     for (const o of offsets) {
@@ -190,19 +209,23 @@ describe('resample with real fractional capture ages (C1)', () => {
   });
 });
 
-describe('captures clamp to 48 h (I2/I3)', () => {
-  it('places a final capture at 2880.4 at exactly 2880', () => {
-    const c = captures([pt(2820.4, 50), pt(2880.4, 60)], [], T0);
-    expect(c.map((x) => x.ageMin)).toEqual([2820.4, 2880]);
+describe('captures clamp to 96 h (I2/I3)', () => {
+  it('places a final capture at 5760.4 at exactly 5760', () => {
+    const c = captures([pt(5700.4, 50), pt(5760.4, 60)], [], T0);
+    expect(c.map((x) => x.ageMin)).toEqual([5700.4, 5760]);
     expect(c[1].views).toBe(60);
   });
-  it('ignores every capture after the 48 h point on a legacy 60 h post', () => {
-    const c = captures([pt(2760.2, 40), pt(2820.2, 50), pt(2880.2, 60), pt(2940.2, 70), pt(3600.2, 99)], [], T0);
-    expect(c.map((x) => x.ageMin)).toEqual([2760.2, 2820.2, 2880]);
+  it('ignores every capture after the 96 h point', () => {
+    const c = captures([pt(5640.2, 40), pt(5700.2, 50), pt(5760.2, 60), pt(5820.2, 70), pt(6600.2, 99)], [], T0);
+    expect(c.map((x) => x.ageMin)).toEqual([5640.2, 5700.2, 5760]);
   });
-  it('48h resample ends at 2880 for a final post', () => {
-    const r = resample(captures(realisticAges(0.33).map((a) => pt(a, Math.round(a))), [], T0), '48h');
-    expect(r[r.length - 1].ageMin).toBe(2880);
+  it('96h resample ends at 5760 for a final post, and 48h ends within the hour before 2880', () => {
+    const c = captures(realisticAges(0.33).map((a) => pt(a, Math.round(a))), [], T0);
+    const r48 = resample(c, '48h');
+    expect(r48[r48.length - 1].ageMin).toBeLessThanOrEqual(2880);
+    expect(r48[r48.length - 1].ageMin).toBeGreaterThan(2820);
+    const r = resample(c, '96h');
+    expect(r[r.length - 1].ageMin).toBe(5760);
   });
   it('keeps a capture just before 48 h as is and has no live gap at the end', () => {
     const c = captures([pt(2819.5, 50), pt(2879.5, 60)], [], T0);

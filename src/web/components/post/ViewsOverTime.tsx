@@ -8,9 +8,11 @@ import {
   resample,
   splitGap as findSplitGap,
   unlockedWindows,
+  WINDOWS,
   type ChartView,
   type WindowKey,
 } from '../../../shared/viewsSeries';
+import { CAPTURE_END_MIN } from '../../../shared/schedule';
 import { formatAge } from '../../charts/readout';
 import { clockTime } from '../../charts/splitSource';
 import { plottedFor } from '../../charts/viewsOption';
@@ -87,7 +89,11 @@ export function ViewsOverTime({ data, now }: Props) {
   const win: WindowKey = unlocked.includes(preferred) ? preferred : view === 'split' ? '1h' : unlocked[unlocked.length - 1] ?? '15m';
 
   const caps = useMemo(() => resample(all, win), [all, win]);
-  const gaps = useMemo(() => findGaps(all, nowAgeMin), [all, nowAgeMin]);
+  const ended = post.status === 'complete';
+  const gaps = useMemo(() => findGaps(all, nowAgeMin, { ended }), [all, nowAgeMin, ended]);
+  // A finished post whose last capture is before 96 h: its line stops on purpose, so say so instead of drawing a gap.
+  const lastAgeMin = all.length > 0 ? all[all.length - 1].ageMin : null;
+  const endedEarly = ended && lastAgeMin !== null && lastAgeMin < CAPTURE_END_MIN && WINDOWS[win].maxMin > lastAgeMin;
   const liveGap = gaps.find((g) => g.live) ?? null;
   const usual = data.usual;
   const plotted = useMemo(() => plottedFor(caps, win), [caps, win]);
@@ -154,6 +160,11 @@ export function ViewsOverTime({ data, now }: Props) {
               </>
             )}
           </ul>
+          {endedEarly && lastAgeMin !== null ? (
+            <p className="m-0 mt-2 text-[13px] text-ink-3" data-testid="ended-early-note">
+              Tracking ended at {formatAge(lastAgeMin)} for this post.
+            </p>
+          ) : null}
           {hint.mounted && hint.value ? (
             <div data-leaving={hint.leaving ? '' : undefined} className="gap-hint mt-2.5 rounded-[14px] border border-line px-3 py-2.5 text-[13px] leading-[1.45] text-ink-2" data-testid="gap-hint">
               <b className="text-ink">Why the line stops:</b> Instagram hasn't sent new numbers since {clockTime(post.postedAt + hint.value.fromMin * MIN_MS)}. The
