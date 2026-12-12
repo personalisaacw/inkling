@@ -103,6 +103,7 @@ export class ShellController implements SwipeHandle {
   private gestureOn = false;
   /** will-change is set for a touch that has not started moving anything yet (prepare). */
   private prepared = false;
+  private rolesRaf = 0;
 
   constructor(
     private refs: ShellRefs,
@@ -149,6 +150,7 @@ export class ShellController implements SwipeHandle {
   }
 
   detach(): void {
+    cancelAnimationFrame(this.rolesRaf);
     this.cancelSlide();
     this.ro?.disconnect();
     clearTimeout(this.scrollTimer);
@@ -218,7 +220,7 @@ export class ShellController implements SwipeHandle {
   }
 
   settleSwap(index: number): void {
-    this.rest(clampTab(index), 'tabs', true);
+    this.rest(clampTab(index), 'tabs', true, true);
   }
 
   slideTo(index: number, v0 = 0, zeta: number = SWIPE.zetaSettle): void {
@@ -235,11 +237,13 @@ export class ShellController implements SwipeHandle {
         this.refs.reveal.style.willChange = '';
       }
       this.cancelSlide();
+      // A committed back-swipe has already put the list on screen: its role flip can wait a frame like a settle's.
+      const afterBack = this.leaving && mode === 'tabs';
       this.leaving = false;
       this.modeNow = mode;
       this.pendingNav.clear();
       if (mode === 'tabs') this.routeTab = index;
-      this.rest(index, mode, mode === 'tabs');
+      this.rest(index, mode, mode === 'tabs', afterBack);
       return;
     }
     if (mode !== 'tabs') return;
@@ -548,15 +552,23 @@ export class ShellController implements SwipeHandle {
    * Makes `index` the page that owns the window scroll (tabs) or parks the pages under the post (post).
    * `restore` puts the window at the page's remembered offset; the neighbours are pinned against the result.
    */
-  private rest(index: Tab, mode: Mode, restore: boolean): void {
+  private rest(index: Tab, mode: Mode, restore: boolean, deferRoles = false): void {
     const { clip, track, pages } = this.refs;
     this.visible = index;
     setActivity({ activeTab: index });
-    pages.forEach((p, i) => {
-      const on = mode === 'tabs' && i === index;
-      p.toggleAttribute('data-active', on);
-      p.inert = !on;
-    });
+    // data-active and inert restyle everything under the two pages that change (hundreds of elements): at the end of
+    // a swipe that is most of the role-swap frame, so it goes to the next frame. Nothing is moving then and a touch
+    // cannot land in between (it would catch the page, which is already at rest).
+    cancelAnimationFrame(this.rolesRaf);
+    const roles = () => {
+      pages.forEach((p, i) => {
+        const on = mode === 'tabs' && i === index;
+        p.toggleAttribute('data-active', on);
+        p.inert = !on;
+      });
+    };
+    if (deferRoles) this.rolesRaf = requestAnimationFrame(roles);
+    else roles();
     track.style.transform = restTransform(index);
     this.curX = -index * this.width();
     if (mode === 'tabs') {
