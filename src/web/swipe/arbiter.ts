@@ -45,8 +45,13 @@ export function decideLock(args: { dx: number; dy: number; owner: Owner; mode: M
   if (Math.hypot(dx, dy) < SWIPE.slop) return 'pending';
   if (owner.kind === 'none') return 'vertical';
   if (owner.kind === 'back' && dx <= 0) return 'vertical';
-  if (owner.kind === 'pager' && owner.edge) return 'horizontal';
-  if (owner.kind === 'back' && owner.edge) return 'horizontal';
+  const edge = owner.kind === 'pager' ? owner.edge : owner.kind === 'back' && owner.edge ? 'left' : null;
+  if (edge) {
+    // Edge owners lock only toward their allowed direction and within 45 degrees,
+    // so a vertical scroll that starts in the strip still scrolls.
+    const allowed = edge === 'left' ? dx > 0 : dx < 0;
+    return allowed && Math.abs(dx) >= Math.abs(dy) ? 'horizontal' : 'vertical';
+  }
   if (mode === 'post' && dx < 0) return 'vertical';
   return Math.abs(dx) >= SWIPE.lockRatio * Math.abs(dy) ? 'horizontal' : 'vertical';
 }

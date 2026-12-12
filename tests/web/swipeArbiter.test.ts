@@ -42,7 +42,16 @@ describe('decideLock', () => {
     const back = { kind: 'back', edge: true } as const;
     expect(decideLock({ dx: 15, dy: 12, owner: back, mode: 'post' })).toBe('horizontal');
     expect(decideLock({ dx: -15, dy: 0, owner: back, mode: 'post' })).toBe('vertical');
-    expect(decideLock({ dx: 15, dy: 12, owner: { kind: 'pager', edge: 'left' }, mode: 'tabs' })).toBe('horizontal');
+  });
+  it('pager edges lock only in their allowed direction within 45 degrees', () => {
+    const l = { kind: 'pager', edge: 'left' } as const;
+    const r = { kind: 'pager', edge: 'right' } as const;
+    expect(decideLock({ dx: 15, dy: 0, owner: l, mode: 'tabs' })).toBe('horizontal');
+    expect(decideLock({ dx: -15, dy: 0, owner: l, mode: 'tabs' })).toBe('vertical');
+    expect(decideLock({ dx: 10, dy: 14, owner: l, mode: 'tabs' })).toBe('vertical');
+    expect(decideLock({ dx: 12, dy: 10, owner: l, mode: 'tabs' })).toBe('horizontal');
+    expect(decideLock({ dx: -15, dy: 3, owner: r, mode: 'tabs' })).toBe('horizontal');
+    expect(decideLock({ dx: 15, dy: 0, owner: r, mode: 'tabs' })).toBe('vertical');
   });
   it('post content: leftward is never back', () => {
     const o = { kind: 'back', edge: false } as const;
