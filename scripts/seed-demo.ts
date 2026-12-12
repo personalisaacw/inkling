@@ -97,12 +97,11 @@ sql.push(
   `INSERT INTO weekly_goal (account_id, effective_week, target, set_at) VALUES (1, ${q(firstTrackedWeek(ACCOUNT_CREATED_AT, GOAL_TZ))}, ${GOAL_TARGET}, ${ACCOUNT_CREATED_AT});`,
 );
 
-// Capture ends at 48 h (CAPTURE_END_MIN). Two posts are DELIBERATE backward-compatibility fixtures: they keep the
-// old captures to 60 h (3600 min) that older data has, so the legacy path (clamp to 48 h, pace frozen at 48 h) stays
-// exercised. Do not "fix" them to 2880.
-const LEGACY_END_MIN = 3600;
-const LEGACY_IDS = new Set(['demo-seed-2', 'demo-seed-3']);
-const endMinFor = (id: string) => (LEGACY_IDS.has(id) ? LEGACY_END_MIN : CAPTURE_END_MIN);
+// Capture ends at 96 h (CAPTURE_END_MIN). Two posts are DELIBERATE backward-compatibility fixtures that keep the
+// captures older data has: demo-seed-2 finished under the old 48 h rule (ends at 2880, status complete) and
+// demo-seed-3 keeps older 60 h data (3600). Do not "fix" them to 5760.
+const LEGACY_END_MIN: Record<string, number> = { 'demo-seed-2': 2880, 'demo-seed-3': 3600 };
+const endMinFor = (id: string) => LEGACY_END_MIN[id] ?? CAPTURE_END_MIN;
 
 /** Capture ages (minutes) following the schedule, up to min(age, endMin). */
 function captureAges(ageMin: number, endMin: number): number[] {
