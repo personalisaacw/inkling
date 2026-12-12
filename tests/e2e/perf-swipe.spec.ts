@@ -30,25 +30,31 @@ fs.mkdirSync(path.join(OUT, 'traces'), { recursive: true });
  */
 /**
  * One method for every ceiling in this spec (they live in helpers/perfCeilings.ts, generated from eight recorded full
- * runs, 4x and 6x each, per scenario). Base = the second-highest of the eight per-run values (the median of the 5
- * attempts for times, the max over attempts for counts), so that one loaded run cannot set a ceiling and the run-to-run
- * spread is kept. milliseconds = max(base x 1.15, base + 2 ms x rate/4); Layout and Paint events = base + 2; recalculated
- * elements = base + 20 % (at least +2); React commits = base (+2 only where it is not 0); layer memory = base x 1.3.
- * (The first method tried, median x 1.3, failed three whole attempts of three runs each on this machine, whose load
+ * runs, 4x and 6x each, per scenario).
+ *  - Times: base = the second-highest of the eight per-run medians (median of the 5 attempts), so that one loaded run
+ *    cannot set a ceiling and the run-to-run spread is kept; milliseconds = max(base x 1.15, base + 2 ms x rate/4);
+ *    layer memory = base x 1.3.
+ *  - Counts: base = the max over the eight runs (the max over attempts in each run), so a value already seen in
+ *    calibration cannot fail; Layout and Paint events = max + 2; recalculated elements = max + 20 % rounded up (at least
+ *    +2); React commits = max + 2, except 0 where no calibration run had one (a to e, h: the target is met). The boot
+ *    scenarios f and g commit first-load data on a timing-dependent schedule, so their React ceiling is never 0.
+ * (The first method tried, median x 1.3, failed four whole attempts of three runs each on this machine, whose load
  * swings between 2 and 9: a run's medians vary by 30 to 60 % from run to run. It was replaced, not loosened by hand.)
- * A ceiling is never set from a single loaded outlier: a run that fails only under load is repeated, not widened. Each
- * ceiling fails the regression it guards:
+ * A ceiling is never set from a single loaded outlier time: a run that fails only under load is repeated, not widened.
+ * Each ceiling fails the regression it guards:
  *  - first / pre / last (ms): any new work in the first frames of a swipe (an eager restyle, a forced layout, a heavier
- *    commit) that adds more than the margin;
- *  - preEls / els: a page-wide restyle at touchstart (the old inherited `user-select` restyled 787 elements, and 211 on a
- *    post) fails every scenario, since the ceilings are 2 to 22 elements (845 only for the warm-up scenarios f and g);
+ *    commit) that adds more than the margin; losing the edge prepare() puts the promotion and list paint back into the
+ *    first moving frame of d and e;
+ *  - preEls / els: a page-wide restyle at touchstart (the old inherited `user-select` restyled 786 elements, and 211 on a
+ *    post) fails every scenario: the preEls ceilings are 2 to 22 elements, 369 for f at 6x (one calibration run recorded a
+ *    307-element recalc of the booting page before the first move);
  *  - layouts / paints / react: a Layout or Paint for every frame, or a React commit during the drag, exceeds them;
- *  - job: a longer unsplittable chart build; mem: more layers kept at full size.
+ *  - job: a longer unsplittable chart build (a doubled one fails); mem: more layers kept at full size.
  * Reasons (the targets these scenarios do not meet, against the floor page): REASON below, per scenario.
  */
 const HOLD = 'user-approved: instant hold feedback chosen on device, 2026-12-12 (the press shrinks and fades <main>; its transition promotes and repaints it in the first frames)';
 const TAB_CONTENT = 'a touch on the content prepares nothing (a scroll is the usual touch there and must not pay for a layer it will not move), so the swipe\'s first frames carry the layer promotion and the shell\'s begin bookkeeping; plus ' + HOLD;
-const FLICK = 'the flick gives the finger one frame between touchstart and the first move, so the promotion (Paint, Layerize, Commit of the real pages) lands in the first moving frame, as for any content touch; ' + TAB_CONTENT;
+const FLICK = 'the flick gives the finger one frame between touchstart and the first move, so the promotion (Paint, Layerize, Commit of the real pages) lands in the first moving frame, as for any content touch: a touch on the content prepares nothing (a scroll is the usual touch there and must not pay for a layer it will not move), so the swipe\'s first frames carry the layer promotion and the shell\'s begin bookkeeping. The hold feedback adds nothing measurable here (Layout / Paint 0 / 2 against the floor\'s 1 / 3; the first move cancels the press)';
 const BACK_EDGE = 'the edge touch pre-paints the list under the post, hidden behind the off-screen reveal clip, at touchstart, so the first moving frame carries no paint; the commit of the real layers (post, list, dim, shadow) is not the floor\'s; plus ' + HOLD;
 const BACK_CONTENT = 'a back-swipe that starts on the content is not prepared at touchstart (a touch there is usually a scroll), so the first move carries the promotion and the paint of the list; plus ' + HOLD;
 const BOOT = 'the swipe starts while the page is still booting: Home\'s entrance animations (stagger with blur), the chart build and the first data commits run underneath it; plus ' + HOLD;
