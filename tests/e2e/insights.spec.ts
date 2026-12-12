@@ -75,6 +75,10 @@ test('a row opens its sheet with the source chip and the partial note', async ({
 
 test('a tile (i) opens a sheet about the tile', async ({ page }) => {
   await page.goto(`/posts/${REEL_ID}`);
+  await page.getByRole('button', { name: 'About Profile activity' }).click();
+  await expect(page.getByRole('dialog', { name: 'Profile activity' })).toContainText('so each post gets its share');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByRole('button', { name: 'About Watch time' }).click();
   await expect(page.getByRole('dialog', { name: 'Watch time' })).toContainText('Tap a row to see how each number is worked out.');
 });
@@ -103,6 +107,12 @@ test('a photo post shows Instagram\'s own profile counts, with no estimate or fo
   await expect(profile.getByRole('button', { name: /New followers/ })).not.toContainText('~');
   await expect(profile.getByRole('button', { name: /Profile visits/ })).toContainText(/\d/);
   await expect(page.getByText('~ Estimated. Tap for how.')).toHaveCount(0);
+  await page.getByRole('button', { name: 'About Profile activity' }).click();
+  const about = page.getByRole('dialog', { name: 'Profile activity' });
+  await expect(about).toContainText('as Instagram counts them');
+  await expect(about).not.toContainText('gets its share');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await profile.getByRole('button', { name: /Profile visits/ }).click();
   const sheet = page.getByRole('dialog').first();
   await expect(sheet.getByText('From Instagram', { exact: true })).toBeVisible();

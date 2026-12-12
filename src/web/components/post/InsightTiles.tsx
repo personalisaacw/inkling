@@ -93,6 +93,9 @@ function Tile({ id, title, info, rows, footnote }: { id: string; title: string; 
 
 export function InsightTiles({ data, now }: { data: PostDetail; now: number }) {
   const rows = insightRows(data.insight, (now - data.post.postedAt) / 60_000);
+  const profileInfo = rows.profile.some((r) => r.source === 'Estimated')
+    ? 'Visits to your profile and new followers this post is credited with. Instagram only counts these for your whole account, so each post gets its share.'
+    : 'Visits to your profile and new followers that came from this post, as Instagram counts them.';
   return (
     <div className={`mt-4 lg:mt-6 grid gap-4 lg:gap-6 lg:items-start ${rows.watch ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}`}>
       {rows.watch ? (
@@ -112,7 +115,7 @@ export function InsightTiles({ data, now }: { data: PostDetail; now: number }) {
       <Tile
         id="profile-tile"
         title="Profile activity"
-        info="Visits to your profile and new followers this post is credited with. Instagram only counts these for your whole account, so each post gets its share."
+        info={profileInfo}
         rows={rows.profile}
         footnote={rows.profile.some((r) => r.source === 'Estimated') ? '~ Estimated. Tap for how.' : undefined}
       />
