@@ -2,8 +2,6 @@
 
 export const HOLD_MS = 450;
 export const CANCEL_PX = 8;
-/** Phones show the hold feedback (the page shrinks) only after this long without moving; see useLongPress. */
-export const PRESS_FEEDBACK_MS = 100;
 
 export function pressState(elapsedMs: number, dist: number): 'pending' | 'fire' | 'cancel' {
   if (dist >= CANCEL_PX) return 'cancel';

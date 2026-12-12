@@ -47,11 +47,10 @@ describe('rulings', () => {
 
 describe('hold feedback', () => {
   const hook = read('surface/useLongPress.ts');
-  it('waits PRESS_FEEDBACK_MS (100 ms) on phones only, shows at once elsewhere', () => {
-    expect(read('surface/longPress.ts')).toMatch(/PRESS_FEEDBACK_MS = 100;/);
-    expect(hook).toMatch(/if \(isPhone\(\)\) feedbackTimer = window\.setTimeout\(.*PRESS_FEEDBACK_MS\)/);
-    expect(hook).toMatch(/else root\.dataset\.pressing = 'true';/);
-    expect(hook).toMatch(/window\.clearTimeout\(feedbackTimer\)/);
+  it('shows at once on every device, phones included (instant feedback chosen on device, 2026-12-12): no delay timer', () => {
+    expect(read('surface/longPress.ts')).not.toMatch(/PRESS_FEEDBACK/);
+    expect(hook).not.toMatch(/PRESS_FEEDBACK|feedbackTimer|isPhone/);
+    expect(hook).toMatch(/root\.dataset\.pressing = 'true';/);
   });
   it('keeps the inherited no-select / no-callout off the page root (it restyled every element at touchstart)', () => {
     expect(switcher).toMatch(/\.page-root\[data-pressing\] \[data-press-target\] \{[^}]*user-select: none/);
