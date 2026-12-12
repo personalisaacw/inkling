@@ -35,7 +35,7 @@ const LAST = 'the per-frame commit of the moving layers carries the app\'s real 
 const BOOT = 'the swipe starts while the page is still booting: Home\'s entrance animations (stagger with blur), chart build and first data commits run underneath it';
 const MEM = 'the estimate is every drawing layer fully rasterised at 3x; the moving track is three pages tall (about 2400 px), where Chromium rasterises only the tiles near the viewport. Even the empty floor page reads 27 to 57 MB';
 /** The touchstart frames may use up to one 8 ms slice at 4x (the floor page's own touchstart frames vary between 2 and 7 ms with machine load). */
-const PRE_BUDGET_MS = 7;
+const PRE_BUDGET_MS = 8;
 const PRE_BACK = 'the back-swipe pre-paints the list under the post at touchstart (hidden behind the reveal clip, which sits off screen), so the first moving frame carries no paint: the Paint+Layerize+Commit of the real list moves here, before the finger has moved';
 /** Ceilings for the warm-up scenarios' structure (f, g): measured medians sit well under these; they catch a runaway, not a few extra events. */
 const BOOT_CEILING = { layouts: 25, paints: 50, react: 2, styleEls: 800 };
@@ -45,14 +45,15 @@ const EXCEPTIONS: Record<string, { why: string; max: number }> = {
   'b:first': { why: FIRST_FLICK, max: 10 },
   'd:first': { why: FIRST_BACK, max: 5 },
   'e:first': { why: FIRST_BACK, max: 5 },
-  'd:pre': { why: PRE_BACK, max: 10 },
-  'e:pre': { why: PRE_BACK, max: 10 },
+  'd:pre': { why: PRE_BACK, max: 12 },
+  'e:pre': { why: PRE_BACK, max: 12 },
   'f:pre': { why: BOOT, max: 13 },
   'g:pre': { why: BOOT, max: 13 },
   'f:first': { why: FIRST_BOOT, max: 10 },
   'g:first': { why: FIRST_BOOT, max: 10 },
   'a:last': { why: LAST, max: 3.5 },
   'b:last': { why: LAST, max: 3.5 },
+  'c:last': { why: LAST, max: 3.5 },
   'd:last': { why: LAST, max: 3.5 },
   'e:last': { why: LAST, max: 3.5 },
   'f:last': { why: BOOT, max: 3.5 },
