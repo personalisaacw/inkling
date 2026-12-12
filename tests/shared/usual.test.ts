@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FINAL_AGE_MS, clampEarlier, finalUsualRatios, formatUsual, pace, paceStretch, usualCurve, usualRatio, viewsAtAge } from '../../src/shared/usual';
+import { clampEarlier, finalUsualRatios, formatUsual, pace, paceStretch, usualCurve, usualRatio, viewsAtAge } from '../../src/shared/usual';
 import type { PostSummary } from '../../src/shared/api-types';
 
 describe('usualRatio', () => {
@@ -61,13 +61,18 @@ describe('usualCurve', () => {
   });
 });
 
-describe('usualCurve clamps earlier posts at 48 h', () => {
-  it('reaches 2880 when earlier posts end at 2880.x or ran to 60 h', () => {
-    const fin = (k: number, end: number[]) => [...[1, 600, 2820].map((a) => ({ ageMin: a + 0.4, views: k * a })), ...end.map((a) => ({ ageMin: a + 0.4, views: k * a }))];
-    const earlier = [fin(1, [2880]), fin(2, [2880, 3000, 3600]), fin(3, [2880])];
-    const curve = usualCurve(earlier.map(clampEarlier), [0, 600, 2820, 2880])!;
+describe('usualCurve clamps earlier posts at 96 h', () => {
+  const fin = (k: number, end: number[]) => [...[1, 600, 5700].map((a) => ({ ageMin: a + 0.4, views: k * a })), ...end.map((a) => ({ ageMin: a + 0.4, views: k * a }))];
+  it('reaches 5760 when earlier posts end at 5760.x or ran longer', () => {
+    const earlier = [fin(1, [5760]), fin(2, [5760, 6000, 7200]), fin(3, [5760])];
+    const curve = usualCurve(earlier.map(clampEarlier), [0, 600, 5700, 5760])!;
     expect(curve).toHaveLength(4);
-    expect(curve[3]).toBeCloseTo(2 * 2880);
+    expect(curve[3]).toBeCloseTo(2 * 5760);
+  });
+  it('stops at 2880 when the earlier posts are 48 h-era', () => {
+    const old = (k: number) => [1, 600, 2820, 2880].map((a) => ({ ageMin: a + 0.4, views: k * a }));
+    const curve = usualCurve([1, 2, 3].map((k) => clampEarlier(old(k))), [0, 600, 2820, 2880, 2940, 5760])!;
+    expect(curve).toHaveLength(4);
   });
 });
 
@@ -118,27 +123,36 @@ describe('pace', () => {
     expect(p.mine).toBeCloseTo(360 * 4);
     expect(p.usual).toBeCloseTo(360 * 2);
   });
-  it('freezes at the last capture once 48 h are in', () => {
-    const p = pace(pts([2000, 100], [2880, 900]), [], 4000)!;
+  it('freezes at 5760 once 96 h are in', () => {
+    const p = pace(pts([5000, 100], [5760, 900]), [], 7000)!;
     expect(p.final).toBe(true);
-    expect(p.atAgeMin).toBe(2880);
+    expect(p.atAgeMin).toBe(5760);
   });
-  it('freezes a post captured to 2880.4 at 2880 with a ratio when earlier posts finished the same way', () => {
+  it('a post whose last capture is 2880 is final only when it has ended', () => {
+    const mine = pts([2000, 100], [2880, 900]);
+    const done = pace(mine, [], 4000, { ended: true })!;
+    expect(done.final).toBe(true);
+    expect(done.atAgeMin).toBe(2880);
+    const live = pace(mine, [], 2880)!;
+    expect(live.final).toBe(false);
+    expect(live.atAgeMin).toBe(2880);
+  });
+  it('freezes an ended 48 h-era post at its last capture with a ratio when earlier posts finished the same way', () => {
     const fin = (k: number) => pts([2.2, 2 * k], [2400.4, 2400 * k], [2520.4, 2520 * k], [2880.4, 2880 * k]);
     const e = [1, 2, 3].map(fin);
-    const p = pace(fin(4), e, 3000)!;
+    const p = pace(fin(4), e, 3000, { ended: true })!;
     expect(p.final).toBe(true);
-    expect(p.atAgeMin).toBe(2880);
+    expect(p.atAgeMin).toBeCloseTo(2880.4);
     expect(p.stretchMin).toBe(360);
     expect(p.mine).toBeCloseTo(360 * 4, -1);
     expect(p.ratio).not.toBeNull();
     expect(p.ratio!).toBeCloseTo(2, 0);
   });
-  it('freezes a legacy post captured to 3600 at 2880 (stretch 2520-2880), not 54-60 h', () => {
+  it('freezes a legacy post captured to 3600 at 3600 when it has ended', () => {
     const legacy = (k: number) => [...pts([1, k], [2520, 2520 * k], [2880, 2880 * k]), { ageMin: 3240, views: 3240 * k }, { ageMin: 3600, views: 3600 * k }];
     const e = [1, 2, 3].map(legacy);
-    const p = pace(legacy(4), e, 3600)!;
-    expect(p.atAgeMin).toBe(2880);
+    const p = pace(legacy(4), e, 3600, { ended: true })!;
+    expect(p.atAgeMin).toBe(3600);
     expect(p.final).toBe(true);
     expect(p.mine).toBeCloseTo(360 * 4);
     expect(p.ratio).toBeCloseTo(2);
@@ -160,32 +174,49 @@ describe('pace', () => {
 });
 
 describe('finalUsualRatios', () => {
-  const now = 1_000 * FINAL_AGE_MS;
-  const post = (i: number, ageMs: number, views: number | null): PostSummary => ({
-    id: `p${i}`,
-    caption: null,
-    permalink: null,
-    thumbnailUrl: null,
-    mediaProductType: null,
-    postedAt: now - ageMs,
-    status: 'ok',
-    captureCount: 1,
-    gapCount: 0,
-    latest: views === null ? null : ({ views } as PostSummary['latest']),
+  const H = 3_600_000;
+  const END_MS = 96 * H;
+  const now = 1_000 * END_MS;
+  /** A post of `ageMs` whose last capture is at `lastMin` (default: its own age, capped at 96 h). */
+  const post = (i: number, ageMs: number, views: number | null, opts: { status?: 'tracking' | 'complete'; lastMin?: number } = {}): PostSummary => {
+    const postedAt = now - ageMs;
+    const lastMin = opts.lastMin ?? Math.min(ageMs, END_MS) / 60_000;
+    return {
+      id: `p${i}`,
+      caption: null,
+      permalink: null,
+      thumbnailUrl: null,
+      mediaProductType: null,
+      postedAt,
+      status: opts.status ?? 'complete',
+      captureCount: 1,
+      gapCount: 0,
+      latest: views === null ? null : ({ views, t: postedAt + lastMin * 60_000 } as PostSummary['latest']),
+    };
+  };
+  it('a 96 h post is compared with earlier posts that also ran to 96 h', () => {
+    const posts = [post(0, 100 * H, 200), post(1, 200 * H, 100), post(2, 300 * H, 100), post(3, 400 * H, 100)];
+    expect(finalUsualRatios(posts, now)[0]).toBeCloseTo(2);
   });
-  it('uses only posts aged 48h or more with 3+ earlier posts', () => {
-    const posts = [
-      post(0, FINAL_AGE_MS - 1, 999),
-      post(1, FINAL_AGE_MS + 1, 200),
-      post(2, 3 * FINAL_AGE_MS, 100),
-      post(3, 4 * FINAL_AGE_MS, 100),
-      post(4, 5 * FINAL_AGE_MS, 100),
-    ];
-    const r = finalUsualRatios(posts, now);
-    expect(r[0]).toBeNull();
-    expect(r[1]).toBeCloseTo(2);
-    expect(r[3]).toBeNull();
-    expect(r[4]).toBeNull();
+  it('is null when the earlier posts ended at 48 h and this one ran to 96 h', () => {
+    const old = (i: number) => post(i, (100 + i * 100) * H, 100, { lastMin: 2880 });
+    const posts = [post(0, 100 * H, 200), old(1), old(2), old(3)];
+    expect(finalUsualRatios(posts, now)[0]).toBeNull();
+  });
+  it('a complete 48 h-era post is compared with other 48 h-era posts', () => {
+    const old = (i: number) => post(i, (100 + i * 100) * H, 100, { lastMin: 2880 });
+    const posts = [old(0), old(1), old(2), old(3)];
+    posts[0] = post(0, 100 * H, 200, { lastMin: 2880 });
+    expect(finalUsualRatios(posts, now)[0]).toBeCloseTo(2);
+  });
+  it('a post still tracking at 50 h has no ratio, and a 96 h-old post counts even if still marked tracking', () => {
+    const rest = [1, 2, 3].map((i) => post(i, (100 + i * 100) * H, 100));
+    expect(finalUsualRatios([post(0, 50 * H, 999, { status: 'tracking' }), ...rest], now)[0]).toBeNull();
+    expect(finalUsualRatios([post(0, 97 * H, 200, { status: 'tracking' }), ...rest], now)[0]).toBeCloseTo(2);
+  });
+  it('earlier posts without views do not count', () => {
+    const posts = [post(0, 100 * H, 200), post(1, 200 * H, 100), post(2, 300 * H, 100), post(3, 400 * H, null)];
+    expect(finalUsualRatios(posts, now)[0]).toBeNull();
   });
 });
 

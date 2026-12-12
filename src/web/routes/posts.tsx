@@ -25,7 +25,7 @@ function Num({ value }: { value: number | null | undefined }) {
 }
 
 const VS_USUAL_HINT =
-  'Final views compared with the average of the 15 posts before it. Shown once a post is 2 days old.';
+  "Final views compared with the average of the 15 posts before it. Shown once a post's tracking has finished.";
 const COLS = 'sm:grid-cols-[48px_minmax(0,1fr)_5rem_5rem_5rem_7rem_4.5rem]';
 
 /** The figure alone sits in [data-vs-usual]; the hidden label gives link readers its meaning. */

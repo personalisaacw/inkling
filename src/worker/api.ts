@@ -108,11 +108,11 @@ interface CurveRow {
   views: number;
 }
 
-/** The capture grid: every minute to 1 h, every 5 min to 12 h, hourly to 48 h. */
+/** The capture grid: every minute to 1 h, every 5 min to 12 h, hourly to 96 h. */
 const USUAL_AGES: number[] = [
   ...Array.from({ length: 61 }, (_, i) => i),
   ...Array.from({ length: 132 }, (_, i) => 65 + i * 5),
-  ...Array.from({ length: 36 }, (_, i) => 780 + i * 60),
+  ...Array.from({ length: 84 }, (_, i) => 780 + i * 60),
 ];
 
 interface MediaSummaryRow {
@@ -315,7 +315,7 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
     const earlier = [...byEarlier.values()].slice(0, USUAL_MAX).map(clampEarlier);
     const curve = usualCurve(earlier, USUAL_AGES);
     const usual = curve ? { ages: USUAL_AGES.slice(0, curve.length), views: curve } : null;
-    const paceNow = mine.length ? pace(mine, earlier, mine[mine.length - 1].ageMin) : null;
+    const paceNow = mine.length ? pace(mine, earlier, mine[mine.length - 1].ageMin, { ended: m.status === 'complete' }) : null;
 
     const { results: commentRows } = await db
       .prepare(TOP_COMMENTS_SQL)

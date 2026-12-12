@@ -4,8 +4,6 @@ import { CAPTURE_END_MIN } from './schedule';
 
 /** Minimum number of earlier posts needed before "your usual" means anything. */
 export const USUAL_MIN = 3;
-/** A post counts as "final" for the Posts list once it is this old. */
-export const FINAL_AGE_MS = 48 * 3_600_000;
 
 /** views / mean of the non-null previous values. Null if views is null, fewer than 3 valid values, or mean is 0. */
 export function usualRatio(
@@ -45,7 +43,7 @@ function withOrigin(points: AgePoint[]): AgePoint[] {
   return points.length && points[0].ageMin > 0 ? [{ ageMin: 0, views: 0 }, ...points] : points;
 }
 
-/** An earlier post's capture series, clamped to its 48 h point (see clampToCaptureEnd). */
+/** An earlier post's capture series, clamped to its 96 h point (see clampToCaptureEnd). */
 export function clampEarlier(points: AgePoint[]): AgePoint[] {
   return clampToCaptureEnd(points);
 }
@@ -98,9 +96,15 @@ function gain(points: AgePoint[], from: number, to: number): number | null {
 }
 
 /** Latest-stretch gain vs the median gain of earlier posts in that stretch. Null when `mine` is empty. */
-export function pace(mineRaw: AgePoint[], earlierRaw: AgePoint[][], nowAgeMin: number): Pace | null {
+export function pace(
+  mineRaw: AgePoint[],
+  earlierRaw: AgePoint[][],
+  nowAgeMin: number,
+  opts: { ended?: boolean } = {},
+): Pace | null {
   if (mineRaw.length === 0) return null;
-  // Everything is read at or before the 48 h point; a finished or legacy post freezes at exactly 48 h.
+  // Everything is read at or before the 96 h point. A post is final once it reaches 96 h or has ended (status
+  // complete) earlier, as every post did under the old 48 h rule; then it freezes at its own last capture.
   const mine = clampToCaptureEnd(mineRaw);
   const earlier = earlierRaw.map(clampToCaptureEnd);
   const last = mine[mine.length - 1].ageMin;
@@ -120,18 +124,32 @@ export function pace(mineRaw: AgePoint[], earlierRaw: AgePoint[][], nowAgeMin: n
     mine: gained,
     usual,
     atAgeMin,
-    final: last >= CAPTURE_END_MIN,
+    final: last >= CAPTURE_END_MIN || opts.ended === true,
   };
 }
 
-/** Aligned with posts (newest first). Final ratio for posts aged 48h or more, else null. */
+/** Minutes from posting to the post's last capture, or null without one. */
+function lastCaptureAgeMin(p: PostSummary): number | null {
+  return p.latest ? (p.latest.t - p.postedAt) / 60_000 : null;
+}
+
+/**
+ * Aligned with posts (newest first). Final ratio for posts whose tracking has finished (complete, or 96 h old),
+ * else null. Each is compared only with earlier posts that were tracked about as long as it was, so a 96 h post is
+ * never measured against posts that stopped at 48 h.
+ */
 export function finalUsualRatios(posts: PostSummary[], now: number): (number | null)[] {
   return posts.map((p, i) => {
     const views = p.latest?.views ?? null;
-    if (now - p.postedAt < FINAL_AGE_MS || views === null) return null;
+    const age = lastCaptureAgeMin(p);
+    if (views === null || age === null) return null;
+    if (p.status !== 'complete' && now - p.postedAt < CAPTURE_END_MIN * 60_000) return null;
     return usualRatio(
       views,
-      posts.slice(i + 1, i + 16).map((q) => q.latest?.views ?? null),
+      posts.slice(i + 1, i + 16).map((q) => {
+        const qAge = lastCaptureAgeMin(q);
+        return qAge !== null && qAge >= age - 60 ? (q.latest?.views ?? null) : null;
+      }),
     );
   });
 }

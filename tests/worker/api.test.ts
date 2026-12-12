@@ -133,14 +133,14 @@ describe("posts", () => {
     expect(d.post.latest).toBeNull();
   });
 
-  it("has no hourly bucket at or past the 48 h capture end", async () => {
+  it("has hourly buckets past 48 h but none at or past the 96 h capture end", async () => {
     const now = Date.now();
-    const postedAt = now - 3700 * MIN;
+    const postedAt = now - 6000 * MIN;
     await addPost("p", postedAt, "complete");
-    for (const age of [1, 60, 720, 1500, 2879, 3000, 3600]) await addSnap("p", postedAt, age, 100 + age);
+    for (const age of [1, 60, 720, 1500, 2879, 3000, 5759, 5800, 5900]) await addSnap("p", postedAt, age, 100 + age);
     const d = (await (await get("/api/posts/p")).json()) as PostDetail;
-    expect(d.hourly.length).toBeGreaterThan(0);
-    expect(d.hourly.some((b) => b.start >= 2880)).toBe(false);
+    expect(d.hourly.some((b) => b.start >= 2880)).toBe(true);
+    expect(d.hourly.some((b) => b.start >= 5760)).toBe(false);
   });
 
   it("returns only buckets that have started", async () => {
@@ -257,22 +257,45 @@ describe("post detail comparison", () => {
     expect(d.pace.usual).toBeCloseTo(15 * 2.5);
   });
 
-  it("reads every post at its 48 h point: finals at 2880.4 and legacy posts to 3600 give a usual curve and a frozen pace", async () => {
+  it("reads 48 h-era posts at their own end: the usual stops at 2880 and a complete post's pace is frozen there", async () => {
     const at = (i: number) => base + i * 10000 * MIN;
-    const ends: Record<string, number[]> = { A: [2880.4], B: [2880.4, 2940.4, 3600.4], C: [2880.4], T: [2880.4, 3600.4] };
+    const ends: Record<string, number[]> = { A: [2880.4], B: [2880.4], C: [2880.4], T: [2880.4] };
     const k: Record<string, number> = { A: 1, B: 2, C: 3, T: 4 };
     let i = 0;
     for (const id of ["A", "B", "C", "T"]) {
-      await addPost(id, at(i));
+      await addPost(id, at(i), "complete");
       for (const a of [1.5, 2820.4, ...ends[id]]) await addSnap(id, at(i), a, Math.round(k[id] * a));
       i++;
     }
     const d = (await detail("T")) as unknown as Record<string, any>;
     expect(d.usual.ages[d.usual.ages.length - 1]).toBe(2880);
     expect(d.pace.final).toBe(true);
-    expect(d.pace.atAgeMin).toBe(2880);
+    expect(d.pace.atAgeMin).toBeCloseTo(2880.4);
     expect(d.pace.stretchMin).toBe(360);
     expect(d.pace.ratio).toBeCloseTo(2, 0); // median of 1, 2, 3 is 2; T gains 4 per minute
+  });
+
+  it("a still-tracking post at 2880 is not final", async () => {
+    const at = (i: number) => base + i * 10000 * MIN;
+    await addPost("T", at(0));
+    await addSnap("T", at(0), 1.5, 5);
+    await addSnap("T", at(0), 2880, 900);
+    const d = (await detail("T")) as unknown as Record<string, any>;
+    expect(d.pace.final).toBe(false);
+  });
+
+  it("the usual curve runs past 48 h when 3+ earlier posts have data there", async () => {
+    const at = (i: number) => base + i * 10000 * MIN;
+    let i = 0;
+    for (const id of ["A", "B", "C", "T"]) {
+      await addPost(id, at(i), "complete");
+      for (const a of [1.5, 2820.4, 2880.4, 3000.4, 5760.4]) await addSnap(id, at(i), a, Math.round((i + 1) * a));
+      i++;
+    }
+    const d = (await detail("T")) as unknown as Record<string, any>;
+    expect(d.usual.ages[d.usual.ages.length - 1]).toBe(5760);
+    expect(d.pace.final).toBe(true);
+    expect(d.pace.atAgeMin).toBe(5760);
   });
 
   it("usual is null with fewer than 3 earlier posts", async () => {

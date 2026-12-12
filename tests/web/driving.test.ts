@@ -83,8 +83,9 @@ describe('paceRow', () => {
     expect(paceRow(pace({ ratio: null, mine: 20, atAgeMin: 7 })).value).toBe('20 views in the last 7 min');
     expect(paceRow(pace({ ratio: null, mine: 120, stretchMin: 60, atAgeMin: 40 })).value).toBe('120 views in the last 40 min');
   });
-  it('final adds "at 48 h"', () => {
-    expect(paceRow(pace({ final: true })).note).toBe('at 48 h');
+  it('final adds the age it ended at', () => {
+    expect(paceRow(pace({ final: true, atAgeMin: 5760 })).note).toBe('at 96 h');
+    expect(paceRow(pace({ final: true, atAgeMin: 2880 })).note).toBe('at 48 h');
   });
   it('null pace is a dash', () => {
     expect(paceRow(null)).toEqual({ value: '–', verdict: null, note: null });
