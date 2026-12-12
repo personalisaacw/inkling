@@ -232,7 +232,7 @@ export function buildInsight(i: InsightInput): PostInsight {
       if (share === null) {
         const nf = gainIn(nonFollowerViews, a, b);
         const all = gainIn(totalViews, a, b);
-        share = nf === null || all === null || all <= 0 ? null : Math.min(1, nf / all);
+        share = nf === null || all === null ? null : all <= 0 ? 0 : Math.min(1, nf / all);
       }
       return share === null ? null : g * share;
     };

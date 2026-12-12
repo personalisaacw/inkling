@@ -202,6 +202,17 @@ describe("buildInsight own counts and Reels-only usual", () => {
     expect(none.profileVisitsCount).toBeNull();
     expect(none.followsCount).toBeNull();
   });
+  it("new followers: an hour where all views did not grow (batch lag) gets a share of 0, not a missing one", () => {
+    const posted = day1 + H;
+    const vr = (k: number, follower: number, nonFollower: number) => ({ capturedAt: posted + k * H, windowSince: day1, follower, nonFollower });
+    const r = buildInsight(input({
+      postedAt: posted, now: posted + 3 * H, isReel: true,
+      snaps: [0, 90, 180].map((m) => snap(posted + m * 60_000, { views: m * 10 })),
+      viewRows: [vr(0, 0, 0), vr(1, 10, 5), vr(2, 0, 6), vr(3, 0, 6)],
+      followerHours: [0, 1, 2, 3].map((k, n) => ({ hour: posted + k * H, followers: [100, 102, 105, 105][n] })),
+    }));
+    expect(r.newFollowers).toEqual({ value: 2, partial: false, soFar: true });
+  });
   it("Views per account compares with earlier Reels only", () => {
     const e = (isReel: boolean, views: number) => ({ isReel, views, reach: 10, shares: null, totalInteractions: null, skipRate: null, avgWatchMs: null });
     const earlier = [e(false, 20), e(false, 20), e(false, 20), e(true, 30), e(true, 30)];
