@@ -517,6 +517,8 @@ test.describe('swipe tabs (phone)', () => {
     await f.drag({ x: p.x - 300, y: p.y }, 12);
     await f.up();
     await atRest(page, 1);
+    // The roles flip a frame or two after the settle: wait for Posts to hold the window before looking for a point on it.
+    await expect(pageEl(page, 1)).toHaveAttribute('data-active', '');
     // Both Growth and its chart are absent (the skeleton stands in) while the track moved.
     await expect(growthSkeleton(page)).toHaveCount(1);
     await expect(chart(page)).toHaveCount(0);
