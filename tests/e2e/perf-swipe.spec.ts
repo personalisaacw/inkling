@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { CEILINGS, SCROLL_CEILINGS } from './helpers/perfCeilings';
 import { FRAME, LATE_MS, PHONE, analyze, gesture, layerSnapshot, measureGesture, median, newPhone, r1, safeY, sleep, startTrace, throttle, type GestureMetrics, type PageRun } from './helpers/swipeTrace';
 
 /**
@@ -27,74 +28,30 @@ fs.mkdirSync(path.join(OUT, 'traces'), { recursive: true });
  *  - structure: no Layout / Paint / style recalc / React commit between touchstart and rest, against the floor page.
  *  - memory: Chromium's layer-memory upper bound mid-swipe, against 50 MB.
  */
-const FIRST_FLICK = 'the flick gives the finger one frame between touchstart and the first move, so the layer promotion (Paint, Layerize, Commit of the real pages, about 4 ms at 4x) lands in the first moving frame; the floor promotes empty layers';
-const FIRST_BACK = 'the list under the post is pre-painted at touchstart (PRE_BACK); the first moving frame still carries the real layers (post, list, dim, shadow); the floor page moves empty ones';
-const FIRST_TABS = 'the shell\'s own begin bookkeeping (activity listeners, queue pause, neighbour placement: about 0.6 ms of script at 4x) and the commit of the real layer tree; measured 0.1 to 0.2 ms over floor + 1 at 4x, up to 0.8 ms over at 6x';
-const FIRST_BACK_CONTENT = 'a back-swipe that starts on the content (not the edge) is not prepared at touchstart, because a touch on the content is usually a scroll and must not pay for five layers and a hidden paint; the first sideways move prepares and the first moving frame carries the promotion and the paint of the list';
-const CHART_BUILD = 'one Home chart build is a single ECharts call (14 to 16 ms at 4x, the median of 5 attempts, over the 8 ms slice); it is not split, and it is held by the background queue until the gesture has settled for 300 ms';
-const FIRST_BOOT = 'the swipe starts while the page is still booting (entrance animations, first data commits); that work is not the swipe\'s';
-const LAST = 'the per-frame commit of the moving layers carries the app\'s real layer tree (chart canvases, pill backdrop layers); the floor moves empty layers';
-const BOOT = 'the swipe starts while the page is still booting: Home\'s entrance animations (stagger with blur), chart build and first data commits run underneath it';
-const MEM = 'the estimate is every drawing layer fully rasterised at 3x; the moving track is three pages tall (about 2400 px), where Chromium rasterises only the tiles near the viewport. Even the empty floor page reads 27 to 57 MB';
-/** The touchstart frames may use up to one 8 ms slice at 4x (the floor page's own touchstart frames vary between 2 and 7 ms with machine load). */
-const PRE_BUDGET_MS = 8;
 /**
- * The hold feedback (the page shrinks and fades the moment a finger lands on the background or a tile) is instant on phones:
- * user-approved, chosen on the device on 2026-12-12 over a 100 ms delay. Its transition promotes and repaints <main> in the
- * first frames of a gesture, so every gesture that starts on the content pays extra over the floor. The allowances are the
- * highest excess measured at 4x (a machine under load 5, the worst case) plus about 20 % margin, in ms or events at 4x
- * (ms scale with rate/4):
- *   first moving frame +5 (measured +4.4), touchstart frame +4 (+2.9; the back-swipe's own ceiling is separate),
- *   Layout events floor +3 (measured +2), Paint events floor +10 (measured +8), a post's style recalc 500 elements
- *   (typically 212: the feedback restyles the post page; 419 once in a 6x run, where one attempt in five adds a second restyle), a scroll start on a post: 3 Layout, 9 Paint, 10 ms.
+ * One method for every ceiling in this spec (they live in helpers/perfCeilings.ts, generated from three consecutive full
+ * runs, 4x and 6x each, per scenario): milliseconds = max(median x 1.3, median + 2 ms x rate/4); Layout and Paint events =
+ * measured max + 2; recalculated elements = measured max + 20 % (at least +2); React commits = measured max (+2 only
+ * where it is not 0); layer memory = median x 1.3. A ceiling is never set from a single loaded outlier: a run that fails
+ * only under load is repeated, not widened. Each ceiling fails the regression it guards:
+ *  - first / pre / last (ms): any new work in the first frames of a swipe (an eager restyle, a forced layout, a heavier
+ *    commit) that adds more than the margin;
+ *  - preEls / els: a page-wide restyle at touchstart (the old inherited `user-select` restyled 787 elements, and 211 on a
+ *    post) fails every scenario, since the ceilings are 2 to 22 elements (800 only for the warm-up scenarios f and g);
+ *  - layouts / paints / react: a Layout or Paint for every frame, or a React commit during the drag, exceeds them;
+ *  - job: a longer unsplittable chart build; mem: more layers kept at full size.
+ * Reasons (the targets these scenarios do not meet, against the floor page): REASON below, per scenario.
  */
-/** A tab's scroll start: worst frame of the first 8, measured 6.1 to 9.4 ms across runs at 4x (the touch's own cost, with or without the track promotion); the ceiling is the highest plus about 20 %. */
-const TAB_SCROLL_WORST_MS = 12;
-const HOLD = {
-  why: 'user-approved: instant hold feedback chosen on device, 2026-12-12 (the press shrinks and fades <main>: its transition promotes and repaints it in the first frames)',
-  firstMs: 5,
-  preMs: 4,
-  layouts: 3,
-  paints: 10,
-  postStyleEls: 500,
-  scroll: { layouts: 3, paints: 9, worstMs: 10 },
-};
-const PRE_BACK = 'the back-swipe pre-paints the list under the post at touchstart (hidden behind the reveal clip, which sits off screen), so the first moving frame carries no paint: the Paint+Layerize+Commit of the real list moves here, before the finger has moved';
-/** Ceilings for the warm-up scenarios' structure (f, g): measured medians sit well under these; they catch a runaway, not a few extra events. */
-const BOOT_CEILING = { layouts: 25, paints: 50, react: 2, styleEls: 800 };
-/**
- * Ceilings are in ms at 4x and scale with rate/4, unless `at6` gives the 6x ceiling: the measured 6x/4x ratio of the
- * back-swipe's touchstart frame is about 1.6, not the 1.5 of the scale. Method for d:pre and e:pre: the highest of the
- * three final-run medians (7.4 ms at 4x, 12.2 ms at 6x) plus about 20 % margin, rounded up (9 and 16 ms).
- */
-const EXCEPTIONS: Record<string, { why: string; max: number; at6?: number }> = {
-  'a:first': { why: FIRST_TABS, max: 3 },
-  'c:first': { why: FIRST_TABS, max: 3 },
-  'b:first': { why: FIRST_FLICK, max: 10 },
-  'd:first': { why: FIRST_BACK, max: 5 },
-  'e:first': { why: FIRST_BACK, max: 5 },
-  'h:first': { why: FIRST_BACK_CONTENT, max: 10 },
-  'd:pre': { why: PRE_BACK, max: 22, at6: 35 },
-  'e:pre': { why: PRE_BACK, max: 22, at6: 35 },
-  'f:pre': { why: BOOT, max: 17 },
-  'g:pre': { why: BOOT, max: 17 },
-  'f:first': { why: FIRST_BOOT, max: 10 },
-  'g:first': { why: FIRST_BOOT, max: 10 },
-  'a:last': { why: LAST, max: 3 },
-  'b:last': { why: LAST, max: 3 },
-  'c:last': { why: LAST, max: 3 },
-  'd:last': { why: LAST, max: 3 },
-  'h:last': { why: LAST, max: 3 },
-  'e:last': { why: LAST, max: 3 },
-  'f:last': { why: BOOT, max: 3 },
-  'g:last': { why: BOOT, max: 3 },
-  'f:chartbuild': { why: CHART_BUILD, max: 20 },
-  'g:chartbuild': { why: CHART_BUILD, max: 20 },
-  'f:structure': { why: BOOT, max: 0 /* see BOOT_CEILING */ },
-  'g:structure': { why: BOOT, max: 0 /* see BOOT_CEILING */ },
-  'tabs:memory': { why: MEM, max: 130 },
-  'post:memory': { why: MEM, max: 190 },
-};
+const HOLD = 'user-approved: instant hold feedback chosen on device, 2026-12-12 (the press shrinks and fades <main>; its transition promotes and repaints it in the first frames)';
+const TAB_CONTENT = 'a touch on the content prepares nothing (a scroll is the usual touch there and must not pay for a layer it will not move), so the swipe\'s first frames carry the layer promotion and the shell\'s begin bookkeeping; plus ' + HOLD;
+const FLICK = 'the flick gives the finger one frame between touchstart and the first move, so the promotion (Paint, Layerize, Commit of the real pages) lands in the first moving frame, as for any content touch; ' + TAB_CONTENT;
+const BACK_EDGE = 'the edge touch pre-paints the list under the post, hidden behind the off-screen reveal clip, at touchstart, so the first moving frame carries no paint; the commit of the real layers (post, list, dim, shadow) is not the floor\'s; plus ' + HOLD;
+const BACK_CONTENT = 'a back-swipe that starts on the content is not prepared at touchstart (a touch there is usually a scroll), so the first move carries the promotion and the paint of the list; plus ' + HOLD;
+const BOOT = 'the swipe starts while the page is still booting: Home\'s entrance animations (stagger with blur), the chart build and the first data commits run underneath it; plus ' + HOLD;
+const REASON: Record<string, string> = { a: TAB_CONTENT, b: FLICK, c: TAB_CONTENT, d: BACK_EDGE, e: BACK_EDGE, f: BOOT, g: BOOT, h: BACK_CONTENT };
+const LAST = 'the per-frame commit of the moving layers carries the app\'s real layer tree (chart canvases, pill backdrop layers); the floor page moves empty layers';
+const CHART_BUILD = 'one Home chart build is a single ECharts call, over the 8 ms slice; it is not split and the background queue holds it until the gesture has settled for 300 ms';
+const MEM = 'the estimate is every drawing layer fully rasterised at 3x; the moving track is three pages tall (about 2400 px), where Chromium rasterises only the tiles near the viewport; even the empty floor page reads 27 to 57 MB';
 
 type Kind = 'tabs' | 'post';
 interface Scenario {
@@ -206,6 +163,11 @@ const med = (xs: Attempt[], f: (m: GestureMetrics) => number) => {
   return r1(median(v));
 };
 const results: Record<string, unknown> = {};
+/** Each row is written as soon as it exists, so a run with a failing check still leaves its numbers (the worker restarts after a failure). */
+function saveRow(key: string, row: unknown) {
+  fs.mkdirSync(path.join(OUT, 'rows'), { recursive: true });
+  fs.writeFileSync(path.join(OUT, 'rows', `${key}.json`), JSON.stringify(row));
+}
 
 test.afterAll(() => {
   fs.writeFileSync(path.join(OUT, 'swipe-perf.json'), JSON.stringify({ load: os.loadavg(), results }, null, 1));
@@ -293,58 +255,37 @@ test.describe('swipe perf @perf', () => {
             dump: app[0].m.frameDump,
           };
           results[`${sc.key}-${rate}x`] = row;
+          saveRow(`${sc.key}-${rate}x`, row);
           console.log(`PERF ${sc.key} ${rate}x ${JSON.stringify({ ...row, dump: undefined })}\n${row.dump.join('\n')}`);
 
-          const scale = rate / 4;
-          const ex = (what: string) => EXCEPTIONS[`${sc.key}:${what}`];
+          const c = CEILINGS[`${sc.key}-${rate}x`];
+          if (!c) throw new Error(`no recorded ceilings for ${sc.key}-${rate}x (helpers/perfCeilings.ts)`);
+          const why = REASON[sc.key];
           // Frame pacing: no interval over one 60 Hz step, touchstart to settle + 300 ms.
           expect.soft(row.lateIntervalsMedian, `late rAF intervals (>${LATE_MS} ms), per attempt late/worst: ${row.perAttemptLate}`).toBe(0);
           expect.soft(row.hitchMsPerS, 'hitch time ratio, ms/s').toBe(0);
-          // First frame and last moving frame within 1 ms of the floor (or the named exception's ceiling).
-          for (const [what, app, flr] of [['first', row.appFirst, row.floorFirst], ['last', row.appLast, row.floorLast]] as const) {
-            const e = ex(what);
-            if (e) expect.soft(app, `${what} frame ${app} ms exceeds its exception ceiling (${e.why}${what === 'first' ? '; plus the hold feedback: ' + HOLD.why : ''})`).toBeLessThanOrEqual((e.max + (what === 'first' ? HOLD.firstMs : 0)) * scale);
-            else expect.soft(app, `${what} frame ${app} ms vs floor ${flr} ms (+${scale} ms: 1 ms at 4x, scaled with the throttle)`).toBeLessThanOrEqual(flr + scale);
-          }
-          // Queued jobs (a Home chart build, about 14 to 16 ms at 4x and not splittable): none runs from touchstart to rest, and the
-          // one that runs after the queue resumes stays under its ceiling, so the exception cannot grow unseen.
+          expect.soft(row.appFirst, `first moving frame ${row.appFirst} ms (floor ${row.floorFirst}) exceeds ${c.first} ms: ${why}`).toBeLessThanOrEqual(c.first);
+          expect.soft(row.appLast, `last moving frame ${row.appLast} ms (floor ${row.floorLast}) exceeds ${c.last} ms: ${LAST}`).toBeLessThanOrEqual(c.last);
+          expect.soft(row.preMs, `touchstart..first moving frame ${row.preMs} ms (floor ${row.floorPreMs}) exceeds ${c.pre} ms: ${why}`).toBeLessThanOrEqual(c.pre);
+          expect.soft(row.preEls, `style recalc elements before the first moving frame exceed ${c.preEls}`).toBeLessThanOrEqual(c.preEls);
+          // Queued jobs (a Home chart build, one unsplittable call): none over 8 ms runs from touchstart to rest, and the one that
+          // runs after the queue resumes stays under its ceiling, so the exception cannot grow unseen.
           expect.soft(row.jobInGestureMs, 'a queued job over 8 ms ran inside the gesture (touchstart..rest)').toBe(0);
-          const build = ex('chartbuild');
-          if (build) expect.soft(row.jobAfterMs, `longest queued job after the gesture ${row.jobAfterMs} ms exceeds its ceiling (${build.why})`).toBeLessThanOrEqual(build.max * scale);
-          // Touchstart to the first moving frame (the hold feedback, the layer promotion, the controller's reads): within 3 ms
-          // of the floor, and no page-wide restyle. A press feedback that toggles an inherited property restyles ~790 elements here.
-          const pre = ex('pre');
-          if (pre) expect.soft(row.preMs, `touchstart..first moving frame ${row.preMs} ms exceeds its exception ceiling (${pre.why})`).toBeLessThanOrEqual((rate === 6 && pre.at6 ? pre.at6 : pre.max * scale));
-          else expect.soft(row.preMs, `touchstart..first moving frame ${row.preMs} ms vs floor ${row.floorPreMs} ms (+${3 * scale} ms, or ${PRE_BUDGET_MS * scale} ms, plus ${HOLD.preMs * scale} ms for the hold feedback: ${HOLD.why})`).toBeLessThanOrEqual(Math.max(row.floorPreMs + 3 * scale, PRE_BUDGET_MS * scale) + HOLD.preMs * scale);
-          expect.soft(row.preEls, 'style recalc elements before the first moving frame').toBeLessThanOrEqual(sc.kind === 'post' || sc.early ? HOLD.postStyleEls : 30);
+          if (c.job != null) expect.soft(row.jobAfterMs, `longest queued job after the gesture ${row.jobAfterMs} ms exceeds ${c.job} ms: ${CHART_BUILD}`).toBeLessThanOrEqual(c.job);
           // Role swap: 8 ms is the target (reported in the table), 16.7 ms the hard limit, at 4x.
           // Every frame of the swap window counts: the rest frame, the router's commit, and the deferred role flip.
           if (rate === 4) {
             for (const [i, ms] of row.swapEachMedian.entries()) expect.soft(ms, `role-swap window frame ${i} (of ${row.swapEachMedian.length}) ms, hard limit; frames ${row.swapEachMedian.join(' ')}`).toBeLessThan(16.7);
           }
-          // Nothing structural during the drag and the spring. The one Layout and Paint a gesture owes is the layer
-          // promotion at touchstart (will-change), which the floor page pays too; nothing beyond what the floor does.
-          const boot = ex('structure');
-          if (boot) {
-            // The warm-up scenarios share the gesture with Home's own first mount and chart builds: bounded, not zero.
-            expect.soft(row.dragLayouts, `Layout events touchstart..rest (ceiling ${BOOT_CEILING.layouts}; ${boot.why})`).toBeLessThanOrEqual(BOOT_CEILING.layouts);
-            expect.soft(row.dragPaints, `Paint events touchstart..rest (ceiling ${BOOT_CEILING.paints})`).toBeLessThanOrEqual(BOOT_CEILING.paints);
-            expect.soft(row.dragReact, `React commits touchstart..rest (ceiling ${BOOT_CEILING.react})`).toBeLessThanOrEqual(BOOT_CEILING.react);
-            expect.soft(row.dragStyleEls, `style recalc, elements (ceiling ${BOOT_CEILING.styleEls})`).toBeLessThanOrEqual(BOOT_CEILING.styleEls);
-          } else {
-            expect.soft(row.dragLayouts, `Layout events touchstart..rest (floor ${row.floorDragLayouts} + ${HOLD.layouts}: ${HOLD.why})`).toBeLessThanOrEqual(row.floorDragLayouts + HOLD.layouts);
-            // The list under the post is pre-painted at touchstart (see PRE_BACK), so the back-swipe owes no Paint beyond the floor.
-            expect.soft(row.dragPaints, `Paint events touchstart..rest (floor ${row.floorDragPaints} + ${HOLD.paints}: ${HOLD.why})`).toBeLessThanOrEqual(row.floorDragPaints + HOLD.paints);
-            expect.soft(row.dragStyleEls, 'style recalc, elements').toBeLessThanOrEqual(sc.kind === 'post' ? HOLD.postStyleEls : Math.max(10, row.floorDragStyleEls));
-            expect.soft(row.dragReact, 'React commits touchstart..rest').toBe(0);
-          }
+          // Structure from touchstart to rest, against the recorded ceilings (the floor page's counts are in the row for comparison).
+          expect.soft(row.dragLayouts, `Layout events touchstart..rest exceed ${c.layouts} (floor ${row.floorDragLayouts}): ${why}`).toBeLessThanOrEqual(c.layouts);
+          expect.soft(row.dragPaints, `Paint events touchstart..rest exceed ${c.paints} (floor ${row.floorDragPaints}): ${why}`).toBeLessThanOrEqual(c.paints);
+          expect.soft(row.dragStyleEls, `style recalc elements touchstart..rest exceed ${c.els}`).toBeLessThanOrEqual(c.els);
+          expect.soft(row.dragReact, `React commits touchstart..rest exceed ${c.react}`).toBeLessThanOrEqual(c.react);
           // Touch to screen: the transform a touchmove wrote is drawn by the next frame.
           expect.soft(row.moveToFrameMedian, 'touchmove handler -> frame that draws it, ms').toBeLessThanOrEqual(LATE_MS);
           expect.soft(row.moveToFrameP95, 'touchmove handler -> frame that draws it, p95 ms').toBeLessThanOrEqual(LATE_MS);
-          if (rate === 4) {
-            const m = EXCEPTIONS[`${sc.kind === 'post' ? 'post' : 'tabs'}:memory`];
-            expect.soft(row.layerMemMB, `layer memory mid-swipe ${row.layerMemMB} MB exceeds its ceiling (${m.why})`).toBeLessThan(m.max);
-          }
+          if (rate === 4 && c.mem != null) expect.soft(row.layerMemMB, `layer memory mid-swipe ${row.layerMemMB} MB exceeds ${c.mem} MB (floor ${row.floorLayerMemMB}): ${MEM}`).toBeLessThanOrEqual(c.mem);
         } finally {
           await context.close();
         }
@@ -385,13 +326,18 @@ test.describe('swipe perf @perf', () => {
         }
         const row = { kind, worstMs: r1(median(rows.map((r) => r.worst))), sumMs: r1(median(rows.map((r) => r.sum))), layouts: Math.max(...rows.map((r) => r.layouts)), paints: Math.max(...rows.map((r) => r.paints)), styleEls: Math.max(...rows.map((r) => r.els)), load: os.loadavg()[0] };
         results[`scroll-${kind}`] = row;
+        saveRow(`scroll-${kind}`, row);
         console.log(`PERF scroll ${JSON.stringify(row)}`);
         // A post is not prepared by a touch on its content (five layers and a hidden paint): its scroll start costs no Layout
         // or Paint and stays in one 8 ms slice, as does a tab's (which pays one layer promotion, a few Paints, nothing more).
-        // A post's content is a press target, so its scroll start pays the instant hold feedback (HOLD), nothing more.
-        expect.soft(row.layouts, `Layout events in the first frames of a scroll (${kind === 'post' ? HOLD.why : 'none'})`).toBeLessThanOrEqual(kind === 'post' ? HOLD.scroll.layouts : 0);
-        expect.soft(row.paints, 'Paint events in the first frames of a scroll').toBeLessThanOrEqual(kind === 'post' ? HOLD.scroll.paints : 6);
-        expect.soft(row.worstMs, 'worst frame in the first frames of a scroll, ms').toBeLessThanOrEqual(kind === 'post' ? HOLD.scroll.worstMs : TAB_SCROLL_WORST_MS);
+        // Against the recorded ceilings. A tab's scroll start is its control (nothing prepared): no Layout, no Paint. A post's
+        // content is a press target, so its scroll start pays the instant hold feedback and nothing else (HOLD).
+        const sCeil = SCROLL_CEILINGS[`scroll-${kind}`];
+        const sWhy = kind === 'post' ? HOLD : 'control: a content touch on a tab prepares nothing';
+        expect.soft(row.layouts, `Layout events in the first frames of a scroll exceed ${sCeil.layouts}: ${sWhy}`).toBeLessThanOrEqual(sCeil.layouts);
+        expect.soft(row.paints, `Paint events in the first frames of a scroll exceed ${sCeil.paints}: ${sWhy}`).toBeLessThanOrEqual(sCeil.paints);
+        expect.soft(row.styleEls, `recalculated elements in the first frames of a scroll exceed ${sCeil.els}`).toBeLessThanOrEqual(sCeil.els);
+        expect.soft(row.worstMs, `worst frame in the first frames of a scroll ${row.worstMs} ms exceeds ${sCeil.worstMs} ms: ${sWhy}`).toBeLessThanOrEqual(sCeil.worstMs);
       } finally {
         await context.close();
       }
