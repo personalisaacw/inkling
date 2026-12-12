@@ -1,17 +1,16 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// Seeded data: demo-seed-1 is a Reel with full estimates, demo-seed-2 a Reel whose estimates are partial (it has a
-// deliberate gap in the account counts), demo-seed-3 a photo post. All numbers below come from the seed, not route mocks.
+// Seeded data: demo-seed-1 is a Reel with full estimates, demo-seed-3 a photo post. Numbers come from the seed; only the
+// states the seed doesn't hold (partial or missing estimates) patch the real `insight` on top.
 const REEL_ID = 'demo-seed-1';
-const PARTIAL_REEL_ID = 'demo-seed-2';
 const PHOTO_ID = 'demo-seed-3';
 
 /** Changes parts of the post's real `insight` (for states the seed doesn't hold, like missing numbers). */
-async function patchInsight(page: Page, id: string, patch: object) {
+async function patchInsight(page: Page, id: string, patch: object | ((real: Record<string, any>) => object)) {
   await page.route(`**/api/posts/${id}`, async (route) => {
     const res = await route.fetch();
     const body = await res.json();
-    body.insight = { ...body.insight, ...patch };
+    body.insight = { ...body.insight, ...(typeof patch === 'function' ? patch(body.insight) : patch) };
     await route.fulfill({ response: res, json: body });
   });
 }
@@ -22,6 +21,8 @@ test('a Reel shows the three tiles with their rows', async ({ page }) => {
   await expect(watch.getByRole('heading', { name: 'Watch time' })).toBeVisible();
   for (const n of ['Watched past 3 seconds', 'Average watch time', 'Views per account']) await expect(watch.getByRole('button', { name: new RegExp(n) })).toBeVisible();
   await expect(watch.getByRole('button', { name: /Watched past 3 seconds/ })).toContainText('65%');
+  // At least one Watch time row carries a verdict against the usual.
+  await expect(watch.getByText(/^(Higher|Lower)$/).first()).toBeVisible();
   await expect(watch.getByRole('button', { name: /Average watch time/ })).toContainText(/3\.0 s\s*of 20 s/);
   const inter = page.getByTestId('interactions-tile');
   await expect(inter.getByRole('heading', { name: 'Interactions' })).toBeVisible();
@@ -32,8 +33,35 @@ test('a Reel shows the three tiles with their rows', async ({ page }) => {
   await expect(profile.getByRole('button', { name: /New followers/ })).toContainText(/~\d+/);
 });
 
+const asPartial = (real: Record<string, any>) => ({
+  profileVisits: { ...real.profileVisits, partial: true },
+  newFollowers: { ...real.newFollowers, partial: true },
+});
+
+test('full estimates have no partial note, partial ones do', async ({ page }) => {
+  const note = 'Some hours are missing, so this is a low guess.';
+  await page.goto(`/posts/${REEL_ID}`);
+  for (const row of [/Profile visits/, /New followers/]) {
+    await page.getByTestId('profile-tile').getByRole('button', { name: row }).click();
+    const sheet = page.getByRole('dialog').first();
+    await expect(sheet.getByText('Estimated', { exact: true })).toBeVisible();
+    await expect(sheet).not.toContainText(note);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  }
+  await patchInsight(page, REEL_ID, asPartial);
+  await page.goto(`/posts/${REEL_ID}`);
+  for (const row of [/Profile visits/, /New followers/]) {
+    await page.getByTestId('profile-tile').getByRole('button', { name: row }).click();
+    await expect(page.getByRole('dialog').first()).toContainText(note);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  }
+});
+
 test('a row opens its sheet with the source chip and the partial note', async ({ page }) => {
-  await page.goto(`/posts/${PARTIAL_REEL_ID}`);
+  await patchInsight(page, REEL_ID, asPartial);
+  await page.goto(`/posts/${REEL_ID}`);
   await page.getByTestId('profile-tile').getByRole('button', { name: /Profile visits/ }).click();
   const sheet = page.getByRole('dialog', { name: 'Profile visits' });
   await expect(sheet).toBeVisible();
