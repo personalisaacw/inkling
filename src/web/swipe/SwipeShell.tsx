@@ -66,6 +66,10 @@ export function SwipeShell() {
   const goto = useRef<(tab: Tab) => Promise<unknown> | void>(() => {});
   goto.current = (tab) => navigate({ to: NAV_TABS[tab].to, viewTransition: false, resetScroll: false });
 
+  // What "← Posts" does (same route, same history entry), minus the view transition: the motion already happened.
+  const goBack = useRef<() => Promise<unknown> | void>(() => {});
+  goBack.current = () => navigate({ to: '/posts', viewTransition: false, resetScroll: false });
+
   useLayoutEffect(() => {
     const c = new ShellController(
       {
@@ -77,7 +81,7 @@ export function SwipeShell() {
         dim: () => dimRef.current,
         shadow: () => shadowRef.current,
       },
-      { navigate: (tab) => goto.current(tab), ensureGrowth, reducedMotion: prefersReducedMotion },
+      { navigate: (tab) => goto.current(tab), back: () => goBack.current(), ensureGrowth, reducedMotion: prefersReducedMotion },
     );
     ctl.current = c;
     c.attach(mode, index);
@@ -85,7 +89,7 @@ export function SwipeShell() {
     // The router resets the window scroll after it renders a navigation; this runs after that and puts it back.
     const detachSwipe = attachSwipe(
       c,
-      { toTab: (tab) => void goto.current(tab as Tab), back: () => void navigate({ to: '/posts' }) },
+      { toTab: (tab) => void goto.current(tab as Tab), back: () => void goBack.current() },
       { standalone: isStandalone, reducedMotion: prefersReducedMotion },
     );
     const off = router.subscribe('onRendered', (e) => c.afterRender(e.fromLocation?.pathname === e.toLocation.pathname));

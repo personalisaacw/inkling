@@ -38,6 +38,8 @@ export interface ShellDeps {
   navigate(tab: Tab): Promise<unknown> | void;
   /** Make sure the Growth page is mounted (it is lazy). */
   ensureGrowth(): void;
+  /** Navigates to the Posts list exactly as "← Posts" does, minus the view transition (the motion already happened). */
+  back(): Promise<unknown> | void;
   reducedMotion(): boolean;
 }
 
@@ -50,6 +52,16 @@ interface Slide {
   last: number;
   raf: number;
   go: boolean;
+}
+
+interface BackSlide {
+  commit: boolean;
+  to: number;
+  x: number;
+  v: number;
+  zeta: number;
+  last: number;
+  raf: number;
 }
 
 const px = (n: number) => `${Math.round(n * 100) / 100}px`;
@@ -75,6 +87,13 @@ export class ShellController implements SwipeHandle {
   /** The tab the route is on, and the tabs this shell has navigated to that the route has not reached yet. */
   private routeTab: Tab = 0;
   private pendingNav = new PendingNav();
+  /** A back-swipe's motion: the post follows the finger (backing), then springs (backSlide). */
+  private backing = false;
+  private backX = 0;
+  private backSlide: BackSlide | null = null;
+  /** A committed back-swipe has put the post off screen and is waiting for the route to follow. */
+  private leaving = false;
+  private gestureOn = false;
 
   constructor(
     private refs: ShellRefs,
@@ -136,7 +155,7 @@ export class ShellController implements SwipeHandle {
     return this.visible;
   }
   sliding(): boolean {
-    return this.slide !== null;
+    return this.slide !== null || this.backSlide !== null;
   }
 
   width(): number {
@@ -178,6 +197,7 @@ export class ShellController implements SwipeHandle {
   routeChanged(mode: Mode, index: Tab): void {
     if (mode !== this.modeNow) {
       this.cancelSlide();
+      this.leaving = false;
       this.modeNow = mode;
       this.pendingNav.clear();
       if (mode === 'tabs') this.routeTab = index;
@@ -286,11 +306,170 @@ export class ShellController implements SwipeHandle {
 
   private cancelSlide(): void {
     const s = this.slide;
+    if (this.backing) {
+      if (this.backSlide) cancelAnimationFrame(this.backSlide.raf);
+      this.backSlide = null;
+      this.clearBack();
+      this.moving = false;
+      this.closeGesture();
+      return;
+    }
     if (!s && !this.moving) return;
     if (s) cancelAnimationFrame(s.raf);
     this.slide = null;
     this.moving = false;
     this.refs.track.style.willChange = '';
+    setActivity({ gesture: false });
+    backgroundQueue.gestureEnd();
+  }
+
+  // ---------- back-swipe (post over the Posts list) ----------
+  backGrab(): number | null {
+    if (this.modeNow !== 'post' || this.leaving) return null;
+    const b = this.backSlide;
+    if (b) {
+      cancelAnimationFrame(b.raf);
+      this.backX = b.x;
+      this.backSlide = null;
+    } else if (!this.backing) {
+      this.beginBack();
+    }
+    return this.backX;
+  }
+
+  private beginBack(): void {
+    const { clip, track } = this.refs;
+    this.backing = true;
+    this.moving = true;
+    this.backX = 0;
+    this.holdY = window.scrollY;
+    this.openGesture();
+    // The list is laid out under the post at its own remembered offset: pin it against the post's scroll.
+    this.place(window.scrollY);
+    // A post shorter than the screen must still have the list behind its whole height.
+    const room = window.innerHeight - clip.getBoundingClientRect().top;
+    const short = clip.offsetHeight < room;
+    if (short) clip.style.minHeight = px(room);
+    track.style.opacity = '1';
+    track.style.willChange = 'transform';
+    const { postLayer, dim, shadow } = this.els;
+    if (postLayer) {
+      postLayer.style.willChange = 'transform';
+      // The post is see-through at rest (the glass surface shows its backdrop through it); while it slides it must hide the list.
+      postLayer.style.background = 'var(--paper)';
+      if (short) postLayer.style.minHeight = px(room);
+    }
+    if (dim) {
+      dim.style.willChange = 'opacity';
+      dim.style.opacity = String(SWIPE.backDim);
+    }
+    if (shadow) {
+      shadow.style.willChange = 'opacity';
+      shadow.style.opacity = '1';
+    }
+  }
+
+  setBackX(x: number): void {
+    if (!this.backing) return;
+    this.backX = x;
+    const W = this.width();
+    const p = Math.max(0, Math.min(1, x / W));
+    const { postLayer, dim } = this.els;
+    if (postLayer) postLayer.style.transform = `translate3d(${px(x)},0,0)`;
+    this.refs.track.style.transform = `translate3d(${px(-W - SWIPE.backParallax * W * (1 - p))},0,0)`;
+    if (dim) dim.style.opacity = String(Math.round(SWIPE.backDim * (1 - p) * 1000) / 1000);
+  }
+
+  backTo(commit: boolean, v0 = 0, zeta: number = SWIPE.zetaSettle): void {
+    if (!this.backing || this.leaving) return;
+    if (this.backSlide) cancelAnimationFrame(this.backSlide.raf);
+    const s: BackSlide = {
+      commit,
+      to: commit ? this.width() : 0,
+      x: this.backX,
+      v: v0,
+      zeta: this.deps.reducedMotion() ? SWIPE.zetaSettle : zeta,
+      last: 0,
+      raf: 0,
+    };
+    this.backSlide = s;
+    s.raf = requestAnimationFrame((t) => this.backFrame(t));
+  }
+
+  private backFrame(t: number): void {
+    const s = this.backSlide;
+    if (!s) return;
+    const dt = s.last ? Math.min((t - s.last) / 1000, 0.05) : 1 / 60;
+    s.last = t;
+    const r = springStep({ x: s.x, v: s.v }, s.to, dt, SWIPE.response, s.zeta);
+    s.x = r.x;
+    s.v = r.v;
+    if (springAtRest(s.x, s.v, s.to)) return this.finishBack(s);
+    this.setBackX(s.x);
+    s.raf = requestAnimationFrame((n) => this.backFrame(n));
+  }
+
+  private finishBack(s: BackSlide): void {
+    this.backSlide = null;
+    this.moving = false;
+    if (!s.commit) {
+      this.clearBack();
+      this.closeGesture();
+      return;
+    }
+    // Off screen and at rest: now the route follows, with no motion of its own. The post stays where it went until
+    // the route replaces it (routeChanged clears the rest).
+    this.setBackX(s.to);
+    this.leaving = true;
+    const settle = () => {
+      // The route did not leave the post (navigation failed or was superseded): bring the post back.
+      if (this.leaving && this.modeNow === 'post' && !this.backSlide && !this.moving) {
+        this.leaving = false;
+        this.clearBack();
+      }
+      if (!this.backing && !this.moving) this.closeGesture();
+    };
+    void Promise.resolve(this.deps.back()).then(settle, settle);
+  }
+
+  /** Puts everything a back-swipe touched back to its resting style. */
+  private clearBack(): void {
+    this.backing = false;
+    this.backX = 0;
+    const { clip, track } = this.refs;
+    clip.style.minHeight = '';
+    track.style.opacity = '';
+    track.style.willChange = '';
+    track.style.transform = restTransform(this.visible);
+    const { postLayer, dim, shadow } = this.els;
+    if (postLayer) {
+      postLayer.style.transform = '';
+      postLayer.style.willChange = '';
+      postLayer.style.background = '';
+      postLayer.style.minHeight = '';
+    }
+    if (dim) {
+      dim.style.opacity = '';
+      dim.style.willChange = '';
+    }
+    if (shadow) {
+      shadow.style.opacity = '';
+      shadow.style.willChange = '';
+    }
+    this.curX = -this.visible * this.width();
+    this.place(this.modeNow === 'tabs' ? window.scrollY : 0);
+  }
+
+  private openGesture(): void {
+    if (this.gestureOn) return;
+    this.gestureOn = true;
+    setActivity({ gesture: true });
+    backgroundQueue.gestureStart();
+  }
+
+  private closeGesture(): void {
+    if (!this.gestureOn) return;
+    this.gestureOn = false;
     setActivity({ gesture: false });
     backgroundQueue.gestureEnd();
   }

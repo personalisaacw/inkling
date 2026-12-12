@@ -36,8 +36,20 @@ export interface SwipeHandle {
   settleSwap(index: number): void;
   /** Re-pins the neighbours at their remembered offsets against the current window scroll (a style write only). */
   syncNeighbours(): void;
-  /** True while a slide is running. */
+  /** True while a slide (tab or back) is running. */
   sliding(): boolean;
+  /**
+   * A finger took hold of the post (back-swipe): starts the gesture's motion, or catches a settle where it is, and
+   * returns the post's x (0 at rest). Null when the post is already leaving (a commit navigating): not catchable.
+   */
+  backGrab(): number | null;
+  /** Writes the post's x (px, >= 0 to the right, < 0 stretched) and the underlay, dim and shadow that follow it. */
+  setBackX(x: number): void;
+  /**
+   * Springs the post off to the right (commit: then navigates "← Posts" with no view transition) or back to 0 (cancel).
+   * `v0` is the post's velocity in px/s.
+   */
+  backTo(commit: boolean, v0?: number, zeta?: number): void;
 }
 
 let current: SwipeHandle | null = null;

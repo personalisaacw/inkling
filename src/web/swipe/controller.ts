@@ -1,11 +1,11 @@
 // Follow-the-finger gestures for the phone shell. One arbiter decision per touch (arbiter.ts), then this controller
 // writes the track's transform straight from the touch handler and hands the release to the shell's spring.
-// Owners: the tab pager today; a 'back' owner (post back-swipe) plugs into the same lock/release flow later.
-import { decideLock, startOwner, type Owner } from './arbiter';
+// Owners: the tab pager (tabs mode) and the back-swipe (post mode) share one lock/release flow; the shell animates.
+import { decideLock, startOwner, type Mode, type Owner } from './arbiter';
 import { startKind } from './classify';
 import type { SwipeHandle } from './handle';
 import { SWIPE } from './params';
-import { releaseVelocity, rubber, settleTarget, springZeta, type Sample } from './physics';
+import { backCommits, releaseVelocity, rubber, settleTarget, springZeta, type Sample } from './physics';
 import { backgroundQueue } from './queue';
 
 export interface SwipeNav {
@@ -20,6 +20,8 @@ export interface SwipeOpts {
 interface Gesture {
   id: number;
   owner: Owner;
+  /** The mode the touch started in: a route change under the finger ends it. */
+  mode: Mode;
   x0: number;
   y0: number;
   lock: 'pending' | 'horizontal' | 'ignored';
@@ -59,29 +61,37 @@ export function attachSwipe(handle: SwipeHandle, _nav: SwipeNav, opts: SwipeOpts
     if (g || e.touches.length > 1) return;
     const t = e.changedTouches[0];
     const target = e.target instanceof Element ? e.target : null;
-    if (!t || !target || handle.mode() !== 'tabs') return;
+    if (!t || !target) return;
+    const mode = handle.mode();
     const W = handle.width();
     const start = startKind(target);
     if (start === 'pill') return;
     const owner = startOwner({
       x: t.clientX,
       width: window.innerWidth,
-      mode: 'tabs',
+      mode,
       start,
       standalone: opts.standalone(),
-      fullBack: false,
+      fullBack: true,
     });
-    if (owner.kind !== 'pager') return;
-    // iOS standalone: the system's history swipe starts in the left strip; cancelling the touchstart there stops it.
-    if (owner.edge === 'left' && e.cancelable) e.preventDefault();
-    backgroundQueue.gestureStart();
-    g = { id: t.identifier, owner, x0: t.clientX, y0: t.clientY, lock: 'pending', anchor: 0, base: 0, index: 0, x: 0, samples: [{ t: e.timeStamp, x: t.clientX }] };
-    // A touch during a settle catches the page where it is: the drag starts now, with nothing to decide.
+    if (owner.kind === 'none') return;
+    // A post that is already leaving (a committed back-swipe waiting for the route) cannot be caught.
+    const back = owner.kind === 'back';
+    let caught: number | null = null;
     if (handle.sliding()) {
-      const x = handle.grab();
+      caught = back ? handle.backGrab() : handle.grab();
+      if (caught === null) return;
+    }
+    // iOS standalone: the system's history swipe starts in the left strip; cancelling the touchstart there stops it.
+    const leftEdge = owner.kind === 'pager' ? owner.edge === 'left' : owner.edge;
+    if (leftEdge && e.cancelable) e.preventDefault();
+    backgroundQueue.gestureStart();
+    g = { id: t.identifier, owner, mode, x0: t.clientX, y0: t.clientY, lock: 'pending', anchor: 0, base: 0, index: 0, x: 0, samples: [{ t: e.timeStamp, x: t.clientX }] };
+    // A touch during a settle catches the page where it is: the drag starts now, with nothing to decide.
+    if (caught !== null) {
       g.lock = 'horizontal';
-      g.base = g.x = x;
-      g.index = nearest(x, W);
+      g.base = g.x = caught;
+      g.index = back ? 0 : nearest(caught, W);
     }
   };
 
@@ -90,26 +100,39 @@ export function attachSwipe(handle: SwipeHandle, _nav: SwipeNav, opts: SwipeOpts
     const t = finger(e, g.id);
     if (!t) return;
     // The route changed under the finger (history pop to a post, a slide of its own): this touch is not ours any more.
-    if (handle.mode() !== 'tabs' || (handle.sliding() && g.lock === 'pending')) return end(true);
+    if (handle.mode() !== g.mode || (handle.sliding() && g.lock === 'pending')) return end(true);
     const dx = t.clientX - g.x0;
     const dy = t.clientY - g.y0;
     g.samples.push({ t: e.timeStamp, x: t.clientX });
     if (g.samples.length > 8) g.samples.shift();
     const W = handle.width();
     if (g.lock === 'pending') {
-      const lock = decideLock({ dx, dy, owner: g.owner, mode: 'tabs' });
+      const lock = decideLock({ dx, dy, owner: g.owner, mode: g.mode });
       if (lock === 'pending') return;
       if (lock === 'vertical') {
         g.lock = 'ignored';
         backgroundQueue.gestureEnd();
         return; // native scroll proceeds; the listener never calls preventDefault for it
       }
+      const base = g.owner.kind === 'back' ? handle.backGrab() : handle.grab();
+      if (base === null) {
+        g.lock = 'ignored';
+        backgroundQueue.gestureEnd();
+        return;
+      }
       g.lock = 'horizontal';
       g.anchor = dx;
-      g.base = handle.grab();
-      g.index = nearest(g.base, W);
+      g.base = base;
+      g.index = g.owner.kind === 'back' ? 0 : nearest(base, W);
     }
     if (e.cancelable) e.preventDefault();
+    if (g.owner.kind === 'back') {
+      // Right follows the finger; left of where the post started stretches like the ends of the track.
+      const raw = g.base + (dx - g.anchor);
+      g.x = raw >= 0 ? Math.min(raw, W) : -rubber(-raw, SWIPE.rubber, W);
+      handle.setBackX(g.x);
+      return;
+    }
     g.x = shown(g.base + (dx - g.anchor), W);
     handle.setTrackX(g.x);
   };
@@ -130,6 +153,11 @@ export function attachSwipe(handle: SwipeHandle, _nav: SwipeNav, opts: SwipeOpts
     if (cur.lock === 'ignored') return;
     const W = handle.width();
     const v = cancelled ? 0 : releaseVelocity(cur.samples, at);
+    if (cur.owner.kind === 'back') {
+      if (!cancelled) suppressClick();
+      handle.backTo(!cancelled && backCommits(cur.x, v, W), v * 1000, springZeta(v, opts.reducedMotion()));
+      return;
+    }
     const offset = cur.x + cur.index * W;
     const target = cancelled ? cur.index : settleTarget({ offset, v, width: W, index: cur.index, count: 3 });
     if (!cancelled) suppressClick();

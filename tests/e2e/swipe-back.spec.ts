@@ -1,0 +1,283 @@
+import { expect, test, type Page } from '@playwright/test';
+import { Touches, type Pt } from './helpers/touch';
+
+/**
+ * Back-swipe on post detail (phone, 390x844, real CDP touch). The post sits over the Posts list: it follows the
+ * finger, the list underneath moves from -30% to 0 with a dim, and a commit does what "← Posts" does.
+ * Edge zones are ours only in the home-screen app, so edge tests stub display-mode: standalone.
+ */
+
+const W = 390;
+const rows = (page: Page) => page.locator('main ul > li a[href^="/posts/"]');
+const pageEl = (page: Page, i: number) => page.locator(`.swipe-page[data-i="${i}"]`);
+const path = (page: Page) => page.evaluate(() => location.pathname);
+const histLen = (page: Page) => page.evaluate(() => history.length);
+
+const standalone = (page: Page) =>
+  page.addInitScript(() => {
+    const orig = window.matchMedia.bind(window);
+    window.matchMedia = (q: string) =>
+      /display-mode:\s*standalone/.test(q)
+        ? ({ ...orig('(min-width: 0px)'), matches: true, media: q } as MediaQueryList)
+        : orig(q);
+  });
+
+const tx = (page: Page, sel: string) =>
+  page.evaluate((s) => {
+    const el = document.querySelector<HTMLElement>(s);
+    return el ? new DOMMatrix(getComputedStyle(el).transform).m41 : NaN;
+  }, sel);
+const postX = (page: Page) => tx(page, '.swipe-post');
+const trackX = (page: Page) => tx(page, '.swipe-track');
+const dimOpacity = (page: Page) =>
+  page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.swipe-dim')!).opacity));
+
+/** Opens the first post of the list. Returns its path. */
+async function openPost(page: Page, scrollY = 0): Promise<string> {
+  await page.goto('/posts');
+  await expect.poll(() => rows(page).count()).toBeGreaterThan(14);
+  if (scrollY) {
+    await page.evaluate((y) => window.scrollTo(0, y), scrollY);
+    await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBeGreaterThan(scrollY - 2);
+  }
+  const idx = await rows(page).evaluateAll((els) => els.findIndex((e) => e.getBoundingClientRect().top > 120));
+  const href = (await rows(page).nth(idx).getAttribute('href'))!;
+  await rows(page).nth(idx).tap();
+  await expect(page).toHaveURL(new RegExp(`${href}$`));
+  await expect(page.getByTestId('views-over-time')).toBeVisible();
+  await page.waitForTimeout(400);
+  return href;
+}
+
+/** A point on the post's title: content, not a control, chart or scroller. */
+const titlePoint = async (page: Page): Promise<Pt> => {
+  const b = (await page.locator('.swipe-post h1').boundingBox())!;
+  return { x: b.x + 40, y: b.y + b.height / 2 };
+};
+
+test.describe('back-swipe on a post (phone)', () => {
+  test.use({ viewport: { width: W, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 });
+
+  test('edge swipe right commits to /posts at the remembered row', async ({ page }) => {
+    await standalone(page);
+    const href = await openPost(page, 600);
+    const f = await Touches.on(page);
+    await f.down({ x: 5, y: 400 });
+    await f.drag({ x: 5 + 0.6 * W, y: 400 }, 40);
+    expect(await postX(page)).toBeGreaterThan(150);
+    await f.pause(150);
+    await f.up();
+    await expect(page).toHaveURL(/\/posts$/);
+    const row = page.locator(`main ul > li a[href="${href}"]`);
+    await expect
+      .poll(async () => {
+        const b = await row.boundingBox();
+        return !!b && b.y >= 0 && b.y + b.height <= 844;
+      })
+      .toBe(true);
+    expect(Math.abs((await page.evaluate(() => window.scrollY)) - 600)).toBeLessThanOrEqual(2);
+    await expect(pageEl(page, 1)).toHaveAttribute('data-active', '');
+    await expect.poll(() => page.locator('.swipe-post').count()).toBe(0);
+  });
+
+  test('full-width swipe right from content commits', async ({ page }) => {
+    await openPost(page);
+    const f = await Touches.on(page);
+    const p = await titlePoint(page);
+    await f.down(p);
+    await f.drag({ x: p.x + 0.6 * W, y: p.y }, 40);
+    await f.pause(150);
+    await f.up();
+    await expect(page).toHaveURL(/\/posts$/);
+    await expect(pageEl(page, 1)).toHaveAttribute('data-active', '');
+  });
+
+  test('short back drag cancels', async ({ page }) => {
+    await standalone(page);
+    const href = await openPost(page);
+    const f = await Touches.on(page);
+    await f.down({ x: 5, y: 400 });
+    await f.drag({ x: 5 + 0.2 * W, y: 400 }, 30);
+    expect(await postX(page)).toBeGreaterThan(40);
+    await f.pause(150);
+    await f.up();
+    await expect.poll(async () => Math.abs(await postX(page)) < 0.6, { timeout: 5000 }).toBe(true);
+    expect(await path(page)).toBe(href);
+    await expect.poll(() => trackX(page)).toBeCloseTo(-W, 0);
+    await expect.poll(() => page.evaluate(() => getComputedStyle(document.querySelector('.swipe-track')!).opacity)).toBe('0');
+  });
+
+  test('leftward drag on a post rubber-bands', async ({ page }) => {
+    const href = await openPost(page);
+    const f = await Touches.on(page);
+    const p = await titlePoint(page);
+    // Starting leftward is not ours: native scroll, the post stays put.
+    await f.down(p);
+    await f.drag({ x: p.x - 120, y: p.y }, 12);
+    expect(await postX(page)).toBe(0);
+    await f.up();
+    // Right first (locks the back-swipe), then back past the start: the post is held and stretched, not dragged.
+    await f.down(p);
+    await f.drag({ x: p.x + 100, y: p.y }, 12);
+    await f.drag({ x: p.x - 150, y: p.y }, 20);
+    const x = await postX(page);
+    expect(x).toBeLessThan(-20);
+    expect(x).toBeGreaterThan(-120);
+    await f.pause(150);
+    await f.up();
+    await expect.poll(async () => Math.abs(await postX(page)) < 0.6, { timeout: 5000 }).toBe(true);
+    expect(await path(page)).toBe(href);
+  });
+
+  test('mid-swipe shows the list at -30% parallax with dim', async ({ page }) => {
+    await openPost(page);
+    const f = await Touches.on(page);
+    const p = await titlePoint(page);
+    await f.down(p);
+    await f.drag({ x: p.x + 0.5 * W, y: p.y }, 30);
+    await f.pause(100);
+    const x = await postX(page);
+    const prog = x / W;
+    expect(prog).toBeGreaterThan(0.4);
+    expect(prog).toBeLessThan(0.6);
+    expect(await trackX(page)).toBeCloseTo(-W - 0.3 * W * (1 - prog), 0);
+    expect(await dimOpacity(page)).toBeCloseTo(0.1 * (1 - prog), 2);
+    // The list is on screen under the post, the other tabs are not.
+    expect(await page.evaluate(() => getComputedStyle(document.querySelector('.swipe-track')!).opacity)).toBe('1');
+    const under = await pageEl(page, 1).boundingBox();
+    expect(Math.round(under!.x)).toBe(Math.round(-0.3 * W * (1 - prog)));
+    // The post hides the list behind it (an unpainted post would show the list through its text).
+    expect(await page.evaluate(() => getComputedStyle(document.querySelector('.swipe-post')!).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
+    // Dim and shadow are their own layers moved by opacity only.
+    const will = await page.evaluate(() => ({
+      post: getComputedStyle(document.querySelector('.swipe-post')!).willChange,
+      dim: getComputedStyle(document.querySelector('.swipe-dim')!).willChange,
+      shadow: getComputedStyle(document.querySelector('.swipe-shadow')!).willChange,
+      home: getComputedStyle(document.querySelector('.swipe-page[data-i="0"]')!).willChange,
+      growth: getComputedStyle(document.querySelector('.swipe-page[data-i="2"]')!).willChange,
+    }));
+    expect(will).toEqual({ post: 'transform', dim: 'opacity', shadow: 'opacity', home: 'auto', growth: 'auto' });
+    await f.up();
+    await expect(page).toHaveURL(/\/posts$|\/posts\/[^/]+$/);
+    await f.pause(600);
+  });
+
+  test('back-swipe history equals tapping ← Posts', async ({ page }) => {
+    const href = await openPost(page);
+    const l0 = await histLen(page);
+    await page.getByRole('link', { name: '← Posts' }).tap();
+    await expect(page).toHaveURL(/\/posts$/);
+    const tapDelta = (await histLen(page)) - l0;
+    await rows(page).first().waitFor();
+    await page.locator(`main ul > li a[href="${href}"]`).tap();
+    await expect(page).toHaveURL(new RegExp(`${href}$`));
+    await expect(page.getByTestId('views-over-time')).toBeVisible();
+    await page.waitForTimeout(400);
+    const l1 = await histLen(page);
+    const f = await Touches.on(page);
+    const p = await titlePoint(page);
+    await f.down(p);
+    await f.drag({ x: p.x + 0.6 * W, y: p.y }, 30);
+    await f.pause(150);
+    await f.up();
+    await expect(page).toHaveURL(/\/posts$/);
+    expect((await histLen(page)) - l1).toBe(tapDelta);
+    // The next Back is the post, as after the tap.
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`${href}$`));
+    await expect(page.getByTestId('views-over-time')).toBeVisible();
+  });
+
+  test('cold deep link back-swipe shows the skeleton underlay then the list', async ({ page }) => {
+    const first = await (await page.request.get('/api/posts')).json();
+    const id = (first as { id: string }[])[0].id;
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    await page.route(/\/api\/posts$/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto(`/posts/${id}`);
+    await expect(page.locator('.swipe-post')).toBeVisible();
+    await page.waitForTimeout(400);
+    const f = await Touches.on(page);
+    const p: Pt = { x: 150, y: 500 };
+    await f.down(p);
+    await f.drag({ x: p.x + 0.6 * W, y: p.y }, 30);
+    await f.pause(100);
+    // The list is not ready: its skeleton is what shows underneath.
+    await expect(pageEl(page, 1).getByRole('status')).toBeVisible();
+    await f.pause(100);
+    await f.up();
+    // The route waits for the list like a tap on "← Posts" would; meanwhile the skeleton is what is left on screen.
+    await page.waitForTimeout(700);
+    await expect(pageEl(page, 1).getByRole('status')).toBeVisible();
+    release();
+    await expect(page).toHaveURL(/\/posts$/);
+    await expect(pageEl(page, 1)).toHaveAttribute('data-active', '');
+    await expect.poll(() => rows(page).count()).toBeGreaterThan(14);
+    await expect(pageEl(page, 1).getByRole('status')).toHaveCount(0);
+  });
+
+  test('standalone left-edge touchstart is default-prevented; Safari tab is not', async ({ page }) => {
+    const probe = async () => {
+      await page.evaluate(() => {
+        const w = window as unknown as { __ts: boolean[] };
+        w.__ts = [];
+        window.addEventListener('touchstart', (e) => w.__ts.push(e.defaultPrevented), { passive: true });
+      });
+      const f = await Touches.on(page);
+      await f.down({ x: 5, y: 600 });
+      await f.up();
+      await f.down({ x: 200, y: 600 });
+      await f.up();
+      return page.evaluate(() => (window as unknown as { __ts: boolean[] }).__ts);
+    };
+    await standalone(page);
+    await openPost(page);
+    expect(await probe()).toEqual([true, false]);
+    // A Safari tab: same page, display-mode not standalone.
+    const tab = await page.context().newPage();
+    await tab.goto('/posts');
+    await expect.poll(() => tab.locator('main ul > li a[href^="/posts/"]').count()).toBeGreaterThan(14);
+    await tab.locator('main ul > li a[href^="/posts/"]').first().tap();
+    await expect(tab.getByTestId('views-over-time')).toBeVisible();
+    await tab.evaluate(() => {
+      const w = window as unknown as { __ts: boolean[] };
+      w.__ts = [];
+      window.addEventListener('touchstart', (e) => w.__ts.push(e.defaultPrevented), { passive: true });
+    });
+    const t2 = await Touches.on(tab);
+    await t2.down({ x: 5, y: 600 });
+    await t2.up();
+    expect(await tab.evaluate(() => (window as unknown as { __ts: boolean[] }).__ts)).toEqual([false]);
+    await tab.close();
+  });
+
+  test('reduced motion settles without overshoot', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openPost(page);
+    const f = await Touches.on(page);
+    const p = await titlePoint(page);
+    await f.down(p);
+    await f.drag({ x: p.x + 160, y: p.y }, 20);
+    // A fast leftward flick on release: with ζ 0.85 the spring would cross zero; with reduced motion it must not.
+    await f.drag({ x: p.x + 100, y: p.y }, 3);
+    expect(await postX(page)).toBeGreaterThan(80);
+    await page.evaluate(() => {
+      const w = window as unknown as { __min: number; __stop: boolean };
+      w.__min = Infinity;
+      w.__stop = false;
+      const tick = () => {
+        const el = document.querySelector<HTMLElement>('.swipe-post');
+        if (el) w.__min = Math.min(w.__min, new DOMMatrix(getComputedStyle(el).transform).m41);
+        if (!w.__stop) requestAnimationFrame(tick);
+      };
+      tick();
+    });
+    await f.up();
+    await expect.poll(async () => Math.abs(await postX(page)) < 0.6, { timeout: 5000 }).toBe(true);
+    await page.evaluate(() => ((window as unknown as { __stop: boolean }).__stop = true));
+    expect(await page.evaluate(() => (window as unknown as { __min: number }).__min)).toBeGreaterThanOrEqual(-0.5);
+  });
+});

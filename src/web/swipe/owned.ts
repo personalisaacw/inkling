@@ -1,6 +1,6 @@
 // Who owns a touch that starts in an edge zone. Pointer events run before touch events, so a chart cannot ask the
 // controller "did you take this touch?" in its pointerdown: it asks where the touch is instead (same rule as startOwner).
-import { SWIPE } from './params';
+import { startOwner } from './arbiter';
 import { getSwipeHandle } from './handle';
 
 /** The home-screen app (not a Safari tab): its edge zones belong to the swipe system. */
@@ -11,9 +11,18 @@ export function isStandalone(): boolean {
   );
 }
 
-/** True when a touch at `clientX` starts a tab-pager edge swipe, so a scrubbing control must stay out of it. */
+/** True when a touch at `clientX` starts an edge swipe (tab pager or back), so a scrubbing control must stay out of it. */
 export function swipeOwnsEdge(clientX: number): boolean {
   const h = getSwipeHandle();
-  if (!h || h.mode() !== 'tabs' || !isStandalone()) return false;
-  return clientX < SWIPE.edge || clientX > window.innerWidth - SWIPE.edge;
+  if (!h) return false;
+  // The same decision the controller makes at touchstart, for a touch on plain content.
+  const o = startOwner({
+    x: clientX,
+    width: window.innerWidth,
+    mode: h.mode(),
+    start: 'content',
+    standalone: isStandalone(),
+    fullBack: false,
+  });
+  return (o.kind === 'pager' && o.edge !== null) || (o.kind === 'back' && o.edge);
 }
