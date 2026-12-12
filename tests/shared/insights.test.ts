@@ -88,15 +88,23 @@ describe("splitByShare", () => {
     const acct = (a: number, b: number) => (2 * (b - a)) / MIN;
     const WTO = 70 * MIN;
 
-    it("a zero-gain slice carries into the next one: same total as one long slice, not partial", () => {
-      const one = splitByShare([sl(0, 70, 5)], post, acct, WTO);
-      const two = splitByShare([sl(0, 10, 0), sl(10, 70, 5)], post, acct, WTO);
-      expect(one).toEqual({ value: 2.5, partial: false });
-      expect(two).toEqual(one);
+    // The account gained nothing over the first 10 min, so that slice is carried into the next one.
+    const quietFirst = (a: number, b: number) => (b <= 10 * MIN ? 0 : acct(a, b));
+
+    it("a zero-gain slice carries into the next one: its change is split with the next slice's share", () => {
+      // carried 3 + 4 = 7 over [0, 70]: post 70 / account 140 = 0.5 -> 3.5. Without the carry it would be 2.
+      const r = splitByShare([sl(0, 10, 3), sl(10, 70, 4)], post, quietFirst, WTO);
+      expect(r).toEqual({ value: 3.5, partial: false });
     });
 
-    it("a trailing zero-account slice never marks partial", () => {
-      expect(splitByShare([sl(0, 60, 4), sl(60, 100, 0)], post, acct, 100 * MIN).partial).toBe(false);
+    it("a trailing zero-account slice never marks partial, even long before the end", () => {
+      const quietLast = (a: number, b: number) => (a >= 60 * MIN ? 0 : acct(a, b));
+      expect(splitByShare([sl(0, 60, 4), sl(60, 100, 0)], post, quietLast, 200 * MIN)).toEqual({ value: 2, partial: false });
+    });
+
+    it("a zero-gain carry older than 70 min before the end that never resolves marks partial", () => {
+      const never = () => 0;
+      expect(splitByShare([sl(0, 10, 3), sl(10, 20, 2)], post, never, 100 * MIN)).toEqual({ value: 0, partial: true });
     });
 
     it("a carried change not yet resolved is forgiven within 70 min of the end, partial when older", () => {
