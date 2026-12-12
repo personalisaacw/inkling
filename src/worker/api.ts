@@ -375,6 +375,8 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
         totalInteractions: r.total_interactions,
         skipRate: r.skip_rate ?? null,
         avgWatchMs: r.avg_watch_ms ?? null,
+        profileVisits: r.profile_visits,
+        follows: r.follows,
       })),
       profileRows: profileRows.map((r) => ({ capturedAt: r.captured_at, windowSince: r.window_since, value: r.value })),
       viewRows: viewRows.map((r) => ({ capturedAt: r.captured_at, windowSince: r.window_since, follower: r.follower, nonFollower: r.non_follower })),

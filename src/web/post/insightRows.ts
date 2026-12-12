@@ -1,6 +1,6 @@
 import type { Estimate, PostInsight } from '../../shared/api-types';
 import { formatExact } from '../format';
-import { verdictFor, type Verdict } from './driving';
+import type { Verdict } from './driving';
 
 export type Source = 'From Instagram' | 'Worked out' | 'Estimated';
 export interface Row {
@@ -17,6 +17,7 @@ const DASH = '–';
 const DAY_MIN = 2 * 24 * 60;
 const PARTIAL = 'Some hours are missing, so this is a low guess.';
 const USUAL_NOTE = 'Higher and Lower compare this post with your usual post.';
+const NEEDS_POSTS = 'Higher or Lower appears once 3 earlier posts have this number.';
 const NEEDS_REELS = 'Higher or Lower appears once 3 earlier reels have this number.';
 const SKIP_NOTE = 'Instagram marks skip rate as an estimate it is still refining, and only gives it for Reels.';
 const SPLIT_NOTE = 'Estimates get less certain when you post several times close together.';
@@ -27,7 +28,7 @@ const pct = (n: number) => `${Math.round(n * 100)}%`;
 const secs = (ms: number) => `${one(ms / 1000)} s`;
 const plural = (n: number, a: string, b: string) => (n === 1 ? a : b);
 const verdict = (mine: number | null, usual: number | null): Verdict | null =>
-  mine === null || usual === null ? null : verdictFor(mine, [usual, usual, usual]);
+  mine === null || usual === null ? null : mine > usual ? 'Higher' : 'Lower';
 
 function estimateText(e: Estimate): string {
   const v = Math.max(0, e.value);
@@ -93,7 +94,7 @@ export function insightRows(i: PostInsight, ageMin: number): { watch: Row[] | nu
         sheet: {
           tells: 'Above 1 means people watched again. Replays are a good sign that people liked it enough to watch twice.',
           how: vpp === null ? 'Needs both views and the accounts reached.' : `It had ${n(views)} views from ${n(reach)} accounts. ${n(views)} ÷ ${n(reach)} = ${one(vpp)}.`,
-          know: `Someone who watches twice counts as one account but two views. ${USUAL_NOTE}`,
+          know: `Someone who watches twice counts as one account but two views. ${vpp !== null && i.usual.viewsPerAccount === null ? NEEDS_REELS : vpp === null ? '' : USUAL_NOTE}`.trim(),
         },
       },
     ];
@@ -101,20 +102,25 @@ export function insightRows(i: PostInsight, ageMin: number): { watch: Row[] | nu
 
   const per1k = shares !== null && reach >= 1000 ? (shares / reach) * 1000 : null;
   const per100 = inter !== null && reach >= 100 ? (inter / reach) * 100 : null;
+  const sharesVerdict = per1k === null ? null : verdict(shares! / reach, i.usual.sharesPerReach);
+  const interVerdict = per100 === null ? null : verdict(inter! / reach, i.usual.interactionsPerReach);
+  // Explain Higher/Lower only where one can show; otherwise say plainly why there is no comparison.
+  const compareNote = (v: Verdict | null, enough: boolean, threshold: number) =>
+    v ? USUAL_NOTE : !enough ? `Higher or Lower appears once this post reaches ${n(threshold)} accounts.` : NEEDS_POSTS;
   const interactions: Row[] = [
     {
       key: 'shares',
       name: 'Shares',
       value: shares === null ? DASH : n(shares),
-      verdict: per1k === null ? null : verdict(shares! / reach, i.usual.sharesPerReach),
-      source: 'Worked out',
+      verdict: sharesVerdict,
+      source: 'From Instagram',
       sheet: {
         tells: "People who sent this post to someone. It is Instagram's strongest sign a post will spread.",
         how:
           shares === null
             ? 'Instagram has not shared this number yet.'
             : `${n(shares)} ${plural(shares, 'person', 'people')} sent it${per1k === null ? '.' : `, out of ${n(reach)} reached. ${n(shares)} ÷ ${n(reach)} × 1,000 = ${one(per1k)} per 1,000 reached.`}`,
-        know: `The rate behind Higher and Lower only counts once at least 1,000 people were reached. ${USUAL_NOTE}`,
+        know: compareNote(sharesVerdict, per1k !== null, 1000),
       },
     },
     {
@@ -133,41 +139,63 @@ export function insightRows(i: PostInsight, ageMin: number): { watch: Row[] | nu
       key: 'inter',
       name: 'Total interactions',
       value: inter === null ? DASH : n(inter),
-      verdict: per100 === null ? null : verdict(inter! / reach, i.usual.interactionsPerReach),
-      source: 'Worked out',
+      verdict: interVerdict,
+      source: 'From Instagram',
       sheet: {
         tells: 'Likes, comments, shares and saves added together. It shows how many of the people who saw it did something about it.',
         how:
           inter === null
             ? 'Instagram has not shared this number yet.'
             : `Instagram counts ${n(inter)} interactions across ${n(reach)} accounts reached${per100 === null ? '.' : `. ${n(inter)} ÷ ${n(reach)} × 100 = ${one(per100)} per 100 reached.`}`,
-        know: `The rate behind Higher and Lower only counts once at least 100 people were reached. ${USUAL_NOTE}`,
+        know: compareNote(interVerdict, per100 !== null, 100),
       },
     },
   ];
 
+  // Photos and carousels: Instagram gives this post's own counts, so show them and estimate only when missing.
+  const own = (a: { key: string; name: string; count: number | null; tells: string; how: (c: number) => string; know: string; est: Row }): Row =>
+    i.isReel || a.count === null
+      ? a.est
+      : { key: a.key, name: a.name, value: n(a.count), verdict: null, source: 'From Instagram', sheet: { tells: a.tells, how: a.how(a.count), know: a.know } };
+
   const profile: Row[] = [
-    estimateRow({
+    own({
       key: 'visits',
       name: 'Profile visits',
-      est: i.profileVisits,
-      ageMin,
-      tells: 'Visits to your profile in its first 2 days, split by views. A step before people follow you.',
-      how: (v, e) =>
-        `Each hour in its first 2 days, we take the profile visits on your whole account and give this post the share of your views it got that hour. Added up: about ${n(v)}${i.reach && i.reach >= 1000 ? `, or ${one((v / i.reach) * 1000)} per 1,000 reached` : ''}.${e.soFar ? SO_FAR : ''}`,
-      unavailable: "Instagram doesn't share profile visits for this account yet.",
-      know: `Instagram does not say which post a profile visit came from, so this is our best split. ${SPLIT_NOTE}`,
+      count: i.profileVisitsCount,
+      tells: 'Visits to your profile that came from this post. A step before people follow you.',
+      how: (c) => `This is Instagram's own count for this post: ${n(c)} ${plural(c, 'visit', 'visits')}. Inkling shows the number as given.`,
+      know: 'Instagram counts these for photo and carousel posts, so no split is needed.',
+      est: estimateRow({
+        key: 'visits',
+        name: 'Profile visits',
+        est: i.profileVisits,
+        ageMin,
+        tells: 'Visits to your profile in its first 2 days, split by views. A step before people follow you.',
+        how: (v, e) =>
+          `Each hour in its first 2 days, we take the profile visits on your whole account and give this post the share of your views it got that hour. Added up: about ${n(v)}${i.reach && i.reach >= 1000 ? `, or ${one((v / i.reach) * 1000)} per 1,000 reached` : ''}.${e.soFar ? SO_FAR : ''}`,
+        unavailable: "Inkling has no profile visit counts from this post's first 2 days, so it can't split them.",
+        know: `Instagram does not say which post a profile visit came from, so this is our best split. ${SPLIT_NOTE}`,
+      }),
     }),
-    estimateRow({
+    own({
       key: 'follows',
       name: 'New followers',
-      est: i.newFollowers,
-      ageMin,
-      tells: 'Followers gained in its first 2 days, split by non-follower views. Shows roughly how many new followers this post brought in.',
-      how: (v, e) =>
-        `Each hour in its first 2 days, we take the followers your account gained minus the ones it lost, and give this post the share of non-follower views it got that hour. Added up: about ${n(v)}.${e.soFar ? SO_FAR : ''}`,
-      unavailable: "Inkling can't work this out yet. It needs your follower counts and your account's views for the hours since posting.",
-      know: `Instagram does not say which post a follower came from, and people who unfollow in the same hour are taken off the total. ${SPLIT_NOTE}`,
+      count: i.followsCount,
+      tells: 'Followers gained from this post, as Instagram counts them.',
+      how: (c) => `This is Instagram's own count for this post: ${n(c)} new ${plural(c, 'follower', 'followers')}. Inkling shows the number as given.`,
+      know: 'Instagram counts these for photo and carousel posts, so no split is needed.',
+      est: estimateRow({
+        key: 'follows',
+        name: 'New followers',
+        est: i.newFollowers,
+        ageMin,
+        tells: 'Followers gained in its first 2 days, split by non-follower views. Shows roughly how many new followers this post brought in.',
+        how: (v, e) =>
+          `Each hour in its first 2 days, we take the followers your account gained minus the ones it lost, and give this post the share of non-follower views it got that hour. Added up: about ${n(v)}.${e.soFar ? SO_FAR : ''}`,
+        unavailable: "Inkling can't work this out yet. It needs your follower counts and your account's views for the hours since posting.",
+        know: `Instagram does not say which post a follower came from, and people who unfollow in the same hour are taken off the total. ${SPLIT_NOTE}`,
+      }),
     }),
   ];
 

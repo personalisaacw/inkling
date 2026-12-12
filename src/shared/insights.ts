@@ -98,16 +98,15 @@ export function splitByShare(
 ): { value: number; partial: boolean } {
   let total = 0;
   let partial = false;
-  let carry: { from: number; to: number; account: number } | null = null;
+  let carry = null as { from: number; to: number; account: number } | null;
   const flush = () => {
     if (carry && carry.account !== 0 && carry.from < wTo - TAIL_FORGIVEN_MS) partial = true;
     carry = null;
   };
   for (const s of slices) {
     if (carry && carry.to !== s.from) flush();
-    const from: number = carry ? carry.from : s.from;
-    const c: { from: number; to: number; account: number } | null = carry;
-    const account = s.account === null ? null : s.account + (c ? c.account : 0);
+    const from = carry ? carry.from : s.from;
+    const account = s.account === null ? null : s.account + (carry ? carry.account : 0);
     const post = postGainIn(from, s.to);
     const acct = accountGainIn(from, s.to);
     if (account === null || post === null || acct === null) {
@@ -147,6 +146,8 @@ export interface InsightSnap {
   totalInteractions: number | null;
   skipRate: number | null;
   avgWatchMs: number | null;
+  profileVisits: number | null;
+  follows: number | null;
 }
 export interface EarlierInsightValues {
   isReel: boolean;
@@ -238,7 +239,7 @@ export function buildInsight(i: InsightInput): PostInsight {
   const usual = {
     hook: i.isReel ? usualOf(reels.map((e) => (e.skipRate === null ? null : 1 - e.skipRate))) : null,
     watch: i.isReel ? usualOf(reels.map((e) => e.avgWatchMs)) : null,
-    viewsPerAccount: usualOf(i.earlier.map((e) => ratio(e.views, e.reach))),
+    viewsPerAccount: i.isReel ? usualOf(reels.map((e) => ratio(e.views, e.reach))) : null,
     sharesPerReach: usualOf(i.earlier.map((e) => ratio(e.shares, e.reach))),
     interactionsPerReach: usualOf(i.earlier.map((e) => ratio(e.totalInteractions, e.reach))),
   };
@@ -255,6 +256,8 @@ export function buildInsight(i: InsightInput): PostInsight {
     totalInteractions: latest('totalInteractions'),
     profileVisits,
     newFollowers,
+    profileVisitsCount: latest('profileVisits'),
+    followsCount: latest('follows'),
     usual,
   };
 }

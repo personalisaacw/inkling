@@ -15,6 +15,8 @@ const base = (o: Partial<PostInsight> = {}): PostInsight => ({
   totalInteractions: 410,
   profileVisits: { value: 31.4, partial: false, soFar: false },
   newFollowers: { value: 9.2, partial: false, soFar: false },
+  profileVisitsCount: null,
+  followsCount: null,
   usual: { hook: 0.5, watch: 10000, viewsPerAccount: 1.1, sharesPerReach: 0.01, interactionsPerReach: 0.05 },
   ...o,
 });
@@ -84,7 +86,7 @@ describe('insightRows', () => {
   it('shows a dash and the unavailable sentence when profile visits are null', () => {
     const r = find(insightRows(base({ profileVisits: null }), AGE).profile, 'Profile visits');
     expect(r.value).toBe('–');
-    expect(r.sheet.how).toContain("Instagram doesn't share profile visits for this account yet.");
+    expect(r.sheet.how).toContain("Inkling has no profile visit counts from this post's first 2 days, so it can't split them.");
   });
   it('has no watch rows for a non-Reel', () => {
     expect(insightRows(base({ isReel: false }), AGE).watch).toBeNull();
@@ -100,5 +102,45 @@ describe('insightRows', () => {
     const r = find(insightRows(base({ usual: { ...base().usual, hook: null } }), AGE).watch, 'Watched past 3 seconds');
     expect(r.verdict).toBeNull();
     expect(r.sheet.know).toContain('Higher or Lower appears once 3 earlier reels have this number.');
+  });
+
+  it('labels Shares and Total interactions as From Instagram', () => {
+    const r = insightRows(base(), AGE).interactions;
+    expect(find(r, 'Shares').source).toBe('From Instagram');
+    expect(find(r, 'Total interactions').source).toBe('From Instagram');
+  });
+  it('compares Views per account with Reels only: a Reel with under 3 earlier reels gets the reel note', () => {
+    const r = find(insightRows(base({ usual: { ...base().usual, viewsPerAccount: null } }), AGE).watch, 'Views per account');
+    expect(r.verdict).toBeNull();
+    expect(r.sheet.know).toContain('Higher or Lower appears once 3 earlier reels have this number.');
+  });
+  describe('photo and carousel posts use Instagram counts for profile activity', () => {
+    const photo = (o: Partial<PostInsight> = {}) => base({ isReel: false, profileVisitsCount: 71, followsCount: 4, ...o });
+    it('shows the post\'s own counts, From Instagram, with no ~', () => {
+      const p = insightRows(photo(), AGE).profile;
+      expect(find(p, 'Profile visits').value).toBe('71');
+      expect(find(p, 'Profile visits').source).toBe('From Instagram');
+      expect(find(p, 'Profile visits').sheet.how).toContain("Instagram's own count for this post");
+      expect(find(p, 'New followers').value).toBe('4');
+      expect(find(p, 'New followers').source).toBe('From Instagram');
+    });
+    it('falls back to the estimate when the count is missing', () => {
+      const p = insightRows(photo({ profileVisitsCount: null }), AGE).profile;
+      expect(find(p, 'Profile visits').value).toBe('~31');
+      expect(find(p, 'Profile visits').source).toBe('Estimated');
+      expect(find(p, 'New followers').source).toBe('From Instagram');
+    });
+    it('a Reel ignores any count and keeps the estimate', () => {
+      const p = insightRows(base({ profileVisitsCount: 71, followsCount: 4 }), AGE).profile;
+      expect(find(p, 'Profile visits').source).toBe('Estimated');
+    });
+  });
+  it('only explains Higher and Lower on rows that can show one', () => {
+    const low = insightRows(base({ reach: 90, views: 100 }), AGE).interactions;
+    expect(find(low, 'Shares').sheet.know).not.toContain('compare this post with your usual post');
+    expect(find(low, 'Shares').sheet.know).toContain('Higher or Lower appears once this post reaches 1,000 accounts.');
+    expect(find(low, 'Total interactions').sheet.know).toContain('Higher or Lower appears once this post reaches 100 accounts.');
+    const ok = insightRows(base(), AGE).interactions;
+    expect(find(ok, 'Shares').sheet.know).toContain('compare this post with your usual post');
   });
 });

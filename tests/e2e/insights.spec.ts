@@ -96,6 +96,19 @@ test('a photo post has no Watch time tile', async ({ page }) => {
   await expect(stats.getByText('Follows', { exact: true })).toBeVisible();
 });
 
+test('a photo post shows Instagram\'s own profile counts, with no estimate or footnote', async ({ page }) => {
+  await page.goto(`/posts/${PHOTO_ID}`);
+  const profile = page.getByTestId('profile-tile');
+  await expect(profile.getByRole('button', { name: /Profile visits/ })).not.toContainText('~');
+  await expect(profile.getByRole('button', { name: /New followers/ })).not.toContainText('~');
+  await expect(profile.getByRole('button', { name: /Profile visits/ })).toContainText(/\d/);
+  await expect(page.getByText('~ Estimated. Tap for how.')).toHaveCount(0);
+  await profile.getByRole('button', { name: /Profile visits/ }).click();
+  const sheet = page.getByRole('dialog').first();
+  await expect(sheet.getByText('From Instagram', { exact: true })).toBeVisible();
+  await expect(sheet).toContainText("Instagram's own count for this post");
+});
+
 test('the stats strip and grid on a Reel have no Follows or Profile visits', async ({ page }) => {
   await page.goto(`/posts/${REEL_ID}`);
   const stats = page.getByRole('region', { name: 'Stats' });
@@ -115,5 +128,5 @@ test('missing numbers show a dash and the sheet says why', async ({ page }) => {
   await expect(watch.getByRole('button', { name: /Watched past 3 seconds/ })).toContainText('–');
   await expect(watch.getByRole('button', { name: /Average watch time/ })).not.toContainText(' of ');
   await page.getByTestId('profile-tile').getByRole('button', { name: /Profile visits/ }).click();
-  await expect(page.getByRole('dialog', { name: 'Profile visits' })).toContainText("Instagram doesn't share profile visits for this account yet.");
+  await expect(page.getByRole('dialog', { name: 'Profile visits' })).toContainText("Inkling has no profile visit counts from this post's first 2 days, so it can't split them.");
 });

@@ -128,7 +128,7 @@ describe("buildInsight coverage and soFar", () => {
   const make = (postedAt: number, ageMin: number, profileRows: Row[], viewTimes: Row[] = profileRows): InsightInput => ({
     postedAt, now: postedAt + ageMin * MIN, isReel: true, lengthMs: null,
     snaps: [0, ageMin / 2, ageMin].map((a) => ({
-      t: postedAt + a * MIN, views: a * 10, reach: 1, shares: null, reposts: null, totalInteractions: null, skipRate: null, avgWatchMs: null,
+      t: postedAt + a * MIN, views: a * 10, reach: 1, shares: null, reposts: null, totalInteractions: null, skipRate: null, avgWatchMs: null, profileVisits: null, follows: null,
     })),
     profileRows,
     viewRows: viewTimes.map((r) => ({ capturedAt: r.capturedAt, windowSince: r.windowSince, follower: (r.value ?? 0) * 5, nonFollower: (r.value ?? 0) * 5 })),
@@ -168,5 +168,30 @@ describe("buildInsight coverage and soFar", () => {
     const rows = [row(posted + 3000 * MIN, day1)];
     expect(buildInsight(make(posted, 3000, rows)).profileVisits?.soFar).toBe(false);
     expect(buildInsight(make(posted, 2879, [row(posted + 2879 * MIN, day1)])).profileVisits?.soFar).toBe(true);
+  });
+});
+
+describe("buildInsight own counts and Reels-only usual", () => {
+  const snap = (t: number, o: Partial<InsightInput["snaps"][number]> = {}) => ({
+    t, views: 10, reach: 5, shares: null, reposts: null, totalInteractions: null, skipRate: null, avgWatchMs: null, profileVisits: null, follows: null, ...o,
+  });
+  const input = (o: Partial<InsightInput>): InsightInput => ({
+    postedAt: 0, now: 3_600_000, isReel: false, lengthMs: null, snaps: [snap(1000)], profileRows: [], viewRows: [], followerHours: [],
+    nonFollowerShare: null, earlier: [], ...o,
+  });
+  it("carries the latest non-null profile visits and follows of the post", () => {
+    const r = buildInsight(input({ snaps: [snap(1000, { profileVisits: 3, follows: 1 }), snap(2000, { profileVisits: 71, follows: 4 }), snap(3000)] }));
+    expect(r.profileVisitsCount).toBe(71);
+    expect(r.followsCount).toBe(4);
+    const none = buildInsight(input({}));
+    expect(none.profileVisitsCount).toBeNull();
+    expect(none.followsCount).toBeNull();
+  });
+  it("Views per account compares with earlier Reels only", () => {
+    const e = (isReel: boolean, views: number) => ({ isReel, views, reach: 10, shares: null, totalInteractions: null, skipRate: null, avgWatchMs: null });
+    const earlier = [e(false, 20), e(false, 20), e(false, 20), e(true, 30), e(true, 30)];
+    expect(buildInsight(input({ isReel: true, earlier })).usual.viewsPerAccount).toBeNull();
+    expect(buildInsight(input({ isReel: true, earlier: [...earlier, e(true, 30)] })).usual.viewsPerAccount).toBe(3);
+    expect(buildInsight(input({ isReel: false, earlier })).usual.viewsPerAccount).toBeNull();
   });
 });

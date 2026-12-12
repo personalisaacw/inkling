@@ -114,7 +114,7 @@ export function InsightTiles({ data, now }: { data: PostDetail; now: number }) {
         title="Profile activity"
         info="Visits to your profile and new followers this post is credited with. Instagram only counts these for your whole account, so each post gets its share."
         rows={rows.profile}
-        footnote="~ Estimated. Tap for how."
+        footnote={rows.profile.some((r) => r.source === 'Estimated') ? '~ Estimated. Tap for how.' : undefined}
       />
     </div>
   );

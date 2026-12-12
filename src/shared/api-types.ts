@@ -54,6 +54,9 @@ export interface PostInsight {
   profileVisits: Estimate | null;
   /** Worked out from follower changes; null without follower or account-view data. */
   newFollowers: Estimate | null;
+  /** Instagram's own latest profile visits and follows for this post (null until it reports them; Reels never do). */
+  profileVisitsCount: number | null;
+  followsCount: number | null;
   /** Medians of the last 10 earlier posts that have the value (3 needed; Reels only for hook and watch). hook is 1 - skip rate; watch is ms. */
   usual: {
     hook: number | null;
