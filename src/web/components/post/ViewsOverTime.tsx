@@ -12,8 +12,7 @@ import {
   type ChartView,
   type WindowKey,
 } from '../../../shared/viewsSeries';
-import { CAPTURE_END_MIN } from '../../../shared/schedule';
-import { formatAge, formatEndAge } from '../../charts/readout';
+import { endedEarlyNote, formatAge } from '../../charts/readout';
 import { clockTime } from '../../charts/splitSource';
 import { plottedFor } from '../../charts/viewsOption';
 import { useFlags } from '../../flags';
@@ -93,7 +92,7 @@ export function ViewsOverTime({ data, now }: Props) {
   const gaps = useMemo(() => findGaps(all, nowAgeMin, { ended }), [all, nowAgeMin, ended]);
   // A finished post whose last capture is before 96 h: its line stops on purpose, so say so instead of drawing a gap.
   const lastAgeMin = all.length > 0 ? all[all.length - 1].ageMin : null;
-  const endedEarly = ended && lastAgeMin !== null && lastAgeMin < CAPTURE_END_MIN && WINDOWS[win].maxMin > lastAgeMin;
+  const endedNote = endedEarlyNote(ended, lastAgeMin, WINDOWS[win].maxMin);
   const liveGap = gaps.find((g) => g.live) ?? null;
   const usual = data.usual;
   const plotted = useMemo(() => plottedFor(caps, win), [caps, win]);
@@ -160,9 +159,9 @@ export function ViewsOverTime({ data, now }: Props) {
               </>
             )}
           </ul>
-          {endedEarly && lastAgeMin !== null ? (
+          {endedNote ? (
             <p className="m-0 mt-2 text-[13px] text-ink-3" data-testid="ended-early-note">
-              Tracking ended at {formatEndAge(lastAgeMin)} for this post.
+              {endedNote}
             </p>
           ) : null}
           {hint.mounted && hint.value ? (

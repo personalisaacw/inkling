@@ -1,4 +1,5 @@
 import type { Capture, ChartView, Gap } from '../../shared/viewsSeries';
+import { CAPTURE_END_MIN } from '../../shared/schedule';
 import { formatEstimate } from '../format';
 import { clockTime } from './splitSource';
 
@@ -26,6 +27,12 @@ export function formatAge(min: number): string {
 export function formatEndAge(min: number): string {
   const whole = Math.floor(min);
   return formatAge(whole >= 720 ? Math.floor(whole / 60) * 60 : whole);
+}
+
+/** "Tracking ended at 60 h for this post." for a finished post whose line stops before the chart's window (and before 96 h); else null. */
+export function endedEarlyNote(ended: boolean, lastAgeMin: number | null, windowMaxMin: number): string | null {
+  if (!ended || lastAgeMin === null || lastAgeMin >= CAPTURE_END_MIN || windowMaxMin <= lastAgeMin) return null;
+  return `Tracking ended at ${formatEndAge(lastAgeMin)} for this post.`;
 }
 
 /** Non-follower share of the estimated split (the two running totals need not add up to the views). */

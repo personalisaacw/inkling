@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Capture, Gap } from '../../src/shared/viewsSeries';
-import { formatAge, formatEndAge, idleReadout, nearest, pointReadout } from '../../src/web/charts/readout';
+import { formatAge, formatEndAge, endedEarlyNote, idleReadout, nearest, pointReadout } from '../../src/web/charts/readout';
 
 process.env.TZ = 'UTC';
 const cap = (ageMin: number, views: number, over: Partial<Capture> = {}): Capture => ({
@@ -112,5 +112,18 @@ describe('formatEndAge', () => {
     expect(formatEndAge(5760.2)).toBe('96 h');
     expect(formatEndAge(90.7)).toBe('1 h 30 min');
     expect(formatEndAge(719.9)).toBe('11 h 59 min');
+  });
+});
+
+describe('endedEarlyNote', () => {
+  it('says where a legacy post captured to 60 h stopped', () => {
+    expect(endedEarlyNote(true, 3600, 5760)).toBe('Tracking ended at 60 h for this post.');
+    expect(endedEarlyNote(true, 2880.4, 5760)).toBe('Tracking ended at 48 h for this post.');
+  });
+  it('has no note for a live post, a post read to 96 h, or a window the line fills', () => {
+    expect(endedEarlyNote(false, 3600, 5760)).toBeNull();
+    expect(endedEarlyNote(true, 5760.2, 5760)).toBeNull();
+    expect(endedEarlyNote(true, 3600, 2880)).toBeNull();
+    expect(endedEarlyNote(true, null, 5760)).toBeNull();
   });
 });
