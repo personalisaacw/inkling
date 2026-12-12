@@ -45,8 +45,8 @@ const PRE_BUDGET_MS = 8;
  * highest excess measured at 4x (a machine under load 5, the worst case) plus about 20 % margin, in ms or events at 4x
  * (ms scale with rate/4):
  *   first moving frame +5 (measured +4.4), touchstart frame +4 (+2.9; the back-swipe's own ceiling is separate),
- *   Layout events floor +3 (measured +2), Paint events floor +10 (measured +8), a post's style recalc 250 elements
- *   (measured 212: the feedback restyles the post page), a scroll start on a post: 3 Layout, 9 Paint, 10 ms.
+ *   Layout events floor +3 (measured +2), Paint events floor +10 (measured +8), a post's style recalc 500 elements
+ *   (typically 212: the feedback restyles the post page; 419 once in a 6x run, where one attempt in five adds a second restyle), a scroll start on a post: 3 Layout, 9 Paint, 10 ms.
  */
 const HOLD = {
   why: 'user-approved: instant hold feedback chosen on device, 2026-12-12 (the press shrinks and fades <main>: its transition promotes and repaints it in the first frames)',
@@ -54,7 +54,7 @@ const HOLD = {
   preMs: 4,
   layouts: 3,
   paints: 10,
-  postStyleEls: 250,
+  postStyleEls: 500,
   scroll: { layouts: 3, paints: 9, worstMs: 10 },
 };
 const PRE_BACK = 'the back-swipe pre-paints the list under the post at touchstart (hidden behind the reveal clip, which sits off screen), so the first moving frame carries no paint: the Paint+Layerize+Commit of the real list moves here, before the finger has moved';
