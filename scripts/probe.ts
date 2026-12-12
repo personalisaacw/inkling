@@ -4,6 +4,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { metricsFor, redactToken, scrubSecrets } from '../src/worker/ig/client';
 import { pacificMidnight, previousPacificMidnight } from '../src/shared/schedule';
+import { fetchReelLengthMs } from '../src/worker/ig/mp4Length';
 import { parseDevVars } from './spike-lib';
 import { PROBE_BASE, formatReport, summarise, usageNumbers, type ProbeResult } from './probe-lib';
 
@@ -93,6 +94,31 @@ async function main() {
   });
   const fuResults = fu.body?.data?.[0]?.total_value?.breakdowns?.[0]?.results ?? [];
   console.log('follows/unfollows breakdown:', JSON.stringify(fuResults));
+
+  const pv = await call('account profile_views', `/${id}/insights`, {
+    metric: 'profile_views',
+    period: 'day',
+    metric_type: 'total_value',
+    since: String(Math.floor(pacificMidnight(Date.now()) / 1000)),
+    until: String(Math.floor(Date.now() / 1000)),
+  });
+  if (pv.ok) console.log('profile_views today:', JSON.stringify(pv.body?.data?.[0]?.total_value?.value ?? null));
+
+  const newestReel = list
+    .filter((m) => String(m.media_product_type ?? '') === 'REELS')
+    .reduce((a, b) => (a && String(a.timestamp) >= String(b.timestamp) ? a : b), null as any);
+  if (!newestReel?.id) {
+    console.log('length read: skipped (no Reel in the recent media)');
+  } else {
+    const mu = await call('reel media_url', `/${newestReel.id}`, { fields: 'media_url' });
+    const url: unknown = mu.ok ? mu.body?.media_url : undefined;
+    if (typeof url !== 'string' || !url) {
+      console.log('length read: failed at media_url (no URL returned)');
+    } else {
+      const ms = await fetchReelLengthMs(url);
+      console.log(ms === null ? 'length read: failed at mp4 header read' : `length read: ${Math.round(ms / 100) / 10} s`);
+    }
+  }
 
   if (newest?.id) {
     await call('comments', `/${newest.id}/comments`, { fields: 'id,text,username,like_count,timestamp', limit: '5' });
