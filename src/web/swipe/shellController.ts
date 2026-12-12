@@ -17,7 +17,7 @@ import { setActivity } from './activity';
 import type { SwipeEls, SwipeHandle } from './handle';
 import { offsetFor, save, type Tab } from './scrollMemory';
 import { meterSettled } from './meter';
-import { testMark } from './testHooks';
+import { SWIPE_ENGINE_OVERRIDE, testMark } from './testHooks';
 
 /** The clip extends past the page by this much so tile shadows are not cut at the page edges. */
 export const SLACK_TOP = 16;
@@ -318,9 +318,10 @@ export class ShellController implements SwipeHandle {
     if (!this.slide && !this.moving) this.beginMotion(target);
     const W = this.width();
     const prev = this.slide;
+    // Stop first: under waapi only stopSlide brings prev.x / prev.v up to where the track is.
+    if (prev) this.stopSlide(prev);
     const x0 = prev ? prev.x : this.moving ? this.curX : -this.visible * W;
     const v = prev ? prev.v : v0;
-    if (prev) this.stopSlide(prev);
     const s: Slide = {
       to: -target * W,
       index: target,
@@ -332,7 +333,7 @@ export class ShellController implements SwipeHandle {
       go,
     };
     this.slide = s;
-    if (SETTLE_ENGINE === 'waapi' && typeof this.refs.track.animate === 'function') this.startAnimation(s);
+    if ((SWIPE_ENGINE_OVERRIDE ?? SETTLE_ENGINE) === 'waapi' && typeof this.refs.track.animate === 'function') this.startAnimation(s);
     else s.raf = requestAnimationFrame((t) => this.frame(t));
   }
 
@@ -362,10 +363,11 @@ export class ShellController implements SwipeHandle {
     if (!anim) return;
     anim.onfinish = null;
     const m = new DOMMatrixReadOnly(getComputedStyle(this.refs.track).transform);
+    const elapsedMs = Number(anim.currentTime ?? performance.now() - s.t0!);
     anim.cancel();
     s.anim = undefined;
     // Position from what is on screen; velocity from the same spring, advanced by the time elapsed.
-    const r = springStep({ x: s.x0!, v: s.v0! }, s.to, Math.max(0, (performance.now() - s.t0!) / 1000), SWIPE.response, s.zeta);
+    const r = springStep({ x: s.x0!, v: s.v0! }, s.to, Math.max(0, elapsedMs / 1000), SWIPE.response, s.zeta);
     s.x = m.m41;
     s.v = r.v;
     this.setTrackX(s.x);

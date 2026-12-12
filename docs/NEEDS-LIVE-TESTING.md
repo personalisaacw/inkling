@@ -42,7 +42,7 @@ Status: ⬜ not checked
 
 Check these on an iPhone, installed to the Home Screen:
 
-1. **Low Power Mode settle.** With Low Power Mode on, swipe between tabs and back from a post. The settle should look as smooth as with it off If it stutters, set `SETTLE_ENGINE` to `'waapi'` in `shellController.ts` (tab slides only; `docs/perf/swipe-results.md`) and compare.
+1. **Low Power Mode settle.** With Low Power Mode on, swipe between tabs and back from a post. The settle should look as smooth as with it off. If it stutters, set `SETTLE_ENGINE` to `'waapi'` in `shellController.ts` (tab slides only; `docs/perf/swipe-results.md`) and compare.
 2. **Status-bar tap.** Tap the status bar on each tab: it scrolls that tab to the top.
 3. **Edge back.** In the standalone app, an edge swipe goes back through the app's own animation, not Safari's. In Safari itself, check that the two do not fight.
 4. **Hitch meter.** Open `?swipe-meter=1` and swipe around. Hitch ms/s should stay near 0.

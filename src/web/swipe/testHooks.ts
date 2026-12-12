@@ -22,3 +22,6 @@ export const SWIPE_FLOOR: string | null = SWIPE_TEST ? (/[?&]swipe-floor=(1|post
 export function testMark(name: string): void {
   if (SWIPE_TEST) performance.mark(name);
 }
+
+/** Test-only override of the settle engine: ?swipe-test=1&swipe-engine=waapi (or raf). Null in production. */
+export const SWIPE_ENGINE_OVERRIDE: 'raf' | 'waapi' | null = SWIPE_TEST ? (/[?&]swipe-engine=(raf|waapi)(&|$)/.exec(location.search)?.[1] as 'raf' | 'waapi' | undefined) ?? null : null;

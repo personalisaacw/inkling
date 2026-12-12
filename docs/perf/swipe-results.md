@@ -79,11 +79,13 @@ Back-swipe cases (d, e, h) are the same code under both settings; their differen
 
 Final state (`SETTLE_ENGINE = 'raf'`, code of e696944): three consecutive full runs passed, 21 of 21 each (8.4 minutes each; load averages 4.90, 2.68 and 2.47 at their starts, 2.68, 2.47 and 2.89 at their ends).
 
-Why waapi lost: the compositor drives the motion, but the finish still lands on the main thread (`onfinish`, then writing the end transform, cancelling the animation and the role swap), and that work was larger than the rAF engine's rest frame (the rAF engine has already written the final transform in the frame before). It gave no main-thread saving per settle frame (rAF's frames here are 0.3 to 2 ms), so it fails "main-thread cost no higher". Whether it helps in Low Power Mode (where WebKit throttles rAF) can only be seen on a phone: see `docs/NEEDS-LIVE-TESTING.md`. To try it there, set the constant to `'waapi'`; the gesture suites pass with either value.
+Why waapi lost: the compositor drives the motion, but the finish still lands on the main thread (`onfinish`, then writing the end transform, cancelling the animation and the role swap), and that work was larger than the rAF engine's rest frame (the rAF engine has already written the final transform in the frame before). It gave no main-thread saving per settle frame (rAF's frames here are 0.3 to 2 ms), so it fails "main-thread cost no higher". Whether it helps in Low Power Mode (where WebKit throttles rAF) can only be seen on a phone: see `docs/NEEDS-LIVE-TESTING.md`. To try it there, set the constant to `'waapi'`; the gesture suites pass with either value, and `tests/e2e/swipe-waapi.spec.ts` forces waapi (`?swipe-test=1&swipe-engine=waapi`) to keep its interrupt, retarget and catch paths covered.
 
 ## Desktop 1440 unchanged
 
-Proof: the pre-swipe code (a47fdfe, the commit before any swipe work) and this branch were built and served side by side on one copied demo database, with the clock pinned (`page.clock.setFixedTime`, 2026-12-12T20:00Z), and home, posts, growth and post-detail were screenshotted at 1440x900 on both. Differing pixels (any RGBA channel): home 0, posts 0, growth 0, post-detail 0. The older "before" stills differ from fresh shots only because the demo seed is date-relative.
+Proof: the pre-swipe code (a47fdfe, the commit before any swipe work) and this branch were built and served side by side on one copied demo database, with the clock pinned (`page.clock.setFixedTime`, 2026-12-12T20:00Z), and home, posts, growth and post-detail were screenshotted at 1440x900 on both. Differing pixels (any RGBA channel): home 0, posts 0, growth 0, post-detail 0. Reproduce: build a47fdfe in a worktree, copy this branch's `.wrangler/state` into it, serve each build on its own port (`npx wrangler dev --env demo --port N --inspector-port M`), then `node scripts/perf/desktop-identical.mjs http://localhost:8801 http://localhost:8802`. Output: `home-1440: 0`, `posts-1440: 0`, `growth-1440: 0`, `post-detail-1440: 0` (each "differing pixels").
+
+The older "before" stills differ from fresh shots only because the demo seed is date-relative.
 
 ## Floor, structure, memory
 
