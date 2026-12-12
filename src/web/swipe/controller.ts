@@ -86,13 +86,13 @@ export function attachSwipe(handle: SwipeHandle, _nav: SwipeNav, opts: SwipeOpts
     const leftEdge = owner.kind === 'pager' ? owner.edge === 'left' : owner.edge;
     if (leftEdge && e.cancelable) e.preventDefault();
     backgroundQueue.gestureStart();
-    // The layers that would move go to the compositor now, before the finger has moved: the first moving frame then only
-    // writes a transform. A scroll or a tap hands them back (release / end). In a post the layers are five, and a scroll
-    // is the usual touch there: only an edge touch (a back-swipe is likely) prepares at once, and also paints the list
-    // under the post. A touch on a post's content prepares nothing: the browser sends no touchmove until the finger is past
-    // its own slop, so the first move already is the lock, and beginBack does the work in that frame.
+    // An edge touch (home-screen app) is very likely a swipe: its layers go to the compositor now, before the finger has
+    // moved, so the first moving frame only writes a transform; a back-swipe also paints the list under the post. A touch
+    // on the content is usually a scroll or a tap, which must not pay for layers it will not move, so it prepares nothing:
+    // the browser sends no touchmove before its own slop, so the first move already is the lock and the swipe's first
+    // frame does the work (beginMotion / beginBack). A scroll or a tap on an edge hands the layers back (release / end).
     const edgeTouch = owner.kind === 'back' && owner.edge;
-    if (owner.kind === 'pager' || edgeTouch) handle.prepare(edgeTouch);
+    if (edgeTouch || (owner.kind === 'pager' && owner.edge !== null)) handle.prepare(edgeTouch);
     g = { id: t.identifier, owner, mode, x0: t.clientX, y0: t.clientY, lock: 'pending', anchor: 0, base: 0, index: 0, x: 0, samples: [{ t: e.timeStamp, x: t.clientX }] };
     // A touch during a settle catches the page where it is: the drag starts now, with nothing to decide.
     if (caught !== null) {

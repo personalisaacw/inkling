@@ -33,6 +33,8 @@ const trackX = (page: Page) =>
 const atRest = (page: Page, i: number) =>
   expect.poll(async () => Math.abs((await trackX(page)) + i * W) < 0.6, { timeout: 5000 }).toBe(true);
 const path = (page: Page) => page.evaluate(() => location.pathname);
+/** A y on the left edge strip that is not on a control. */
+const safeEdgeY = (page: Page) => page.evaluate(() => { for (let y = 300; y < 760; y += 10) { const el = document.elementFromPoint(5, y); if (el && !el.closest('button, a, input, .pill-nav')) return y; } return 400; });
 const histLen = (page: Page) => page.evaluate(() => history.length);
 
 /** A point on the active page that is content (not a control, chart, scroller or the pill), found by looking. */
@@ -165,8 +167,8 @@ test.describe('swipe tabs (phone)', () => {
     const p = await body(page);
     await f.down(p);
     await f.drag({ x: p.x - 13, y: p.y }, 4);
-    // The layer is put on the compositor at touchstart (prepare), but nothing moves and no motion has begun.
-    expect(await page.locator('.swipe-track').evaluate((t) => (t as HTMLElement).style.willChange)).toBe('transform');
+    // A touch on the content prepares nothing (a scroll is the usual touch there), and nothing moves below the slop.
+    expect(await page.locator('.swipe-track').evaluate((t) => (t as HTMLElement).style.willChange)).toBe('');
     expect(await page.locator('.swipe-track').evaluate((t) => (t as HTMLElement).style.transform)).not.toContain('translate3d');
     expect(Math.abs(await trackX(page))).toBeLessThan(0.5);
     await f.drag({ x: p.x - 15, y: p.y }, 1);
@@ -178,17 +180,24 @@ test.describe('swipe tabs (phone)', () => {
     await atRest(page, 0);
   });
 
-  test('a tap or a vertical scroll hands the prepared layer back', async ({ page }) => {
+  test('a touch on the content prepares nothing; an edge touch prepares at once and a tap or scroll there hands the layer back', async ({ page }) => {
+    await standalone(page);
     await ready(page, '/posts');
     const f = await Touches.on(page);
     const p = await body(page);
     const wc = () => page.locator('.swipe-track').evaluate((t) => (t as HTMLElement).style.willChange);
     await f.down(p);
+    expect(await wc()).toBe('');
+    await f.drag({ x: p.x, y: p.y - 60 }, 6);
+    expect(await wc()).toBe('');
+    await f.up();
+    const y = await safeEdgeY(page);
+    await f.down({ x: 5, y });
     expect(await wc()).toBe('transform');
     await f.up();
     await expect.poll(wc).toBe('');
-    await f.down(p);
-    await f.drag({ x: p.x, y: p.y - 60 }, 6);
+    await f.down({ x: 5, y });
+    await f.drag({ x: 5, y: y - 60 }, 6);
     await expect.poll(wc).toBe('');
     await f.up();
   });

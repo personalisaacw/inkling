@@ -6,6 +6,9 @@ import { HOLD_MS, isPressTarget, pressState } from './longPress';
  * While the press is pending the container carries data-pressing (CSS scales the page to .965).
  * Moving 8px, scrolling, or releasing before 450ms cancels; a native pointercancel (touch scroll) cancels too.
  */
+/** The most descendants a pressed element may have and still get the no-select style (see down). */
+const MAX_PRESS_SUBTREE = 40;
+
 export function useLongPress<T extends HTMLElement>(onFire: () => void): RefObject<T | null> {
   const ref = useRef<T | null>(null);
   const fire = useRef(onFire);
@@ -51,8 +54,12 @@ export function useLongPress<T extends HTMLElement>(onFire: () => void): RefObje
       guarding = true;
       window.clearTimeout(guardTimer);
       start = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
-      pressEl = e.target;
-      pressEl.setAttribute('data-press-target', '');
+      // Only a small element gets the no-select style: it is inherited, so on a container (the page background) it restyled
+      // the whole subtree (about 210 elements on a post). Text cannot start a selection from empty background anyway.
+      if (e.target.getElementsByTagName('*').length <= MAX_PRESS_SUBTREE) {
+        pressEl = e.target;
+        pressEl.setAttribute('data-press-target', '');
+      }
       root.dataset.pressing = 'true';
       timer = window.setTimeout(() => {
         if (!start) return;
