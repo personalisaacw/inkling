@@ -1,0 +1,8 @@
+idle 1x: homeReady 220 growthAfterReady 295/309/305/301/305/291 longTasksAfterReady 0/0/0/0/0/0 worst 0 reactCommits 5/6/6/5/6/5 reqs 4/4/4/4/4/4
+idle 4x: homeReady 750 growthAfterReady 328/332/336/332/337/334 longTasksAfterReady 0/0/0/0/0/0 worst 0 reactCommits 6/6/6/6/6/6 reqs 4/4/4/4/4/4
+idle 6x: homeReady 1162 growthAfterReady 357/373/350/364/365/361 longTasksAfterReady 1/1/1/1/1/1 worst 80 reactCommits 5/5/5/5/5/5 reqs 4/4/4/4/4/4
+dragDuringMount 1x: worst 16.8/16.8/16.8/16.8/16.8 >25 0/0/0/0/0 mountRelTouchstart 300/302/291/307/290 mountedBefore false/false/false/false/false ok true/true/true/true/true
+dragDuringMount 4x: worst 50/50/50/50/50 >25 4/4/6/6/4 mountRelTouchstart 313/315/316/316/316 mountedBefore false/false/false/false/false ok true/true/true/true/true
+dragDuringMount 6x: worst 83.4/83.3/66.8/83.3/83.3 >25 7/5/6/6/5 mountRelTouchstart 339/337/327/333/324 mountedBefore false/false/false/false/false ok true/true/true/true/true
+memory swipe: heap 7.99/7.98/7.99 MB, domNodes 4441/4441/4441, elements 1647/1647/1647, canvases 2, pages [557,809,201], listeners 301/301/301
+memory noSwipe: heap 6.4/6.39/6.4 MB, domNodes 2846/2846/2846, elements 629/629/629, canvases 1, pages [], listeners 234/234/234
