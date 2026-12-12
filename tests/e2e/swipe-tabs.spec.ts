@@ -381,14 +381,15 @@ test.describe('swipe tabs (phone)', () => {
   });
 
   test('history entry per committed swipe equals a pill tap', async ({ page }) => {
+    // Each delta is measured on a fresh load, before any goBack can replace a forward entry.
     await ready(page, '/');
     const h0 = await histLen(page);
     await tab(page, 'Posts').tap();
     await expect(page).toHaveURL(/\/posts$/);
+    await atRest(page, 1);
+    await page.waitForTimeout(400);
     const tapDelta = (await histLen(page)) - h0;
-    await page.goBack();
-    await expect(page).toHaveURL(/\/$/);
-    await atRest(page, 0);
+    await ready(page, '/');
     const h1 = await histLen(page);
     const f = await Touches.on(page);
     const p = await body(page);
@@ -397,12 +398,28 @@ test.describe('swipe tabs (phone)', () => {
     await f.pause(150);
     await f.up();
     await expect(page).toHaveURL(/\/posts$/);
-    // Going back leaves Posts the same way for a tap and a swipe.
+    await atRest(page, 1);
+    await page.waitForTimeout(400);
+    const swipeDelta = (await histLen(page)) - h1;
     expect(tapDelta).toBe(1);
-    expect((await histLen(page)) - h1).toBeLessThanOrEqual(1);
-    await page.goBack();
-    await expect(page).toHaveURL(/\/$/);
-    await atRest(page, 0);
+    expect(swipeDelta).toBe(tapDelta);
+  });
+
+  test('flick, then a pill tap within 50 ms, ends on the tapped tab with one history entry', async ({ page }) => {
+    await ready(page, '/');
+    const before = await histLen(page);
+    const f = await Touches.on(page);
+    const p = await body(page);
+    await f.down(p);
+    await f.drag({ x: p.x - 130, y: p.y }, 4);
+    await f.up();
+    // The drag fires no click; the next real tap (a touchstart first) must not be swallowed.
+    await tab(page, 'Growth').tap();
+    await expect(page).toHaveURL(/\/growth$/);
+    await atRest(page, 2);
+    await page.waitForTimeout(500);
+    expect(await path(page)).toBe('/growth');
+    expect((await histLen(page)) - before).toBe(1);
   });
 
   test('touch scroll still shrinks the pill (touchmove never blocks a vertical scroll)', async ({ page }) => {

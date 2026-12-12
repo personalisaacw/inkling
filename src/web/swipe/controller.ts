@@ -41,6 +41,8 @@ const finger = (e: TouchEvent, id: number): Touch | undefined => {
 
 export function attachSwipe(handle: SwipeHandle, _nav: SwipeNav, opts: SwipeOpts): () => void {
   let g: Gesture | null = null;
+  /** Disarms the click suppressor of the last drag, if it is still armed. */
+  let disarm: (() => void) | null = null;
   const nearest = (x: number, W: number) => Math.max(0, Math.min(2, Math.round(-x / W)));
 
   /** Rubber band past either end of the track (Home on the left, Growth on the right). */
@@ -52,6 +54,8 @@ export function attachSwipe(handle: SwipeHandle, _nav: SwipeNav, opts: SwipeOpts
 
   const onStart = (e: TouchEvent): void => {
     // One finger at a time: a second finger never joins, replaces or releases the first.
+    // A new touch means the drag is over and no click is coming for it: the next click is a real one.
+    disarm?.();
     if (g || e.touches.length > 1) return;
     const t = e.changedTouches[0];
     const target = e.target instanceof Element ? e.target : null;
@@ -142,7 +146,10 @@ export function attachSwipe(handle: SwipeHandle, _nav: SwipeNav, opts: SwipeOpts
     const off = () => {
       clearTimeout(timer);
       window.removeEventListener('click', h, true);
+      if (disarm === off) disarm = null;
     };
+    disarm?.();
+    disarm = off;
     const timer = window.setTimeout(off, 350);
     window.addEventListener('click', h, true);
   }
@@ -158,6 +165,7 @@ export function attachSwipe(handle: SwipeHandle, _nav: SwipeNav, opts: SwipeOpts
     d.removeEventListener('touchmove', onMove);
     d.removeEventListener('touchend', onEnd);
     d.removeEventListener('touchcancel', onEnd);
+    disarm?.();
     g = null;
   };
 }

@@ -9,6 +9,7 @@
 //    translateY(scroll - offset), written at rest only.
 import { SWIPE } from './params';
 import { springAtRest, springStep } from './physics';
+import { PendingNav } from './pendingNav';
 import { backgroundQueue } from './queue';
 import type { Mode } from './arbiter';
 import { setActivity } from './activity';
@@ -73,7 +74,7 @@ export class ShellController implements SwipeHandle {
   private curX = 0;
   /** The tab the route is on, and the tabs this shell has navigated to that the route has not reached yet. */
   private routeTab: Tab = 0;
-  private navTargets: Tab[] = [];
+  private pendingNav = new PendingNav();
 
   constructor(
     private refs: ShellRefs,
@@ -178,7 +179,7 @@ export class ShellController implements SwipeHandle {
     if (mode !== this.modeNow) {
       this.cancelSlide();
       this.modeNow = mode;
-      this.navTargets = [];
+      this.pendingNav.clear();
       if (mode === 'tabs') this.routeTab = index;
       this.rest(index, mode, mode === 'tabs');
       return;
@@ -186,9 +187,7 @@ export class ShellController implements SwipeHandle {
     if (mode !== 'tabs') return;
     this.routeTab = index;
     // The route catching up with a navigate this shell started is not a history pop: the pages already show it.
-    const pending = this.navTargets.indexOf(index);
-    if (pending >= 0) {
-      this.navTargets.splice(0, pending + 1);
+    if (this.pendingNav.consume(index, performance.now())) {
       // The user moved on while it resolved (dragged back to the old tab): put the URL where the pages are.
       if (!this.slide && !this.moving && this.visible !== index) this.navigateTo(this.visible);
       return;
@@ -198,7 +197,7 @@ export class ShellController implements SwipeHandle {
 
   private navigateTo(tab: Tab): Promise<unknown> | void {
     if (tab === this.routeTab) return;
-    this.navTargets.push(tab);
+    this.pendingNav.add(tab);
     return this.deps.navigate(tab);
   }
 
@@ -279,10 +278,7 @@ export class ShellController implements SwipeHandle {
     // The route changes after rest; the pages stay frozen until it has rendered. A route that never reports
     // back must not swallow a later history pop, so the pending mark expires.
     const forget = () => {
-      setTimeout(() => {
-        const i = this.navTargets.indexOf(s.index);
-        if (i >= 0) this.navTargets.splice(i, 1);
-      }, 500);
+      this.pendingNav.settled(s.index, performance.now());
       done();
     };
     void Promise.resolve(nav).then(forget, forget);
