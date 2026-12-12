@@ -119,6 +119,11 @@ describe("splitByShare", () => {
       expect(splitByShare(slices, post, lagging, 200 * MIN)).toEqual({ value: 2, partial: true });
     });
 
+    it("a null account gain on a recent slice is forgiven even when the post side is null too", () => {
+      expect(splitByShare([sl(0, 60, 4), sl(60, 120, 6)], (a, b) => (b > 60 * MIN ? null : post(a, b)), (a, b) => (b <= 60 * MIN ? acct(a, b) : null), 130 * MIN))
+        .toEqual({ value: 2, partial: false });
+    });
+
     it("a real null still marks partial and drops the carry", () => {
       expect(splitByShare([sl(0, 10, 0), sl(10, 70, null)], post, acct, WTO).partial).toBe(true);
       expect(splitByShare([sl(0, 70, 5)], () => null, acct, WTO).partial).toBe(true);
@@ -212,6 +217,22 @@ describe("buildInsight own counts and Reels-only usual", () => {
       followerHours: [0, 1, 2, 3].map((k, n) => ({ hour: posted + k * H, followers: [100, 102, 105, 105][n] })),
     }));
     expect(r.newFollowers).toEqual({ value: 2, partial: false, soFar: true });
+  });
+  describe("new followers without a follower-type share (fallback path), account readings at :07", () => {
+    const posted = day1 + H;
+    const vr = (k: number) => ({ capturedAt: posted + k * H + 7 * 60_000, windowSince: day1, follower: 40 * (k + 1), nonFollower: 60 * (k + 1) });
+    const run = (hours: number, readings: number) => buildInsight(input({
+      postedAt: posted, now: posted + hours * H, isReel: true, nonFollowerShare: null,
+      snaps: [0, hours * 30, hours * 60].map((m) => snap(posted + m * 60_000, { views: m * 10 })),
+      viewRows: Array.from({ length: readings }, (_, k) => vr(k)),
+      followerHours: Array.from({ length: hours + 1 }, (_, k) => ({ hour: posted + k * H, followers: 100 + 3 * k })),
+    })).newFollowers;
+    it("the last follower slice ends after the latest reading: not partial", () => {
+      expect(run(3, 3)?.partial).toBe(false);
+    });
+    it("an older slice with no reading stays partial", () => {
+      expect(run(5, 3)?.partial).toBe(true);
+    });
   });
   it("Views per account compares with earlier Reels only", () => {
     const e = (isReel: boolean, views: number) => ({ isReel, views, reach: 10, shares: null, totalInteractions: null, skipRate: null, avgWatchMs: null });

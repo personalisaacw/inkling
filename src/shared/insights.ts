@@ -109,7 +109,7 @@ export function splitByShare(
     const account = s.account === null ? null : s.account + (carry ? carry.account : 0);
     const post = postGainIn(from, s.to);
     const acct = accountGainIn(from, s.to);
-    if (acct === null && account !== null && post !== null && s.to > wTo - TAIL_FORGIVEN_MS) {
+    if (acct === null && account !== null && s.to > wTo - TAIL_FORGIVEN_MS) {
       // the account total for this recent slice has not landed yet: forgiven like an uncaptured tail
       carry = null;
       continue;
