@@ -414,7 +414,7 @@ for (const vp of [
       await expect(page.getByText('How the first hour is going')).toHaveCount(0);
     });
 
-    test("Drivers: the six rows, with a Faster pace, after Views over time", async ({ page }) => {
+    test("Drivers: the four rows, with a Faster pace, after Views over time", async ({ page }) => {
       await fixture(page, { age: 55 });
       await page.goto(`/posts/${SEED_ID}`);
       await expect(driving(page).getByRole('heading', { name: 'Drivers' })).toBeVisible();
@@ -422,7 +422,7 @@ for (const vp of [
       const pace = row(page, 'Pace');
       await expect(pace).toContainText('1.3×');
       await expect(pace).toContainText('Faster');
-      for (const name of ['Breakout minute', 'Non-follower share', 'Shares + saves per 100 views', 'Reach / views', 'Follows per 1k non-follower views']) {
+      for (const name of ['Breakout minute', 'Non-follower share', 'Shares + saves per 100 views']) {
         await expect(driving(page).getByRole('term').filter({ hasText: name })).toBeVisible();
       }
       const a = (await tile(page).boundingBox())!;
@@ -463,15 +463,13 @@ for (const vp of [
       await page.goto(`/posts/${SEED_ID}`);
       await expect(driving(page)).toBeVisible();
       await expect(row(page, 'Shares + saves per 100 views')).toContainText(/Higher|Lower/);
-      await expect(row(page, 'Reach / views')).toContainText(/Higher|Lower/);
-      for (const name of ['Breakout minute', 'Non-follower share', 'Follows per 1k non-follower views']) {
+      for (const name of ['Breakout minute', 'Non-follower share']) {
         await expect(row(page, name)).not.toContainText(/Higher|Lower/);
       }
       await page.unrouteAll();
       await fixture(page, { age: 55, previous: [earlier(2), earlier(3)] });
       await page.goto(`/posts/${SEED_ID}`);
       await expect(driving(page)).toBeVisible();
-      await expect(row(page, 'Reach / views')).not.toContainText(/Higher|Lower/);
       await expect(row(page, 'Shares + saves per 100 views')).not.toContainText(/Higher|Lower/);
     });
 

@@ -5,6 +5,7 @@ import { ApiError, useAccountOverview, useNow, usePost } from '../api';
 import { gapReasonText, isWaiting, postStatus } from '../charts/quality';
 import { EmptyState } from '../components/EmptyState';
 import { AudienceSoon } from '../components/post/AudienceSoon';
+import { InsightTiles } from '../components/post/InsightTiles';
 import { DrivingPanel } from '../components/post/DrivingPanel';
 import { PostTabs, panelId, tabId, type PostTab } from '../components/post/PostTabs';
 import { MetricGrid } from '../components/post/MetricGrid';
@@ -158,6 +159,7 @@ function Detail({ data, now, view }: { data: PostDetail; now: number; view: View
             <ViewsOverTime data={data} now={now} />
             <DrivingPanel data={data} />
           </div>
+          <InsightTiles data={data} now={now} />
           <div className="mt-4 lg:mt-6 grid gap-4 lg:gap-6 lg:grid-cols-2">
             <Later>
               <SimilarPostPanel similar={data.similar} mine={mine} />

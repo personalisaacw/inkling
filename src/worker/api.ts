@@ -12,6 +12,7 @@ import type {
 } from '../shared/api-types';
 import { mostSimilar, viewsCurve, type MetricValues } from '../shared/compare';
 import { clampEarlier, pace, usualCurve, USUAL_MAX } from '../shared/usual';
+import { synthInsight, usualOf, type InsightInput } from '../shared/demoInsight';
 import { captures } from '../shared/viewsSeries';
 import { bucketSeries, computeBaseline, metaUpdates, minuteSeries, traction, withShares } from '../shared/metrics';
 import type { AccountPoint, MediaPoint } from '../shared/types';
@@ -322,6 +323,44 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
       .bind(m.id)
       .all<{ username: string | null; text: string; like_count: number; commented_at: number }>();
 
+    let insight: PostDetail['insight'] = null;
+    if (c.env.DEMO_MODE === 'true' && latest) {
+      const t = traction(minute, toPoint(latest));
+      const mine: InsightInput = {
+        id: m.id,
+        isReel: m.media_product_type === 'REELS',
+        views: latest.views,
+        reach: latest.reach,
+        shares: latest.shares,
+        totalInteractions: latest.total_interactions,
+        nonFollowerShare: t.nonFollowerShare,
+        ageMin: (latest.captured_at - m.posted_at) / MIN_MS,
+      };
+      const ids = previous.map((p) => p.id);
+      const types = new Map<string, string | null>();
+      if (ids.length) {
+        const { results: tr } = await db
+          .prepare(`SELECT id, media_product_type FROM media WHERE id IN (${ids.map(() => '?').join(',')})`)
+          .bind(...ids)
+          .all<{ id: string; media_product_type: string | null }>();
+        for (const r of tr) types.set(r.id, r.media_product_type);
+      }
+      const earlierIn: InsightInput[] = previous.map((p) => ({
+        id: p.id,
+        isReel: types.get(p.id) === 'REELS',
+        views: p.values.views,
+        reach: p.values.reach,
+        shares: p.values.shares,
+        totalInteractions: (p.values.likes ?? 0) + (p.values.comments ?? 0) + (p.values.shares ?? 0) + (p.values.saved ?? 0),
+        nonFollowerShare: null,
+        ageMin: 48 * 60,
+      }));
+      // Hook and watch only compare against earlier Reels; the other ratios against every earlier post.
+      const all = usualOf(earlierIn);
+      const reels = usualOf(earlierIn.filter((e) => e.isReel));
+      insight = { ...synthInsight(mine), usual: { ...all, hook: reels.hook, watch: reels.watch } };
+    }
+
     const body: PostDetail = {
       post: summary(m, latest, snaps.length, gaps.length),
       minute,
@@ -336,6 +375,7 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
       similar,
       usual,
       pace: paceNow,
+      insight,
       comments: {
         items: commentRows.map((c) => ({ username: c.username, text: c.text, likeCount: c.like_count, at: c.commented_at })),
         error: m.comments_error === 'permission' || m.comments_error === 'other' ? m.comments_error : null,

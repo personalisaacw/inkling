@@ -37,6 +37,28 @@ export interface SimilarPost {
 }
 export interface TopComment { username: string | null; text: string; likeCount: number; at: number }
 
+/** DEMO ONLY: synthesized per-post numbers for the watch and spread tiles; null outside demo mode. */
+export interface PostInsight {
+  isReel: boolean;
+  lengthSec: number;
+  /** Share of views that skipped in the first 3 seconds (0 to 1); null while the post is under 30 minutes old. */
+  skipRate: number | null;
+  avgWatchSec: number;
+  reposts: number;
+  profileVisitsEst: number;
+  followsEst: number;
+  /** Non-follower views behind the follows estimate. */
+  nonFollowerViews: number;
+  /** Medians over the earlier posts; each null with fewer than 3 earlier posts. */
+  usual: {
+    hook: number | null;
+    watch: number | null;
+    viewsPerPerson: number | null;
+    sendsPer1k: number | null;
+    interactionsPer100: number | null;
+  };
+}
+
 export interface PostDetail {
   post: PostSummary;
   minute: MinuteRow[];
@@ -59,6 +81,8 @@ export interface PostDetail {
   usual: { ages: number[]; views: number[] } | null;
   /** Latest-stretch gain vs the median of earlier posts; null with no captures. */
   pace: Pace | null;
+  /** Demo only; null in real mode. */
+  insight?: PostInsight | null;
   comments: { items: TopComment[]; error: 'permission' | 'other' | null; fetchedAt: number | null };
 }
 
