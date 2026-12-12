@@ -67,4 +67,64 @@ describe('fetchReelLengthMs', () => {
     const b = fake(['throw', junk]);
     expect(await fetchReelLengthMs('https://x/v.mp4', b.fetcher)).toBeNull();
   });
+  it('falls back to the tail after a 500 on the first range', async () => {
+    const { fetcher, calls } = fake([500, good]);
+    expect(await fetchReelLengthMs('https://x/v.mp4', fetcher)).toBe(14200);
+    expect(calls).toEqual(['bytes=0-65535', 'bytes=-524288']);
+  });
+
+  function streamed(head: Uint8Array, chunks: number, status: number) {
+    const state = { pulled: 0, cancelled: false };
+    const chunk = new Uint8Array(16384);
+    const body = new ReadableStream<Uint8Array>({
+      pull(c) {
+        if (state.pulled === 0) c.enqueue(head);
+        else if (state.pulled > chunks) return c.close();
+        else c.enqueue(chunk);
+        state.pulled++;
+      },
+      cancel() {
+        state.cancelled = true;
+      },
+    });
+    return { state, fetcher: (async () => new Response(body, { status })) as unknown as typeof fetch };
+  }
+  it('stops reading a full 200 body at the head cap', async () => {
+    const { state, fetcher } = streamed(good, 400, 200); // ~6.5 MB available
+    expect(await fetchReelLengthMs('https://x/v.mp4', fetcher)).toBe(14200);
+    expect(state.cancelled).toBe(true);
+    expect(state.pulled).toBeLessThan(10);
+  });
+  it('cancels the body on a non-OK response', async () => {
+    const { state, fetcher } = streamed(good, 5, 500);
+    expect(await fetchReelLengthMs('https://x/v.mp4', fetcher)).toBeNull();
+    expect(state.cancelled).toBe(true);
+  });
+  it('treats a 200 on the tail request as a failure without reading it', async () => {
+    const calls: Array<string | null> = [];
+    const state = { pulled: 0 };
+    const fetcher = (async (_u: unknown, init?: RequestInit) => {
+      const range = new Headers(init?.headers).get('Range');
+      calls.push(range);
+      if (range === 'bytes=0-65535') return new Response(junk, { status: 206 });
+      const body = new ReadableStream<Uint8Array>({
+        pull(c) {
+          state.pulled++;
+          c.enqueue(good);
+        },
+      });
+      return new Response(body, { status: 200 });
+    }) as typeof fetch;
+    expect(await fetchReelLengthMs('https://x/v.mp4', fetcher)).toBeNull();
+    expect(calls).toHaveLength(2);
+    expect(state.pulled).toBeLessThanOrEqual(1);
+  });
+  it('finds moov inside tail bytes that start mid-file, skipping bogus hits', async () => {
+    const noise = Array.from({ length: 600 }, (_, i) => (i * 7 + 3) & 127);
+    const bogus = [...u32(0x7fffffff), ...[...'moov'].map((c) => c.charCodeAt(0)), 1, 2, 3, 4];
+    const tail = mp4(noise, bogus, noise, box('moov', mvhd0(1000, 14200)));
+    const { fetcher, calls } = fake([junk, tail]);
+    expect(await fetchReelLengthMs('https://x/v.mp4', fetcher)).toBe(14200);
+    expect(calls).toHaveLength(2);
+  });
 });
