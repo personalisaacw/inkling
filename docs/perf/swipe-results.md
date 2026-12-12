@@ -81,6 +81,10 @@ Final state (`SETTLE_ENGINE = 'raf'`, code of e696944): three consecutive full r
 
 Why waapi lost: the compositor drives the motion, but the finish still lands on the main thread (`onfinish`, then writing the end transform, cancelling the animation and the role swap), and that work was larger than the rAF engine's rest frame (the rAF engine has already written the final transform in the frame before). It gave no main-thread saving per settle frame (rAF's frames here are 0.3 to 2 ms), so it fails "main-thread cost no higher". Whether it helps in Low Power Mode (where WebKit throttles rAF) can only be seen on a phone: see `docs/NEEDS-LIVE-TESTING.md`. To try it there, set the constant to `'waapi'`; the gesture suites pass with either value.
 
+## Desktop 1440 unchanged
+
+Proof: the pre-swipe code (a47fdfe, the commit before any swipe work) and this branch were built and served side by side on one copied demo database, with the clock pinned (`page.clock.setFixedTime`, 2026-12-12T20:00Z), and home, posts, growth and post-detail were screenshotted at 1440x900 on both. Differing pixels (any RGBA channel): home 0, posts 0, growth 0, post-detail 0. The older "before" stills differ from fresh shots only because the demo seed is date-relative.
+
 ## Floor, structure, memory
 
 | scenario | x | touchstart..first moving frame ms (app; floor) | last moving frame ms (app; floor) | layout / paint events touchstart..rest (app max; floor) | React commits | touchmove handler -> drawing frame, ms (median; p95) | layer memory MB at 4x (app; floor) | longest queued job after the gesture, ms |
