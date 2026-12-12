@@ -65,8 +65,14 @@ export function slicesFromLevels(points: { t: number; value: number }[], from: n
   return clip(out, from, to);
 }
 
+/** A not-yet-captured stretch this long at the end is forgiven: one hourly cadence plus slack. */
+const TAIL_FORGIVEN_MS = 70 * MIN_MS;
+
+/** Share of [from, to] the slices cover, ignoring a trailing stretch of up to 70 min that has no slice yet. */
 function coverage(slices: Slice[], from: number, to: number): number {
-  return to <= from ? 0 : slices.reduce((t, x) => t + (x.to - x.from), 0) / (to - from);
+  const latestEnd = slices.reduce((m, x) => Math.max(m, x.to), 0);
+  const end = Math.min(to, Math.max(latestEnd, to - TAIL_FORGIVEN_MS));
+  return end <= from ? 0 : slices.reduce((t, x) => t + (x.to - x.from), 0) / (end - from);
 }
 
 /** Sum of the slices' change over [from, to] (pro rata at the edges); null when the slices cover too little of it. */

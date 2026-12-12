@@ -590,7 +590,7 @@ describe("post detail Meta updates", () => {
 describe("post detail insight", () => {
   const H = 3_600_000;
   const win0 = pacificMidnight(PIN);
-  const NOW = win0 + 4 * H; // the last account capture, so the estimate window is fully covered
+  const NOW = win0 + 4.5 * H; // 30 min after the last account capture
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(NOW);

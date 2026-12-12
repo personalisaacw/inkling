@@ -89,33 +89,49 @@ describe("splitByShare", () => {
 
 describe("buildInsight coverage and soFar", () => {
   const MIN = 60_000;
-  const posted = day1 + H;
-  const input = (profileAt: number | null, nowAgeMin = 100, windowSince = day1): InsightInput => {
-    const t = profileAt === null ? posted : posted + profileAt * MIN;
-    const snaps = [0, 50, 100].map((a) => ({
-      t: posted + a * MIN, views: a * 10, reach: 1, shares: null, reposts: null, totalInteractions: null, skipRate: null, avgWatchMs: null,
-    }));
-    return {
-      postedAt: posted, now: posted + nowAgeMin * MIN, isReel: true, lengthMs: null, snaps,
-      profileRows: profileAt === null ? [{ capturedAt: day1 + H / 2, windowSince, value: 5 }] : [{ capturedAt: t, windowSince, value: 100 }],
-      viewRows: [{ capturedAt: posted + 100 * MIN, windowSince: day1, follower: 500, nonFollower: 500 }],
-      followerHours: [], nonFollowerShare: null, earlier: [],
-    };
-  };
+  type Row = { capturedAt: number; windowSince: number; value: number | null };
+  const make = (postedAt: number, ageMin: number, profileRows: Row[], viewTimes: Row[] = profileRows): InsightInput => ({
+    postedAt, now: postedAt + ageMin * MIN, isReel: true, lengthMs: null,
+    snaps: [0, ageMin / 2, ageMin].map((a) => ({
+      t: postedAt + a * MIN, views: a * 10, reach: 1, shares: null, reposts: null, totalInteractions: null, skipRate: null, avgWatchMs: null,
+    })),
+    profileRows,
+    viewRows: viewTimes.map((r) => ({ capturedAt: r.capturedAt, windowSince: r.windowSince, follower: (r.value ?? 0) * 5, nonFollower: (r.value ?? 0) * 5 })),
+    followerHours: [], nonFollowerShare: null, earlier: [],
+  });
+  const row = (capturedAt: number, windowSince: number, value: number | null = 100): Row => ({ capturedAt, windowSince, value });
 
-  it("is partial below 90% coverage of the elapsed window, and not at 91%", () => {
-    expect(buildInsight(input(89)).profileVisits?.partial).toBe(true);
-    expect(buildInsight(input(91)).profileVisits?.partial).toBe(false);
+  // The post straddles midnight; the previous day's last row is missing its closing figure, leaving an interior gap.
+  const gap = (gapMin: number) => {
+    const posted = day2 - 50 * MIN;
+    const rows = [row(day2 - gapMin * MIN, day1), row(posted + 100 * MIN, day2)];
+    return buildInsight(make(posted, 100, rows)).profileVisits;
+  };
+  it("is partial when an interior gap leaves under 90% covered, and not at 91%", () => {
+    expect(gap(11)?.partial).toBe(true);
+    expect(gap(9)?.partial).toBe(false);
+  });
+
+  const posted = day1 + H;
+  it("forgives a short not-yet-captured tail: 3 h old, hourly captures, last one 30 min ago", () => {
+    const rows = [row(posted + H, day1, 100), row(posted + 2 * H, day1, 200), row(posted + 150 * MIN, day1, 250)];
+    expect(buildInsight(make(posted, 180, rows)).profileVisits?.partial).toBe(false);
+  });
+
+  it("a long silence at the end still counts as a gap", () => {
+    const rows = [row(posted + 10 * MIN, day1), row(posted + 2 * H, day1, null), row(posted + 150 * MIN, day1, null)];
+    expect(buildInsight(make(posted, 180, rows, [row(posted + 150 * MIN, day1)])).profileVisits?.partial).toBe(true);
   });
 
   it("a window with no profile slice at all is partial, not a confident 0", () => {
-    const p = buildInsight(input(null)).profileVisits;
+    // the only row was captured before the post existed, so no slice reaches the post's window
+    const p = buildInsight(make(day1 + 2 * H, 100, [row(day1 + H / 2, day1, 5)], [row(day1 + 2 * H + 100 * MIN, day1)])).profileVisits;
     expect(p).toEqual({ value: 0, partial: true, soFar: true });
   });
 
   it("soFar is false once the post is older than 2880 minutes", () => {
-    const i = input(91, 3000);
-    expect(buildInsight(i).profileVisits?.soFar).toBe(false);
-    expect(buildInsight(input(91, 2879)).profileVisits?.soFar).toBe(true);
+    const rows = [row(posted + 3000 * MIN, day1)];
+    expect(buildInsight(make(posted, 3000, rows)).profileVisits?.soFar).toBe(false);
+    expect(buildInsight(make(posted, 2879, [row(posted + 2879 * MIN, day1)])).profileVisits?.soFar).toBe(true);
   });
 });
