@@ -6,6 +6,7 @@ import { formatExact } from '../../format';
 import { clockTime } from '../../charts/splitSource';
 import { formatAge, idleReadout, nearest, pointReadout, type Readout } from '../../charts/readout';
 import { plotMapper, plottedFor, usualAtFor, viewsOption, yMaxFor } from '../../charts/viewsOption';
+import { swipeOwnsEdge } from '../../swipe/owned';
 import { EChart } from './EChart';
 import { ViewsOverlay } from './ViewsOverlay';
 
@@ -159,6 +160,7 @@ export function ViewsChart({ view, win, caps, gaps, splitGap = null, usual, nowA
     setActive(null);
   };
   const onDown = (e: PointerEvent) => {
+    if (swipeOwnsEdge(e.clientX)) return; // an edge swipe owns this touch
     dragging.current = true;
     box.current!.setPointerCapture(e.pointerId);
     move(e.clientX);
@@ -192,6 +194,7 @@ export function ViewsChart({ view, win, caps, gaps, splitGap = null, usual, nowA
         ref={box}
         tabIndex={0}
         role="group"
+        data-swipe-ignore=""
         aria-label="Chart values. Drag, or use the arrow keys to step through points."
         className="relative mt-1 select-none touch-pan-y outline-none focus-visible:ring-2 focus-visible:ring-ink-3 rounded-control"
         style={{ height }}

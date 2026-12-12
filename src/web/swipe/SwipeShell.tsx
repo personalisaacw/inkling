@@ -9,8 +9,10 @@ import { prefersReducedMotion } from '../motion';
 import { queryClient } from '../queryClient';
 import { NAV_TABS } from '../nav/pillNav';
 import { TabContext, getActivity, isLive } from './activity';
+import { attachSwipe } from './controller';
 import { Frozen } from './freeze';
 import { setSwipeHandle } from './handle';
+import { isStandalone } from './owned';
 import { modeOf, tabOf } from './paths';
 import { backgroundQueue } from './queue';
 import type { Tab } from './scrollMemory';
@@ -81,9 +83,15 @@ export function SwipeShell() {
     c.attach(mode, index);
     setSwipeHandle(c);
     // The router resets the window scroll after it renders a navigation; this runs after that and puts it back.
+    const detachSwipe = attachSwipe(
+      c,
+      { toTab: (tab) => void goto.current(tab as Tab), back: () => void navigate({ to: '/posts' }) },
+      { standalone: isStandalone, reducedMotion: prefersReducedMotion },
+    );
     const off = router.subscribe('onRendered', (e) => c.afterRender(e.fromLocation?.pathname === e.toLocation.pathname));
     return () => {
       off();
+      detachSwipe();
       setSwipeHandle(null);
       c.detach();
       ctl.current = null;

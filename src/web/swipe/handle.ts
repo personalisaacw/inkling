@@ -18,10 +18,18 @@ export interface SwipeHandle {
   /** The tab page whose scroll the window currently owns (in post mode, the Posts underlay: 1). */
   activeIndex(): number;
   /**
-   * Springs the track to `index` (zeta 1, response 0.30 s), then settles the roles and navigates to the tab.
-   * `v0` is the track's starting velocity in px/s (the same unit as springStep). Retargets a slide in flight.
+   * Springs the track to `index` (response 0.30 s, `zeta` default 1), then settles the roles and navigates to the tab
+   * (unless the route is already there). `v0` is the track's starting velocity in px/s (the unit of springStep).
+   * Retargets a slide in flight; after `grab()` it continues from where the finger left the track.
    */
-  slideTo(index: number, v0?: number): void;
+  slideTo(index: number, v0?: number, zeta?: number): void;
+  /**
+   * A finger took hold of the track: starts the gesture's motion (or stops a running slide where it is) and returns
+   * the track's current x. A later slideTo continues from that x.
+   */
+  grab(): number;
+  /** The width of one page, px. */
+  width(): number;
   /** Writes the track position directly (px, 0 = first tab at rest). For gestures; no React, no layout. */
   setTrackX(x: number): void;
   /** Makes `index` the page that owns the window scroll: sizes the clip, restores its scroll, parks the others. */

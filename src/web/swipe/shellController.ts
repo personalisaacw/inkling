@@ -8,7 +8,7 @@
 //  - The window scroll belongs to the active page. A neighbour shows at its own remembered offset through
 //    translateY(scroll - offset), written at rest only.
 import { SWIPE } from './params';
-import { springAtRest, springStep, springZeta } from './physics';
+import { springAtRest, springStep } from './physics';
 import { backgroundQueue } from './queue';
 import type { Mode } from './arbiter';
 import { setActivity } from './activity';
@@ -59,7 +59,7 @@ export class ShellController implements SwipeHandle {
   private visible: Tab = 0;
   private heights = [0, 0, 0];
   private chrome = 0;
-  private width = 0;
+  private pageW = 0;
   private slide: Slide | null = null;
   private scrollTimer = 0;
   private ro: ResizeObserver | null = null;
@@ -67,6 +67,13 @@ export class ShellController implements SwipeHandle {
   /** The window scroll when the running slide began: the router's reset to top must not move the page sliding away. */
   private holdY = 0;
   private cleanup: Array<() => void> = [];
+  /** True from the first frame of a gesture or slide until it has come to rest. */
+  private moving = false;
+  /** The track's x right now (px), kept for a slide that starts from a drag. */
+  private curX = 0;
+  /** The tab the route is on, and the tabs this shell has navigated to that the route has not reached yet. */
+  private routeTab: Tab = 0;
+  private navTargets: Tab[] = [];
 
   constructor(
     private refs: ShellRefs,
@@ -88,13 +95,13 @@ export class ShellController implements SwipeHandle {
   // ---------- lifecycle ----------
   attach(mode: Mode, index: Tab): void {
     const { clip, pages } = this.refs;
-    this.width = clip.clientWidth;
+    this.pageW = clip.clientWidth;
     this.heights = pages.map((p) => p.offsetHeight);
     this.ro = new ResizeObserver((entries) => this.onResize(entries));
     for (const el of [clip, ...pages]) this.ro.observe(el);
     const onScroll = () => this.onScroll();
     const onResize = () => {
-      this.width = clip.clientWidth;
+      this.pageW = clip.clientWidth;
       this.measureChrome();
     };
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -105,6 +112,7 @@ export class ShellController implements SwipeHandle {
     );
     this.modeNow = mode;
     this.visible = index;
+    this.routeTab = index;
     if (mode === 'tabs') clip.style.height = px(this.heights[index]);
     this.measureChrome();
     // First paint: nothing to restore (the browser owns the scroll of a reload); just place everything.
@@ -130,7 +138,25 @@ export class ShellController implements SwipeHandle {
     return this.slide !== null;
   }
 
+  width(): number {
+    return this.pageW || window.innerWidth;
+  }
+
+  grab(): number {
+    const s = this.slide;
+    if (s) {
+      cancelAnimationFrame(s.raf);
+      this.curX = s.x;
+      this.slide = null;
+    } else if (!this.moving) {
+      this.beginMotion(Math.min(2, this.visible + 1) as Tab);
+      this.curX = -this.visible * this.width();
+    }
+    return this.curX;
+  }
+
   setTrackX(x: number): void {
+    this.curX = x;
     this.refs.track.style.transform = `translate3d(${px(x)},0,0)`;
   }
 
@@ -142,8 +168,8 @@ export class ShellController implements SwipeHandle {
     this.rest(clampTab(index), 'tabs', true);
   }
 
-  slideTo(index: number, v0 = 0): void {
-    this.slideInternal(index, v0, true);
+  slideTo(index: number, v0 = 0, zeta: number = SWIPE.zetaSettle): void {
+    this.slideInternal(index, v0, true, zeta);
   }
 
   // ---------- mode and route changes (called from the shell's layout effect) ----------
@@ -152,30 +178,48 @@ export class ShellController implements SwipeHandle {
     if (mode !== this.modeNow) {
       this.cancelSlide();
       this.modeNow = mode;
+      this.navTargets = [];
+      if (mode === 'tabs') this.routeTab = index;
       this.rest(index, mode, mode === 'tabs');
       return;
     }
     if (mode !== 'tabs') return;
-    if (this.slide ? this.slide.index !== index : this.visible !== index) this.slideInternal(index, 0, false);
+    this.routeTab = index;
+    // The route catching up with a navigate this shell started is not a history pop: the pages already show it.
+    const pending = this.navTargets.indexOf(index);
+    if (pending >= 0) {
+      this.navTargets.splice(0, pending + 1);
+      // The user moved on while it resolved (dragged back to the old tab): put the URL where the pages are.
+      if (!this.slide && !this.moving && this.visible !== index) this.navigateTo(this.visible);
+      return;
+    }
+    if (this.slide ? this.slide.index !== index : this.moving || this.visible !== index) this.slideInternal(index, 0, false);
+  }
+
+  private navigateTo(tab: Tab): Promise<unknown> | void {
+    if (tab === this.routeTab) return;
+    this.navTargets.push(tab);
+    return this.deps.navigate(tab);
   }
 
   /** After the router has reset the window scroll for a navigation: put the visible tab back where it was left. */
   afterRender(samePath = false): void {
     // Tapping the tab you are on scrolls it to the top, as today: leave the router's reset alone.
-    if (this.modeNow !== 'tabs' || (samePath && !this.slide)) return;
-    const y = this.slide ? this.holdY : this.offset(this.visible);
+    const busy = this.slide !== null || this.moving;
+    if (this.modeNow !== 'tabs' || (samePath && !busy)) return;
+    const y = busy ? this.holdY : this.offset(this.visible);
     if (Math.abs(window.scrollY - y) > 1) this.scrollNow(y);
   }
 
   // ---------- slide ----------
-  private slideInternal(index: number, v0: number, go: boolean): void {
+  private slideInternal(index: number, v0: number, go: boolean, zeta: number = SWIPE.zetaSettle): void {
     if (this.modeNow !== 'tabs') return;
     const target = clampTab(index);
-    if (!this.slide && target === this.visible) return;
-    if (!this.slide) this.beginMotion(target);
-    const W = this.width || window.innerWidth;
+    if (!this.slide && !this.moving && target === this.visible) return;
+    if (!this.slide && !this.moving) this.beginMotion(target);
+    const W = this.width();
     const prev = this.slide;
-    const x = prev ? prev.x : -this.visible * W;
+    const x = prev ? prev.x : this.moving ? this.curX : -this.visible * W;
     const v = prev ? prev.v : v0;
     if (prev) cancelAnimationFrame(prev.raf);
     const s: Slide = {
@@ -183,7 +227,7 @@ export class ShellController implements SwipeHandle {
       index: target,
       x,
       v,
-      zeta: this.deps.reducedMotion() ? SWIPE.zetaSettle : springZeta(v / 1000, false),
+      zeta: this.deps.reducedMotion() ? SWIPE.zetaSettle : zeta,
       last: 0,
       raf: 0,
       go,
@@ -193,6 +237,7 @@ export class ShellController implements SwipeHandle {
   }
 
   private beginMotion(target: Tab): void {
+    this.moving = true;
     this.holdY = window.scrollY;
     save(this.visible, this.holdY);
     setActivity({ gesture: true });
@@ -220,24 +265,35 @@ export class ShellController implements SwipeHandle {
 
   private finish(s: Slide): void {
     this.slide = null;
+    this.moving = false;
     this.refs.track.style.willChange = '';
     this.settleSwap(s.index);
     const done = () => {
-      // A slide that was retargeted or started while the route resolved owns the flag now.
-      if (this.slide) return;
+      // A slide or drag that started while the route resolved owns the flag now.
+      if (this.slide || this.moving) return;
       setActivity({ gesture: false });
       backgroundQueue.gestureEnd();
     };
-    if (!s.go) return done();
-    // The route changes after rest; the pages stay frozen until it has rendered.
-    void Promise.resolve(this.deps.navigate(s.index)).then(done, done);
+    const nav = s.go ? this.navigateTo(s.index) : undefined;
+    if (!nav) return done();
+    // The route changes after rest; the pages stay frozen until it has rendered. A route that never reports
+    // back must not swallow a later history pop, so the pending mark expires.
+    const forget = () => {
+      setTimeout(() => {
+        const i = this.navTargets.indexOf(s.index);
+        if (i >= 0) this.navTargets.splice(i, 1);
+      }, 500);
+      done();
+    };
+    void Promise.resolve(nav).then(forget, forget);
   }
 
   private cancelSlide(): void {
     const s = this.slide;
-    if (!s) return;
-    cancelAnimationFrame(s.raf);
+    if (!s && !this.moving) return;
+    if (s) cancelAnimationFrame(s.raf);
     this.slide = null;
+    this.moving = false;
     this.refs.track.style.willChange = '';
     setActivity({ gesture: false });
     backgroundQueue.gestureEnd();
@@ -277,6 +333,7 @@ export class ShellController implements SwipeHandle {
       p.inert = !on;
     });
     track.style.transform = restTransform(index);
+    this.curX = -index * this.width();
     if (mode === 'tabs') {
       clip.style.height = px(this.heights[index]);
       if (restore) this.scrollNow(this.offset(index));
@@ -306,8 +363,8 @@ export class ShellController implements SwipeHandle {
     for (const e of entries) {
       const size = e.borderBoxSize?.[0];
       if (e.target === this.refs.clip) {
-        const w = size?.inlineSize ?? this.width;
-        if (w !== this.width) this.width = w;
+        const w = size?.inlineSize ?? this.pageW;
+        if (w !== this.pageW) this.pageW = w;
         continue;
       }
       const i = this.refs.pages.indexOf(e.target as HTMLElement);
@@ -319,11 +376,11 @@ export class ShellController implements SwipeHandle {
     }
     if (visibleChanged) this.refs.clip.style.height = px(this.heights[this.visible]);
     // A neighbour's clamp depends on its height; re-pin at rest only.
-    if (!this.slide) this.place(this.modeNow === 'tabs' ? window.scrollY : 0);
+    if (!this.slide && !this.moving) this.place(this.modeNow === 'tabs' ? window.scrollY : 0);
   }
 
   private onScroll(): void {
-    if (this.modeNow !== 'tabs' || this.slide) return;
+    if (this.modeNow !== 'tabs' || this.slide || this.moving) return;
     save(this.visible, window.scrollY);
     clearTimeout(this.scrollTimer);
     this.scrollTimer = window.setTimeout(() => this.place(window.scrollY), SCROLL_REST_MS);

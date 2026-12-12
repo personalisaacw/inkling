@@ -152,6 +152,7 @@ export function SegmentedControl<T extends string | number>({ label, options, va
       ref={groupRef}
       role="group"
       aria-label={label}
+      data-swipe-seg=""
       onKeyDown={onKeyDown}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}

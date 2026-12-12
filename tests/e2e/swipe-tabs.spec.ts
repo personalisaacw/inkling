@@ -1,0 +1,418 @@
+import { expect, test, type Page } from '@playwright/test';
+import { Touches, type Pt } from './helpers/touch';
+
+/**
+ * Tab pager gestures (phone, 390x844, real CDP touch). Pages at rest: Home 0, Posts -390, Growth -780.
+ * Edge zones are ours only in the home-screen app, so edge tests pretend to be standalone.
+ */
+
+const W = 390;
+const nav = (page: Page) => page.getByRole('navigation', { name: 'Primary' });
+const tab = (page: Page, name: string) => nav(page).getByRole('link', { name, exact: true });
+const pageEl = (page: Page, i: number) => page.locator(`.swipe-page[data-i="${i}"]`);
+
+const standalone = (page: Page) =>
+  page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { get: () => true }));
+
+/** Opens the path with all three pages ready. */
+async function ready(page: Page, path: string) {
+  await page.goto(path);
+  await expect(pageEl(page, 0)).toBeAttached();
+  await expect(pageEl(page, 2).locator('h1')).toBeAttached({ timeout: 15_000 });
+  await expect(page.locator('.swipe-track')).toBeAttached();
+  await page.waitForTimeout(400);
+}
+
+/** The track's current x in px (0 when untransformed), and whether it is at rest on a tab. */
+const trackX = (page: Page) =>
+  page.evaluate(() => {
+    const t = document.querySelector<HTMLElement>('.swipe-track')!;
+    return new DOMMatrix(getComputedStyle(t).transform).m41;
+  });
+const atRest = (page: Page, i: number) =>
+  expect.poll(async () => Math.abs((await trackX(page)) + i * W) < 0.6, { timeout: 5000 }).toBe(true);
+const path = (page: Page) => page.evaluate(() => location.pathname);
+const histLen = (page: Page) => page.evaluate(() => history.length);
+
+/** A point on the active page that is content (not a control, chart, scroller or the pill), found by looking. */
+const body = (page: Page): Promise<Pt> =>
+  page.evaluate(() => {
+    const active = document.querySelector('.swipe-page[data-active]')!;
+    const bad = 'button, input, textarea, select, svg, canvas, [role=group], [data-swipe-ignore], [data-swipe-seg], .pill-nav';
+    const ok = (x: number, y: number) => {
+      const el = document.elementFromPoint(x, y);
+      if (!el || !active.contains(el) || el.closest(bad)) return false;
+      for (let e: Element | null = el; e && e !== document.body; e = e.parentElement) {
+        if (e.scrollWidth > e.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(e).overflowX)) return false;
+      }
+      return true;
+    };
+    for (let y = 240; y < 700; y += 20) {
+      for (let x = 60; x < 340; x += 20) if (ok(x, y)) return { x, y };
+    }
+    throw new Error('no body point');
+  });
+
+const chartBox = async (page: Page) => {
+  const b = (await pageEl(page, 2).getByRole('group', { name: /Chart values/ }).boundingBox())!;
+  return b;
+};
+
+test.describe('swipe tabs (phone)', () => {
+  test.use({ viewport: { width: W, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 });
+
+  test('slow 60% left drag on Home commits to Posts', async ({ page }) => {
+    await ready(page, '/');
+    const f = await Touches.on(page);
+    const p = await body(page);
+    await f.down(p);
+    await f.drag({ x: p.x - 0.6 * W, y: p.y }, 40);
+    expect(await trackX(page)).toBeLessThan(-200);
+    await f.pause(150);
+    await f.up();
+    await expect(page).toHaveURL(/\/posts$/);
+    await atRest(page, 1);
+    await expect(tab(page, 'Posts')).toHaveAttribute('data-status', 'active');
+  });
+
+  test('30% drag springs back', async ({ page }) => {
+    await ready(page, '/');
+    const f = await Touches.on(page);
+    const p = await body(page);
+    const before = await histLen(page);
+    await f.down(p);
+    await f.drag({ x: p.x - 0.3 * W, y: p.y }, 30);
+    expect(await trackX(page)).toBeLessThan(-80);
+    await f.pause(150);
+    await f.up();
+    await atRest(page, 0);
+    expect(await path(page)).toBe('/');
+    expect(await histLen(page)).toBe(before);
+  });
+
+  test('short fast flick commits', async ({ page }) => {
+    await ready(page, '/');
+    const f = await Touches.on(page);
+    const p = await body(page);
+    await f.down(p);
+    await f.drag({ x: p.x - 130, y: p.y }, 4);
+    await f.up();
+    await expect(page).toHaveURL(/\/posts$/);
+    await atRest(page, 1);
+  });
+
+  test('cannot page past Growth (rubber band, springs back)', async ({ page }) => {
+    await ready(page, '/growth');
+    const f = await Touches.on(page);
+    const p = await body(page);
+    await f.down(p);
+    await f.drag({ x: p.x - 220, y: p.y }, 30);
+    const x = await trackX(page);
+    // 220 px of finger past the end shows as ~93 px, not 220.
+    expect(x).toBeLessThan(-2 * W - 40);
+    expect(x).toBeGreaterThan(-2 * W - 130);
+    await f.pause(150);
+    await f.up();
+    await atRest(page, 2);
+    expect(await path(page)).toBe('/growth');
+  });
+
+  test('cannot page before Home (rubber band)', async ({ page }) => {
+    await ready(page, '/');
+    const f = await Touches.on(page);
+    const p = await body(page);
+    await f.down(p);
+    await f.drag({ x: p.x + 220, y: p.y }, 30);
+    const x = await trackX(page);
+    expect(x).toBeGreaterThan(40);
+    expect(x).toBeLessThan(130);
+    await f.pause(150);
+    await f.up();
+    await atRest(page, 0);
+  });
+
+  test('vertical drag scrolls and never pages', async ({ page }) => {
+    await ready(page, '/posts');
+    await expect.poll(() => page.locator('.swipe-page[data-i="1"] a[href^="/posts/"]').count()).toBeGreaterThan(14);
+    const f = await Touches.on(page);
+    const p = await body(page);
+    await f.down(p);
+    await f.drag({ x: p.x + 6, y: p.y - 300 }, 18);
+    await f.up();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+    await atRest(page, 1);
+    expect(await path(page)).toBe('/posts');
+  });
+
+  test('diagonal 1.5:1 drag scrolls', async ({ page }) => {
+    await ready(page, '/posts');
+    await expect.poll(() => page.locator('.swipe-page[data-i="1"] a[href^="/posts/"]').count()).toBeGreaterThan(14);
+    const f = await Touches.on(page);
+    const p = await body(page);
+    await f.down(p);
+    await f.drag({ x: p.x - 90, y: p.y - 60 }, 15);
+    await f.up();
+    await page.waitForTimeout(300);
+    expect(await path(page)).toBe('/posts');
+    await atRest(page, 1);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(10);
+  });
+
+  test('13px move does nothing, 15px horizontal starts the drag', async ({ page }) => {
+    await ready(page, '/');
+    const f = await Touches.on(page);
+    const p = await body(page);
+    await f.down(p);
+    await f.drag({ x: p.x - 13, y: p.y }, 4);
+    expect(await page.locator('.swipe-track').evaluate((t) => (t as HTMLElement).style.willChange)).toBe('');
+    expect(Math.abs(await trackX(page))).toBeLessThan(0.5);
+    await f.drag({ x: p.x - 15, y: p.y }, 1);
+    await f.drag({ x: p.x - 40, y: p.y }, 8);
+    expect(await trackX(page)).toBeLessThan(-15);
+    expect(await trackX(page)).toBeGreaterThan(-35);
+    await f.pause(150);
+    await f.up();
+    await atRest(page, 0);
+  });
+
+  test('drag mid-chart scrubs and does not page', async ({ page }) => {
+    await ready(page, '/growth');
+    await expect(pageEl(page, 2).getByRole('group', { name: /Chart values/ })).toBeVisible({ timeout: 15_000 });
+    await page.waitForTimeout(800);
+    const b = await chartBox(page);
+    const f = await Touches.on(page);
+    const p = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+    await f.down(p);
+    await f.drag({ x: p.x + 90, y: p.y }, 12);
+    await expect(pageEl(page, 2).locator('[data-knob]')).toBeVisible();
+    expect(Math.abs((await trackX(page)) + 2 * W)).toBeLessThan(0.6);
+    await f.up();
+    await page.waitForTimeout(300);
+    expect(await path(page)).toBe('/growth');
+    await atRest(page, 2);
+  });
+
+  test('drag from the 20px edge over a chart pages and does not scrub', async ({ page }) => {
+    await standalone(page);
+    await ready(page, '/growth');
+    await expect(pageEl(page, 2).getByRole('group', { name: /Chart values/ })).toBeVisible({ timeout: 15_000 });
+    // On phones the chart card sits inside the page padding; widen it so its plot reaches the screen edge.
+    await page.addStyleTag({ content: '.swipe-page [data-swipe-ignore] { margin-left: -30px; }' });
+    await page.waitForTimeout(800);
+    const b = await chartBox(page);
+    expect(b.x).toBeLessThan(19);
+    const f = await Touches.on(page);
+    const p = { x: 18, y: b.y + b.height / 2 };
+    await f.down(p);
+    await f.drag({ x: p.x + 120, y: p.y }, 15);
+    expect(await trackX(page)).toBeGreaterThan(-2 * W + 60);
+    await f.drag({ x: p.x + 230, y: p.y }, 10);
+    await expect(pageEl(page, 2).locator('[data-knob]')).toHaveCount(0);
+    await f.pause(150);
+    await f.up();
+    await expect(page).toHaveURL(/\/posts$/);
+    await atRest(page, 1);
+  });
+
+  test('slow-start edge drag pages once past slop', async ({ page }) => {
+    await standalone(page);
+    await ready(page, '/posts');
+    const f = await Touches.on(page);
+    await f.down({ x: 5, y: 500 });
+    await f.creep(3.5, 0, 20);
+    expect(await trackX(page)).toBeGreaterThan(-W + 30);
+    await f.pause(150);
+    await f.up();
+    await atRest(page, 1);
+  });
+
+  test('drag starting on the selected segment moves the thumb; on an unselected one it pages', async ({ page }) => {
+    await ready(page, '/growth');
+    const group = pageEl(page, 2).locator('[data-swipe-seg]').first();
+    await expect(group).toBeVisible({ timeout: 15_000 });
+    const btns = group.locator('button');
+    const n = await btns.count();
+    expect(n).toBeGreaterThan(2);
+    const sel = await group.locator('button[aria-pressed="true"]').boundingBox();
+    const f = await Touches.on(page);
+    const s = { x: sel!.x + sel!.width / 2, y: sel!.y + sel!.height / 2 };
+    await f.down(s);
+    await f.drag({ x: s.x - 70, y: s.y }, 10);
+    expect(Math.abs((await trackX(page)) + 2 * W)).toBeLessThan(0.6);
+    await f.up();
+    await page.waitForTimeout(300);
+    expect(await path(page)).toBe('/growth');
+    // An unselected segment starts a page swipe (rightward: back to Posts).
+    const other = await group.locator('button[aria-pressed="false"]').first().boundingBox();
+    const o = { x: other!.x + other!.width / 2, y: other!.y + other!.height / 2 };
+    await f.down(o);
+    await f.drag({ x: o.x + 0.6 * W > W - 5 ? W - 5 : o.x + 0.6 * W, y: o.y }, 30);
+    await f.pause(150);
+    expect(await trackX(page)).toBeGreaterThan(-2 * W + 40);
+    await f.up();
+    await expect(page).toHaveURL(/\/posts$/);
+  });
+
+  test('pill area never starts a page swipe', async ({ page }) => {
+    await ready(page, '/');
+    const f = await Touches.on(page);
+    const b = (await nav(page).boundingBox())!;
+    const p = { x: b.x + 20, y: b.y + b.height / 2 };
+    await f.down(p);
+    await f.pause(50);
+    await f.drag({ x: p.x + 4, y: p.y }, 2);
+    await f.drag({ x: p.x - 4, y: p.y - 3 }, 2);
+    expect(await page.locator('.swipe-track').evaluate((t) => (t as HTMLElement).style.willChange)).toBe('');
+    await f.up();
+    expect(Math.abs(await trackX(page))).toBeLessThan(0.5);
+  });
+
+  test('ignores a second finger', async ({ page }) => {
+    await ready(page, '/');
+    const f = await Touches.on(page);
+    const p = await body(page);
+    await f.down(p);
+    await f.drag({ x: p.x - 100, y: p.y }, 10);
+    const x1 = await trackX(page);
+    await f.down({ x: 60, y: 300 }, 2);
+    await f.drag({ x: 300, y: 300 }, 10, 2);
+    await f.drag({ x: p.x - 120, y: p.y }, 3, 1);
+    // Still following finger 1 only (20 px further), not finger 2.
+    expect(Math.abs((await trackX(page)) - (x1 - 20))).toBeLessThan(4);
+    await f.up(2);
+    await f.drag({ x: p.x - 240, y: p.y }, 12, 1);
+    await f.pause(150);
+    await f.up(1);
+    await expect(page).toHaveURL(/\/posts$/);
+    await atRest(page, 1);
+  });
+
+  test('touchcancel springs back', async ({ page }) => {
+    await ready(page, '/');
+    const f = await Touches.on(page);
+    const p = await body(page);
+    const before = await histLen(page);
+    await f.down(p);
+    await f.drag({ x: p.x - 0.7 * W, y: p.y }, 30);
+    expect(await trackX(page)).toBeLessThan(-200);
+    await f.pause(150);
+    await f.cancel();
+    await atRest(page, 0);
+    await page.waitForTimeout(300);
+    expect(await path(page)).toBe('/');
+    expect(await histLen(page)).toBe(before);
+  });
+
+  test('interrupts and retargets without double navigation', async ({ page }) => {
+    await ready(page, '/');
+    const before = await histLen(page);
+    // Flick, touch again mid-settle and drag back: the drag continues from where the page is.
+    const f = await Touches.on(page);
+    const p = await body(page);
+    await f.down(p);
+    await f.drag({ x: p.x - 120, y: p.y }, 6);
+    await f.up();
+    await page.waitForTimeout(90);
+    const mid = await trackX(page);
+    expect(mid).toBeLessThan(-100);
+    expect(mid).toBeGreaterThan(-W + 5);
+    await f.down({ x: p.x - 120, y: p.y });
+    expect(Math.abs((await trackX(page)) - mid)).toBeLessThan(40);
+    await f.drag({ x: p.x - 120 + 150, y: p.y }, 12);
+    await f.pause(150);
+    await f.up();
+    await page.waitForTimeout(900);
+    const at = await path(page);
+    const idx = at === '/' ? 0 : at === '/posts' ? 1 : 2;
+    await atRest(page, idx);
+    await expect(nav(page).locator('[data-status="active"]')).toHaveCount(1);
+    expect((await histLen(page)) - before).toBeLessThanOrEqual(1);
+  });
+
+  test('two quick pill taps end on the second tab with the route caught up', async ({ page }) => {
+    await ready(page, '/');
+    const before = await histLen(page);
+    // Two taps two frames apart: the first slide is still in flight when the second lands.
+    await page.evaluate(async () => {
+      const link = (name: string) =>
+        [...document.querySelectorAll<HTMLAnchorElement>('.pill-nav a')].find((a) => a.textContent?.trim() === name)!;
+      const frame = () => new Promise((r) => requestAnimationFrame(r));
+      link('Posts').click();
+      await frame();
+      await frame();
+      link('Growth').click();
+    });
+    await expect(page).toHaveURL(/\/growth$/);
+    await atRest(page, 2);
+    await page.waitForTimeout(500);
+    expect(await path(page)).toBe('/growth');
+    await atRest(page, 2);
+    await expect(tab(page, 'Growth')).toHaveAttribute('data-status', 'active');
+    expect((await histLen(page)) - before).toBe(1);
+  });
+
+  test('a tap landing while the previous slide is navigating is not undone', async ({ page }) => {
+    await ready(page, '/');
+    const before = await histLen(page);
+    // Tap Growth in the very frame Posts comes to rest: its navigate() is still resolving.
+    await page.evaluate(async () => {
+      const link = (name: string) =>
+        [...document.querySelectorAll<HTMLAnchorElement>('.pill-nav a')].find((a) => a.textContent?.trim() === name)!;
+      const track = document.querySelector<HTMLElement>('.swipe-track')!;
+      link('Posts').click();
+      // A mutation observer runs right after the frame that settled Posts, before its navigate() has resolved.
+      await new Promise<void>((res) => {
+        const mo = new MutationObserver(() => {
+          if (track.style.transform === 'translateX(-100%)') {
+            mo.disconnect();
+            res();
+          }
+        });
+        mo.observe(track, { attributes: true, attributeFilter: ['style'] });
+      });
+      link('Growth').click();
+    });
+    await expect(page).toHaveURL(/\/growth$/);
+    await page.waitForTimeout(900);
+    expect(await path(page)).toBe('/growth');
+    await atRest(page, 2);
+    await expect(tab(page, 'Growth')).toHaveAttribute('data-status', 'active');
+    expect((await histLen(page)) - before).toBe(2);
+  });
+
+  test('history entry per committed swipe equals a pill tap', async ({ page }) => {
+    await ready(page, '/');
+    const h0 = await histLen(page);
+    await tab(page, 'Posts').tap();
+    await expect(page).toHaveURL(/\/posts$/);
+    const tapDelta = (await histLen(page)) - h0;
+    await page.goBack();
+    await expect(page).toHaveURL(/\/$/);
+    await atRest(page, 0);
+    const h1 = await histLen(page);
+    const f = await Touches.on(page);
+    const p = await body(page);
+    await f.down(p);
+    await f.drag({ x: p.x - 0.6 * W, y: p.y }, 30);
+    await f.pause(150);
+    await f.up();
+    await expect(page).toHaveURL(/\/posts$/);
+    // Going back leaves Posts the same way for a tap and a swipe.
+    expect(tapDelta).toBe(1);
+    expect((await histLen(page)) - h1).toBeLessThanOrEqual(1);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/$/);
+    await atRest(page, 0);
+  });
+
+  test('touch scroll still shrinks the pill (touchmove never blocks a vertical scroll)', async ({ page }) => {
+    await ready(page, '/');
+    const f = await Touches.on(page);
+    const p = await body(page);
+    await f.down({ x: p.x, y: 700 });
+    await f.drag({ x: p.x, y: 700 - 300 }, 18);
+    await f.up();
+    await expect(nav(page)).toHaveAttribute('data-shrunk', '');
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(120);
+  });
+});

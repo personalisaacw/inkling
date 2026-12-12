@@ -3,6 +3,7 @@ import type { GrowthPoint, GrowthRange, PostRef } from '../../../shared/growth';
 import { FOLLOWERS_NOW } from '../../../shared/growthCopy';
 import { GROWTH_GEOMETRY, growthMapper, growthOption, readoutText } from '../../charts/growthOption';
 import type { ChartTheme } from '../../charts/theme';
+import { swipeOwnsEdge } from '../../swipe/owned';
 import { EChart } from './EChart';
 
 const HEIGHT = 200;
@@ -82,10 +83,12 @@ export function GrowthChart({ points, posts, range, tz, label, count }: Props) {
         ref={box}
         tabIndex={0}
         role="group"
+        data-swipe-ignore=""
         aria-label="Chart values. Drag, or use the arrow keys to step through points."
         className="relative mt-1 select-none touch-pan-y outline-none focus-visible:ring-2 focus-visible:ring-ink-3 rounded-control"
         style={{ height: HEIGHT }}
         onPointerDown={(e: PointerEvent) => {
+          if (swipeOwnsEdge(e.clientX)) return; // an edge swipe owns this touch
           dragging.current = true;
           box.current!.setPointerCapture(e.pointerId);
           move(e.clientX);
