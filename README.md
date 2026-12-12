@@ -69,7 +69,7 @@ To deploy it for real with your own Instagram account, follow [docs/SETUP.md](do
 ## How it works
 
 - One Cloudflare Worker serves the JSON API (Hono) and the React app, and runs the cron job.
-- The cron job runs every minute. Each post is captured every minute for its first hour, then less often until 48 hours.
+- The cron job runs every minute. Each post is captured every minute for its first hour, then less often until 96 hours.
 - Data lives in D1 (SQLite). In demo mode a fake Instagram client replaces the Graph API.
 - Cloudflare Access guards the API and sign-in, and the Worker checks the Access token on every API request.
 - Pure logic (schedule, deltas, follower split, traction) lives in `src/shared`, used by both the Worker and the app.
