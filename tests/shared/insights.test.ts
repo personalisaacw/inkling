@@ -119,6 +119,12 @@ describe("splitByShare", () => {
       expect(splitByShare(slices, post, lagging, 200 * MIN)).toEqual({ value: 2, partial: true });
     });
 
+    it("forgiving a null tail slice still flushes an older carry by the usual rule", () => {
+      const lagging = (a: number, b: number) => (b <= 120 * MIN ? 0 : null);
+      const r = splitByShare([sl(60, 120, 3), sl(120, 180, 5)], post, lagging, 183 * MIN);
+      expect(r.partial).toBe(true);
+    });
+
     it("a null account gain on a recent slice is forgiven even when the post side is null too", () => {
       expect(splitByShare([sl(0, 60, 4), sl(60, 120, 6)], (a, b) => (b > 60 * MIN ? null : post(a, b)), (a, b) => (b <= 60 * MIN ? acct(a, b) : null), 130 * MIN))
         .toEqual({ value: 2, partial: false });

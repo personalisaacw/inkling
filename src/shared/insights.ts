@@ -111,7 +111,7 @@ export function splitByShare(
     const acct = accountGainIn(from, s.to);
     if (acct === null && account !== null && s.to > wTo - TAIL_FORGIVEN_MS) {
       // the account total for this recent slice has not landed yet: forgiven like an uncaptured tail
-      carry = null;
+      flush();
       continue;
     }
     if (account === null || post === null || acct === null) {
