@@ -173,11 +173,11 @@ export class ShellController implements SwipeHandle {
     return this.pageW || window.innerWidth;
   }
 
-  prepare(): void {
+  prepare(prePaint = false): void {
     if (this.prepared || this.moving) return;
     this.prepared = true;
     this.willChange('transform');
-    if (this.modeNow === 'post') this.prePaintList(true);
+    if (prePaint && this.modeNow === 'post') this.prePaintList(true);
   }
 
   /** The list under the post is shown through the reveal clip, which at x = 0 sits entirely off screen: paint it now, hidden. */

@@ -31,9 +31,10 @@ export interface SwipeHandle {
   /**
    * A touch that may become a swipe has started: puts the layers that would move on the compositor now (will-change),
    * so the first moving frame has no layer to build. Idempotent. `unprepare` undoes it when the touch turns out to be
-   * a scroll or a tap (a swipe that begins takes it over and clears it at rest).
+   * a scroll or a tap (a swipe that begins takes it over and clears it at rest). `prePaint` also paints the list under a
+   * post, hidden: only for a touch that starts in the edge zone, where a back-swipe is likely and a scroll is not.
    */
-  prepare(): void;
+  prepare(prePaint?: boolean): void;
   unprepare(): void;
   /** The width of one page, px. */
   width(): number;

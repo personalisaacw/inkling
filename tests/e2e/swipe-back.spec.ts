@@ -86,6 +86,38 @@ test.describe('back-swipe on a post (phone)', () => {
     await expect.poll(() => page.locator('.swipe-post').count()).toBe(0);
   });
 
+  test('a touch on the content prepares nothing (a scroll is the usual touch there); an edge touch prepares at once', async ({ page }) => {
+    await standalone(page);
+    await openPost(page, 0);
+    const f = await Touches.on(page);
+    const wc = () => page.locator('.swipe-track').evaluate((t) => (t as HTMLElement).style.willChange);
+    const listOpacity = () => page.locator('.swipe-track').evaluate((t) => (t as HTMLElement).style.opacity);
+    const p = await titlePoint(page);
+    await f.down(p);
+    expect(await wc()).toBe('');
+    expect(await listOpacity()).toBe('');
+    await f.drag({ x: p.x, y: p.y - 50 }, 5);
+    expect(await wc()).toBe('');
+    await f.up();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(200);
+    const p2 = await titlePoint(page);
+    await f.down(p2);
+    expect(await wc()).toBe('');
+    await f.drag({ x: p2.x + 250, y: p2.y }, 12);
+    expect(await wc()).toBe('transform');
+    await f.pause(150);
+    await f.up();
+    await expect.poll(() => path(page)).toBe('/posts');
+    await openPost(page, 0);
+    await f.down({ x: 5, y: 400 });
+    expect(await wc()).toBe('transform');
+    expect(await listOpacity()).toBe('1');
+    await f.up();
+    await expect.poll(wc).toBe('');
+    expect(await listOpacity()).toBe('');
+  });
+
   test('full-width swipe right from content commits', async ({ page }) => {
     await openPost(page);
     const f = await Touches.on(page);
