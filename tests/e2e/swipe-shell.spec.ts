@@ -15,8 +15,8 @@ const scrollTo = async (page: Page, y: number) => {
   await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBeGreaterThan(y - 2);
 };
 
-/** Wait until Growth (mounted at idle) has real content in its clip. */
-const growthReady = (page: Page) => expect(pageEl(page, 2).locator('h1')).toBeAttached({ timeout: 15_000 });
+/** Wait until Growth (warmed at idle) is whole: its chart is mounted, not just the skeleton. */
+const growthReady = (page: Page) => expect(pageEl(page, 2).getByRole('group', { name: /Chart values/ })).toBeAttached({ timeout: 15_000 });
 
 async function countTransitions(page: Page) {
   await page.addInitScript(() => {

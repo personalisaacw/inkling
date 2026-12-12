@@ -53,11 +53,15 @@ export function SwipeShell() {
   const firstTab = useRef<number>(mode === 'tabs' ? index : -1).current;
   // Growth (lazy, with the charting library) is warmed in small background steps (warmup.ts). Its tree mounts in one of
   // them and never during a gesture or slide; until then its page shows the Growth skeleton.
-  const [growthOn, setGrowthOn] = useState(mode === 'tabs' && index === 2);
+  const [growthOn, setGrowthOn] = useState(() => {
+    const open = mode === 'tabs' && index === 2;
+    // Opened on Growth: it mounts whole with the shell, chart included. (Initial only: a later tree mount keeps its
+    // chart gated until the chart's own job.)
+    if (open) markAllChartsReady();
+    return open;
+  });
   const growthOnRef = useRef(growthOn);
   growthOnRef.current = growthOn;
-  // Opened on Growth: it mounts whole with the shell, chart included.
-  if (growthOn) markAllChartsReady();
   useEffect(() => {
     setWarmHost({
       mountGrowth: () => {

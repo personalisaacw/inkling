@@ -18,7 +18,8 @@ const standalone = (page: Page) =>
 async function ready(page: Page, path: string) {
   await page.goto(path);
   await expect(pageEl(page, 0)).toBeAttached();
-  await expect(pageEl(page, 2).locator('h1')).toBeAttached({ timeout: 15_000 });
+  // Warm means the chart is mounted, not just the skeleton's heading.
+  await expect(pageEl(page, 2).getByRole('group', { name: /Chart values/ })).toBeAttached({ timeout: 15_000 });
   await expect(page.locator('.swipe-track')).toBeAttached();
   await page.waitForTimeout(400);
 }
@@ -541,5 +542,33 @@ test.describe('swipe tabs (phone)', () => {
     expect(held.length).toBeGreaterThan(10);
     expect(held.every(([, paused]) => paused)).toBe(true);
     expect(after.some(([t, paused]) => t > rest + 300 && !paused)).toBe(true);
+  });
+
+  test('the tree and the chart mount in separate jobs, and the chart arrives in the placeholder box without a shift', async ({ page }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as { __seen?: { chartWithTree: boolean; h: number; doc: number } };
+      new MutationObserver(() => {
+        if (w.__seen) return;
+        const sec = document.querySelector<HTMLElement>('.swipe-page[data-i="2"] section[aria-label="Followers over time"]');
+        if (!sec) return;
+        w.__seen = {
+          chartWithTree: !!sec.querySelector('[role=group]'),
+          h: sec.getBoundingClientRect().height,
+          doc: document.querySelector<HTMLElement>('.swipe-page[data-i="2"]')!.offsetHeight,
+        };
+      }).observe(document, { childList: true, subtree: true });
+    });
+    await page.goto('/?swipe-test=1');
+    await expect(chart(page)).toBeAttached({ timeout: 15_000 });
+    await page.waitForTimeout(500);
+    const seen = await page.evaluate(() => (window as unknown as { __seen: { chartWithTree: boolean; h: number; doc: number } }).__seen);
+    expect(seen.chartWithTree).toBe(false);
+    const after = await page.evaluate(() => ({
+      h: document.querySelector<HTMLElement>('.swipe-page[data-i="2"] section[aria-label="Followers over time"]')!.getBoundingClientRect().height,
+      doc: document.querySelector<HTMLElement>('.swipe-page[data-i="2"]')!.offsetHeight,
+    }));
+    console.log(`chart section ${seen.h} -> ${after.h}; Growth page ${seen.doc} -> ${after.doc}`);
+    expect(Math.abs(after.h - seen.h)).toBeLessThanOrEqual(1);
+    expect(Math.abs(after.doc - seen.doc)).toBeLessThanOrEqual(1);
   });
 });
