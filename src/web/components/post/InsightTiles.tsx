@@ -43,10 +43,11 @@ function RowButton({ r, onOpen }: { r: RowModel; onOpen: () => void }) {
         <span className="min-w-0">
           <span className="block text-[15px] text-ink">{r.name}</span>
           <span className="block text-[13px] text-ink-3">{r.helper}</span>
+          {r.note ? <span className="num block sm:hidden text-[13px] font-medium text-ink-2">{r.note}</span> : null}
         </span>
         <span className="num ml-auto shrink-0 text-right text-[17px] font-bold text-ink">
           {r.value}
-          {r.note ? <span className="block text-[13px] font-medium text-ink-2">{r.note}</span> : null}
+          {r.note ? <span className="hidden sm:block text-[13px] font-medium text-ink-2">{r.note}</span> : null}
           {r.verdict ? (
             <span className="block text-[13px] font-medium" style={{ color: up ? 'var(--signal-text)' : 'var(--ink-2)' }}>
               {r.verdict}
@@ -110,11 +111,11 @@ function WatchBar({ i }: { i: PostInsight }) {
       <div className="relative h-2 rounded-pill" style={{ background: 'color-mix(in srgb, var(--ink) 10%, transparent)' }} role="img" aria-label={`Average view ${one(i.avgWatchSec)} of ${i.lengthSec} seconds`}>
         <div className="absolute inset-y-0 left-0 rounded-pill" style={{ width: `${fill}%`, background: 'var(--ink)' }} />
         <div className="absolute -top-0.5 h-3 w-px" style={{ left: `${tick}%`, background: 'var(--ink-3)' }} />
-        <span className="absolute top-3.5 text-[11px] leading-none text-ink-3 -translate-x-1/2" style={{ left: `${tick}%` }}>
+        <span className="absolute top-[18px] text-[11px] leading-none text-ink-3 -translate-x-1/2" style={{ left: `${tick}%` }}>
           3s
         </span>
       </div>
-      <p className="num mt-6 mb-0 text-[13px] text-ink-3">
+      <p className="num mt-7 mb-0 text-[13px] text-ink-3">
         {one(i.avgWatchSec)} s average view · {i.lengthSec} s reel
       </p>
     </div>
