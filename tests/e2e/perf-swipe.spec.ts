@@ -223,6 +223,9 @@ test.describe('swipe perf @perf', () => {
             appFirst: med(app, (m) => m.firstFrameMs),
             floorLast: med(floor, (m) => m.lastMovingMs),
             appLast: med(app, (m) => m.lastMovingMs),
+            preMs: med(app, (m) => m.preMs),
+            floorPreMs: med(floor, (m) => m.preMs),
+            preEls: Math.max(...app.map((a) => a.m.preEls)),
             swapMs: med(app, (m) => m.swapMs),
             swapEachMedian: Array.from({ length: Math.max(...app.map((a) => a.m.swapEach.length)) }, (_, i) => r1(median(app.map((a) => a.m.swapEach[i] ?? 0)))),
             swapMsMax: Math.max(...app.map((a) => a.m.swapMs)),
@@ -257,6 +260,10 @@ test.describe('swipe perf @perf', () => {
             if (e) expect.soft(app, `${what} frame ${app} ms exceeds its exception ceiling (${e.why})`).toBeLessThanOrEqual(e.max * scale);
             else expect.soft(app, `${what} frame ${app} ms vs floor ${flr} ms (+${scale} ms: 1 ms at 4x, scaled with the throttle)`).toBeLessThanOrEqual(flr + scale);
           }
+          // Touchstart to the first moving frame (the hold feedback, the layer promotion, the controller's reads): within 3 ms
+          // of the floor, and no page-wide restyle. A press feedback that toggles an inherited property restyles ~790 elements here.
+          expect.soft(row.preMs, `touchstart..first moving frame ${row.preMs} ms vs floor ${row.floorPreMs} ms (+${3 * scale} ms)`).toBeLessThanOrEqual(row.floorPreMs + 3 * scale);
+          expect.soft(row.preEls, 'style recalc elements before the first moving frame').toBeLessThanOrEqual(30);
           // Role swap: 8 ms is the target (reported in the table), 16.7 ms the hard limit, at 4x.
           // Every frame of the swap window counts: the rest frame, the router's commit, and the deferred role flip.
           if (rate === 4) {

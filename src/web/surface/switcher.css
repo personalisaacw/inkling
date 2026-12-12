@@ -13,9 +13,9 @@
   transform: scale(0.965);
   opacity: 0.9;
 }
-/* Touch: no text selection or callout while a press is pending (toggled by useLongPress; never blocked otherwise). */
-.page-root[data-pressing],
-.page-root[data-pressing] main {
+/* Touch: no text selection or callout on the pressed element while a press is pending (toggled by useLongPress; never blocked
+   otherwise). Scoped to that element: these properties are inherited, so on the page root they restyled every element. */
+.page-root[data-pressing] [data-press-target] {
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;

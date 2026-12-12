@@ -357,6 +357,9 @@ export interface GestureMetrics {
   swapFrames: number;
   /** Main-thread ms of each frame in the swap window (rest frame first). */
   swapEach: number[];
+  /** Frames from touchstart up to (not including) the first moving frame: worst main-thread ms and largest style recalc. */
+  preMs: number;
+  preEls: number;
   hasBegin: boolean;
   hasRest: boolean;
   /** touchstart .. last moving frame (the spring's last write). */
@@ -418,6 +421,8 @@ export function measureGesture(run: PageRun, a: Analysis): GestureMetrics {
     swapMs: swap.length ? Math.max(...swap.map((x) => x.total)) : NaN,
     swapFrames: swap.length,
     swapEach: swap.map((x) => x.total),
+    preMs: iT >= 0 && iB > iT ? Math.max(...frames.slice(iT, iB).map((x) => x.total)) : 0,
+    preEls: iT >= 0 && iB > iT ? Math.max(...frames.slice(iT, iB).map((x) => x.styleEls)) : 0,
     hasBegin: a.marks.begin != null,
     hasRest: a.marks.rest != null,
     dragLayouts: sum(drag, 'layouts'),

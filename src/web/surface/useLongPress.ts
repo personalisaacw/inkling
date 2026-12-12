@@ -38,11 +38,16 @@ export function useLongPress<T extends HTMLElement>(onFire: () => void): RefObje
       window.removeEventListener('click', swallow, true);
     };
 
+    // The element under the finger: the press's no-selection / no-callout style goes on it alone. On the page root every
+    // element inherited it, a ~790-element restyle when the feedback starts and again when it ends.
+    let pressEl: Element | null = null;
     const cancel = () => {
       window.clearTimeout(timer);
       window.clearTimeout(feedbackTimer);
       start = null;
       delete root.dataset.pressing;
+      pressEl?.removeAttribute('data-press-target');
+      pressEl = null;
     };
     const down = (e: PointerEvent) => {
       if (!e.isPrimary || e.button !== 0 || !(e.target instanceof Element) || !isPressTarget(e.target)) return;
@@ -52,6 +57,8 @@ export function useLongPress<T extends HTMLElement>(onFire: () => void): RefObje
       guarding = true;
       window.clearTimeout(guardTimer);
       start = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
+      pressEl = e.target;
+      pressEl.setAttribute('data-press-target', '');
       if (isPhone()) feedbackTimer = window.setTimeout(() => void (start && (root.dataset.pressing = 'true')), PRESS_FEEDBACK_MS);
       else root.dataset.pressing = 'true';
       timer = window.setTimeout(() => {

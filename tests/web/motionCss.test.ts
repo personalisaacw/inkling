@@ -45,6 +45,22 @@ describe('rulings', () => {
   });
 });
 
+describe('hold feedback', () => {
+  const hook = read('surface/useLongPress.ts');
+  it('waits PRESS_FEEDBACK_MS (100 ms) on phones only, shows at once elsewhere', () => {
+    expect(read('surface/longPress.ts')).toMatch(/PRESS_FEEDBACK_MS = 100;/);
+    expect(hook).toMatch(/if \(isPhone\(\)\) feedbackTimer = window\.setTimeout\(.*PRESS_FEEDBACK_MS\)/);
+    expect(hook).toMatch(/else root\.dataset\.pressing = 'true';/);
+    expect(hook).toMatch(/window\.clearTimeout\(feedbackTimer\)/);
+  });
+  it('keeps the inherited no-select / no-callout off the page root (it restyled every element at touchstart)', () => {
+    expect(switcher).toMatch(/\.page-root\[data-pressing\] \[data-press-target\] \{[^}]*user-select: none/);
+    expect(switcher).not.toMatch(/\.page-root\[data-pressing\],\s*\n?\.page-root\[data-pressing\] main \{[^}]*user-select/);
+    expect(hook).toContain("setAttribute('data-press-target'");
+    expect(hook).toContain("removeAttribute('data-press-target'");
+  });
+});
+
 describe('reduced motion', () => {
   it('is one block in styles.css, none in switcher.css', () => {
     expect(styles.match(/@media \(prefers-reduced-motion: reduce\)/g)).toHaveLength(1);
