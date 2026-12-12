@@ -1,4 +1,5 @@
 import { scrubSecrets, type IgComment, type IgMedia, type IgMediaInsights, type IgProfile } from './ig/client';
+import { CAPTURE_END_MIN } from '../shared/schedule';
 
 const MIN_MS = 60_000;
 export const HOUR_MS = 3_600_000;
@@ -471,10 +472,10 @@ export const PREV_FIRST_HOUR_SQL = `SELECT m.id, m.caption, m.thumbnail_url, m.m
 FROM (${PREV_MEDIA_15}) m
 JOIN media_snapshot s ON s.media_id = m.id AND s.minutes_since_post <= 60
 ORDER BY m.posted_at DESC, s.capture_minute`;
-/** Binds: account_id, posted_at. Capture ages and views for the 10 newest earlier posts, up to 48 h of each plus the first capture after it (the 48 h point, clamped by the caller). */
+/** Binds: account_id, posted_at. Capture ages and views for the 10 newest earlier posts, up to 96 h of each plus the first capture after it (the 96 h point, clamped by the caller). */
 export const PREV_CURVES_SQL = `SELECT m.id, m.posted_at, s.minutes_since_post, s.views
 FROM (SELECT id, posted_at FROM media WHERE account_id = ?1 AND posted_at < ?2 ORDER BY posted_at DESC LIMIT 10) m
-JOIN media_snapshot s ON s.media_id = m.id AND s.minutes_since_post <= 2880 + 60 AND s.views IS NOT NULL
+JOIN media_snapshot s ON s.media_id = m.id AND s.minutes_since_post <= ${CAPTURE_END_MIN} + 60 AND s.views IS NOT NULL
 ORDER BY m.posted_at DESC, s.capture_minute`;
 export const OVERVIEW_NEWEST_PROFILE_SQL =
   'SELECT followers_count, media_count FROM account_profile_snapshot WHERE account_id = ? ORDER BY capture_minute DESC LIMIT 1';

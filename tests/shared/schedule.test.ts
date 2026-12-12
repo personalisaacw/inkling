@@ -21,14 +21,16 @@ describe('mediaIntervalMinutes', () => {
     expect(mediaIntervalMinutes(719)).toBe(5);
     expect(mediaIntervalMinutes(720)).toBe(60);
     expect(mediaIntervalMinutes(2879)).toBe(60);
-    expect(mediaIntervalMinutes(2880)).toBe('final');
-    expect(mediaIntervalMinutes(3600)).toBe('final');
+    expect(mediaIntervalMinutes(2880)).toBe(60);
+    expect(mediaIntervalMinutes(5759)).toBe(60);
+    expect(mediaIntervalMinutes(5760)).toBe('final');
+    expect(mediaIntervalMinutes(6000)).toBe('final');
     expect(mediaIntervalMinutes(-1)).toBeNull();
   });
 });
 
 describe('CAPTURE_END_MIN', () => {
-  it('is 48 h', () => expect(CAPTURE_END_MIN).toBe(2880));
+  it('is 96 h', () => expect(CAPTURE_END_MIN).toBe(5760));
   it('keeps 1-minute capture in the first hour', () => expect(mediaIntervalMinutes(59)).toBe(1));
 });
 
@@ -53,14 +55,15 @@ describe('account/profile intervals', () => {
 });
 
 describe('commentsIntervalMinutes', () => {
-  it('is 5 until hour 12, 60 until hour 48, then null', () => {
+  it('is 5 until hour 12, 60 until hour 96, then null', () => {
     expect(commentsIntervalMinutes(-1)).toBeNull();
     expect(commentsIntervalMinutes(0)).toBe(5);
     expect(commentsIntervalMinutes(719)).toBe(5);
     expect(commentsIntervalMinutes(720)).toBe(60);
-    expect(commentsIntervalMinutes(2879)).toBe(60);
-    expect(commentsIntervalMinutes(2880)).toBeNull();
-    expect(commentsIntervalMinutes(3600)).toBeNull();
+    expect(commentsIntervalMinutes(2880)).toBe(60);
+    expect(commentsIntervalMinutes(5759)).toBe(60);
+    expect(commentsIntervalMinutes(5760)).toBeNull();
+    expect(commentsIntervalMinutes(6000)).toBeNull();
   });
 });
 
@@ -99,10 +102,10 @@ describe('pacificMidnight', () => {
   });
 });
 
-describe('48 h boundary (2879 / 2880 / 2881)', () => {
-  it('is hourly just before, final from 2880 on', () => {
-    expect(mediaIntervalMinutes(2879)).toBe(60);
-    expect(mediaIntervalMinutes(2880)).toBe('final');
-    expect(mediaIntervalMinutes(2881)).toBe('final');
+describe('96 h boundary (5759 / 5760 / 5761)', () => {
+  it('is hourly just before, final from 5760 on', () => {
+    expect(mediaIntervalMinutes(5759)).toBe(60);
+    expect(mediaIntervalMinutes(5760)).toBe('final');
+    expect(mediaIntervalMinutes(5761)).toBe('final');
   });
 });

@@ -96,14 +96,21 @@ describe("runTick", () => {
     expect(r.mediaCaptured).toEqual(["m1"]);
   });
 
-  it("completes at 48h", async () => {
-    await trackedPost("old", NOW - 2881 * MIN, NOW - 10 * MIN);
+  it("completes at 96h", async () => {
+    await trackedPost("old", NOW - 5761 * MIN, NOW - 10 * MIN);
     const r = await runTick(env, NOW);
     expect(r.mediaCaptured).toEqual(["old"]);
     expect((await db.prepare("SELECT status FROM media WHERE id='old'").first<any>()).status).toBe("complete");
     // no longer tracked: a later tick does not capture it again
     const r2 = await runTick(env, NOW + 5 * MIN);
     expect(r2.mediaCaptured).toEqual([]);
+  });
+
+  it("does not complete a post at 48h: it is still hourly-tracked", async () => {
+    await trackedPost("mid", NOW - 2880 * MIN, NOW - 61 * MIN);
+    const r = await runTick(env, NOW);
+    expect(r.mediaCaptured).toEqual(["mid"]);
+    expect((await db.prepare("SELECT status FROM media WHERE id='mid'").first<any>()).status).toBe("tracking");
   });
 
   it("records gap", async () => {
@@ -212,7 +219,7 @@ describe("runTick", () => {
     });
 
     it("completes after 3 failed final attempts", async () => {
-      await trackedPost("m1", NOW - 3000 * MIN, NOW - 2000 * MIN);
+      await trackedPost("m1", NOW - 5880 * MIN, NOW - 2000 * MIN);
       for (const ago of [95, 65]) {
         await db
           .prepare("INSERT INTO capture_gap (media_id, expected_at, reason) VALUES ('m1', ?, 'error:other')")
@@ -226,14 +233,14 @@ describe("runTick", () => {
     });
 
     it("keeps trying a final that has failed fewer than 3 times", async () => {
-      await trackedPost("m1", NOW - 2890 * MIN, NOW - 2000 * MIN);
+      await trackedPost("m1", NOW - 5770 * MIN, NOW - 2000 * MIN);
       const { client } = failing();
       await runTick(env, NOW, client);
       expect(await status("m1")).toBe("tracking");
     });
 
-    it("completes a failing final once age exceeds 2880 + 120 min", async () => {
-      await trackedPost("m1", NOW - 3010 * MIN, NOW - 2000 * MIN);
+    it("completes a failing final once age exceeds 5760 + 120 min", async () => {
+      await trackedPost("m1", NOW - 5890 * MIN, NOW - 2000 * MIN);
       const { client } = failing();
       await runTick(env, NOW, client);
       expect(await status("m1")).toBe("complete");
@@ -469,8 +476,8 @@ describe("comments collection", () => {
     expect(calls).toEqual([]);
   });
 
-  it("does not fetch comments for a post past 48 hours", async () => {
-    await trackedPost("old", NOW - 3700 * MIN, NOW - 10 * MIN);
+  it("does not fetch comments for a post past 96 hours", async () => {
+    await trackedPost("old", NOW - 5900 * MIN, NOW - 10 * MIN);
     const { client, calls } = stub(async () => []);
     await runTick(env, NOW, client);
     expect(calls).toEqual([]);
@@ -487,8 +494,8 @@ describe("comments collection", () => {
     expect(calls).toEqual(["m1"]);
   });
 
-  it("the hourly comments retry still stops at 48 hours, and other errors keep the 5 minute cadence", async () => {
-    await trackedPost("old", NOW - 3700 * MIN, NOW - 10 * MIN);
+  it("the hourly comments retry still stops at 96 hours, and other errors keep the 5 minute cadence", async () => {
+    await trackedPost("old", NOW - 5900 * MIN, NOW - 10 * MIN);
     await db.prepare("UPDATE media SET comments_error = 'permission', comments_fetched_at = ? WHERE id = 'old'").bind(NOW - 600 * MIN).run();
     await trackedPost("m2", NOW - 30 * MIN, NOW - 2 * MIN);
     await db.prepare("UPDATE media SET comments_error = 'other', comments_fetched_at = ? WHERE id = 'm2'").bind(NOW - 10 * MIN).run();
@@ -879,9 +886,9 @@ describe("back-off: hard and soft failures", () => {
     expect(calls.mediaComments).toBeGreaterThan(0);
   });
 
-  // Final capture opens at age 2880 minutes. Failed attempts are 60 minutes apart, so the third fails at age 3000,
+  // Final capture opens at age 5760 minutes. Failed attempts are 60 minutes apart, so the third fails at age 5880,
   // exactly the end of the 120 minute grace: only the three-failure rule can complete the post.
-  const FINAL_AGE = 2880 * MIN;
+  const FINAL_AGE = 5760 * MIN;
   const status = async (id: string) =>
     (await db.prepare("SELECT status FROM media WHERE id = ?").bind(id).first<any>()).status;
 
@@ -906,7 +913,7 @@ describe("back-off: hard and soft failures", () => {
   });
 
   it("a final-stage post past the 2 hour grace is completed by its first failure (grace rule only)", async () => {
-    await trackedPost("old", T - 3001 * MIN, T - 2000 * MIN);
+    await trackedPost("old", T - 5881 * MIN, T - 2000 * MIN);
     const { client, failures } = spy();
     failures.mediaInsights = permission;
     await runTick(envA, T, client);
