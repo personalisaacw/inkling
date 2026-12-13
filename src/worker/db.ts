@@ -535,7 +535,7 @@ LEFT JOIN media_snapshot s ON s.media_id = m.id
 ORDER BY m.posted_at DESC`;
 
 export const MEDIA_BY_ID_SQL =
-  'SELECT id, account_id, caption, permalink, thumbnail_url, media_product_type, posted_at, status, comments_fetched_at, comments_error, length_ms FROM media WHERE id = ?';
+  'SELECT id, account_id, caption, permalink, thumbnail_url, media_product_type, posted_at, status, comments_fetched_at, comments_error, length_ms, backfill_skip_rate, backfill_avg_watch_ms, backfill_at, backfill_attempts FROM media WHERE id = ?';
 export const TOP_COMMENTS_SQL =
   'SELECT username, text, like_count, commented_at FROM media_comment WHERE media_id = ? ORDER BY like_count DESC, commented_at DESC LIMIT 3';
 export const POST_SNAPSHOTS_SQL = `SELECT ${SNAP_COLS} FROM media_snapshot WHERE media_id = ? ORDER BY capture_minute`;
@@ -564,10 +564,11 @@ LEFT JOIN media_snapshot s ON s.media_id = m.id
   AND s.capture_minute = (SELECT MAX(capture_minute) FROM media_snapshot WHERE media_id = m.id AND minutes_since_post <= ?3 AND minutes_since_post >= ?4)
 ORDER BY m.posted_at DESC`;
 // 40, not 10: some earlier posts lack the value (new columns, Reels-only metrics) and the usual needs 10 that have it.
-/** Binds: account_id, posted_at, age minutes, earliest acceptable age. The 40 newest earlier posts with the values the usual ratios need, from their last snapshot in [earliest, age]. */
-export const PREV_INSIGHT_SQL = `SELECT m.media_product_type, s.views, s.reach, s.shares, s.total_interactions, s.skip_rate, s.avg_watch_ms
-FROM (SELECT id, media_product_type, posted_at FROM media WHERE account_id = ?1 AND posted_at < ?2 ORDER BY posted_at DESC LIMIT 40) m
-JOIN media_snapshot s ON s.media_id = m.id
+/** Binds: account_id, posted_at, age minutes, earliest acceptable age. The 40 newest earlier posts with the values the usual ratios need, from their last snapshot in [earliest, age]; a Reel's one-time fetched watch values fill in where that snapshot has none (or there is no snapshot in range). */
+export const PREV_INSIGHT_SQL = `SELECT m.media_product_type, s.views, s.reach, s.shares, s.total_interactions,
+  COALESCE(s.skip_rate, m.backfill_skip_rate) AS skip_rate, COALESCE(s.avg_watch_ms, m.backfill_avg_watch_ms) AS avg_watch_ms
+FROM (SELECT id, media_product_type, posted_at, backfill_skip_rate, backfill_avg_watch_ms FROM media WHERE account_id = ?1 AND posted_at < ?2 ORDER BY posted_at DESC LIMIT 40) m
+LEFT JOIN media_snapshot s ON s.media_id = m.id
   AND s.capture_minute = (SELECT MAX(capture_minute) FROM media_snapshot WHERE media_id = m.id AND minutes_since_post <= ?3 AND minutes_since_post >= ?4)
 ORDER BY m.posted_at DESC`;
 /** Binds: account_id, posted_at. First-hour views for the same 15 posts, plus the columns SimilarPost needs. */

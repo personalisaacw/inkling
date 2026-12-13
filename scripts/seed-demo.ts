@@ -107,6 +107,12 @@ sql.push(
 const LEGACY_END_MIN: Record<string, number> = { 'demo-seed-2': 2880, 'demo-seed-3': 3600 };
 const endMinFor = (id: string) => LEGACY_END_MIN[id] ?? CAPTURE_END_MIN;
 
+// One finished Reel whose watch values were never captured while tracking: it carries the one-time fetch instead
+// (media.backfill_*), as a Reel from before the collector read them would after the backfill runs.
+const BACKFILL_REEL_ID = 'demo-goal-1';
+const BACKFILL_SKIP_RATE = 0.32;
+const BACKFILL_AVG_WATCH_MS = 7200;
+
 /** Capture ages (minutes) following the schedule, up to min(age, endMin). */
 function captureAges(ageMin: number, endMin: number): number[] {
   const out: number[] = [];
@@ -130,10 +136,14 @@ for (const p of posts) {
     );
   }
   sql.push(`UPDATE media SET comments_fetched_at = ${now} WHERE id = ${q(p.id)};`);
+  if (p.id === BACKFILL_REEL_ID) {
+    sql.push(`UPDATE media SET backfill_skip_rate = ${BACKFILL_SKIP_RATE}, backfill_avg_watch_ms = ${BACKFILL_AVG_WATCH_MS}, backfill_at = ${now - HOUR}, backfill_attempts = 1, backfill_tried_at = ${now - HOUR} WHERE id = ${q(p.id)};`);
+  }
   for (const age of captureAges((now - p.postedAt) / MIN, endMin)) {
     const t = p.postedAt + age * MIN;
     const d = demoMediaTotals(p.seed, age);
     const x = demoReelExtras(p.seed, d, p.type === 'REELS');
+    if (p.id === BACKFILL_REEL_ID) Object.assign(x, { skipRate: null, avgWatchMs: null, totalWatchMs: null });
     sql.push(
       `INSERT INTO media_snapshot (media_id, captured_at, capture_minute, minutes_since_post, views, reach, likes, comments, shares, saved, total_interactions, follows, profile_visits, skip_rate, avg_watch_ms, total_watch_ms, reposts, raw) VALUES (${q(p.id)}, ${t}, ${Math.floor(t / MIN)}, ${age}, ${n(d.views)}, ${n(d.reach)}, ${n(d.likes)}, ${n(d.comments)}, ${n(d.shares)}, ${n(d.saved)}, ${n(d.totalInteractions)}, ${n(d.follows)}, ${n(d.profileVisits)}, ${n(x.skipRate)}, ${n(x.avgWatchMs)}, ${n(x.totalWatchMs)}, ${x.reposts}, ${RAW});`,
     );

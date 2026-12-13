@@ -208,7 +208,7 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
     const m = await db
       .prepare(MEDIA_BY_ID_SQL)
       .bind(c.req.param('id'))
-      .first<MediaSummaryRow & { account_id: number; comments_fetched_at: number | null; comments_error: string | null; length_ms: number | null }>();
+      .first<MediaSummaryRow & { account_id: number; comments_fetched_at: number | null; comments_error: string | null; length_ms: number | null; backfill_skip_rate: number | null; backfill_avg_watch_ms: number | null; backfill_at: number | null; backfill_attempts: number }>();
     if (!m) return c.json({ error: 'not_found' }, 404);
 
     const { results: snaps } = await db
@@ -366,6 +366,13 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
       now: Date.now(),
       isReel: m.media_product_type === 'REELS',
       lengthMs: m.length_ms,
+      ended: m.status === 'complete',
+      backfill: {
+        skipRate: m.backfill_skip_rate,
+        avgWatchMs: m.backfill_avg_watch_ms,
+        at: m.backfill_at,
+        attempts: m.backfill_attempts,
+      },
       snaps: snaps.map((r) => ({
         t: r.captured_at,
         views: r.views,

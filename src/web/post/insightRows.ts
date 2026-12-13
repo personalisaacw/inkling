@@ -1,4 +1,5 @@
 import type { Estimate, PostInsight } from '../../shared/api-types';
+import { shortDate } from '../../shared/growthCopy';
 import { formatExact } from '../format';
 import type { Verdict } from './driving';
 
@@ -23,6 +24,9 @@ const SKIP_NOTE = 'Instagram marks skip rate as an estimate it is still refining
 const SPLIT_NOTE = 'Estimates get less certain when you post several times close together.';
 const SO_FAR = ' The post is under 2 days old, so this is the total so far and will grow.';
 
+const STARTED_LATE = 'Inkling started collecting this after this post finished tracking.';
+const NOT_SHARED = "Instagram didn't share this for this post.";
+
 const one = (n: number) => n.toFixed(1);
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 const secs = (ms: number) => `${one(ms / 1000)} s`;
@@ -37,13 +41,21 @@ function estimateText(e: Estimate): string {
 }
 
 /** Builds the three tiles' rows. `watch` is null for anything that is not a Reel. */
-export function insightRows(i: PostInsight, ageMin: number): { watch: Row[] | null; interactions: Row[]; profile: Row[] } {
+export function insightRows(i: PostInsight, ageMin: number, tz?: string): { watch: Row[] | null; interactions: Row[]; profile: Row[] } {
   const views = i.views ?? 0;
   const reach = i.reach ?? 0;
   const shares = i.shares;
   const inter = i.totalInteractions;
   const n = (v: number) => formatExact(v);
   const reelNote = (usual: number | null) => (usual === null ? NEEDS_REELS : USUAL_NOTE);
+
+  // A blank watch row explains itself by where the values stand; a still-tracking post keeps its own copy.
+  const blankHow = (tracking: string) =>
+    i.watchSource === 'notCollected' ? STARTED_LATE : i.watchSource === 'notShared' || i.watchSource === 'backfill' ? NOT_SHARED : tracking;
+  const readNote =
+    i.watchSource === 'backfill' && i.backfillAt !== null
+      ? ` Read from Instagram on ${shortDate(i.backfillAt, tz ?? Intl.DateTimeFormat().resolvedOptions().timeZone)}, after tracking ended, so it covers the post's whole life.`
+      : '';
 
   let watch: Row[] | null = null;
   if (i.isReel) {
@@ -62,9 +74,9 @@ export function insightRows(i: PostInsight, ageMin: number): { watch: Row[] | nu
           tells: 'How well your opening hooks people. The first 3 seconds decide whether Instagram keeps showing your reel.',
           how:
             i.skipRate === null
-              ? 'Instagram shares the opening numbers once more people have watched.'
+              ? blankHow('Instagram shares the opening numbers once more people have watched.')
               : `Instagram says ${pct(i.skipRate)} of views skipped in the first 3 seconds. 100% − ${pct(i.skipRate)} = ${pct(hook!)}.`,
-          know: `${SKIP_NOTE} ${reelNote(i.usual.hook)}`,
+          know: `${SKIP_NOTE} ${reelNote(i.usual.hook)}${readNote}`,
         },
       },
       {
@@ -78,11 +90,11 @@ export function insightRows(i: PostInsight, ageMin: number): { watch: Row[] | nu
           tells: 'How long a typical view lasted. Reels that people watch to the end tend to be shown to more people.',
           how:
             avg === null
-              ? 'Instagram shares the average watch time once more people have watched.'
+              ? blankHow('Instagram shares the average watch time once more people have watched.')
               : i.lengthMs === null
                 ? `Instagram says the average view lasted ${secs(avg)}. Inkling shows the number as given.`
                 : `Instagram says the average view lasted ${secs(avg)} and the reel is ${length} seconds long, so a typical view saw ${pct(avg / i.lengthMs)} of it.`,
-          know: `${i.lengthMs === null ? "Instagram doesn't give the length of reels that use licensed music, so only the seconds are shown." : "The reel's length is read from the video file."} ${reelNote(i.usual.watch)}`,
+          know: `${i.lengthMs === null ? "Instagram doesn't give the length of reels that use licensed music, so only the seconds are shown." : "The reel's length is read from the video file."} ${reelNote(i.usual.watch)}${readNote}`,
         },
       },
       {

@@ -248,3 +248,39 @@ describe("buildInsight own counts and Reels-only usual", () => {
     expect(buildInsight(input({ isReel: false, earlier })).usual.viewsPerAccount).toBeNull();
   });
 });
+
+describe("buildInsight watch values from the one-time fetch", () => {
+  const snap = (t: number, o: Partial<InsightInput["snaps"][number]> = {}) => ({
+    t, views: 10, reach: 5, shares: null, reposts: null, totalInteractions: null, skipRate: null, avgWatchMs: null, profileVisits: null, follows: null, ...o,
+  });
+  const input = (o: Partial<InsightInput>): InsightInput => ({
+    postedAt: 0, now: 3_600_000, isReel: true, lengthMs: null, snaps: [snap(1000)], profileRows: [], viewRows: [], followerHours: [],
+    nonFollowerShare: null, earlier: [], ...o,
+  });
+  const got = { skipRate: 0.4, avgWatchMs: 5000, at: 1_700_000_000_000, attempts: 1 };
+  it("uses the fetched values when no snapshot has them", () => {
+    const r = buildInsight(input({ ended: true, backfill: got }));
+    expect(r).toMatchObject({ skipRate: 0.4, avgWatchMs: 5000, watchSource: "backfill", backfillAt: got.at });
+  });
+  it("a snapshot value wins over the fetched one", () => {
+    const r = buildInsight(input({ ended: true, snaps: [snap(1000, { skipRate: 0.1, avgWatchMs: 9000 })], backfill: got }));
+    expect(r).toMatchObject({ skipRate: 0.1, avgWatchMs: 9000, watchSource: "tracked", backfillAt: null });
+  });
+  it("says tracked while the post is still tracking, even with no value", () => {
+    expect(buildInsight(input({ ended: false, backfill: null })).watchSource).toBe("tracked");
+  });
+  it("finished with no value and a fetch still to come says notCollected; after 3 empty tries, notShared", () => {
+    expect(buildInsight(input({ ended: true, backfill: { skipRate: null, avgWatchMs: null, at: null, attempts: 0 } })).watchSource).toBe("notCollected");
+    expect(buildInsight(input({ ended: true, backfill: { skipRate: null, avgWatchMs: null, at: null, attempts: 2 } })).watchSource).toBe("notCollected");
+    expect(buildInsight(input({ ended: true, backfill: { skipRate: null, avgWatchMs: null, at: null, attempts: 3 } })).watchSource).toBe("notShared");
+  });
+  it("is null for a post that is not a Reel", () => {
+    expect(buildInsight(input({ isReel: false, ended: true, backfill: null })).watchSource).toBeNull();
+  });
+  it("earlier finished Reels with only fetched values count toward the usual", () => {
+    const e = (skipRate: number | null, avgWatchMs: number | null) => ({ isReel: true, views: null, reach: null, shares: null, totalInteractions: null, skipRate, avgWatchMs });
+    const r = buildInsight(input({ earlier: [e(0.2, 1000), e(0.4, 2000), e(0.6, 3000)] }));
+    expect(r.usual.hook).toBeCloseTo(0.6, 5);
+    expect(r.usual.watch).toBe(2000);
+  });
+});

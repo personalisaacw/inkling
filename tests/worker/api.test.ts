@@ -692,6 +692,39 @@ describe("post detail insight", () => {
       expect(u.watch).toBe(2000);
     });
 
+    it("earlier finished reels with only fetched values count toward the usual", async () => {
+      await seedPost();
+      for (const [n, skip, avg] of [[1, 0.2, 1000], [2, 0.4, 2000], [3, 0.6, 3000]] as const) {
+        await earlier(`B${n}`, n, null); // has snapshots but no watch values in them
+        await db.prepare("UPDATE media SET status = 'complete', backfill_skip_rate = ?, backfill_avg_watch_ms = ?, backfill_at = 1 WHERE id = ?").bind(skip, avg, `B${n}`).run();
+      }
+      const u = (await detail("P")).insight.usual;
+      expect(u.hook).toBeCloseTo(0.6, 5);
+      expect(u.watch).toBe(2000);
+    });
+
+    it("an earlier reel with no snapshot in the comparison window still counts through its fetched values", async () => {
+      await seedPost();
+      for (const [n, skip, avg] of [[1, 0.2, 1000], [2, 0.4, 2000], [3, 0.6, 3000]] as const) {
+        const posted = baseT + n * 1000 * MIN;
+        await addPost(`N${n}`, posted, "complete");
+        await addSnap(`N${n}`, posted, 5000, 100); // only a snapshot far past the window
+        await db.prepare("UPDATE media SET backfill_skip_rate = ?, backfill_avg_watch_ms = ?, backfill_at = 1 WHERE id = ?").bind(skip, avg, `N${n}`).run();
+      }
+      const u = (await detail("P")).insight.usual;
+      expect(u.hook).toBeCloseTo(0.6, 5);
+      expect(u.watch).toBe(2000);
+    });
+
+    it("a snapshot value beats the fetched one for an earlier reel", async () => {
+      await seedPost();
+      await earlier("E1", 1, 0.2);
+      await earlier("E2", 2, 0.4);
+      await earlier("E3", 3, 0.6);
+      await db.prepare("UPDATE media SET backfill_skip_rate = 0.99, backfill_avg_watch_ms = 99999 WHERE id = 'E3'").run();
+      expect((await detail("P")).insight.usual.hook).toBeCloseTo(0.6, 5);
+    });
+
     it("uses only posts that have the value", async () => {
       await seedPost();
       await earlier("E1", 1, 0.2);
@@ -702,6 +735,32 @@ describe("post detail insight", () => {
       expect(u.sharesPerReach).toBeCloseTo(0.02, 5); // median of 1/100, 2/100, 3/100
       expect(u.interactionsPerReach).toBeCloseTo(0.2, 5);
       expect(u.viewsPerAccount).toBeGreaterThan(0);
+    });
+  });
+  describe("watch source", () => {
+    it("a finished reel with no readings and a fetch still to come is notCollected", async () => {
+      const posted = await seedPost();
+      await db.prepare("UPDATE media SET status = 'complete' WHERE id = 'P'").run();
+      await db.prepare("UPDATE media_snapshot SET skip_rate = NULL, avg_watch_ms = NULL WHERE media_id = 'P'").run();
+      expect(posted).toBeGreaterThan(0);
+      expect((await detail("P")).insight).toMatchObject({ skipRate: null, avgWatchMs: null, watchSource: "notCollected" });
+    });
+    it("after 3 empty tries it is notShared", async () => {
+      await seedPost();
+      await db.prepare("UPDATE media SET status = 'complete', backfill_attempts = 3 WHERE id = 'P'").run();
+      await db.prepare("UPDATE media_snapshot SET skip_rate = NULL, avg_watch_ms = NULL WHERE media_id = 'P'").run();
+      expect((await detail("P")).insight.watchSource).toBe("notShared");
+    });
+    it("fetched values are used and dated", async () => {
+      await seedPost();
+      await db.prepare("UPDATE media SET status = 'complete', backfill_skip_rate = 0.3, backfill_avg_watch_ms = 7000, backfill_at = 123, backfill_attempts = 1 WHERE id = 'P'").run();
+      await db.prepare("UPDATE media_snapshot SET skip_rate = NULL, avg_watch_ms = NULL WHERE media_id = 'P'").run();
+      expect((await detail("P")).insight).toMatchObject({ skipRate: 0.3, avgWatchMs: 7000, watchSource: "backfill", backfillAt: 123 });
+    });
+    it("a tracking reel with no readings stays tracked", async () => {
+      await seedPost();
+      await db.prepare("UPDATE media_snapshot SET skip_rate = NULL, avg_watch_ms = NULL WHERE media_id = 'P'").run();
+      expect((await detail("P")).insight.watchSource).toBe("tracked");
     });
   });
 });

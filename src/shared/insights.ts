@@ -177,6 +177,10 @@ export interface InsightInput {
   nonFollowerShare: number | null;
   /** Earlier posts read at about this post's age, newest first. */
   earlier: EarlierInsightValues[];
+  /** The post has finished tracking. */
+  ended?: boolean;
+  /** The one-time watch-time fetch for a finished Reel (media.backfill_*); used only where no snapshot has the value. */
+  backfill?: { skipRate: number | null; avgWatchMs: number | null; at: number | null; attempts: number } | null;
 }
 
 const ratio = (a: number | null, b: number | null): number | null => (a === null || b === null || b <= 0 ? null : a / b);
@@ -249,10 +253,25 @@ export function buildInsight(i: InsightInput): PostInsight {
     interactionsPerReach: usualOf(i.earlier.map((e) => ratio(e.totalInteractions, e.reach))),
   };
 
+  const snapSkip = latest('skipRate');
+  const snapAvg = latest('avgWatchMs');
+  const fetched = i.backfill ?? null;
+  const skipRate = snapSkip ?? fetched?.skipRate ?? null;
+  const avgWatchMs = snapAvg ?? fetched?.avgWatchMs ?? null;
+  const usedBackfill = (snapSkip === null && fetched?.skipRate != null) || (snapAvg === null && fetched?.avgWatchMs != null);
+  let watchSource: PostInsight['watchSource'] = null;
+  if (i.isReel) {
+    if (usedBackfill) watchSource = 'backfill';
+    else if (!i.ended || skipRate !== null || avgWatchMs !== null) watchSource = 'tracked';
+    else watchSource = fetched && fetched.at === null && fetched.attempts >= 3 ? 'notShared' : 'notCollected';
+  }
+
   return {
     isReel: i.isReel,
-    skipRate: latest('skipRate'),
-    avgWatchMs: latest('avgWatchMs'),
+    skipRate,
+    avgWatchMs,
+    watchSource,
+    backfillAt: usedBackfill ? fetched!.at : null,
     lengthMs: i.lengthMs,
     views,
     reach,

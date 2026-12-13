@@ -18,6 +18,8 @@ const base = (o: Partial<PostInsight> = {}): PostInsight => ({
   profileVisitsCount: null,
   followsCount: null,
   usual: { hook: 0.5, watch: 10000, viewsPerAccount: 1.1, sharesPerReach: 0.01, interactionsPerReach: 0.05 },
+  watchSource: 'tracked',
+  backfillAt: null,
   ...o,
 });
 const AGE = 3000;
@@ -142,5 +144,39 @@ describe('insightRows', () => {
     expect(find(low, 'Total interactions').sheet.know).toContain('Higher or Lower appears once this post reaches 100 accounts.');
     const ok = insightRows(base(), AGE).interactions;
     expect(find(ok, 'Shares').sheet.know).toContain('compare this post with your usual post');
+  });
+  describe('where the watch values came from', () => {
+    const blank = { skipRate: null, avgWatchMs: null };
+    const how = (o: Partial<PostInsight>) => {
+      const w = insightRows(base(o), AGE).watch;
+      return [find(w, 'Watched past 3 seconds').sheet.how, find(w, 'Average watch time').sheet.how];
+    };
+    it('keeps the still-tracking copy for a tracking post', () => {
+      expect(how({ ...blank, watchSource: 'tracked' })).toEqual([
+        'Instagram shares the opening numbers once more people have watched.',
+        'Instagram shares the average watch time once more people have watched.',
+      ]);
+    });
+    it('says Inkling started collecting after tracking finished', () => {
+      expect(how({ ...blank, watchSource: 'notCollected' })).toEqual([
+        'Inkling started collecting this after this post finished tracking.',
+        'Inkling started collecting this after this post finished tracking.',
+      ]);
+    });
+    it("says Instagram didn't share it after giving up", () => {
+      expect(how({ ...blank, watchSource: 'notShared' })).toEqual(["Instagram didn't share this for this post.", "Instagram didn't share this for this post."]);
+    });
+    it('notes the read date on a fetched value', () => {
+      const at = Date.UTC(2026, 11, 12, 12);
+      const w = insightRows(base({ watchSource: 'backfill', backfillAt: at }), AGE, 'UTC').watch;
+      const note = "Read from Instagram on 12\u00A0Dec, after tracking ended, so it covers the post's whole life.";
+      expect(find(w, 'Watched past 3 seconds').sheet.know).toContain(note);
+      expect(find(w, 'Average watch time').sheet.know).toContain(note);
+      expect(find(w, 'Views per account').sheet.know).not.toContain('Read from Instagram');
+    });
+    it('a fetch that returned only one value explains the blank one as not shared', () => {
+      const w = insightRows(base({ skipRate: null, watchSource: 'backfill', backfillAt: Date.UTC(2026, 11, 12, 12) }), AGE, 'UTC').watch;
+      expect(find(w, 'Watched past 3 seconds').sheet.how).toBe("Instagram didn't share this for this post.");
+    });
   });
 });

@@ -140,3 +140,20 @@ test('missing numbers show a dash and the sheet says why', async ({ page }) => {
   await page.getByTestId('profile-tile').getByRole('button', { name: /Profile visits/ }).click();
   await expect(page.getByRole('dialog', { name: 'Profile visits' })).toContainText("Inkling has no profile visit counts from this post's first 2 days, so it can't split them.");
 });
+
+// demo-goal-1 is a finished Reel whose watch values were read once after tracking ended (seed: 68% past 3 s, 7.2 s).
+test('a finished Reel shows its fetched watch time and when it was read', async ({ page }) => {
+  await page.goto('/posts/demo-goal-1');
+  const watch = page.getByTestId('watch-tile');
+  await expect(watch.getByRole('button', { name: /Watched past 3 seconds/ })).toContainText('68%');
+  await expect(watch.getByRole('button', { name: /Average watch time/ })).toContainText('7.2 s');
+  await watch.getByRole('button', { name: /Average watch time/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Average watch time' })).toContainText(/Read from Instagram on \d{1,2}\s\w{3}, after tracking ended, so it covers the post's whole life\./);
+});
+
+test('a finished Reel with no value says Inkling started collecting after tracking', async ({ page }) => {
+  await patchInsight(page, 'demo-goal-1', { skipRate: null, avgWatchMs: null, watchSource: 'notCollected', backfillAt: null });
+  await page.goto('/posts/demo-goal-1');
+  await page.getByTestId('watch-tile').getByRole('button', { name: /Average watch time/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Average watch time' })).toContainText('Inkling started collecting this after this post finished tracking.');
+});

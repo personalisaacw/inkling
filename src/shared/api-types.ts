@@ -45,6 +45,14 @@ export interface PostInsight {
   skipRate: number | null;
   avgWatchMs: number | null;
   lengthMs: number | null;
+  /**
+   * Where the Reel's watch values stand: 'tracked' (from the tracked snapshots, or still to come while tracking),
+   * 'backfill' (read once after tracking ended), 'notCollected' (finished, a fetch is still to come) or
+   * 'notShared' (finished, Instagram gave nothing after 3 tries). null for anything that is not a Reel.
+   */
+  watchSource: 'tracked' | 'backfill' | 'notCollected' | 'notShared' | null;
+  /** When the backfilled watch values were read (epoch ms); null unless watchSource is 'backfill'. */
+  backfillAt: number | null;
   views: number | null;
   reach: number | null;
   shares: number | null;
