@@ -20,6 +20,11 @@ const PARTIAL = 'Some hours are missing, so this is a low guess.';
 const USUAL_NOTE = 'Higher and Lower compare this post with your usual post.';
 const NEEDS_POSTS = 'Higher or Lower appears once 3 earlier posts have this number.';
 const NEEDS_REELS = 'Higher or Lower appears once 3 earlier reels have this number.';
+const SHARE_NOTE = 'Higher and Lower compare how much of the reel a typical view watched with your other reels.';
+const SECONDS_NOTE = 'Higher and Lower compare seconds watched until another reel has a length.';
+const NO_LENGTH = "Instagram doesn't give this reel's length. Add it below to see how much of it a typical view watched.";
+const MANUAL_LENGTH = "You entered the reel's length.";
+const FILE_LENGTH = "The reel's length is read from the video file.";
 const SKIP_NOTE = 'Instagram marks skip rate as an estimate it is still refining, and only gives it for Reels.';
 const SPLIT_NOTE = 'Estimates get less certain when you post several times close together.';
 const SO_FAR = ' The post is under 2 days old, so this is the total so far and will grow.';
@@ -63,6 +68,11 @@ export function insightRows(i: PostInsight, ageMin: number, tz?: string): { watc
     const vpp = i.views !== null && reach > 0 ? views / reach : null;
     const avg = i.avgWatchMs;
     const length = i.lengthMs === null ? null : Number((i.lengthMs / 1000).toFixed(1));
+    // Share of the reel watched is the fairer comparison when this reel and at least one earlier reel have a length.
+    const useShare = avg !== null && i.lengthMs !== null && i.usual.watchShare !== null;
+    const avgVerdict = useShare ? verdict(avg / i.lengthMs!, i.usual.watchShare) : verdict(avg, i.usual.watch);
+    const avgNote = useShare ? SHARE_NOTE : i.lengthMs !== null && i.usual.watchShare === null && i.usual.watch !== null ? SECONDS_NOTE : reelNote(i.usual.watch);
+    const lengthText = i.lengthMs === null ? NO_LENGTH : i.lengthSource === 'manual' ? MANUAL_LENGTH : FILE_LENGTH; // a length with no source predates migration 0012: it came from the file
     watch = [
       {
         key: 'hook',
@@ -84,7 +94,7 @@ export function insightRows(i: PostInsight, ageMin: number, tz?: string): { watc
         name: 'Average watch time',
         value: avg === null ? DASH : secs(avg),
         ...(avg !== null && length !== null ? { unit: `of ${length} s` } : {}),
-        verdict: verdict(avg, i.usual.watch),
+        verdict: avgVerdict,
         source: avg !== null && i.lengthMs !== null ? 'Worked out' : 'From Instagram',
         sheet: {
           tells: 'How long a typical view lasted. Reels that people watch to the end tend to be shown to more people.',
@@ -94,7 +104,7 @@ export function insightRows(i: PostInsight, ageMin: number, tz?: string): { watc
               : i.lengthMs === null
                 ? `Instagram says the average view lasted ${secs(avg)}. Inkling shows the number as given.`
                 : `Instagram says the average view lasted ${secs(avg)} and the reel is ${length} seconds long, so a typical view saw ${pct(avg / i.lengthMs)} of it.`,
-          know: `${i.lengthMs === null ? "Instagram doesn't give the length of reels that use licensed music, so only the seconds are shown." : "The reel's length is read from the video file."} ${reelNote(i.usual.watch)}${readNote(i.avgWatchMs)}`,
+          know: `${lengthText} ${avgNote}${readNote(i.avgWatchMs)}`,
         },
       },
       {

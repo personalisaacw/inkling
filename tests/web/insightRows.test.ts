@@ -47,6 +47,44 @@ describe('insightRows', () => {
     expect(r.unit).toBeUndefined();
     expect(r.sheet.how).not.toContain('NaN');
   });
+  describe('reel length copy and the share verdict', () => {
+    const avg = (o: Partial<PostInsight> = {}) => find(insightRows(base(o), AGE).watch, 'Average watch time');
+    const usual = (o: Partial<PostInsight['usual']>) => ({ ...base().usual, ...o });
+    it('no length: asks for it and says what it unlocks', () => {
+      expect(avg({ lengthMs: null, lengthSource: null }).sheet.know).toContain("Instagram doesn't give this reel's length. Add it below to see how much of it a typical view watched.");
+    });
+    it('manual length: says the owner entered it', () => {
+      const k = avg({ lengthSource: 'manual' }).sheet.know;
+      expect(k.startsWith("You entered the reel's length.")).toBe(true);
+      expect(k).not.toContain('video file');
+    });
+    it('file length keeps the video-file text, including old rows with a length but no source', () => {
+      expect(avg({ lengthSource: 'file' }).sheet.know.startsWith("The reel's length is read from the video file.")).toBe(true);
+      expect(avg({ lengthSource: null }).sheet.know.startsWith("The reel's length is read from the video file.")).toBe(true);
+    });
+    it('uses the share verdict when both this reel and earlier reels have lengths', () => {
+      // 12.6 / 26 = 0.485. Seconds (12.6 vs 10) would say Higher; share (0.485 vs 0.6) says Lower.
+      const r = avg({ usual: usual({ watch: 10000, watchShare: 0.6 }) });
+      expect(r.verdict).toBe('Lower');
+      expect(r.sheet.know).toContain('Higher and Lower compare how much of the reel a typical view watched with your other reels.');
+      expect(avg({ usual: usual({ watch: 10000, watchShare: 0.3 }) }).verdict).toBe('Higher');
+    });
+    it('keeps the seconds verdict when this reel has a length but no earlier reel does', () => {
+      const r = avg({ usual: usual({ watch: 10000, watchShare: null }) });
+      expect(r.verdict).toBe('Higher');
+      expect(r.sheet.know).toContain('Higher and Lower compare seconds watched until another reel has a length.');
+    });
+    it('keeps the seconds verdict and the existing note when this reel has no length', () => {
+      const r = avg({ lengthMs: null, lengthSource: null, usual: usual({ watch: 20000, watchShare: 0.3 }) });
+      expect(r.verdict).toBe('Lower');
+      expect(r.sheet.know).toContain('Higher and Lower compare this post with your usual post.');
+    });
+    it('keeps the unit and the 36% explanation when a length exists', () => {
+      const r = avg({ lengthMs: 35000, avgWatchMs: 12600, lengthSource: 'manual' });
+      expect(r.unit).toBe('of 35 s');
+      expect(r.sheet.how).toContain('so a typical view saw 36% of it.');
+    });
+  });
   it('shows a dash for a missing skip rate and explains why', () => {
     const r = find(insightRows(base({ skipRate: null }), AGE).watch, 'Watched past 3 seconds');
     expect(r.value).toBe('–');

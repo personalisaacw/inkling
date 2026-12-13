@@ -35,6 +35,7 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     }
     throw new ApiError(detail || (res.status >= 500 ? `The server is not responding (${res.status}).` : `Request failed (${res.status}).`), res.status);
   }
+  if (res.status === 204) return undefined as T; // success with no body
   return (await res.json()) as T;
 }
 
@@ -163,6 +164,20 @@ export function useSaveGoal() {
         body: JSON.stringify(body),
       }),
     onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ['goal'] }), qc.invalidateQueries({ queryKey: ['goal-month'] })]),
+  });
+}
+
+/** Saves (or, with null, clears) a Reel's length in seconds, then refetches the post so the row and sheet update at once. */
+export function useSaveReelLength(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (seconds: number | null) =>
+      request<void>(`/api/posts/${encodeURIComponent(id)}/length`, {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ seconds }),
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['post', id] }),
   });
 }
 

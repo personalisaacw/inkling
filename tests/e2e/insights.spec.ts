@@ -157,3 +157,42 @@ test('a finished Reel with no value says Inkling started collecting after tracki
   await page.getByTestId('watch-tile').getByRole('button', { name: /Average watch time/ }).click();
   await expect(page.getByRole('dialog', { name: 'Average watch time' })).toContainText('Inkling started collecting this after this post finished tracking.');
 });
+
+// demo-pair-1 is a Reel whose seeded length is 20 s. The GET is patched to look length-less until the page saves one.
+test('a length-less Reel takes a length, shows it, and clears it again', async ({ page }) => {
+  const id = 'demo-pair-1';
+  let touched = false;
+  page.on('request', (r) => {
+    if (r.method() === 'PUT' && r.url().endsWith(`/api/posts/${id}/length`)) touched = true;
+  });
+  await page.route(`**/api/posts/${id}`, async (route) => {
+    const res = await route.fetch();
+    const body = await res.json();
+    if (!touched) body.insight = { ...body.insight, lengthMs: null, lengthSource: null };
+    await route.fulfill({ response: res, json: body });
+  });
+  await page.goto(`/posts/${id}`);
+  const watch = page.getByTestId('watch-tile');
+  await expect(watch.getByRole('button', { name: /Average watch time/ })).not.toContainText(/of \d+(\.\d)? s/);
+  await watch.getByRole('button', { name: /Average watch time/ }).click();
+  const sheet = page.getByRole('dialog').first();
+  await expect(sheet).toContainText("Instagram doesn't give this reel's length. Add it below to see how much of it a typical view watched.");
+  const field = sheet.getByTestId('reel-length');
+  await field.getByLabel('Reel length in seconds').fill('abc');
+  await field.getByRole('button', { name: 'Save' }).click();
+  await expect(field.getByText('Enter the length in seconds, from 1 to 900.')).toBeVisible();
+  await field.getByLabel('Reel length in seconds').fill('20');
+  await field.getByRole('button', { name: 'Save' }).click();
+  await expect(field.getByText('20 s', { exact: true })).toBeVisible();
+  await expect(field.getByRole('button', { name: 'Change' })).toBeVisible();
+  await expect(sheet).toContainText("You entered the reel's length.");
+  await page.keyboard.press('Escape');
+  await expect(watch.getByRole('button', { name: /Average watch time/ })).toContainText(/of 20 s/);
+  // Clearing: Change, empty the box, Save.
+  await watch.getByRole('button', { name: /Average watch time/ }).click();
+  await field.getByRole('button', { name: 'Change' }).click();
+  await field.getByLabel('Reel length in seconds').fill('');
+  await field.getByRole('button', { name: 'Save' }).click();
+  await expect(field.getByLabel('Reel length in seconds')).toBeVisible();
+  await expect(sheet).toContainText("Instagram doesn't give this reel's length.");
+});

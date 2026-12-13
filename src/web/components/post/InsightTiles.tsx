@@ -1,9 +1,11 @@
 // "Watch time", "Interactions" and "Profile activity". First view is names, numbers and Higher/Lower; every
 // explanation lives in the tap-to-open sheets (DESIGN.md principle 7).
-import { useState } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { useSaveReelLength } from '../../api';
 import type { PostDetail } from '../../../shared/api-types';
 import { insightRows, type Row, type Source } from '../../post/insightRows';
 import { BottomSheet } from '../BottomSheet';
+import { Button } from '../Button';
 import { InfoIcon } from './ViewsOverTime';
 
 function Chip({ source }: { source: Source }) {
@@ -32,7 +34,7 @@ function RowButton({ r, onOpen }: { r: Row; onOpen: () => void }) {
   );
 }
 
-function Tile({ id, title, info, rows, footnote }: { id: string; title: string; info: string; rows: Row[]; footnote?: string }) {
+function Tile({ id, title, info, rows, footnote, extras }: { id: string; title: string; info: string; rows: Row[]; footnote?: string; extras?: Record<string, ReactNode> }) {
   const [open, setOpen] = useState<string | null>(null);
   const [infoOpen, setInfoOpen] = useState(false);
   const cur = rows.find((r) => r.key === open) ?? null;
@@ -84,10 +86,80 @@ function Tile({ id, title, info, rows, footnote }: { id: string; title: string; 
               <br />
               {cur.sheet.know}
             </p>
+            {extras?.[cur.key]}
           </>
         ) : null}
       </BottomSheet>
     </section>
+  );
+}
+
+const INVALID = 'Enter the length in seconds, from 1 to 900.';
+const seconds = (ms: number) => Number((ms / 1000).toFixed(1));
+
+/** "Reel length" inside the Average watch time sheet: type seconds and Save, or Change a saved one. */
+function LengthField({ postId, ms }: { postId: string; ms: number | null }) {
+  const save = useSaveReelLength(postId);
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState('');
+  const [invalid, setInvalid] = useState(false);
+  const showInput = ms === null || editing;
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const t = text.trim();
+    const clear = ms !== null && t === '';
+    const n = Number(t);
+    if (!clear && (t === '' || !Number.isFinite(n) || n < 1 || n > 900)) return setInvalid(true);
+    setInvalid(false);
+    save.mutate(clear ? null : n, { onSuccess: () => setEditing(false) });
+  };
+  return (
+    <div className="mt-4 pt-4 border-t border-line" data-testid="reel-length">
+      <b className="text-ink">Reel length</b>
+      {showInput ? (
+        <form onSubmit={submit} noValidate className="mt-2 flex flex-col gap-2">
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              inputMode="decimal"
+              value={text}
+              placeholder="20"
+              aria-label="Reel length in seconds"
+              onChange={(e) => setText(e.target.value)}
+              className="w-24 min-h-11 px-3 text-base tabular-nums bg-transparent text-ink border border-line rounded-control"
+            />
+            <span className="text-sm text-ink-2">s</span>
+            <Button type="submit" disabled={save.isPending}>
+              {save.isPending ? 'Saving…' : 'Save'}
+            </Button>
+          </div>
+          {invalid ? (
+            <p role="alert" className="m-0 text-sm" style={{ color: 'var(--bad)' }}>
+              {INVALID}
+            </p>
+          ) : save.isError ? (
+            <p role="alert" className="m-0 text-sm" style={{ color: 'var(--bad)' }}>
+              Couldn't save. Try again.
+            </p>
+          ) : null}
+        </form>
+      ) : (
+        <div className="mt-1 flex items-center gap-3">
+          <span className="num text-[17px] font-bold text-ink">{seconds(ms!)} s</span>
+          <Button
+            type="button"
+            onClick={() => {
+              setText(String(seconds(ms!)));
+              setInvalid(false);
+              save.reset();
+              setEditing(true);
+            }}
+          >
+            Change
+          </Button>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -104,6 +176,7 @@ export function InsightTiles({ data, now }: { data: PostDetail; now: number }) {
           title="Watch time"
           info="How long people watched your reel, and how many stayed past the opening. Only reels have these numbers."
           rows={rows.watch}
+          extras={{ avg: <LengthField postId={data.post.id} ms={data.insight.lengthMs} /> }}
         />
       ) : null}
       <Tile
