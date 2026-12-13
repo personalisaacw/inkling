@@ -20,6 +20,11 @@ export interface MediaRow {
   length_ms: number | null;
   length_attempts: number;
   length_tried_at: number | null;
+  backfill_skip_rate: number | null;
+  backfill_avg_watch_ms: number | null;
+  backfill_at: number | null;
+  backfill_attempts: number;
+  backfill_tried_at: number | null;
 }
 
 /** Returns the id of the first account row, inserting a placeholder (ig_user_id NULL) when the table is empty. */
@@ -308,6 +313,43 @@ export async function setReelLength(db: D1Database, mediaId: string, lengthMs: n
   await db
     .prepare('UPDATE media SET length_ms = COALESCE(?, length_ms), length_attempts = length_attempts + 1, length_tried_at = ? WHERE id = ?')
     .bind(lengthMs, now, mediaId)
+    .run();
+}
+
+/**
+ * Finished Reels that never had a watch-time reading and are due another try: fewer than 3 attempts, the last one at
+ * least 60 minutes ago. Newest first, at most 2 (the per-tick cap).
+ */
+export async function backfillCandidates(db: D1Database, now: number): Promise<{ id: string }[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT id FROM media
+       WHERE media_product_type = 'REELS' AND status = 'complete'
+         AND backfill_at IS NULL AND backfill_attempts < 3
+         AND (backfill_tried_at IS NULL OR backfill_tried_at <= ?)
+         AND NOT EXISTS (SELECT 1 FROM media_snapshot s WHERE s.media_id = media.id AND (s.avg_watch_ms IS NOT NULL OR s.skip_rate IS NOT NULL))
+       ORDER BY posted_at DESC
+       LIMIT 2`,
+    )
+    .bind(now - 60 * MIN_MS)
+    .all<{ id: string }>();
+  return results;
+}
+
+/** Records one backfill attempt: the values (stamping backfill_at) when Instagram gave at least one, otherwise just the try. */
+export async function setBackfill(
+  db: D1Database,
+  mediaId: string,
+  values: { skipRate: number | null; avgWatchMs: number | null } | null,
+  now: number,
+): Promise<void> {
+  const got = values !== null && (values.skipRate !== null || values.avgWatchMs !== null);
+  await db
+    .prepare(
+      `UPDATE media SET backfill_skip_rate = ?, backfill_avg_watch_ms = ?, backfill_at = ?,
+         backfill_attempts = backfill_attempts + 1, backfill_tried_at = ? WHERE id = ?`,
+    )
+    .bind(got ? values.skipRate : null, got ? values.avgWatchMs : null, got ? now : null, now, mediaId)
     .run();
 }
 

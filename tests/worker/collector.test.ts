@@ -1255,6 +1255,134 @@ describe("post insights capture", () => {
     expect(s).toEqual({ skip_rate: 0.28, avg_watch_ms: 4200, total_watch_ms: 42000, reposts: 3 });
   });
 
+  describe("reel watch-time backfill", () => {
+    const ins = (over: Partial<{ skipRate: number | null; avgWatchMs: number | null }> = {}) => ({
+      views: 10, reach: 8, likes: 1, comments: 0, shares: 1, saved: 0, totalInteractions: 2, follows: null, profileVisits: null,
+      skipRate: 0.31, avgWatchMs: 5200, totalWatchMs: null, reposts: null, ...over,
+    });
+    function bf(result: () => Promise<any> | any = () => ins()) {
+      const { client } = spy();
+      const calls: string[] = [];
+      client.mediaInsights = async (id: string) => {
+        calls.push(id);
+        return { data: await result(), raw: {}, usagePct: 1 };
+      };
+      return { client, calls };
+    }
+    async function finished(id: string, postedAt: number, o: { status?: string; type?: string; attempts?: number; triedAt?: number | null; snap?: string } = {}) {
+      await db.prepare("INSERT OR IGNORE INTO account (id, ig_user_id, username, created_at) VALUES (1, 'demo-ig-user', 'demo_creator', 0)").run();
+      await db
+        .prepare("INSERT INTO media (id, account_id, posted_at, detected_at, status, media_product_type, backfill_attempts, backfill_tried_at) VALUES (?, 1, ?, ?, ?, ?, ?, ?)")
+        .bind(id, postedAt, postedAt, o.status ?? "complete", o.type ?? "REELS", o.attempts ?? 0, o.triedAt ?? null)
+        .run();
+      if (o.snap) {
+        await db.prepare(`INSERT INTO media_snapshot (media_id, captured_at, capture_minute, minutes_since_post, raw, ${o.snap}) VALUES (?, ?, ?, 0, '{}', 1)`).bind(id, postedAt + MIN, Math.floor((postedAt + MIN) / MIN)).run();
+      }
+    }
+    const row = (id: string) => db.prepare("SELECT status, backfill_skip_rate, backfill_avg_watch_ms, backfill_at, backfill_attempts, backfill_tried_at FROM media WHERE id = ?").bind(id).first<any>();
+    const OLD = T - 714 * 60 * MIN;
+
+    it("fetches a finished Reel without readings once and stores both values", async () => {
+      await finished("r1", OLD);
+      const { client, calls } = bf();
+      await runTick(env, T, client);
+      expect(calls).toEqual(["r1"]);
+      expect(await row("r1")).toEqual({ status: "complete", backfill_skip_rate: 0.31, backfill_avg_watch_ms: 5200, backfill_at: T, backfill_attempts: 1, backfill_tried_at: T });
+      await runTick(env, T + 120 * MIN, client);
+      expect(calls).toEqual(["r1"]);
+      expect(await count("SELECT COUNT(*) n FROM media_snapshot WHERE media_id='r1'")).toBe(0);
+      expect(await count("SELECT COUNT(*) n FROM capture_gap WHERE media_id='r1'")).toBe(0);
+    });
+
+    it("stores one value when Instagram returned only one", async () => {
+      await finished("r1", OLD);
+      const { client } = bf(() => ins({ skipRate: null }));
+      await runTick(env, T, client);
+      expect(await row("r1")).toMatchObject({ backfill_skip_rate: null, backfill_avg_watch_ms: 5200, backfill_at: T });
+    });
+
+    it("leaves tracking Reels, photos and Reels with a snapshot reading alone", async () => {
+      await finished("t1", T - 2 * MIN, { status: "tracking" });
+      await finished("f1", OLD, { type: "FEED" });
+      await finished("s1", OLD, { snap: "avg_watch_ms" });
+      await finished("s2", OLD, { snap: "skip_rate" });
+      const { client, calls } = bf();
+      await runTick(env, T, client);
+      expect(calls.filter((c) => c !== "t1")).toEqual([]);
+      expect((await row("f1")).backfill_attempts).toBe(0);
+      expect((await row("s1")).backfill_attempts).toBe(0);
+      expect((await row("s2")).backfill_attempts).toBe(0);
+    });
+
+    it("an empty result counts an attempt, waits 60 minutes, and stops after 3", async () => {
+      await finished("r1", OLD);
+      const { client, calls } = bf(() => ins({ skipRate: null, avgWatchMs: null }));
+      await runTick(env, T, client);
+      expect(await row("r1")).toMatchObject({ backfill_at: null, backfill_attempts: 1, backfill_tried_at: T });
+      await runTick(env, T + 59 * MIN, client);
+      expect(calls).toHaveLength(1);
+      await runTick(env, T + 60 * MIN, client);
+      await runTick(env, T + 120 * MIN, client);
+      await runTick(env, T + 600 * MIN, client);
+      expect(calls).toHaveLength(3);
+      expect((await row("r1")).backfill_attempts).toBe(3);
+    });
+
+    it("a failed call counts an attempt without a gap, and the tick succeeds", async () => {
+      await finished("r1", OLD);
+      const { client } = bf(() => {
+        throw new IgError("other", "boom", 1);
+      });
+      const r = await runTick(env, T, client);
+      expect(r.error).toBeNull();
+      expect(await row("r1")).toMatchObject({ backfill_at: null, backfill_attempts: 1, backfill_tried_at: T });
+      expect(await count("SELECT COUNT(*) n FROM capture_gap")).toBe(0);
+    });
+
+    it("does not call when the rate-limit guard says skip", async () => {
+      await finished("r1", OLD);
+      const { client, calls } = bf();
+      client.recentMedia = async () => ({ data: [], raw: {}, usagePct: 99 });
+      await runTick(env, T, client);
+      expect(calls).toEqual([]);
+      expect((await row("r1")).backfill_attempts).toBe(0);
+    });
+
+    it("a token error propagates and does not count an attempt", async () => {
+      await finished("r1", OLD);
+      const { client } = bf(() => {
+        throw new IgError("token", "Error validating access token", 190);
+      });
+      const r = await runTick(env, T, client);
+      expect(r.error).toContain("Error validating access token");
+      expect((await row("r1")).backfill_attempts).toBe(0);
+    });
+
+    it("a rate-limit error stops the run, records no gap and counts no attempt", async () => {
+      await finished("r1", OLD);
+      await finished("r2", OLD - MIN);
+      const { client, calls } = bf(() => {
+        throw new IgError("rate_limit", "slow down", 4);
+      });
+      await runTick(env, T, client);
+      expect(calls).toEqual(["r1"]);
+      expect(await count("SELECT COUNT(*) n FROM capture_gap")).toBe(0);
+      expect((await row("r1")).backfill_attempts).toBe(0);
+      expect((await row("r2")).backfill_attempts).toBe(0);
+    });
+
+    it("fetches at most 2 per tick, newest first", async () => {
+      await finished("a", OLD);
+      await finished("b", OLD + 10 * MIN);
+      await finished("c", OLD + 20 * MIN);
+      const { client, calls } = bf();
+      await runTick(env, T, client);
+      expect(calls).toEqual(["c", "b"]);
+      await runTick(env, T + MIN, client);
+      expect(calls).toEqual(["c", "b", "a"]);
+    });
+  });
+
   it("captures profile_views with a since-midnight window, then only hourly", async () => {
     await demoPost("m1", T - 2 * MIN);
     const { client, calls } = spy();

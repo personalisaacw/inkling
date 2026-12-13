@@ -13,6 +13,7 @@ import {
   adoptTokenHash,
   bumpFailStreak,
   clearBackoff,
+  backfillCandidates,
   ensureAccountRow,
   errorGapCount,
   insertAccountSnapshots,
@@ -20,6 +21,7 @@ import {
   insertProfileSnapshot,
   insertProfileViews,
   lastProfileViewsCapture,
+  setBackfill,
   setReelLength,
   lastAccountCapture,
   lastAccountWindow,
@@ -295,6 +297,26 @@ async function tick(
       if (kind === 'rate_limit') throw e;
     }
     if (lengthRateLimit !== null) throw lengthRateLimit;
+  }
+
+  // One-time watch-time fetch for finished Reels that never had a reading. Best effort, and never a gap.
+  for (const c of await backfillCandidates(db, now)) {
+    if (skip()) break;
+    let values: { skipRate: number | null; avgWatchMs: number | null } | null = null;
+    try {
+      const r = await client.mediaInsights(c.id, 'REELS');
+      seen(r);
+      values = { skipRate: r.data.skipRate, avgWatchMs: r.data.avgWatchMs };
+    } catch (e) {
+      // A token or rate-limit error stops the run and counts no attempt.
+      if (isTokenError(e) || isRateLimit(e)) throw e;
+      console.warn(`reel backfill ${c.id}: ${errMsg(e)}`);
+    }
+    try {
+      await setBackfill(db, c.id, values, now);
+    } catch (e) {
+      console.warn(`reel backfill ${c.id}: ${errMsg(e)}`);
+    }
   }
 
   // Account/profile cadence follows the ages of posts still being tracked.
