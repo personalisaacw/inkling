@@ -5,7 +5,7 @@ import type { AccountOverview, GoalMonthResponse, GoalResponse, GoalSaveBody, Gr
 import type { GrowthRange } from '../shared/growth';
 import { dropEarly, takeEarly } from './early';
 import { BACKSTOP_MS, detailRefetchInterval } from './refresh';
-import { useLiveGate, useTickGate } from './swipe/activity';
+import { useLiveGate, usePollGate, useTickGate } from './swipe/activity';
 
 export class ApiError extends Error {
   constructor(
@@ -41,18 +41,20 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 /** List-level queries: refetch on open/focus, on Refresh, and on a slow backstop. */
-const LIST = { refetchInterval: BACKSTOP_MS, staleTime: 60_000, refetchOnWindowFocus: true } as const;
+const LIST = { staleTime: 60_000, refetchOnWindowFocus: true } as const;
 
 export function useHealth() {
   const notifyOnChangeProps = useLiveGate(['health']);
-  return useQuery({ queryKey: ['health'], queryFn: () => request<HealthResponse>('/api/health'), ...LIST, notifyOnChangeProps });
+  const refetchInterval = usePollGate(['health'], BACKSTOP_MS);
+  return useQuery({ queryKey: ['health'], queryFn: () => request<HealthResponse>('/api/health'), ...LIST, refetchInterval, notifyOnChangeProps });
 }
 
 export const postsQuery = () => ({ queryKey: ['posts'] as const, queryFn: () => request<PostSummary[]>('/api/posts') });
 
 export function usePosts({ enabled = true }: { enabled?: boolean } = {}) {
   const notifyOnChangeProps = useLiveGate(['posts']);
-  return useQuery({ ...postsQuery(), ...LIST, enabled, notifyOnChangeProps });
+  const refetchInterval = usePollGate(['posts'], BACKSTOP_MS);
+  return useQuery({ ...postsQuery(), ...LIST, refetchInterval, enabled, notifyOnChangeProps });
 }
 
 /** The post-detail query, shared by the hook and the route loader that warms it before navigation. */
@@ -75,10 +77,12 @@ export function usePost(id: string | undefined) {
 
 export function useAccountOverview() {
   const notifyOnChangeProps = useLiveGate(['account-overview']);
+  const refetchInterval = usePollGate(['account-overview'], BACKSTOP_MS);
   return useQuery({
     queryKey: ['account-overview'],
     queryFn: () => request<AccountOverview>('/api/account/overview'),
     ...LIST,
+    refetchInterval,
     notifyOnChangeProps,
   });
 }
@@ -128,10 +132,12 @@ export const growthPath = (range: GrowthRange, tz: string) => `/api/growth?range
 
 export function useGoal() {
   const notifyOnChangeProps = useLiveGate(['goal']);
+  const refetchInterval = usePollGate(['goal'], BACKSTOP_MS);
   return useQuery({
     queryKey: ['goal'],
     queryFn: () => request<GoalResponse>(goalPath(deviceTimeZone())),
     ...LIST,
+    refetchInterval,
     notifyOnChangeProps,
   });
 }
@@ -145,9 +151,11 @@ export function growthQuery(range: GrowthRange) {
 
 export function useGrowth(range: GrowthRange) {
   const notifyOnChangeProps = useLiveGate(['growth', range]);
+  const refetchInterval = usePollGate(['growth', range], BACKSTOP_MS);
   return useQuery({
     ...growthQuery(range),
     ...LIST,
+    refetchInterval,
     placeholderData: keepPreviousData,
     notifyOnChangeProps,
   });
@@ -162,6 +170,7 @@ export function useGoalMonth(month: string | undefined) {
       return request<GoalMonthResponse>(`/api/goal/month?${q}`);
     },
     ...LIST,
+    refetchInterval: BACKSTOP_MS,
   });
 }
 

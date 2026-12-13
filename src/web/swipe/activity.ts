@@ -116,3 +116,36 @@ export function useTickGate(): (apply: () => void) => void {
     [tab],
   );
 }
+
+/** A page polls while it is on screen or next to the one that is (spec 6.7). On a post nothing is active: only Posts, underneath it, polls. */
+export function pollsOn(a: Activity, tab: Tab): boolean {
+  return a.activeTab === null ? tab === 1 : Math.abs(a.activeTab - tab) <= 1;
+}
+
+/** Makes every observer of the query re-read its refetchInterval (the option is only evaluated after a fetch or an options update). */
+export function nudgePolling(queryKey: readonly unknown[]): void {
+  const q = queryClient.getQueryCache().find({ queryKey, exact: true });
+  for (const o of q?.observers ?? []) o.setOptions(o.options);
+}
+
+/**
+ * `refetchInterval` for the page queries: the interval while the page is on screen or adjacent, false otherwise. When a
+ * tab change moves the page across that line, the observers are told after the background queue's quiet period, so the
+ * change costs no render and nothing inside a gesture. Outside the shell the interval is always on.
+ */
+export function usePollGate(queryKey: readonly unknown[], interval: number): number | false | (() => number | false) {
+  const tab = useContext(TabContext);
+  const key = JSON.stringify(queryKey);
+  useEffect(() => {
+    if (tab === null) return;
+    let was = pollsOn(state, tab);
+    return subscribeActivity(() => {
+      const now = pollsOn(state, tab);
+      if (now === was) return;
+      was = now;
+      backgroundQueue.add(() => nudgePolling(queryKey), 'low');
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, key]);
+  return useCallback(() => (tab === null || pollsOn(state, tab) ? interval : false), [tab, interval]);
+}
