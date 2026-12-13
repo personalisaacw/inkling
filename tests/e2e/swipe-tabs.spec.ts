@@ -93,6 +93,26 @@ test.describe('swipe tabs (phone)', () => {
     expect(await histLen(page)).toBe(before);
   });
 
+  test('the goal capsule is not left fixed over the moving pages: gone mid-swipe from a scrolled Home, back after a cancel', async ({ page }, info) => {
+    await ready(page, '/');
+    const cap = page.locator('[data-goal-capsule]');
+    const op = () => cap.evaluate((el) => Number(getComputedStyle(el).opacity));
+    const y = await page.locator('[data-goal-tile]').evaluate((el) => el.getBoundingClientRect().bottom + window.scrollY);
+    await page.evaluate((v) => window.scrollTo(0, v + 10), y);
+    await expect.poll(op).toBe(1);
+    const f = await Touches.on(page);
+    const p = await body(page);
+    await f.down(p);
+    await f.drag({ x: p.x - 0.3 * W, y: p.y }, 30);
+    await f.pause(150);
+    expect(await trackX(page)).toBeLessThan(-80);
+    await expect.poll(op).toBe(0);
+    await page.screenshot({ path: info.outputPath('capsule-mid-swipe-390.png') });
+    await f.up();
+    await atRest(page, 0);
+    await expect.poll(op).toBe(1);
+  });
+
   test('short fast flick commits', async ({ page }) => {
     await ready(page, '/');
     const f = await Touches.on(page);

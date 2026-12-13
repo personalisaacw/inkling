@@ -30,6 +30,8 @@
 .goal-capsule::before { content: ""; position: absolute; inset: -2px; border-radius: 999px; }
 .goal-capsule.is-hidden { opacity: 0; translate: 0 -8px; pointer-events: none; }
 .goal-capsule.is-shown { opacity: 1; translate: 0 0; }
+/* The pages slide under it, so it steps aside for the length of a swipe (the shell marks <html> while they move). */
+html[data-swiping] .goal-capsule { opacity: 0; transition-duration: 120ms; }
 .goal-capsule:active { scale: 0.97; }
 .goal-capsule:focus-visible { outline: 2px solid var(--color-signal); outline-offset: 2px; }
 .goal-capsule-count { font-variant-numeric: tabular-nums; color: var(--color-ink-2); }

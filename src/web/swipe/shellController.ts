@@ -165,6 +165,7 @@ export class ShellController implements SwipeHandle {
   detach(): void {
     cancelAnimationFrame(this.rolesRaf);
     this.cancelSlide();
+    document.documentElement.removeAttribute('data-swiping');
     this.ro?.disconnect();
     clearTimeout(this.scrollTimer);
     for (const c of this.cleanup.splice(0)) c();
@@ -375,7 +376,7 @@ export class ShellController implements SwipeHandle {
   }
 
   private beginMotion(target: Tab): void {
-    this.moving = true;
+    this.setMoving(true);
     this.prepared = false;
     this.holdY = window.scrollY;
     save(this.visible, this.holdY);
@@ -405,7 +406,7 @@ export class ShellController implements SwipeHandle {
   private finish(s: Slide): void {
     testMark('swipe:rest');
     this.slide = null;
-    this.moving = false;
+    this.setMoving(false);
     this.refs.track.style.willChange = '';
     this.settleSwap(s.index);
     this.deps.settled();
@@ -433,14 +434,14 @@ export class ShellController implements SwipeHandle {
       if (this.backSlide) cancelAnimationFrame(this.backSlide.raf);
       this.backSlide = null;
       this.clearBack();
-      this.moving = false;
+      this.setMoving(false);
       this.closeGesture();
       return;
     }
     if (!s && !this.moving) return;
     if (s) this.stopSlide(s);
     this.slide = null;
-    this.moving = false;
+    this.setMoving(false);
     this.refs.track.style.willChange = '';
     setActivity({ gesture: false });
     backgroundQueue.gestureEnd();
@@ -464,7 +465,7 @@ export class ShellController implements SwipeHandle {
   private beginBack(): void {
     const { clip, track } = this.refs;
     this.backing = true;
-    this.moving = true;
+    this.setMoving(true);
     this.prepared = false;
     this.backX = 0;
     this.holdY = window.scrollY;
@@ -540,7 +541,7 @@ export class ShellController implements SwipeHandle {
   private finishBack(s: BackSlide): void {
     testMark('swipe:rest');
     this.backSlide = null;
-    this.moving = false;
+    this.setMoving(false);
     if (!s.commit) {
       this.clearBack();
       this.closeGesture();
@@ -587,6 +588,12 @@ export class ShellController implements SwipeHandle {
     }
     this.curX = -this.visible * this.width();
     this.place(this.modeNow === 'tabs' ? window.scrollY : 0);
+  }
+
+  /** `moving` also marks <html>, so fixed chrome that lives outside the pages (the goal capsule) can step aside while they slide. */
+  private setMoving(on: boolean): void {
+    this.moving = on;
+    document.documentElement.toggleAttribute('data-swiping', on);
   }
 
   private openGesture(): void {
