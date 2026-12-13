@@ -58,9 +58,25 @@ export class GrowthBoundary extends Component<{ children: React.ReactNode }, { e
   }
 }
 const TABS: Tab[] = [0, 1, 2];
+const POST_ROUTE = '/posts/$id';
+
+/**
+ * The path the shell shows. The router moves location.pathname at the tap, but its matches (what the outlet renders)
+ * only inside the view transition's update. Entering a post waits for the matches: switching on the URL alone put a
+ * second copy of the old tab (the outlet, still on the old match) in the post layer and flipped the page roles within
+ * the tap, and the transition then captured that copy over all three pages (docs/perf/swipe-results.md, openPost).
+ * Until the post's match is in, the shell keeps showing what it showed. Leaving a post follows the URL as before.
+ */
+function useShownPath(): string {
+  const shown = useRef<string | null>(null);
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  const ready = useRouterState({ select: (s) => modeOf(s.location.pathname) !== 'post' || s.matches.some((m) => m.routeId === POST_ROUTE) });
+  if (ready || shown.current === null) shown.current = path;
+  return shown.current;
+}
 
 export function SwipeShell() {
-  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const pathname = useShownPath();
   const router = useRouter();
   const navigate = useNavigate();
   const mode = modeOf(pathname);

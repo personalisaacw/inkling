@@ -165,6 +165,61 @@ test.describe('swipe shell (phone)', () => {
     expect(await count()).toBe(2);
   });
 
+  // The URL changes at the tap, the router's matches only inside the view transition. The shell must wait for the
+  // matches: switching on the URL put a second copy of the tab (the router's outlet, still on the old match) in the
+  // post layer within the tap, and the transition captured that copy (perf-frames openPost, docs/perf/swipe-results.md).
+  async function watchOpen(page: Page) {
+    await page.addInitScript(() => {
+      const w = window as unknown as { __lists: number; __atCapture: string | null };
+      w.__lists = 0;
+      w.__atCapture = null;
+      new MutationObserver(() => {
+        w.__lists = Math.max(w.__lists, document.querySelectorAll('ul.stagger').length);
+      }).observe(document, { childList: true, subtree: true });
+      const hook = () => {
+        const orig = document.startViewTransition?.bind(document);
+        if (!orig) return;
+        document.startViewTransition = ((arg: ViewTransitionUpdateCallback | StartViewTransitionOptions) => {
+          const update = typeof arg === 'function' ? arg : arg?.update;
+          const wrapped = () => {
+            // The update runs after the old state was captured: the DOM is still what the capture saw.
+            const named = [...document.querySelectorAll<HTMLElement>('body *')].find((e) => getComputedStyle(e).viewTransitionName.startsWith('th-'));
+            w.__atCapture = `${document.querySelector('.swipe-post') ? 'post-layer' : 'no-post-layer'} ${named?.closest('.swipe-page')?.getAttribute('data-i') ?? 'outside-pages'}`;
+            return update?.();
+          };
+          return orig(typeof arg === 'function' ? wrapped : { ...arg, update: wrapped });
+        }) as typeof document.startViewTransition;
+      };
+      // main.tsx wraps startViewTransition once the first load has resolved; wrap after it.
+      addEventListener('load', () => setTimeout(hook, 0));
+    });
+    return () => page.evaluate(() => {
+      const w = window as unknown as { __lists: number; __atCapture: string | null };
+      return { lists: w.__lists, atCapture: w.__atCapture };
+    });
+  }
+
+  test('opening a post from a row: the list is never mounted twice and the morph starts from the Posts page itself', async ({ page }) => {
+    const seen = await watchOpen(page);
+    await page.goto('/posts');
+    await expect.poll(() => rows(page).count()).toBeGreaterThan(14);
+    await page.waitForTimeout(300);
+    await rows(page).first().tap();
+    await expect(page.getByTestId('views-over-time')).toBeVisible();
+    expect(await seen()).toEqual({ lists: 1, atCapture: 'no-post-layer 1' });
+  });
+
+  test('opening a post from the Home hero: the transition captures Home itself, with no post layer yet', async ({ page }) => {
+    const seen = await watchOpen(page);
+    await page.goto('/');
+    const hero = pageEl(page, 0).locator('a[href^="/posts/"]').first();
+    await expect(hero).toBeVisible();
+    await page.waitForTimeout(300);
+    await hero.tap();
+    await expect(page.getByTestId('views-over-time')).toBeVisible();
+    expect((await seen()).atCapture).toMatch(/^no-post-layer /);
+  });
+
   test('history back after a pill tap shows the previous tab', async ({ page }) => {
     await page.goto('/');
     await growthReady(page);
