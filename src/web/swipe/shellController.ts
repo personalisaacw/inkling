@@ -119,6 +119,8 @@ export class ShellController implements SwipeHandle {
   /** will-change is set for a touch that has not started moving anything yet (prepare). */
   private prepared = false;
   private rolesRaf = 0;
+  /** False until attach has placed everything for the first paint. */
+  private attached = false;
 
   constructor(
     private refs: ShellRefs,
@@ -162,6 +164,7 @@ export class ShellController implements SwipeHandle {
     this.measureChrome();
     // First paint: nothing to restore (the browser owns the scroll of a reload); just place everything.
     this.rest(index, mode, false);
+    this.attached = true;
   }
 
   detach(): void {
@@ -654,7 +657,21 @@ export class ShellController implements SwipeHandle {
         pages[i].inert = !on;
       });
     const others = [0, 1, 2].filter((i) => i !== index);
-    if (deferRoles) {
+    if (mode === 'post' && this.attached) {
+      // Entering a post runs inside the view transition's update. The list's names go now: the new state is captured
+      // next and they would clash with the post's. Inert and the underlay's placement (its innerHeight read forced a
+      // style and layout of everything in the update) wait two frames, into the transition: the transition has the
+      // pointer and the post layer covers the pages, so nothing on them can be reached meanwhile.
+      pages.forEach((p) => p.toggleAttribute('data-active', false));
+      this.rolesRaf = requestAnimationFrame(() => {
+        this.rolesRaf = requestAnimationFrame(() => {
+          flip([index, ...others]);
+          // A back-swipe that began meanwhile has placed the underlay against its own scroll.
+          if (!this.moving) this.place(0);
+          testMark('swipe:roles');
+        });
+      });
+    } else if (deferRoles) {
       // One page per frame (about half the restyle each): the page that becomes the active one first.
       this.rolesRaf = requestAnimationFrame(() => {
         flip([index]);
@@ -676,7 +693,8 @@ export class ShellController implements SwipeHandle {
       this.place(window.scrollY);
     } else {
       clip.style.height = '';
-      this.place(0);
+      // Entering a post places the underlay with the role flip above; the first paint places it now.
+      if (!this.attached) this.place(0);
     }
   }
 

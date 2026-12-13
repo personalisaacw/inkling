@@ -207,6 +207,8 @@ test.describe('swipe shell (phone)', () => {
     await rows(page).first().tap();
     await expect(page.getByTestId('views-over-time')).toBeVisible();
     expect(await seen()).toEqual({ lists: 1, atCapture: 'no-post-layer 1' });
+    // Under the post every tab page is inert and none is the active one.
+    await expect.poll(() => page.locator('.swipe-page').evaluateAll((els) => els.map((e) => `${(e as HTMLElement).inert}:${e.hasAttribute('data-active')}`).join(' '))).toBe('true:false true:false true:false');
   });
 
   test('opening a post from the Home hero: the transition captures Home itself, with no post layer yet', async ({ page }) => {
