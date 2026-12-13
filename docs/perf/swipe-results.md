@@ -227,6 +227,8 @@ Opening a post on a phone was one long frame slower than on main (167 against 10
 
 The same tap measured without Playwright's trace recorder (the config's `trace: 'retain-on-failure'` snapshots the DOM at each action inside the measured window, and the shell's DOM is four times main's) gives openPost 83 on both sides (main 100 once in five pairs, 39 frozen frames over 25 attempts on each side) and 67/1 from Home on both. A server left running for an hour inflates every perf-swipe case (seed timestamps age), so compare only runs on fresh servers. perf-swipe on fresh servers after the fix: within the rebased r1 to r3 ranges above (d-4x pre 13.8/13.4, e-4x 13.6/13.5, h-4x first 14.7/14.3, layer memory unchanged). Tab moves unchanged (17/0).
 
+**"← Posts" morph (23859be).** Leaving a post by tap waits for the router's matches too, so the transition starts from the post and the row morphs back, as on main (before, the post was gone at capture). Fresh servers, interleaved: "← Posts" main 50-67/5-6, branch 33-50/1 (battery), 33/1 each (mains). On mains power: perf-frames openPost main 50-67/1, branch 50-67/1; perf-swipe against f879b74 within noise in every case (21/21 twice).
+
 Desktop 1440, main 703430b against the rebased branch, same database copy, clock pinned (`scripts/perf/desktop-identical.mjs`): home 0, posts 0, growth 0, post-detail 0 differing pixels.
 
 ## Notes and concerns
