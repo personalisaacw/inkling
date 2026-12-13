@@ -725,6 +725,22 @@ describe("post detail insight", () => {
       expect((await detail("P")).insight.usual.hook).toBeCloseTo(0.6, 5);
     });
 
+    it("guard: an earlier non-reel with no snapshot in the window leaves the shares and interactions usual unchanged", async () => {
+      await seedPost();
+      await earlier("E1", 1, 0.2);
+      await earlier("E2", 2, 0.4);
+      await earlier("E3", 3, 0.6);
+      const before = (await detail("P")).insight.usual;
+      const posted = baseT + 4 * 1000 * MIN;
+      await addPost("F1", posted, "complete");
+      await db.prepare("UPDATE media SET media_product_type = 'FEED' WHERE id = 'F1'").run();
+      await addSnap("F1", posted, 5000, 100); // only far past the comparison window
+      const after = (await detail("P")).insight.usual;
+      expect(after.sharesPerReach).toBe(before.sharesPerReach);
+      expect(after.interactionsPerReach).toBe(before.interactionsPerReach);
+      expect(after).toEqual(before);
+    });
+
     it("uses only posts that have the value", async () => {
       await seedPost();
       await earlier("E1", 1, 0.2);

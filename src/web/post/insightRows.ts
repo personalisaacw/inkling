@@ -52,8 +52,8 @@ export function insightRows(i: PostInsight, ageMin: number, tz?: string): { watc
   // A blank watch row explains itself by where the values stand; a still-tracking post keeps its own copy.
   const blankHow = (tracking: string) =>
     i.watchSource === 'notCollected' ? STARTED_LATE : i.watchSource === 'notShared' || i.watchSource === 'backfill' ? NOT_SHARED : tracking;
-  const readNote =
-    i.watchSource === 'backfill' && i.backfillAt !== null
+  const readNote = (value: number | null) =>
+    value !== null && i.watchSource === 'backfill' && i.backfillAt !== null
       ? ` Read from Instagram on ${shortDate(i.backfillAt, tz ?? Intl.DateTimeFormat().resolvedOptions().timeZone)}, after tracking ended, so it covers the post's whole life.`
       : '';
 
@@ -76,7 +76,7 @@ export function insightRows(i: PostInsight, ageMin: number, tz?: string): { watc
             i.skipRate === null
               ? blankHow('Instagram shares the opening numbers once more people have watched.')
               : `Instagram says ${pct(i.skipRate)} of views skipped in the first 3 seconds. 100% − ${pct(i.skipRate)} = ${pct(hook!)}.`,
-          know: `${SKIP_NOTE} ${reelNote(i.usual.hook)}${readNote}`,
+          know: `${SKIP_NOTE} ${reelNote(i.usual.hook)}${readNote(i.skipRate)}`,
         },
       },
       {
@@ -94,7 +94,7 @@ export function insightRows(i: PostInsight, ageMin: number, tz?: string): { watc
               : i.lengthMs === null
                 ? `Instagram says the average view lasted ${secs(avg)}. Inkling shows the number as given.`
                 : `Instagram says the average view lasted ${secs(avg)} and the reel is ${length} seconds long, so a typical view saw ${pct(avg / i.lengthMs)} of it.`,
-          know: `${i.lengthMs === null ? "Instagram doesn't give the length of reels that use licensed music, so only the seconds are shown." : "The reel's length is read from the video file."} ${reelNote(i.usual.watch)}${readNote}`,
+          know: `${i.lengthMs === null ? "Instagram doesn't give the length of reels that use licensed music, so only the seconds are shown." : "The reel's length is read from the video file."} ${reelNote(i.usual.watch)}${readNote(i.avgWatchMs)}`,
         },
       },
       {

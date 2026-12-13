@@ -177,6 +177,8 @@ describe('insightRows', () => {
     it('a fetch that returned only one value explains the blank one as not shared', () => {
       const w = insightRows(base({ skipRate: null, watchSource: 'backfill', backfillAt: Date.UTC(2026, 11, 12, 12) }), AGE, 'UTC').watch;
       expect(find(w, 'Watched past 3 seconds').sheet.how).toBe("Instagram didn't share this for this post.");
+      expect(find(w, 'Watched past 3 seconds').sheet.know).not.toContain('Read from Instagram');
+      expect(find(w, 'Average watch time').sheet.know).toContain('Read from Instagram on');
     });
   });
 });
