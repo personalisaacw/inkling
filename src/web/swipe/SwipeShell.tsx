@@ -62,15 +62,18 @@ const POST_ROUTE = '/posts/$id';
 
 /**
  * The path the shell shows. The router moves location.pathname at the tap, but its matches (what the outlet renders)
- * only inside the view transition's update. Entering a post waits for the matches: switching on the URL alone put a
- * second copy of the old tab (the outlet, still on the old match) in the post layer and flipped the page roles within
- * the tap, and the transition then captured that copy over all three pages (docs/perf/swipe-results.md, openPost).
- * Until the post's match is in, the shell keeps showing what it showed. Leaving a post follows the URL as before.
+ * only inside the view transition's update. Entering or leaving a post waits for the matches, as the single outlet on
+ * main does, so the transition captures what is on screen: switching on the URL alone put a second copy of the old tab
+ * in the post layer within the tap (the morph then started from the copy), and on the way out removed the post before
+ * the capture (no morph back). Until the matches agree, the shell keeps showing what it showed. Tab to tab follows the
+ * URL as before (the pager's own slide, no transition).
  */
 function useShownPath(): string {
   const shown = useRef<string | null>(null);
   const path = useRouterState({ select: (s) => s.location.pathname });
-  const ready = useRouterState({ select: (s) => modeOf(s.location.pathname) !== 'post' || s.matches.some((m) => m.routeId === POST_ROUTE) });
+  const ready = useRouterState({
+    select: (s) => (modeOf(s.location.pathname) === 'post') === s.matches.some((m) => m.routeId === POST_ROUTE),
+  });
   if (ready || shown.current === null) shown.current = path;
   return shown.current;
 }

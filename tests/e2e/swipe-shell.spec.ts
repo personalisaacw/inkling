@@ -135,6 +135,9 @@ test.describe('swipe shell (phone)', () => {
     const count = await countTransitions(page);
     await page.goto('/posts');
     await expect.poll(() => rows(page).count()).toBeGreaterThan(14);
+    // Let the first screen's staggered entrance finish: while rows move, Playwright's tap retries and its forced
+    // scroll-into-view can move the window, and the list would then remember that instead of 600.
+    await expect(page.locator('.swipe-page[data-i="1"] ul.stagger[data-staggered]')).toHaveCount(1);
     await scrollTo(page, 600);
     const idx = await rows(page).evaluateAll((els) => els.findIndex((e) => e.getBoundingClientRect().top > 120));
     const href = (await rows(page).nth(idx).getAttribute('href'))!;
@@ -220,6 +223,49 @@ test.describe('swipe shell (phone)', () => {
     await hero.tap();
     await expect(page.getByTestId('views-over-time')).toBeVisible();
     expect((await seen()).atCapture).toMatch(/^no-post-layer /);
+  });
+
+  test('"← Posts": the transition starts from the post itself and the row morphs back, as on main', async ({ page }) => {
+    const seen = await watchOpen(page);
+    await page.addInitScript(() => {
+      const w = window as unknown as { __groups: string[] };
+      w.__groups = [];
+      addEventListener('load', () =>
+        setTimeout(() => {
+          const orig = document.startViewTransition.bind(document);
+          document.startViewTransition = ((arg: never) => {
+            const t = orig(arg);
+            void t.ready.then(() => {
+              // A group whose box moves: its first and last keyframes differ (old and new positions are not the same).
+              w.__groups = document
+                .getAnimations()
+                .map((a) => a.effect as KeyframeEffect | null)
+                .filter((e) => e?.pseudoElement?.startsWith('::view-transition-group('))
+                .filter((e) => {
+                  const k = e!.getKeyframes();
+                  return k.length > 1 && (k[0].transform !== k[k.length - 1].transform || k[0].width !== k[k.length - 1].width);
+                })
+                .map((e) => e!.pseudoElement!);
+            });
+            return t;
+          }) as typeof document.startViewTransition;
+        }, 0),
+      );
+    });
+    await page.goto('/posts');
+    await expect.poll(() => rows(page).count()).toBeGreaterThan(14);
+    await page.waitForTimeout(300);
+    const href = (await rows(page).first().getAttribute('href'))!;
+    const id = href.split('/').pop()!;
+    await rows(page).first().tap();
+    await expect(page.getByTestId('views-over-time')).toBeVisible();
+    await expect(page.locator('html')).not.toHaveAttribute('data-vt', /.*/);
+    await page.getByRole('link', { name: '← Posts' }).tap();
+    await expect(page).toHaveURL(/\/posts$/);
+    await expect.poll(async () => (await seen()).atCapture).toBe('post-layer outside-pages');
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __groups: string[] }).__groups)).toContain(`::view-transition-group(th-${id})`);
+    await expect(pageEl(page, 1)).toHaveAttribute('data-active', '');
+    await expect.poll(() => page.locator('.swipe-post').count()).toBe(0);
   });
 
   test('history back after a pill tap shows the previous tab', async ({ page }) => {

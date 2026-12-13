@@ -38,6 +38,9 @@ const dimOpacity = (page: Page) =>
 async function openPost(page: Page, scrollY = 0, withChart = false): Promise<string> {
   await page.goto('/posts');
   await expect.poll(() => rows(page).count()).toBeGreaterThan(14);
+  // The first screen's staggered entrance moves the rows: Playwright's tap then retries, and its forced
+  // scroll-into-view can move the window, which the list would remember instead of scrollY.
+  await expect(page.locator('.swipe-page[data-i="1"] ul.stagger[data-staggered]')).toHaveCount(1);
   if (scrollY) {
     await page.evaluate((y) => window.scrollTo(0, y), scrollY);
     await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBeGreaterThan(scrollY - 2);
@@ -134,6 +137,38 @@ test.describe('back-swipe on a post (phone)', () => {
     expect(await page.locator('.swipe-track').evaluate((t) => (t as HTMLElement).style.opacity)).toBe('');
     expect(Math.round(await pageEl(page, 1).evaluate((e) => e.getBoundingClientRect().left))).toBe(0);
   });
+
+  // Leaving a post by any route change (a link, a pill tap, history back) while an edge touch is held: the target page is
+  // on screen, nothing of the pre-paint is left, and the post layer is gone. ("← Posts" is the test above.)
+  for (const how of ['brand link to Home', 'pill tap to Growth', 'history back'] as const) {
+    test(`leaving a post by ${how} while an edge touch is held leaves the target page on screen`, async ({ page }) => {
+      await standalone(page);
+      await openPost(page, 0);
+      const f = await Touches.on(page);
+      await f.down({ x: 5, y: 400 });
+      await expect.poll(() => page.locator('.swipe-track').evaluate((t) => (t as HTMLElement).style.opacity)).toBe('1');
+      let target: number;
+      if (how === 'brand link to Home') {
+        await page.locator('header a[href="/"]').first().evaluate((a) => (a as HTMLElement).click());
+        target = 0;
+      } else if (how === 'pill tap to Growth') {
+        await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Growth', exact: true }).evaluate((a) => (a as HTMLElement).click());
+        target = 2;
+      } else {
+        await page.evaluate(() => history.back());
+        target = 1;
+      }
+      await expect.poll(() => path(page)).toBe(['/', '/posts', '/growth'][target]);
+      await f.up();
+      await expect.poll(() => page.locator('.swipe-post').count()).toBe(0);
+      await expect(pageEl(page, target)).toHaveAttribute('data-active', '');
+      await page.waitForTimeout(300);
+      expect(await page.locator('.swipe-reveal').evaluate((t) => (t as HTMLElement).style.transform)).toBe('');
+      expect(await page.locator('.swipe-track').evaluate((t) => (t as HTMLElement).style.opacity)).toBe('');
+      expect(Math.round(await pageEl(page, target).evaluate((e) => e.getBoundingClientRect().left))).toBe(0);
+      expect(await pageEl(page, target).evaluate((e) => (e as HTMLElement).inert)).toBe(false);
+    });
+  }
 
   test('full-width swipe right from content commits', async ({ page }) => {
     await openPost(page);
