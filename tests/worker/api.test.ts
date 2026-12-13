@@ -649,7 +649,7 @@ describe("PUT /api/posts/:id/length", () => {
     await addPost("P", 1000);
     expect((await put("P", { seconds: 10 }, { Origin: ORIGIN, "Content-Type": "application/json; charset=utf-8" })).status).toBe(204);
   });
-  it("is behind the Access auth (401/403 without a token in production mode)", async () => {
+  it("503 when Access isn't configured", async () => {
     await addPost("P", 1000);
     const res = await app.request(`${ORIGIN}/api/posts/P/length`, { method: "PUT", headers: { Origin: ORIGIN, "Content-Type": "application/json" }, body: '{"seconds":10}' }, { ...(baseEnv as Env), DEMO_MODE: undefined, ALLOW_UNAUTHENTICATED: undefined });
     expect(res.status).toBe(503);

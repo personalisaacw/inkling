@@ -178,21 +178,29 @@ test('a length-less Reel takes a length, shows it, and clears it again', async (
   const sheet = page.getByRole('dialog').first();
   await expect(sheet).toContainText("Instagram doesn't give this reel's length. Add it below to see how much of it a typical view watched.");
   const field = sheet.getByTestId('reel-length');
-  await field.getByLabel('Reel length in seconds').fill('abc');
+  await field.getByLabel('Reel length', { exact: true }).fill('abc');
   await field.getByRole('button', { name: 'Save' }).click();
   await expect(field.getByText('Enter the length in seconds, from 1 to 900.')).toBeVisible();
-  await field.getByLabel('Reel length in seconds').fill('20');
+  await expect(field.getByLabel('Reel length', { exact: true })).toHaveAttribute('aria-invalid', 'true');
+  await expect(field.getByLabel('Reel length', { exact: true })).toHaveAccessibleDescription('Enter the length in seconds, from 1 to 900.');
+  await field.getByLabel('Reel length', { exact: true }).fill('18,5');
   await field.getByRole('button', { name: 'Save' }).click();
-  await expect(field.getByText('20 s', { exact: true })).toBeVisible();
+  await expect(field.getByText('18.5 s', { exact: true })).toBeVisible();
   await expect(field.getByRole('button', { name: 'Change' })).toBeVisible();
+  await expect(field.getByRole('button', { name: 'Change' })).toBeFocused(); // focus follows a successful save
   await expect(sheet).toContainText("You entered the reel's length.");
   await page.keyboard.press('Escape');
-  await expect(watch.getByRole('button', { name: /Average watch time/ })).toContainText(/of 20 s/);
+  await expect(watch.getByRole('button', { name: /Average watch time/ })).toContainText(/of 18\.5 s/);
   // Clearing: Change, empty the box, Save.
   await watch.getByRole('button', { name: /Average watch time/ }).click();
   await field.getByRole('button', { name: 'Change' }).click();
-  await field.getByLabel('Reel length in seconds').fill('');
+  await expect(field.getByLabel('Reel length', { exact: true })).toBeFocused(); // and Change moves it into the box
+  await field.getByLabel('Reel length', { exact: true }).fill('');
   await field.getByRole('button', { name: 'Save' }).click();
-  await expect(field.getByLabel('Reel length in seconds')).toBeVisible();
+  await expect(field.getByLabel('Reel length', { exact: true })).toBeVisible();
   await expect(sheet).toContainText("Instagram doesn't give this reel's length.");
+  // Put the seeded 20 s back so later specs see the demo data as it was.
+  await field.getByLabel('Reel length', { exact: true }).fill('20');
+  await field.getByRole('button', { name: 'Save' }).click();
+  await expect(field.getByText('20 s', { exact: true })).toBeVisible();
 });

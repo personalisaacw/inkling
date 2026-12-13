@@ -241,3 +241,11 @@ function estimateRow(a: {
   const how = `${a.how(rounded, e)}${e.partial ? ` ${PARTIAL}` : ''}`;
   return { ...base, value: estimateText(e), sheet: { tells: a.tells, how, know: a.know } };
 }
+
+/** Reads a typed length in seconds (a decimal comma counts as a point). Null when it is not a number from 1 to 900. */
+export function parseSeconds(text: string): number | null {
+  const t = text.trim();
+  if (t === '') return null;
+  const n = Number(/^\d*,\d*$/.test(t) ? t.replace(',', '.') : t);
+  return Number.isFinite(n) && n >= 1 && n <= 900 ? n : null;
+}

@@ -1,9 +1,9 @@
 // "Watch time", "Interactions" and "Profile activity". First view is names, numbers and Higher/Lower; every
 // explanation lives in the tap-to-open sheets (DESIGN.md principle 7).
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useSaveReelLength } from '../../api';
 import type { PostDetail } from '../../../shared/api-types';
-import { insightRows, type Row, type Source } from '../../post/insightRows';
+import { insightRows, parseSeconds, type Row, type Source } from '../../post/insightRows';
 import { BottomSheet } from '../BottomSheet';
 import { Button } from '../Button';
 import { InfoIcon } from './ViewsOverTime';
@@ -104,27 +104,50 @@ function LengthField({ postId, ms }: { postId: string; ms: number | null }) {
   const [text, setText] = useState('');
   const [invalid, setInvalid] = useState(false);
   const showInput = ms === null || editing;
+  const inputId = useId();
+  const msgId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const changeRef = useRef<HTMLButtonElement>(null);
+  const focusChange = useRef(false);
+  // Keyboard users keep their place: Change moves focus into the box, a saved length moves it back to Change.
+  useEffect(() => {
+    if (showInput && editing) inputRef.current?.focus();
+    if (!showInput && focusChange.current) {
+      focusChange.current = false;
+      changeRef.current?.focus();
+    }
+  }, [showInput, editing]);
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const t = text.trim();
-    const clear = ms !== null && t === '';
-    const n = Number(t);
-    if (!clear && (t === '' || !Number.isFinite(n) || n < 1 || n > 900)) return setInvalid(true);
+    const clear = ms !== null && text.trim() === '';
+    const n = parseSeconds(text);
+    if (!clear && n === null) return setInvalid(true);
     setInvalid(false);
-    save.mutate(clear ? null : n, { onSuccess: () => setEditing(false) });
+    save.mutate(clear ? null : n, {
+      onSuccess: () => {
+        focusChange.current = !clear;
+        setEditing(false);
+      },
+    });
   };
+  const message = invalid ? INVALID : save.isError ? "Couldn't save. Try again." : null;
   return (
     <div className="mt-4 pt-4 border-t border-line" data-testid="reel-length">
-      <b className="text-ink">Reel length</b>
+      <label htmlFor={inputId} className="font-bold text-ink">
+        Reel length
+      </label>
       {showInput ? (
         <form onSubmit={submit} noValidate className="mt-2 flex flex-col gap-2">
           <div className="flex items-center gap-2">
             <input
+              id={inputId}
+              ref={inputRef}
               type="text"
               inputMode="decimal"
               value={text}
               placeholder="20"
-              aria-label="Reel length in seconds"
+              aria-invalid={message !== null}
+              aria-describedby={message !== null ? msgId : undefined}
               onChange={(e) => setText(e.target.value)}
               className="w-24 min-h-11 px-3 text-base tabular-nums bg-transparent text-ink border border-line rounded-control"
             />
@@ -133,13 +156,9 @@ function LengthField({ postId, ms }: { postId: string; ms: number | null }) {
               {save.isPending ? 'Saving…' : 'Save'}
             </Button>
           </div>
-          {invalid ? (
-            <p role="alert" className="m-0 text-sm" style={{ color: 'var(--bad)' }}>
-              {INVALID}
-            </p>
-          ) : save.isError ? (
-            <p role="alert" className="m-0 text-sm" style={{ color: 'var(--bad)' }}>
-              Couldn't save. Try again.
+          {message ? (
+            <p id={msgId} role="alert" className="m-0 text-sm" style={{ color: 'var(--bad)' }}>
+              {message}
             </p>
           ) : null}
         </form>
@@ -147,6 +166,7 @@ function LengthField({ postId, ms }: { postId: string; ms: number | null }) {
         <div className="mt-1 flex items-center gap-3">
           <span className="num text-[17px] font-bold text-ink">{seconds(ms!)} s</span>
           <Button
+            ref={changeRef}
             type="button"
             onClick={() => {
               setText(String(seconds(ms!)));

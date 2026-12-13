@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PostInsight } from '../../src/shared/api-types';
-import { insightRows, type Row } from '../../src/web/post/insightRows';
+import { insightRows, parseSeconds, type Row } from '../../src/web/post/insightRows';
 
 const PARTIAL = 'Some hours are missing, so this is a low guess.';
 const base = (o: Partial<PostInsight> = {}): PostInsight => ({
@@ -219,5 +219,18 @@ describe('insightRows', () => {
       expect(find(w, 'Watched past 3 seconds').sheet.know).not.toContain('Read from Instagram');
       expect(find(w, 'Average watch time').sheet.know).toContain('Read from Instagram on');
     });
+  });
+});
+
+describe('parseSeconds', () => {
+  it('reads a decimal point or a decimal comma', () => {
+    expect(parseSeconds('20')).toBe(20);
+    expect(parseSeconds(' 20.5 ')).toBe(20.5);
+    expect(parseSeconds('20,5')).toBe(20.5);
+  });
+  it('rejects empty, text, and out-of-range values', () => {
+    for (const t of ['', 'abc', '0', '0.9', '901', '1,2,3', 'Infinity']) expect(parseSeconds(t)).toBeNull();
+    expect(parseSeconds('1')).toBe(1);
+    expect(parseSeconds('900')).toBe(900);
   });
 });
