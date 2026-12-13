@@ -1306,12 +1306,23 @@ describe("post insights capture", () => {
       await finished("f1", OLD, { type: "FEED" });
       await finished("s1", OLD, { snap: "avg_watch_ms" });
       await finished("s2", OLD, { snap: "skip_rate" });
-      const { client, calls } = bf();
+      // Empty readings, so the tracking Reel has no watch values after its own capture: only its status keeps it out.
+      const { client, calls } = bf(() => ins({ skipRate: null, avgWatchMs: null }));
       await runTick(env, T, client);
-      expect(calls.filter((c) => c !== "t1")).toEqual([]);
+      expect(calls).toEqual(["t1"]);
+      expect(await row("t1")).toMatchObject({ backfill_attempts: 0, backfill_at: null });
       expect((await row("f1")).backfill_attempts).toBe(0);
       expect((await row("s1")).backfill_attempts).toBe(0);
       expect((await row("s2")).backfill_attempts).toBe(0);
+    });
+
+    it("a finished Reel whose snapshots have no watch readings is still eligible", async () => {
+      await finished("r1", OLD);
+      await db.prepare("INSERT INTO media_snapshot (media_id, captured_at, capture_minute, minutes_since_post, raw) VALUES ('r1', ?, ?, 0, '{}')").bind(OLD + MIN, Math.floor((OLD + MIN) / MIN)).run();
+      const { client, calls } = bf();
+      await runTick(env, T, client);
+      expect(calls).toEqual(["r1"]);
+      expect((await row("r1")).backfill_at).toBe(T);
     });
 
     it("an empty result counts an attempt, waits 60 minutes, and stops after 3", async () => {
