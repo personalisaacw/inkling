@@ -1198,6 +1198,22 @@ describe("post insights capture", () => {
     expect((await media("m1")).length_attempts).toBe(0);
   });
 
+  it("stores the file source with an automatic length", async () => {
+    await demoPost("m1", T - 2 * MIN);
+    await runTick(env, T, spy().client);
+    expect((await db.prepare("SELECT length_source FROM media WHERE id = 'm1'").first<any>()).length_source).toBe("file");
+  });
+
+  it("a manual length survives later ticks", async () => {
+    await demoPost("m1", T - 2 * MIN);
+    await runTick(env, T - MIN, spy({ url: async () => null }).client); // creates the row, lookup finds nothing
+    await db.prepare("UPDATE media SET length_ms = 20000, length_source = 'manual' WHERE id = 'm1'").run();
+    const { client, calls } = spy();
+    for (let i = 0; i < 3; i++) await runTick(env, T + i * 60 * MIN, client);
+    expect(calls.mediaUrl).toEqual([]);
+    expect(await db.prepare("SELECT length_ms, length_source FROM media WHERE id = 'm1'").first<any>()).toEqual({ length_ms: 20000, length_source: "manual" });
+  });
+
   it("counts a response without media_url as a failed attempt and stops after 3", async () => {
     await demoPost("m1", T - 2 * MIN);
     const { client, calls } = spy({ url: async () => null });

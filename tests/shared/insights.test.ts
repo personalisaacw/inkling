@@ -284,3 +284,31 @@ describe("buildInsight watch values from the one-time fetch", () => {
     expect(r.usual.watch).toBe(2000);
   });
 });
+
+describe("buildInsight watch share", () => {
+  const snap = { t: 1000, views: 10, reach: 5, shares: null, reposts: null, totalInteractions: null, skipRate: null, avgWatchMs: null, profileVisits: null, follows: null };
+  const input = (o: Partial<InsightInput>): InsightInput => ({
+    postedAt: 0, now: 3_600_000, isReel: true, lengthMs: 10_000, snaps: [snap], profileRows: [], viewRows: [], followerHours: [],
+    nonFollowerShare: null, earlier: [], ...o,
+  });
+  const e = (avgWatchMs: number | null, lengthMs: number | null, isReel = true) => ({ isReel, views: null, reach: null, shares: null, totalInteractions: null, skipRate: null, avgWatchMs, lengthMs });
+  it("one earlier reel with a length is enough", () => {
+    expect(buildInsight(input({ earlier: [e(4000, 10_000)] })).usual.watchShare).toBeCloseTo(0.4, 5);
+  });
+  it("is null with no earlier reel that has both, and for a non-Reel", () => {
+    expect(buildInsight(input({ earlier: [e(4000, null), e(null, 8000), e(4000, 8000, false)] })).usual.watchShare).toBeNull();
+    expect(buildInsight(input({ isReel: false, earlier: [e(4000, 10_000)] })).usual.watchShare).toBeNull();
+    expect(buildInsight(input({})).usual.watchShare).toBeNull();
+  });
+  it("is the median over those with both", () => {
+    const r = buildInsight(input({ earlier: [e(2000, 10_000), e(9000, 10_000), e(5000, 10_000), e(1, null)] }));
+    expect(r.usual.watchShare).toBeCloseTo(0.5, 5);
+  });
+  it("still needs 3 for the seconds usual", () => {
+    expect(buildInsight(input({ earlier: [e(2000, 10_000)] })).usual.watch).toBeNull();
+  });
+  it("reports the length source passed in", () => {
+    expect(buildInsight(input({ lengthSource: "manual" })).lengthSource).toBe("manual");
+    expect(buildInsight(input({ lengthMs: null })).lengthSource).toBeNull();
+  });
+});

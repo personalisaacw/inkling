@@ -28,6 +28,7 @@ import {
   PREV_CURVES_SQL,
   PREV_FIRST_HOUR_SQL,
   PREV_INSIGHT_SQL,
+  setManualLength,
   PROFILE_VIEWS_SQL,
   FOLLOWER_RECORDED_RANGE_SQL,
   POST_ACCOUNT_SQL,
@@ -208,7 +209,7 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
     const m = await db
       .prepare(MEDIA_BY_ID_SQL)
       .bind(c.req.param('id'))
-      .first<MediaSummaryRow & { account_id: number; comments_fetched_at: number | null; comments_error: string | null; length_ms: number | null; backfill_skip_rate: number | null; backfill_avg_watch_ms: number | null; backfill_at: number | null; backfill_attempts: number }>();
+      .first<MediaSummaryRow & { account_id: number; comments_fetched_at: number | null; comments_error: string | null; length_ms: number | null; length_source: 'file' | 'manual' | null; backfill_skip_rate: number | null; backfill_avg_watch_ms: number | null; backfill_at: number | null; backfill_attempts: number }>();
     if (!m) return c.json({ error: 'not_found' }, 404);
 
     const { results: snaps } = await db
@@ -359,6 +360,7 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
               total_interactions: number | null;
               skip_rate: number | null;
               avg_watch_ms: number | null;
+              length_ms: number | null;
             }>();
     const trac = traction(minute, latest ? toPoint(latest) : null);
     const insight = buildInsight({
@@ -366,6 +368,7 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
       now: Date.now(),
       isReel: m.media_product_type === 'REELS',
       lengthMs: m.length_ms,
+      lengthSource: m.length_source,
       ended: m.status === 'complete',
       backfill: {
         skipRate: m.backfill_skip_rate,
@@ -397,6 +400,7 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
         totalInteractions: r.total_interactions,
         skipRate: r.skip_rate,
         avgWatchMs: r.avg_watch_ms,
+        lengthMs: r.length_ms,
       })),
     });
 
@@ -422,6 +426,31 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
       },
     };
     return c.json(body);
+  });
+
+  // The app's first write on a post. Same-origin only (Access cookies would otherwise ride a cross-site request)
+  // and JSON only (a plain HTML form cannot send application/json).
+  app.put('/api/posts/:id/length', async (c) => {
+    const origin = c.req.header('Origin');
+    if (!origin || origin !== new URL(c.req.url).origin) return c.json({ error: 'bad_origin' }, 403);
+    const type = (c.req.header('Content-Type') ?? '').split(';')[0].trim().toLowerCase();
+    if (type !== 'application/json') return c.json({ error: 'unsupported_media_type' }, 415);
+    let body: unknown;
+    try {
+      body = await c.req.json();
+    } catch {
+      return c.json({ error: 'bad_body' }, 400);
+    }
+    if (typeof body !== 'object' || body === null || Array.isArray(body) || !('seconds' in body)) return c.json({ error: 'bad_body' }, 400);
+    const seconds = (body as { seconds: unknown }).seconds;
+    if (seconds !== null && (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds < 1 || seconds > 900)) {
+      return c.json({ error: 'bad_seconds' }, 400);
+    }
+    const m = await c.env.DB.prepare('SELECT media_product_type FROM media WHERE id = ?').bind(c.req.param('id')).first<{ media_product_type: string | null }>();
+    if (!m) return c.json({ error: 'not_found' }, 404);
+    if (m.media_product_type !== 'REELS') return c.json({ error: 'not_a_reel' }, 409);
+    await setManualLength(c.env.DB, c.req.param('id'), seconds === null ? null : Math.round(seconds * 1000));
+    return c.body(null, 204);
   });
 
   app.get('/api/goal', async (c) => {

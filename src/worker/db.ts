@@ -311,8 +311,21 @@ export async function insertProfileViews(
 /** Records the outcome of one Reel length lookup: the length when found, one more attempt, and when it was made. */
 export async function setReelLength(db: D1Database, mediaId: string, lengthMs: number | null, now: number): Promise<void> {
   await db
-    .prepare('UPDATE media SET length_ms = COALESCE(?, length_ms), length_attempts = length_attempts + 1, length_tried_at = ? WHERE id = ?')
+    .prepare(
+      `UPDATE media SET
+         length_ms = CASE WHEN length_source = 'manual' THEN length_ms ELSE COALESCE(?1, length_ms) END,
+         length_source = CASE WHEN length_source = 'manual' THEN length_source WHEN ?1 IS NOT NULL THEN 'file' ELSE length_source END,
+         length_attempts = length_attempts + 1, length_tried_at = ?2 WHERE id = ?3`,
+    )
     .bind(lengthMs, now, mediaId)
+    .run();
+}
+
+/** The owner's own entry for a Reel's length: ms stored with source 'manual'; null clears both (attempt counters untouched). */
+export async function setManualLength(db: D1Database, mediaId: string, lengthMs: number | null): Promise<void> {
+  await db
+    .prepare('UPDATE media SET length_ms = ?, length_source = ? WHERE id = ?')
+    .bind(lengthMs, lengthMs === null ? null : 'manual', mediaId)
     .run();
 }
 
@@ -535,7 +548,7 @@ LEFT JOIN media_snapshot s ON s.media_id = m.id
 ORDER BY m.posted_at DESC`;
 
 export const MEDIA_BY_ID_SQL =
-  'SELECT id, account_id, caption, permalink, thumbnail_url, media_product_type, posted_at, status, comments_fetched_at, comments_error, length_ms, backfill_skip_rate, backfill_avg_watch_ms, backfill_at, backfill_attempts FROM media WHERE id = ?';
+  'SELECT id, account_id, caption, permalink, thumbnail_url, media_product_type, posted_at, status, comments_fetched_at, comments_error, length_ms, length_source, backfill_skip_rate, backfill_avg_watch_ms, backfill_at, backfill_attempts FROM media WHERE id = ?';
 export const TOP_COMMENTS_SQL =
   'SELECT username, text, like_count, commented_at FROM media_comment WHERE media_id = ? ORDER BY like_count DESC, commented_at DESC LIMIT 3';
 export const POST_SNAPSHOTS_SQL = `SELECT ${SNAP_COLS} FROM media_snapshot WHERE media_id = ? ORDER BY capture_minute`;
@@ -566,8 +579,8 @@ ORDER BY m.posted_at DESC`;
 // 40, not 10: some earlier posts lack the value (new columns, Reels-only metrics) and the usual needs 10 that have it.
 /** Binds: account_id, posted_at, age minutes, earliest acceptable age. The 40 newest earlier posts with the values the usual ratios need, from their last snapshot in [earliest, age]; a Reel's one-time fetched watch values fill in where that snapshot has none (or there is no snapshot in range). */
 export const PREV_INSIGHT_SQL = `SELECT m.media_product_type, s.views, s.reach, s.shares, s.total_interactions,
-  COALESCE(s.skip_rate, m.backfill_skip_rate) AS skip_rate, COALESCE(s.avg_watch_ms, m.backfill_avg_watch_ms) AS avg_watch_ms
-FROM (SELECT id, media_product_type, posted_at, backfill_skip_rate, backfill_avg_watch_ms FROM media WHERE account_id = ?1 AND posted_at < ?2 ORDER BY posted_at DESC LIMIT 40) m
+  COALESCE(s.skip_rate, m.backfill_skip_rate) AS skip_rate, COALESCE(s.avg_watch_ms, m.backfill_avg_watch_ms) AS avg_watch_ms, m.length_ms
+FROM (SELECT id, media_product_type, posted_at, length_ms, backfill_skip_rate, backfill_avg_watch_ms FROM media WHERE account_id = ?1 AND posted_at < ?2 ORDER BY posted_at DESC LIMIT 40) m
 LEFT JOIN media_snapshot s ON s.media_id = m.id
   AND s.capture_minute = (SELECT MAX(capture_minute) FROM media_snapshot WHERE media_id = m.id AND minutes_since_post <= ?3 AND minutes_since_post >= ?4)
 ORDER BY m.posted_at DESC`;

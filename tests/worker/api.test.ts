@@ -587,6 +587,82 @@ describe("post detail Meta updates", () => {
   });
 });
 
+describe("PUT /api/posts/:id/length", () => {
+  const ORIGIN = "http://localhost";
+  const put = (id: string, body: unknown, headers: Record<string, string> = { Origin: ORIGIN, "Content-Type": "application/json" }) =>
+    app.request(`${ORIGIN}/api/posts/${id}/length`, { method: "PUT", headers, body: typeof body === "string" ? body : JSON.stringify(body) }, demoEnv);
+  const row = (id: string) => db.prepare("SELECT length_ms, length_source, length_attempts, length_tried_at FROM media WHERE id = ?").bind(id).first<any>();
+
+  it("saves a manual length in ms and marks the source", async () => {
+    await addPost("P", 1000);
+    const res = await put("P", { seconds: 14.2 });
+    expect(res.status).toBe(204);
+    expect(await row("P")).toMatchObject({ length_ms: 14200, length_source: "manual" });
+  });
+  it("null clears the length and source, nothing else", async () => {
+    await addPost("P", 1000);
+    await db.prepare("UPDATE media SET length_ms = 5000, length_source = 'manual', length_attempts = 2, length_tried_at = 77 WHERE id = 'P'").run();
+    expect((await put("P", { seconds: null })).status).toBe(204);
+    expect(await row("P")).toEqual({ length_ms: null, length_source: null, length_attempts: 2, length_tried_at: 77 });
+  });
+  it.each([["abc"], [0], [0.5], [901], [-3], ["12"]])("rejects seconds %s with 400", async (v) => {
+    await addPost("P", 1000);
+    expect((await put("P", { seconds: v })).status).toBe(400);
+    expect((await row("P")).length_ms).toBeNull();
+  });
+  it("accepts the 1 and 900 bounds", async () => {
+    await addPost("P", 1000);
+    expect((await put("P", { seconds: 1 })).status).toBe(204);
+    expect((await put("P", { seconds: 900 })).status).toBe(204);
+    expect((await row("P")).length_ms).toBe(900_000);
+  });
+  it("rejects a missing, malformed or seconds-less body with 400", async () => {
+    await addPost("P", 1000);
+    expect((await put("P", "")).status).toBe(400);
+    expect((await put("P", "{nope")).status).toBe(400);
+    expect((await put("P", {})).status).toBe(400);
+    expect((await put("P", [])).status).toBe(400);
+  });
+  it("404 for an unknown post", async () => {
+    expect((await put("nope", { seconds: 10 })).status).toBe(404);
+  });
+  it("rejects a post that is not a Reel", async () => {
+    await addPost("F", 1000);
+    await db.prepare("UPDATE media SET media_product_type = 'FEED' WHERE id = 'F'").run();
+    expect((await put("F", { seconds: 10 })).status).toBe(409);
+    expect((await row("F")).length_ms).toBeNull();
+  });
+  it("403 when Origin is missing or foreign", async () => {
+    await addPost("P", 1000);
+    expect((await put("P", { seconds: 10 }, { "Content-Type": "application/json" })).status).toBe(403);
+    expect((await put("P", { seconds: 10 }, { Origin: "https://evil.example", "Content-Type": "application/json" })).status).toBe(403);
+    expect((await put("P", { seconds: 10 }, { Origin: "null", "Content-Type": "application/json" })).status).toBe(403);
+    expect((await row("P")).length_ms).toBeNull();
+  });
+  it("415 when the content type is not JSON", async () => {
+    await addPost("P", 1000);
+    expect((await put("P", '{"seconds":10}', { Origin: ORIGIN, "Content-Type": "text/plain" })).status).toBe(415);
+    expect((await put("P", '{"seconds":10}', { Origin: ORIGIN })).status).toBe(415);
+    expect((await row("P")).length_ms).toBeNull();
+  });
+  it("accepts application/json with a charset", async () => {
+    await addPost("P", 1000);
+    expect((await put("P", { seconds: 10 }, { Origin: ORIGIN, "Content-Type": "application/json; charset=utf-8" })).status).toBe(204);
+  });
+  it("is behind the Access auth (401/403 without a token in production mode)", async () => {
+    await addPost("P", 1000);
+    const res = await app.request(`${ORIGIN}/api/posts/P/length`, { method: "PUT", headers: { Origin: ORIGIN, "Content-Type": "application/json" }, body: '{"seconds":10}' }, { ...(baseEnv as Env), DEMO_MODE: undefined, ALLOW_UNAUTHENTICATED: undefined });
+    expect(res.status).toBeGreaterThanOrEqual(401);
+    expect((await row("P")).length_ms).toBeNull();
+  });
+  it("shows up in the post detail as lengthSource", async () => {
+    await addPost("P", 1000);
+    await put("P", { seconds: 12 });
+    const d = (await (await get("/api/posts/P")).json()) as PostDetail;
+    expect(d.insight).toMatchObject({ lengthMs: 12000, lengthSource: "manual" });
+  });
+});
+
 describe("post detail insight", () => {
   const H = 3_600_000;
   const win0 = pacificMidnight(PIN);
@@ -690,6 +766,22 @@ describe("post detail insight", () => {
       const u = (await detail("P")).insight.usual;
       expect(u.hook).toBeCloseTo(0.6, 5);
       expect(u.watch).toBe(2000);
+    });
+
+    it("watchShare needs 1 earlier reel with a length; snapshot value wins over the fetched one", async () => {
+      await seedPost();
+      await earlier("W1", 1, 0.2); // avg 1000
+      expect((await detail("P")).insight.usual.watchShare).toBeNull();
+      await db.prepare("UPDATE media SET length_ms = 10000, backfill_avg_watch_ms = 9000 WHERE id = 'W1'").run();
+      const u = (await detail("P")).insight.usual;
+      expect(u.watchShare).toBeCloseTo(0.1, 5);
+      expect(u.watch).toBeNull();
+    });
+    it("watchShare uses the fetched value where the snapshot has none", async () => {
+      await seedPost();
+      await earlier("W2", 2, null);
+      await db.prepare("UPDATE media SET length_ms = 10000, backfill_avg_watch_ms = 3000 WHERE id = 'W2'").run();
+      expect((await detail("P")).insight.usual.watchShare).toBeCloseTo(0.3, 5);
     });
 
     it("earlier finished reels with only fetched values count toward the usual", async () => {

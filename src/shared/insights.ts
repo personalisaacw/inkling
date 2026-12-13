@@ -136,10 +136,10 @@ function median(xs: number[]): number {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }
 
-/** Median of the first 10 values (newest posts first); null with fewer than 3. */
-function usualOf(vals: (number | null)[]): number | null {
+/** Median of the first 10 values (newest posts first); null with fewer than `min` (3 by default). */
+function usualOf(vals: (number | null)[], min: number = USUAL_MIN): number | null {
   const used = vals.filter((v): v is number => v !== null).slice(0, USUAL_MAX);
-  return used.length < USUAL_MIN ? null : median(used);
+  return used.length < min ? null : median(used);
 }
 
 export interface InsightSnap {
@@ -162,12 +162,15 @@ export interface EarlierInsightValues {
   totalInteractions: number | null;
   skipRate: number | null;
   avgWatchMs: number | null;
+  /** The earlier Reel's stored length (ms). */
+  lengthMs?: number | null;
 }
 export interface InsightInput {
   postedAt: number;
   now: number;
   isReel: boolean;
   lengthMs: number | null;
+  lengthSource?: 'file' | 'manual' | null;
   /** Oldest first. */
   snaps: InsightSnap[];
   profileRows: { capturedAt: number; windowSince: number; value: number | null }[];
@@ -248,6 +251,7 @@ export function buildInsight(i: InsightInput): PostInsight {
   const usual = {
     hook: i.isReel ? usualOf(reels.map((e) => (e.skipRate === null ? null : 1 - e.skipRate))) : null,
     watch: i.isReel ? usualOf(reels.map((e) => e.avgWatchMs)) : null,
+    watchShare: i.isReel ? usualOf(reels.map((e) => (e.avgWatchMs === null || !e.lengthMs || e.lengthMs <= 0 ? null : e.avgWatchMs / e.lengthMs)), 1) : null,
     viewsPerAccount: i.isReel ? usualOf(reels.map((e) => ratio(e.views, e.reach))) : null,
     sharesPerReach: usualOf(i.earlier.map((e) => ratio(e.shares, e.reach))),
     interactionsPerReach: usualOf(i.earlier.map((e) => ratio(e.totalInteractions, e.reach))),
@@ -273,6 +277,7 @@ export function buildInsight(i: InsightInput): PostInsight {
     watchSource,
     backfillAt: usedBackfill ? fetched!.at : null,
     lengthMs: i.lengthMs,
+    lengthSource: i.lengthMs === null ? null : (i.lengthSource ?? null),
     views,
     reach,
     shares: latest('shares'),

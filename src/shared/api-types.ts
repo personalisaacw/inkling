@@ -45,6 +45,8 @@ export interface PostInsight {
   skipRate: number | null;
   avgWatchMs: number | null;
   lengthMs: number | null;
+  /** Where lengthMs came from: read from the video file, or entered by the owner; null when there is no length (or it predates the record). */
+  lengthSource: 'file' | 'manual' | null;
   /**
    * Where the Reel's watch values stand: 'tracked' (from the tracked snapshots, or still to come while tracking),
    * 'backfill' (read once after tracking ended), 'notCollected' (finished, a fetch is still to come) or
@@ -69,6 +71,8 @@ export interface PostInsight {
   usual: {
     hook: number | null;
     watch: number | null;
+    /** Median of avg watch / length over earlier Reels that have both (1 needed, not 3). */
+    watchShare: number | null;
     viewsPerAccount: number | null;
     sharesPerReach: number | null;
     interactionsPerReach: number | null;
