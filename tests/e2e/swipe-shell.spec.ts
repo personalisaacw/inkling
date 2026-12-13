@@ -193,7 +193,7 @@ test.describe('swipe shell (phone)', () => {
           return orig(typeof arg === 'function' ? wrapped : { ...arg, update: wrapped });
         }) as typeof document.startViewTransition;
       };
-      // main.tsx wraps startViewTransition once the first load has resolved; wrap after it.
+      // Wrap after main.tsx's own wrapper; the router looks startViewTransition up at each call.
       addEventListener('load', () => setTimeout(hook, 0));
     });
     return () => page.evaluate(() => {
@@ -228,12 +228,14 @@ test.describe('swipe shell (phone)', () => {
   test('"← Posts": the transition starts from the post itself and the row morphs back, as on main', async ({ page }) => {
     const seen = await watchOpen(page);
     await page.addInitScript(() => {
-      const w = window as unknown as { __groups: string[] };
-      w.__groups = [];
+      // Moving groups of the most recent transition only: cleared when a transition starts, filled at its ready.
+      const w = window as unknown as { __groups: string[] | null };
+      w.__groups = null;
       addEventListener('load', () =>
         setTimeout(() => {
           const orig = document.startViewTransition.bind(document);
           document.startViewTransition = ((arg: never) => {
+            w.__groups = null;
             const t = orig(arg);
             void t.ready.then(() => {
               // A group whose box moves: its first and last keyframes differ (old and new positions are not the same).
@@ -260,10 +262,13 @@ test.describe('swipe shell (phone)', () => {
     await rows(page).first().tap();
     await expect(page.getByTestId('views-over-time')).toBeVisible();
     await expect(page.locator('html')).not.toHaveAttribute('data-vt', /.*/);
+    const groups = () => page.evaluate(() => (window as unknown as { __groups: string[] | null }).__groups);
+    await expect.poll(groups).not.toBeNull(); // the open transition's
     await page.getByRole('link', { name: '← Posts' }).tap();
     await expect(page).toHaveURL(/\/posts$/);
     await expect.poll(async () => (await seen()).atCapture).toBe('post-layer outside-pages');
-    await expect.poll(() => page.evaluate(() => (window as unknown as { __groups: string[] }).__groups)).toContain(`::view-transition-group(th-${id})`);
+    // The leave transition's own groups (null until its ready): the row's thumbnail moves from the post back to the row.
+    await expect.poll(groups).toContain(`::view-transition-group(th-${id})`);
     await expect(pageEl(page, 1)).toHaveAttribute('data-active', '');
     await expect.poll(() => page.locator('.swipe-post').count()).toBe(0);
   });

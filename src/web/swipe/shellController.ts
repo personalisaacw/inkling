@@ -658,10 +658,11 @@ export class ShellController implements SwipeHandle {
       });
     const others = [0, 1, 2].filter((i) => i !== index);
     if (mode === 'post' && this.attached) {
-      // Entering a post runs inside the view transition's update. The list's names go now: the new state is captured
-      // next and they would clash with the post's. Inert and the underlay's placement (its innerHeight read forced a
-      // style and layout of everything in the update) wait two frames, into the transition: the transition has the
-      // pointer and the post layer covers the pages, so nothing on them can be reached meanwhile.
+      // Entering a post (inside the view transition's update when there is one). The list's names go now: the new
+      // state is captured next and they would clash with the post's. Inert and the underlay's placement (its
+      // innerHeight read forced a style and layout of everything in the update) wait two frames. Nothing on the pages
+      // can be reached meanwhile because the post layer (z-index 2, covering the clip) takes every pointer; during a
+      // view transition the transition does too.
       pages.forEach((p) => p.toggleAttribute('data-active', false));
       this.rolesRaf = requestAnimationFrame(() => {
         this.rolesRaf = requestAnimationFrame(() => {

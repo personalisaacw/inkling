@@ -131,6 +131,11 @@ test.describe('back-swipe on a post (phone)', () => {
     await expect.poll(() => page.locator('.swipe-track').evaluate((t) => (t as HTMLElement).style.opacity)).toBe('1');
     await page.locator('.swipe-post a', { hasText: '← Posts' }).first().evaluate((a) => (a as HTMLElement).click());
     await expect.poll(() => path(page)).toBe('/posts');
+    // The shell leaves the post at the router's commit, after the URL: lift only once it has, so the cleanup under test
+    // is routeChanged's (a finger lifted earlier is cleared by unprepare instead).
+    await expect(page.locator('.swipe-clip')).toHaveAttribute('data-mode', 'tabs');
+    expect(await page.locator('.swipe-track').evaluate((t) => (t as HTMLElement).style.opacity)).toBe('');
+    expect(await page.locator('.swipe-reveal').evaluate((t) => (t as HTMLElement).style.transform)).toBe('');
     await f.up();
     await page.waitForTimeout(300);
     expect(await page.locator('.swipe-reveal').evaluate((t) => (t as HTMLElement).style.transform)).toBe('');
@@ -159,6 +164,11 @@ test.describe('back-swipe on a post (phone)', () => {
         target = 1;
       }
       await expect.poll(() => path(page)).toBe(['/', '/posts', '/growth'][target]);
+      // The shell leaves the post at the router's commit, after the URL: lift only once it has, so the cleanup under test
+      // is routeChanged's (a finger lifted earlier is cleared by unprepare instead).
+      await expect(page.locator('.swipe-clip')).toHaveAttribute('data-mode', 'tabs');
+      expect(await page.locator('.swipe-track').evaluate((t) => (t as HTMLElement).style.opacity)).toBe('');
+      expect(await page.locator('.swipe-reveal').evaluate((t) => (t as HTMLElement).style.transform)).toBe('');
       await f.up();
       await expect.poll(() => page.locator('.swipe-post').count()).toBe(0);
       await expect(pageEl(page, target)).toHaveAttribute('data-active', '');
