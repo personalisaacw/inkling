@@ -216,7 +216,16 @@ perf-frames (phone, 4x; median worst frame ms / frozen frames) and perf-loading,
 | openTrackedPostFromHome | 83 / 1 ; 67 / 1 | 167 / 1 ; 150 / 1 |
 | perf-loading (12 tests) | 12 passed ; 12 passed | 12 passed ; 12 passed |
 
-Opening a post on a phone is one long frame slower than on main (167 against 100 ms; 25475e3 measures 167 too, so the rebase did not cause it). In the trace, the commit of the route change runs `rest()`, which flips `data-active` / `inert` on all three pages (927 elements) and then reads `window.innerHeight` in `offset()`, which forces that restyle and a layout inside the click task (17 + 6 ms at 4x). After that comes the view-transition frame that main also has, which captures a DOM with all three pages mounted (2067 elements against main's 471). Caching the viewport height and deferring the role flip on post entry removed the forced work but did not move openPost (167) and turned openTrackedPostFromHome into 83 ms with 3 frozen frames, so it was not kept. The remaining cost is the view transition over the mounted pages, a design question. Tab moves are 3 to 6 times better than main.
+Opening a post on a phone was one long frame slower than on main (167 against 100 ms; 25475e3 measures 167 too, so the rebase did not cause it). The cause: the shell switched to post mode on `location.pathname`, which the router changes at the tap, while the router's matches only change inside the view transition's update. So within the tap the post layer's outlet rendered a second copy of the Posts list (810 elements), the page roles flipped and `offset()` forced a restyle and layout, and the transition captured that copy. Tab moves are 3 to 6 times better than main.
+
+**openPost fix (db4b8e2, ee3e9ab).** The shell now enters a post when the post's match is in. On that commit the list's names go at once, and `inert` plus the underlay's placement wait two frames. perf-frames, five interleaved pairs, each run on a freshly seeded server (load 3.0 to 4.0, Low Power Mode), median worst ms / frozen:
+
+| moment | main 703430b | branch |
+|---|---|---|
+| openPost | 100/2, 100/1, 100/1, 100/1, 100/1 | 100/1, 100/1, 100/1, 117/1, 100/1 |
+| openTrackedPostFromHome (no ceiling) | 117/2, 67/1, 67/1, 83/1, 67/1 | 83/2, 100/2, 100/2, 83/1, 83/2 |
+
+The same tap measured without Playwright's trace recorder (the config's `trace: 'retain-on-failure'` snapshots the DOM at each action inside the measured window, and the shell's DOM is four times main's) gives openPost 83 on both sides (main 100 once in five pairs, 39 frozen frames over 25 attempts on each side) and 67/1 from Home on both. A server left running for an hour inflates every perf-swipe case (seed timestamps age), so compare only runs on fresh servers. perf-swipe on fresh servers after the fix: within the rebased r1 to r3 ranges above (d-4x pre 13.8/13.4, e-4x 13.6/13.5, h-4x first 14.7/14.3, layer memory unchanged). Tab moves unchanged (17/0).
 
 Desktop 1440, main 703430b against the rebased branch, same database copy, clock pinned (`scripts/perf/desktop-identical.mjs`): home 0, posts 0, growth 0, post-detail 0 differing pixels.
 
