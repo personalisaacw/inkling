@@ -25,3 +25,8 @@ export function testMark(name: string): void {
 
 /** Test-only override of the settle engine: ?swipe-test=1&swipe-engine=waapi (or raf). Null in production. */
 export const SWIPE_ENGINE_OVERRIDE: 'raf' | 'waapi' | null = SWIPE_TEST ? (/[?&]swipe-engine=(raf|waapi)(&|$)/.exec(location.search)?.[1] as 'raf' | 'waapi' | undefined) ?? null : null;
+
+/** Counts an ECharts instance created on `el` in its data-chart-inits attribute: a chart built twice shows as 2, whatever the load. */
+export function countChartInit(el: HTMLElement): void {
+  if (SWIPE_TEST) el.dataset.chartInits = String(Number(el.dataset.chartInits ?? 0) + 1);
+}

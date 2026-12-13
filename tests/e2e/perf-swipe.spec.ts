@@ -194,7 +194,7 @@ test.describe('swipe perf @perf', () => {
         test.setTimeout(300_000);
         const context = await browser.newContext({ ...PHONE });
         try {
-          const run = async (floor: boolean): Promise<{ out: Attempt[]; mem: number }> => {
+          const run = async (floor: boolean): Promise<{ out: Attempt[]; mem: number; inits: number[] }> => {
             const { page, cdp } = await newPhone(context);
             if (sc.kind === 'post') await standalone(page);
             const url = sc.url === 'POST' ? await postUrl(page) : sc.url;
@@ -223,11 +223,13 @@ test.describe('swipe perf @perf', () => {
               const file = i === 0 ? path.join(OUT, 'traces', `${sc.key}-${rate}x-${floor ? 'floor' : 'app'}.json`) : undefined;
               out.push(await attempt(page, cdp, sc, rate, floor, file));
             }
+            // Instances created per chart box over the whole run of this page (the floor page has no charts).
+            const inits = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-chart-inits]')].map((e) => Number(e.dataset.chartInits)));
             await page.close();
-            return { out, mem };
+            return { out, mem, inits };
           };
           const { out: floor, mem: floorMem } = await run(true);
-          const { out: app, mem: appMem } = await run(false);
+          const { out: app, mem: appMem, inits: chartInitsSeen } = await run(false);
           const row = {
             name: sc.name,
             rate,
@@ -243,6 +245,7 @@ test.describe('swipe perf @perf', () => {
             appLast: med(app, (m) => m.lastMovingMs),
             jobInGestureMs: Math.max(...app.map((a) => a.m.jobInGestureMs)),
             jobAfterMs: med(app, (m) => m.jobAfterMs),
+            chartInits: chartInitsSeen,
             preMs: med(app, (m) => m.preMs),
             floorPreMs: med(floor, (m) => m.preMs),
             preEls: Math.max(...app.map((a) => a.m.preEls)),
@@ -283,6 +286,9 @@ test.describe('swipe perf @perf', () => {
           // Queued jobs (a Home chart build, one unsplittable call): none over 8 ms runs from touchstart to rest, and the one that
           // runs after the queue resumes stays under its ceiling, so the exception cannot grow unseen.
           expect.soft(row.jobInGestureMs, 'a queued job over 8 ms ran inside the gesture (touchstart..rest)').toBe(0);
+          // Load-independent: a chart built twice (a doubled build the time ceiling can miss) shows as 2 on its box. Counted on the last attempt.
+          expect.soft(row.chartInits.filter((n) => n > 1), `ECharts instances per chart box (${row.chartInits.join(',')}): a chart was built more than once`).toEqual([]);
+          if (c.job != null) expect.soft(row.jobAfterMs, 'the longest queued job after the gesture was never observed (0 ms)').toBeGreaterThan(0);
           if (c.job != null) expect.soft(row.jobAfterMs, `longest queued job after the gesture ${row.jobAfterMs} ms exceeds ${c.job} ms: ${CHART_BUILD}`).toBeLessThanOrEqual(c.job);
           // Role swap: 8 ms is the target (reported in the table), 16.7 ms the hard limit, at 4x.
           // Every frame of the swap window counts: the rest frame, the router's commit, and the deferred role flip.

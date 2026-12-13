@@ -113,6 +113,24 @@ test.describe('swipe tabs (phone)', () => {
     await expect.poll(op).toBe(1);
   });
 
+  test('every chart box is built exactly once, after the warm-up and after swiping through the tabs', async ({ page }) => {
+    await ready(page, '/?swipe-test=1');
+    const inits = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('[role=img][data-scheme]')].map((e) => e.dataset.chartInits ?? '0'));
+    await expect.poll(async () => (await inits()).filter((n) => n !== '0').length, { timeout: 15_000 }).toBeGreaterThan(1);
+    const f = await Touches.on(page);
+    for (const dir of [-1, -1, 1, 1]) {
+      const p = await body(page);
+      await f.down(p);
+      await f.drag({ x: p.x + dir * 0.6 * W, y: p.y }, 12);
+      await f.up();
+      await page.waitForTimeout(500);
+    }
+    await page.waitForTimeout(500);
+    const after = await inits();
+    expect(after.filter((n) => n !== '0').length).toBeGreaterThan(1);
+    expect(after.filter((n) => n !== '0' && n !== '1'), `ECharts instances per chart box: ${after.join(',')}`).toEqual([]);
+  });
+
   test('short fast flick commits', async ({ page }) => {
     await ready(page, '/');
     const f = await Touches.on(page);

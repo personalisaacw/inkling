@@ -4,6 +4,7 @@ import { DrawGate } from '../../charts/drawGate';
 import { echarts, type EChartsOption } from '../../charts/echarts';
 import { readTheme, useColorScheme, type ChartTheme } from '../../charts/theme';
 import { prefersReducedMotion } from '../../motion';
+import { countChartInit } from '../../swipe/testHooks';
 
 interface Props {
   /** `draw` is true only for the first option of a new chart (and never under reduced motion). */
@@ -84,6 +85,7 @@ export function EChart({ build, label, height }: Props) {
     let ro: ResizeObserver | null = null;
     const cancelJob = chartQueue.enqueue({ el, run: (draw) => {
       const c = echarts.init(el, undefined, { renderer: 'canvas' });
+      countChartInit(el);
       chart.current = c;
       gate.current.reset();
       // Below the screen: skip the draw-in (the gate's first take is spent here).
