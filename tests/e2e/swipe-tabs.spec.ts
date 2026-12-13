@@ -131,6 +131,28 @@ test.describe('swipe tabs (phone)', () => {
     expect(after.filter((n) => n !== '0' && n !== '1'), `ECharts instances per chart box: ${after.join(',')}`).toEqual([]);
   });
 
+  test('a slow Growth chunk does not hold the gesture open: the queue is running again after rest + 300 ms', async ({ page }) => {
+    let release: () => void = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    await page.route(/\/assets\/GrowthPage[^/]*\.js/, async (r) => {
+      await held;
+      await r.continue();
+    });
+    await page.goto('/posts?swipe-test=1');
+    await expect(pageEl(page, 1)).toBeAttached();
+    await page.waitForTimeout(800);
+    const f = await Touches.on(page);
+    const p = await body(page);
+    await f.down(p);
+    await f.drag({ x: p.x - 0.6 * W, y: p.y }, 12);
+    await f.up();
+    await atRest(page, 2);
+    const paused = () => page.evaluate(() => (window as unknown as { __queue: { paused: boolean } }).__queue.paused);
+    // Rest + the queue's own 300 ms quiet period, with margin; the chunk is still held back.
+    await expect.poll(paused, { timeout: 3000 }).toBe(false);
+    release();
+  });
+
   test('short fast flick commits', async ({ page }) => {
     await ready(page, '/');
     const f = await Touches.on(page);

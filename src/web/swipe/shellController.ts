@@ -24,6 +24,8 @@ export const SLACK_TOP = 16;
 export const SLACK_BOTTOM = 32;
 const SLACK = SLACK_TOP + SLACK_BOTTOM;
 const SCROLL_REST_MS = 120;
+/** The latest a settled swipe keeps the gesture open for a route that has not rendered yet (the queue then waits its own quiet period). */
+const GESTURE_CAP_MS = 300;
 
 export interface ShellRefs {
   clip: HTMLElement;
@@ -406,7 +408,10 @@ export class ShellController implements SwipeHandle {
     this.refs.track.style.willChange = '';
     this.settleSwap(s.index);
     this.deps.settled();
+    let ended = false;
     const done = () => {
+      if (ended) return;
+      ended = true;
       // A slide or drag that started while the route resolved owns the flag now.
       if (this.slide || this.moving) return;
       setActivity({ gesture: false });
@@ -415,10 +420,14 @@ export class ShellController implements SwipeHandle {
     };
     const nav = s.go ? this.navigateTo(s.index) : undefined;
     if (!nav) return done();
+    // The gesture ends when the route has rendered, or 300 ms after rest, whichever comes first: a slow route (a cold
+    // Growth chunk on a bad network) must not keep the queue paused and the other pages frozen for as long as it takes.
+    const cap = setTimeout(done, GESTURE_CAP_MS);
     // The route changes after rest; the pages stay frozen until it has rendered. A route that never reports
     // back must not swallow a later history pop, so the pending mark expires.
     const forget = () => {
       this.pendingNav.settled(s.index, performance.now());
+      clearTimeout(cap);
       done();
     };
     void Promise.resolve(nav).then(forget, forget);
