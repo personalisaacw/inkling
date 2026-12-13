@@ -229,6 +229,8 @@ The same tap measured without Playwright's trace recorder (the config's `trace: 
 
 **"← Posts" morph (23859be).** Leaving a post by tap waits for the router's matches too, so the transition starts from the post and the row morphs back, as on main (before, the post was gone at capture). Fresh servers, interleaved: "← Posts" main 50-67/5-6, branch 33-50/1 (battery), 33/1 each (mains). On mains power: perf-frames openPost main 50-67/1, branch 50-67/1; perf-swipe against f879b74 within noise in every case (21/21 twice).
 
+**Final gates (1e0f313, mains power, Low Power Mode off).** Three consecutive full perf runs (perf-swipe, perf-frames and perf-loading), each on a fresh seeded server: 38/38, 38/38 and 38/38 passed (start loads 3.55, 2.56 and 2.78). openPost 50/1 and openTrackedPostFromHome 50/1 in each run, tab moves 17/0. Desktop 1440 against main 703430b: 0 differing pixels on all four screens.
+
 Desktop 1440, main 703430b against the rebased branch, same database copy, clock pinned (`scripts/perf/desktop-identical.mjs`): home 0, posts 0, growth 0, post-detail 0 differing pixels.
 
 ## Notes and concerns
