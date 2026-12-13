@@ -605,7 +605,7 @@ describe("PUT /api/posts/:id/length", () => {
     expect((await put("P", { seconds: null })).status).toBe(204);
     expect(await row("P")).toEqual({ length_ms: null, length_source: null, length_attempts: 2, length_tried_at: 77 });
   });
-  it.each([["abc"], [0], [0.5], [901], [-3], ["12"]])("rejects seconds %s with 400", async (v) => {
+  it.each([["abc"], [0], [0.5], [901], [-3], ["12"], [true], [[10]], [{}]])("rejects seconds %s with 400", async (v) => {
     await addPost("P", 1000);
     expect((await put("P", { seconds: v })).status).toBe(400);
     expect((await row("P")).length_ms).toBeNull();
@@ -652,8 +652,24 @@ describe("PUT /api/posts/:id/length", () => {
   it("is behind the Access auth (401/403 without a token in production mode)", async () => {
     await addPost("P", 1000);
     const res = await app.request(`${ORIGIN}/api/posts/P/length`, { method: "PUT", headers: { Origin: ORIGIN, "Content-Type": "application/json" }, body: '{"seconds":10}' }, { ...(baseEnv as Env), DEMO_MODE: undefined, ALLOW_UNAUTHENTICATED: undefined });
-    expect(res.status).toBeGreaterThanOrEqual(401);
+    expect(res.status).toBe(503);
     expect((await row("P")).length_ms).toBeNull();
+  });
+  it("401 with Access configured but no JWT header", async () => {
+    await addPost("P", 1000);
+    const res = await app.request(`${ORIGIN}/api/posts/P/length`, { method: "PUT", headers: { Origin: ORIGIN, "Content-Type": "application/json" }, body: '{"seconds":10}' }, { ...(baseEnv as Env), DEMO_MODE: undefined, ALLOW_UNAUTHENTICATED: undefined, CF_ACCESS_AUD: "aud", CF_ACCESS_TEAM_DOMAIN: "team.cloudflareaccess.com" });
+    expect(res.status).toBe(401);
+    expect((await row("P")).length_ms).toBeNull();
+  });
+  it("rejects a raw 1e999 (parses to Infinity) with 400", async () => {
+    await addPost("P", 1000);
+    expect((await put("P", '{"seconds":1e999}')).status).toBe(400);
+    expect((await row("P")).length_ms).toBeNull();
+  });
+  it("rounds 14.2004 to 14200 ms", async () => {
+    await addPost("P", 1000);
+    expect((await put("P", { seconds: 14.2004 })).status).toBe(204);
+    expect((await row("P")).length_ms).toBe(14200);
   });
   it("shows up in the post detail as lengthSource", async () => {
     await addPost("P", 1000);
