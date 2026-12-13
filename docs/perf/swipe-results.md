@@ -187,6 +187,39 @@ Why each family is above the floor, with the trace behind it:
 - **Chart build** (queued job after the gesture, f and g): one chart build is a single ECharts call (the controller's ruling: do not split ECharts internals). It runs as one background-queue job held while a swipe runs and until 300 ms after it (`gestureAware`, unit-tested); the spec asserts that no job over 8 ms ran inside the gesture and that the one after it stays under its ceiling. The idle-10 s checks show no task over 8 ms after the warm-up.
 - **Layer memory**: the estimate rasterises every drawing layer fully at 3x. The moving track is three pages tall (about 2400 px) where Chromium keeps only the tiles near the viewport, so the real figure is lower, but the page-sized layers are inherent to pages that scroll natively. Down from 147 / 215 MB. Even the empty floor page reads 27 to 57 MB.
 
+## After the rebase onto main 703430b (2026-12-12)
+
+The branch was replayed onto main (insight tiles, driving panel, 96 h window, reel-length field); the branch's own patch is byte-identical after the rebase. The machine was on battery with Low Power Mode on for every run below, so absolute numbers sit about 1.4 to 1.8x above the tables above, the floor page included (a-4x floor first frame 2.3 to 2.9 ms against 1.7). The pre-rebase head (25475e3) fails the same perf-swipe ceilings on this machine state, so the comparisons are pairs run back to back, not the ceilings.
+
+perf-swipe, medians of 5 (rebased runs 1 / 2 / 3, then pre-rebase 25475e3), loads 2.1 to 5.0:
+
+| case | first moving frame | touchstart frame | swap window | queued job after | layer MB |
+|---|---|---|---|---|---|
+| a 4x | 10.2 / 9.5 / 10.4 ; 9.5 | 8.4 / 8.8 / 8.3 ; 7.9 | 13.8 / 15.1 / 14.1 ; 14.2 | - | 93.4 ; 90.2 |
+| d 4x | 5.3 / 7.6 / 5.8 ; 5.7 | 13.3 / 12.8 / 13.2 ; 12.9 | 15 / 15.3 / 15.5 ; 14.6 | - | 217.7 ; 186.5 |
+| e 4x | 4.4 / 4.4 / 4.5 ; 5.6 | 13.4 / 13.2 / 13.1 ; 11.6 | 8.7 / 9.4 / 8.5 ; 8.4 | - | 217.7 ; 186.5 |
+| f 4x | 12.6 / 12.9 / 11.3 ; 11.8 | 16.6 / 12.5 / 12.5 ; 13.8 | 14.8 / 13.9 / 14 ; 16.7 | 28.4 / 25.1 / 26.5 ; 26.9 | 91.2 ; 88 |
+| h 4x | 15.2 / 15.3 / 14.7 ; 13.6 | 8.7 / 10.4 / 10.9 ; 11.7 | 15 / 15 / 16.3 ; 14.6 | - | 217.7 ; 186.5 |
+| d 6x | 7.1 / 9.4 / 6.6 ; 7 | 20.6 / 24.8 / 21.6 ; 18.3 | 22.5 / 22.2 / 22.1 ; 22.2 | - | - |
+| f 6x | 16.3 / 15.2 / 14.5 ; 17.2 | 19.3 / 18.9 / 18.2 ; 18 | 22.2 / 20.1 / 20.9 ; 21.2 | 42.9 / 41.6 / 42.8 ; 41.1 | - |
+
+The other cases (b, c, g at both rates, a, e, h at 6x) are equal within noise in the same way. The one change past noise is layer memory on the post (d, e, h): +31 MB, because main's insight tiles make the post page taller (under the 243 MB ceiling). Rebased-branch full runs passed 25, 22 and 23 of 38 @perf tests; the misses are ceilings that the pre-rebase head also misses on this machine state, plus perf-frames openPost (below). No ceiling was changed.
+
+perf-frames (phone, 4x; median worst frame ms / frozen frames) and perf-loading, main 703430b and the rebased branch, two interleaved pairs (loads 2.7 to 3.7):
+
+| moment | main 703430b | rebased |
+|---|---|---|
+| toPosts | 67 / 8 ; 67 / 8 | 17 / 0 ; 17 / 0 |
+| openPost | 100 / 2 ; 100 / 1 | 167 / 1 ; 167 / 1 |
+| toGrowth | 50 / 1 ; 50 / 1 | 17 / 0 ; 17 / 0 |
+| toHome | 100 / 4 ; 100 / 5 | 17 / 0 ; 17 / 0 |
+| openTrackedPostFromHome | 83 / 1 ; 67 / 1 | 167 / 1 ; 150 / 1 |
+| perf-loading (12 tests) | 12 passed ; 12 passed | 12 passed ; 12 passed |
+
+Opening a post on a phone is one long frame slower than on main (167 against 100 ms; 25475e3 measures 167 too, so the rebase did not cause it). In the trace, the commit of the route change runs `rest()`, which flips `data-active` / `inert` on all three pages (927 elements) and then reads `window.innerHeight` in `offset()`, which forces that restyle and a layout inside the click task (17 + 6 ms at 4x). After that comes the view-transition frame that main also has, which captures a DOM with all three pages mounted (2067 elements against main's 471). Caching the viewport height and deferring the role flip on post entry removed the forced work but did not move openPost (167) and turned openTrackedPostFromHome into 83 ms with 3 frozen frames, so it was not kept. The remaining cost is the view transition over the mounted pages, a design question. Tab moves are 3 to 6 times better than main.
+
+Desktop 1440, main 703430b against the rebased branch, same database copy, clock pinned (`scripts/perf/desktop-identical.mjs`): home 0, posts 0, growth 0, post-detail 0 differing pixels.
+
 ## Notes and concerns
 
 - The hold feedback is instant on every device again (the user chose it over the 100 ms delay on a phone, 2026-12-12); its first-frame cost is a named exception (parked item 5). The no-select style sits on the pressed element (`data-press-target`).
