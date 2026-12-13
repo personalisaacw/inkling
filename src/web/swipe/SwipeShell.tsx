@@ -118,11 +118,7 @@ export function SwipeShell() {
     c.attach(mode, index);
     setSwipeHandle(c);
     // The router resets the window scroll after it renders a navigation; this runs after that and puts it back.
-    const detachSwipe = attachSwipe(
-      c,
-      { toTab: (tab) => void goto.current(tab as Tab), back: () => void goBack.current() },
-      { standalone: isStandalone, reducedMotion: prefersReducedMotion },
-    );
+    const detachSwipe = attachSwipe(c, { standalone: isStandalone, reducedMotion: prefersReducedMotion });
     const off = router.subscribe('onRendered', (e) => c.afterRender(e.fromLocation?.pathname === e.toLocation.pathname));
     return () => {
       off();

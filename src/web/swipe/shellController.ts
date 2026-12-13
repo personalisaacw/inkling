@@ -253,10 +253,6 @@ export class ShellController implements SwipeHandle {
     this.refs.track.style.transform = `translate3d(${px(x)},0,0)`;
   }
 
-  syncNeighbours(): void {
-    this.place(window.scrollY);
-  }
-
   settleSwap(index: number): void {
     this.rest(clampTab(index), 'tabs', true, true);
   }
@@ -468,7 +464,6 @@ export class ShellController implements SwipeHandle {
     this.setMoving(true);
     this.prepared = false;
     this.backX = 0;
-    this.holdY = window.scrollY;
     this.openGesture();
     // The list is laid out under the post at its own remembered offset: pin it against the post's scroll.
     this.place(window.scrollY);

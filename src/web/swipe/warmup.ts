@@ -34,7 +34,7 @@ export function planWarmup(args: {
 /** What a step needs to know about the world, and how to do it. Injected so the plan and the queueing are testable. */
 export interface WarmRuntime {
   add(job: Job, priority: 'high' | 'low'): void;
-  state(): { growthChunkLoaded: boolean; growthDataCached: boolean; postsReady: boolean; treeMounted: boolean };
+  state(): { growthChunkLoaded: boolean; growthDataCached: boolean; postsReady: boolean };
   /** Does one step. `index` is the chart's position for growth-chart. */
   run(step: WarmStep, index: number): Promise<void> | void;
 }
@@ -59,7 +59,6 @@ const defaultRuntime: WarmRuntime = {
     growthChunkLoaded: growthChunkLoaded(),
     growthDataCached: growthDataCached(queryClient, storedGrowthRange()),
     postsReady: queryClient.getQueryData(postsQuery().queryKey) !== undefined,
-    treeMounted: host?.growthMounted() ?? false,
   }),
   async run(step, index) {
     switch (step) {

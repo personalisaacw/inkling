@@ -39,7 +39,7 @@ describe('startWarmup', () => {
     ran.length = 0;
     rt = {
       add: (job, priority) => void jobs.push({ job, priority }),
-      state: () => ({ growthChunkLoaded: false, growthDataCached: false, postsReady: true, treeMounted: false }),
+      state: () => ({ growthChunkLoaded: false, growthDataCached: false, postsReady: true }),
       run: async (step) => void ran.push(step),
     };
   });
@@ -73,7 +73,7 @@ describe('startWarmup', () => {
     expect(jobs.length).toBe(3 + GROWTH_CHARTS);
   });
   it('posts-underlay is the first job on a cold post deep link', async () => {
-    rt.state = () => ({ growthChunkLoaded: false, growthDataCached: false, postsReady: false, treeMounted: false });
+    rt.state = () => ({ growthChunkLoaded: false, growthDataCached: false, postsReady: false });
     startWarmup(handle({ i: 1, m: 'post' }), rt);
     await jobs[0].job();
     expect(ran[0]).toBe('posts-underlay');

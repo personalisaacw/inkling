@@ -80,8 +80,9 @@ export function createQueue(opts: QueueOptions = {}): BackgroundQueue {
         if (!job) break;
         try {
           await job();
-        } catch {
-          // a failing background job must not stop the queue
+        } catch (err) {
+          // a failing background job must not stop the queue; in dev it is not silent either
+          if (import.meta.env.DEV) console.error('[swipe] background job failed', err);
         }
         if (isPaused()) break;
         if (!empty() && now() - sliceStart >= sliceMs) {

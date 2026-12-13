@@ -30,6 +30,20 @@ describe('background queue', () => {
     expect(out).toEqual([1, 2, 3]);
   });
 
+  it('a failing job does not stop the queue, and in dev it is logged, not swallowed', async () => {
+    const { q } = setup();
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const out: number[] = [];
+    q.add(() => {
+      throw new Error('boom');
+    });
+    q.add(() => void out.push(2));
+    await q.idle();
+    expect(out).toEqual([2]);
+    expect(err).toHaveBeenCalledWith('[swipe] background job failed', expect.objectContaining({ message: 'boom' }));
+    err.mockRestore();
+  });
+
   it('runs high priority before low', async () => {
     const { q } = setup();
     const out: string[] = [];

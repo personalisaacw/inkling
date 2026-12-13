@@ -42,8 +42,6 @@ export interface SwipeHandle {
   setTrackX(x: number): void;
   /** Makes `index` the page that owns the window scroll: sizes the clip, restores its scroll, parks the others. */
   settleSwap(index: number): void;
-  /** Re-pins the neighbours at their remembered offsets against the current window scroll (a style write only). */
-  syncNeighbours(): void;
   /** True while a slide (tab or back) is running. */
   sliding(): boolean;
   /**

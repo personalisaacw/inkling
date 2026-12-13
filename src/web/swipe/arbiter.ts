@@ -40,8 +40,8 @@ export function startOwner(args: {
 }
 
 /** Stateless; the caller stores the first non-pending result. */
-export function decideLock(args: { dx: number; dy: number; owner: Owner; mode: Mode }): Lock {
-  const { dx, dy, owner, mode } = args;
+export function decideLock(args: { dx: number; dy: number; owner: Owner }): Lock {
+  const { dx, dy, owner } = args;
   if (Math.hypot(dx, dy) < SWIPE.slop) return 'pending';
   if (owner.kind === 'none') return 'vertical';
   if (owner.kind === 'back' && dx <= 0) return 'vertical';
@@ -52,6 +52,5 @@ export function decideLock(args: { dx: number; dy: number; owner: Owner; mode: M
     const allowed = edge === 'left' ? dx > 0 : dx < 0;
     return allowed && Math.abs(dx) >= Math.abs(dy) ? 'horizontal' : 'vertical';
   }
-  if (mode === 'post' && dx < 0) return 'vertical';
   return Math.abs(dx) >= SWIPE.lockRatio * Math.abs(dy) ? 'horizontal' : 'vertical';
 }

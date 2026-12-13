@@ -8,10 +8,6 @@ import { SWIPE } from './params';
 import { backCommits, releaseVelocity, rubber, settleTarget, springZeta, type Sample } from './physics';
 import { backgroundQueue } from './queue';
 
-export interface SwipeNav {
-  toTab(i: number): void;
-  back(): void;
-}
 export interface SwipeOpts {
   standalone(): boolean;
   reducedMotion(): boolean;
@@ -41,7 +37,7 @@ const finger = (e: TouchEvent, id: number): Touch | undefined => {
   return undefined;
 };
 
-export function attachSwipe(handle: SwipeHandle, _nav: SwipeNav, opts: SwipeOpts): () => void {
+export function attachSwipe(handle: SwipeHandle, opts: SwipeOpts): () => void {
   let g: Gesture | null = null;
   /** Disarms the click suppressor of the last drag, if it is still armed. */
   let disarm: (() => void) | null = null;
@@ -114,7 +110,7 @@ export function attachSwipe(handle: SwipeHandle, _nav: SwipeNav, opts: SwipeOpts
     if (g.samples.length > 8) g.samples.shift();
     const W = handle.width();
     if (g.lock === 'pending') {
-      const lock = decideLock({ dx, dy, owner: g.owner, mode: g.mode });
+      const lock = decideLock({ dx, dy, owner: g.owner });
       if (lock === 'pending') return;
       if (lock === 'vertical') {
         g.lock = 'ignored';

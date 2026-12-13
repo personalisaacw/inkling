@@ -32,33 +32,33 @@ describe('startOwner', () => {
 describe('decideLock', () => {
   const content = { kind: 'pager', edge: null } as const;
   it('is pending inside the slop', () => {
-    expect(decideLock({ dx: 5, dy: 3, owner: content, mode: 'tabs' })).toBe('pending');
+    expect(decideLock({ dx: 5, dy: 3, owner: content })).toBe('pending');
   });
   it('uses the lock ratio', () => {
-    expect(decideLock({ dx: 14, dy: 7, owner: content, mode: 'tabs' })).toBe('horizontal');
-    expect(decideLock({ dx: 14, dy: 8, owner: content, mode: 'tabs' })).toBe('vertical');
+    expect(decideLock({ dx: 14, dy: 7, owner: content })).toBe('horizontal');
+    expect(decideLock({ dx: 14, dy: 8, owner: content })).toBe('vertical');
   });
   it('edge owners lock horizontal in the allowed direction', () => {
     const back = { kind: 'back', edge: true } as const;
-    expect(decideLock({ dx: 15, dy: 12, owner: back, mode: 'post' })).toBe('horizontal');
-    expect(decideLock({ dx: -15, dy: 0, owner: back, mode: 'post' })).toBe('vertical');
+    expect(decideLock({ dx: 15, dy: 12, owner: back })).toBe('horizontal');
+    expect(decideLock({ dx: -15, dy: 0, owner: back })).toBe('vertical');
   });
   it('pager edges lock only in their allowed direction within 45 degrees', () => {
     const l = { kind: 'pager', edge: 'left' } as const;
     const r = { kind: 'pager', edge: 'right' } as const;
-    expect(decideLock({ dx: 15, dy: 0, owner: l, mode: 'tabs' })).toBe('horizontal');
-    expect(decideLock({ dx: -15, dy: 0, owner: l, mode: 'tabs' })).toBe('vertical');
-    expect(decideLock({ dx: 10, dy: 14, owner: l, mode: 'tabs' })).toBe('vertical');
-    expect(decideLock({ dx: 12, dy: 10, owner: l, mode: 'tabs' })).toBe('horizontal');
-    expect(decideLock({ dx: -15, dy: 3, owner: r, mode: 'tabs' })).toBe('horizontal');
-    expect(decideLock({ dx: 15, dy: 0, owner: r, mode: 'tabs' })).toBe('vertical');
+    expect(decideLock({ dx: 15, dy: 0, owner: l })).toBe('horizontal');
+    expect(decideLock({ dx: -15, dy: 0, owner: l })).toBe('vertical');
+    expect(decideLock({ dx: 10, dy: 14, owner: l })).toBe('vertical');
+    expect(decideLock({ dx: 12, dy: 10, owner: l })).toBe('horizontal');
+    expect(decideLock({ dx: -15, dy: 3, owner: r })).toBe('horizontal');
+    expect(decideLock({ dx: 15, dy: 0, owner: r })).toBe('vertical');
   });
   it('post content: leftward is never back', () => {
     const o = { kind: 'back', edge: false } as const;
-    expect(decideLock({ dx: -20, dy: 0, owner: o, mode: 'post' })).toBe('vertical');
-    expect(decideLock({ dx: 20, dy: 0, owner: o, mode: 'post' })).toBe('horizontal');
+    expect(decideLock({ dx: -20, dy: 0, owner: o })).toBe('vertical');
+    expect(decideLock({ dx: 20, dy: 0, owner: o })).toBe('horizontal');
   });
   it('owner none is never horizontal', () => {
-    expect(decideLock({ dx: 40, dy: 0, owner: { kind: 'none' }, mode: 'tabs' })).toBe('vertical');
+    expect(decideLock({ dx: 40, dy: 0, owner: { kind: 'none' } })).toBe('vertical');
   });
 });

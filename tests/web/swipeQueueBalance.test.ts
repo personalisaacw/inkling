@@ -49,7 +49,7 @@ describe('gesture / queue balance (deferred item 3)', () => {
     vi.stubGlobal('window', Object.assign(new EventTarget(), { innerWidth: 390, setTimeout, clearTimeout }));
     vi.stubGlobal('Element', FakeEl);
     vi.stubGlobal('getComputedStyle', () => ({ overflowX: 'visible' }));
-    detach = attachSwipe(handle(), { toTab: () => {}, back: () => {} }, { standalone: () => false, reducedMotion: () => false });
+    detach = attachSwipe(handle(), { standalone: () => false, reducedMotion: () => false });
   });
   afterEach(() => {
     detach();

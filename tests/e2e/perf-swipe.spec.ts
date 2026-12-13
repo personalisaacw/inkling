@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { CEILINGS, SCROLL_CEILINGS } from './helpers/perfCeilings';
-import { FRAME, LATE_MS, PHONE, analyze, gesture, layerSnapshot, measureGesture, median, newPhone, r1, safeY, sleep, startTrace, throttle, type GestureMetrics, type PageRun } from './helpers/swipeTrace';
+import { LATE_MS, PHONE, analyze, gesture, layerSnapshot, measureGesture, median, newPhone, r1, safeY, sleep, startTrace, throttle, type GestureMetrics, type PageRun } from './helpers/swipeTrace';
 
 /**
  * @perf: the swipe's performance ceiling (spec section 8). Timing spec: run it on a quiet machine with
@@ -393,4 +393,3 @@ test.describe('swipe perf @perf', () => {
     });
   }
 });
-void FRAME;

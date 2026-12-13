@@ -1,7 +1,5 @@
-import { renderToString } from 'react-dom/server';
-import { createElement } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { getActivity, isLive, setActivity, subscribeActivity, useIsLive } from '../../src/web/swipe/activity';
+import { getActivity, isLive, setActivity, subscribeActivity } from '../../src/web/swipe/activity';
 
 afterEach(() => setActivity({ activeTab: null, gesture: false }));
 
@@ -31,16 +29,5 @@ describe('activity store', () => {
     off();
     setActivity({ gesture: false });
     expect(n).toBe(2);
-  });
-
-  it('useIsLive reads the store', () => {
-    function Probe({ tab }: { tab: 0 | 1 | 2 }) {
-      return createElement('i', null, String(useIsLive(tab)));
-    }
-    setActivity({ activeTab: 2, gesture: true });
-    expect(renderToString(createElement(Probe, { tab: 2 }))).toContain('true');
-    expect(renderToString(createElement(Probe, { tab: 0 }))).toContain('false');
-    setActivity({ gesture: false });
-    expect(renderToString(createElement(Probe, { tab: 0 }))).toContain('true');
   });
 });

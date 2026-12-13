@@ -1,7 +1,7 @@
 // Which tab page is on screen and whether a gesture (swipe or pill slide) is running. A tiny external store: pages
 // read it imperatively (an inactive page must not re-render when a gesture starts), React hooks subscribe only
 // where a render is wanted.
-import { createContext, useCallback, useContext, useEffect, useReducer, useRef, useSyncExternalStore } from 'react';
+import { createContext, useCallback, useContext, useEffect, useReducer, useRef } from 'react';
 import type { QueryObserverResult } from '@tanstack/react-query';
 import { queryClient } from '../queryClient';
 import { backgroundQueue } from './queue';
@@ -34,12 +34,6 @@ export function subscribeActivity(fn: () => void): () => void {
 /** A tab is live when it is the active one, or when no gesture is running. */
 export function isLive(a: Activity, tab: Tab): boolean {
   return a.activeTab === tab || !a.gesture;
-}
-
-/** Subscribes the caller to the store; use only where a render on change is wanted. */
-export function useIsLive(tab: Tab): boolean {
-  const snap = () => isLive(state, tab);
-  return useSyncExternalStore(subscribeActivity, snap, snap);
 }
 
 /** Which tab page the component is rendered in; null outside the phone shell (desktop, post layer). */
