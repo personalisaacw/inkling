@@ -1,8 +1,9 @@
 // Phone layout for /, /posts, /growth and /posts/$id: the three tab pages stay mounted side by side (never hidden),
 // the post sits over the Posts page. Everything that moves is written by ShellController, not by React.
-import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Component, Fragment, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Outlet, useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
+import { QueryError } from '../components/QueryError';
 import { PostsPage } from '../routes/posts';
 import { HomePage } from '../routes/index';
 import { GrowthSkeleton } from '../growth/GrowthSkeleton';
@@ -32,6 +33,29 @@ function GrowthSlot() {
       <LazyGrowth />
     </Suspense>
   );
+}
+
+/**
+ * On a phone the router's /growth match is never rendered, so its error boundary is bypassed: a Growth chunk that fails
+ * to load would take the whole shell down. This keeps the failure inside the Growth page, with a retry that asks for
+ * the chunk again (a failed load can be asked for again, growthChunk.ts).
+ */
+export class GrowthBoundary extends Component<{ children: React.ReactNode }, { error: Error | null; retrying: boolean; attempt: number }> {
+  state = { error: null as Error | null, retrying: false, attempt: 0 };
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+  private retry = () => {
+    this.setState({ retrying: true });
+    loadGrowthPage().then(
+      () => this.setState((s) => ({ error: null, retrying: false, attempt: s.attempt + 1 })),
+      (error: Error) => this.setState({ error, retrying: false }),
+    );
+  };
+  render() {
+    if (this.state.error) return <QueryError error={this.state.error} onRetry={this.retry} retrying={this.state.retrying} />;
+    return <Fragment key={this.state.attempt}>{this.props.children}</Fragment>;
+  }
 }
 const TABS: Tab[] = [0, 1, 2];
 
@@ -88,7 +112,9 @@ export function SwipeShell() {
     () => [
       <HomePage key="home" />,
       <PostsPage key="posts" />,
-      <GrowthSlot key="growth" />,
+      <GrowthBoundary key="growth">
+        <GrowthSlot />
+      </GrowthBoundary>,
     ],
     [],
   );

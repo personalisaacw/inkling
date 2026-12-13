@@ -59,6 +59,21 @@ test.describe('swipe shell (phone)', () => {
     }
   });
 
+  test('a Growth chunk that fails to load shows an error panel in Growth only; Try again loads it', async ({ page }) => {
+    let blocked = true;
+    await page.route(/\/assets\/GrowthPage[^/]*\.js/, (r) => (blocked ? r.abort() : r.continue()));
+    await page.goto('/growth');
+    const panel = pageEl(page, 2).getByText("Can't load your data");
+    await expect(panel).toBeVisible({ timeout: 15_000 });
+    // The rest of the app is still there: header, pill and the other tabs.
+    await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
+    await expect(pageEl(page, 0)).toBeAttached();
+    blocked = false;
+    await pageEl(page, 2).getByRole('button', { name: 'Try again' }).click();
+    await expect(panel).toBeHidden();
+    await expect(pageEl(page, 2).getByRole('group', { name: /Chart values/ })).toBeAttached({ timeout: 15_000 });
+  });
+
   test('pill tap slides and keeps each tab\'s scroll', async ({ page }) => {
     const count = await countTransitions(page);
     await page.goto('/posts');
