@@ -146,7 +146,8 @@ test.describe('frozen frames, phone profile, 4x CPU @perf', () => {
         await page.locator('main ul.stagger a[href^="/posts/"]').first().waitFor();
         await page.waitForTimeout(1500);
       },
-      `main a[href="/posts/${SEED}"]`,
+      // The Posts row, not Home's hero link: on a phone the shell keeps Home mounted (off screen) before Posts in the DOM.
+      `main ul.stagger a[href="/posts/${SEED}"]`,
       () => page.locator('main [role="tabpanel"] canvas').first().waitFor(),
     );
   });
