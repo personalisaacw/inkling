@@ -269,9 +269,10 @@ export class ShellController implements SwipeHandle {
   routeChanged(mode: Mode, index: Tab): void {
     if (mode !== this.modeNow) {
       if (this.prepared) {
+        // The full unprepare, while modeNow is still the mode that prepared: the list pre-painted for a post goes back.
         this.prepared = false;
-        this.refs.track.style.willChange = '';
-        this.refs.reveal.style.willChange = '';
+        this.willChange('');
+        if (this.modeNow === 'post') this.prePaintList(false);
       }
       this.cancelSlide();
       // A committed back-swipe has already put the list on screen: its role flip can wait a frame like a settle's.

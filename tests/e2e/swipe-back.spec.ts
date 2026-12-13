@@ -118,6 +118,21 @@ test.describe('back-swipe on a post (phone)', () => {
     expect(await listOpacity()).toBe('');
   });
 
+  test('a route change while an edge touch is held on a post leaves the pages on screen', async ({ page }) => {
+    await standalone(page);
+    await openPost(page, 0);
+    const f = await Touches.on(page);
+    await f.down({ x: 5, y: 400 });
+    await expect.poll(() => page.locator('.swipe-track').evaluate((t) => (t as HTMLElement).style.opacity)).toBe('1');
+    await page.locator('.swipe-post a', { hasText: '← Posts' }).first().evaluate((a) => (a as HTMLElement).click());
+    await expect.poll(() => path(page)).toBe('/posts');
+    await f.up();
+    await page.waitForTimeout(300);
+    expect(await page.locator('.swipe-reveal').evaluate((t) => (t as HTMLElement).style.transform)).toBe('');
+    expect(await page.locator('.swipe-track').evaluate((t) => (t as HTMLElement).style.opacity)).toBe('');
+    expect(Math.round(await pageEl(page, 1).evaluate((e) => e.getBoundingClientRect().left))).toBe(0);
+  });
+
   test('full-width swipe right from content commits', async ({ page }) => {
     await openPost(page);
     const f = await Touches.on(page);
