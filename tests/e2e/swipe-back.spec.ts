@@ -8,8 +8,10 @@ import { Touches, type Pt } from './helpers/touch';
  */
 
 const W = 390;
-const rows = (page: Page) => page.locator('main ul > li a[href^="/posts/"]');
+const rows = (page: Page) => page.locator('.swipe-page[data-i="1"] ul > li a[href^="/posts/"]');
 const pageEl = (page: Page, i: number) => page.locator(`.swipe-page[data-i="${i}"]`);
+/** The list-to-post view transition has finished (touches during it hit <html>). */
+const vtDone = (page: Page) => expect(page.locator('html')).not.toHaveAttribute('data-vt', /.*/);
 const path = (page: Page) => page.evaluate(() => location.pathname);
 const histLen = (page: Page) => page.evaluate(() => history.length);
 
@@ -44,14 +46,14 @@ async function openPost(page: Page, scrollY = 0, withChart = false): Promise<str
   if (withChart) {
     // The newest post can be one the demo just simulated (earlier specs do): no data yet, so no chart to drag over.
     const done = ((await (await page.request.get('/api/posts')).json()) as { id: string; status: string }[]).find((p) => p.status === 'complete');
-    row = page.locator(`main ul > li a[href="/posts/${done!.id}"]`);
+    row = page.locator(`.swipe-page[data-i="1"] ul > li a[href="/posts/${done!.id}"]`);
     await row.scrollIntoViewIfNeeded();
   }
   const href = (await row.getAttribute('href'))!;
   await row.tap();
   await expect(page).toHaveURL(new RegExp(`${href}$`));
   await expect(page.getByTestId('views-over-time')).toBeVisible();
-  await page.waitForTimeout(400);
+  await vtDone(page);
   return href;
 }
 
@@ -74,7 +76,7 @@ test.describe('back-swipe on a post (phone)', () => {
     await f.pause(150);
     await f.up();
     await expect(page).toHaveURL(/\/posts$/);
-    const row = page.locator(`main ul > li a[href="${href}"]`);
+    const row = page.locator(`.swipe-page[data-i="1"] ul > li a[href="${href}"]`);
     await expect
       .poll(async () => {
         const b = await row.boundingBox();
@@ -236,10 +238,10 @@ test.describe('back-swipe on a post (phone)', () => {
     await expect(page).toHaveURL(/\/posts$/);
     const tapDelta = (await histLen(page)) - l0;
     await rows(page).first().waitFor();
-    await page.locator(`main ul > li a[href="${href}"]`).tap();
+    await page.locator(`.swipe-page[data-i="1"] ul > li a[href="${href}"]`).tap();
     await expect(page).toHaveURL(new RegExp(`${href}$`));
     await expect(page.getByTestId('views-over-time')).toBeVisible();
-    await page.waitForTimeout(400);
+    await vtDone(page);
     const l1 = await histLen(page);
     const f = await Touches.on(page);
     const p = await titlePoint(page);
@@ -266,7 +268,7 @@ test.describe('back-swipe on a post (phone)', () => {
     });
     await page.goto(`/posts/${id}`);
     await expect(page.locator('.swipe-post')).toBeVisible();
-    await page.waitForTimeout(400);
+    await vtDone(page);
     const f = await Touches.on(page);
     const p: Pt = { x: 150, y: 500 };
     await f.down(p);
@@ -340,8 +342,8 @@ test.describe('back-swipe on a post (phone)', () => {
     // A Safari tab: same page, display-mode not standalone.
     const tab = await page.context().newPage();
     await tab.goto('/posts');
-    await expect.poll(() => tab.locator('main ul > li a[href^="/posts/"]').count()).toBeGreaterThan(14);
-    await tab.locator('main ul > li a[href^="/posts/"]').first().tap();
+    await expect.poll(() => tab.locator('.swipe-page[data-i="1"] ul > li a[href^="/posts/"]').count()).toBeGreaterThan(14);
+    await tab.locator('.swipe-page[data-i="1"] ul > li a[href^="/posts/"]').first().tap();
     await expect(tab.getByTestId('views-over-time')).toBeVisible();
     await tab.evaluate(() => {
       const w = window as unknown as { __ts: boolean[] };

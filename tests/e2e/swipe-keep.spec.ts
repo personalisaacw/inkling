@@ -9,7 +9,9 @@ import { expect, test, type CDPSession, type Page } from '@playwright/test';
 const FRAME = 17;
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Primary' });
 const tab = (page: Page, name: string) => nav(page).getByRole('link', { name, exact: true });
-const rows = (page: Page) => page.locator('main ul > li a[href^="/posts/"]');
+const rows = (page: Page) => page.locator('.swipe-page[data-i="1"] ul > li a[href^="/posts/"]');
+/** Desktop has no pager: the list is in <main>. */
+const deskRows = (page: Page) => page.locator('main ul > li a[href^="/posts/"]');
 
 type Pt = { x: number; y: number };
 const centre = async (loc: ReturnType<Page['locator']>): Promise<Pt> => {
@@ -142,7 +144,7 @@ test.describe('swipe keep (phone)', () => {
     await expect(page.getByTestId('views-over-time')).toBeVisible();
     await page.getByRole('link', { name: '← Posts' }).tap();
     await expect(page).toHaveURL(/\/posts$/);
-    const row = page.locator(`main ul > li a[href="${href}"]`);
+    const row = page.locator(`.swipe-page[data-i="1"] ul > li a[href="${href}"]`);
     await expect(row).toBeVisible();
     await expect
       .poll(async () => {
@@ -251,7 +253,7 @@ test.describe('swipe keep (desktop)', () => {
   test('desktop tab click crossfades and resets scroll to top', async ({ page }) => {
     const count = await countTransitions(page);
     await page.goto('/posts');
-    await expect.poll(() => rows(page).count()).toBeGreaterThan(14);
+    await expect.poll(() => deskRows(page).count()).toBeGreaterThan(14);
     await scrollTo(page, 600);
     const before = await count();
     await tab(page, 'Home').click();
@@ -259,7 +261,7 @@ test.describe('swipe keep (desktop)', () => {
     await expect(page.locator('section[aria-labelledby^="latest-heading"]')).toBeVisible();
     await tab(page, 'Posts').click();
     await expect(page).toHaveURL(/\/posts$/);
-    await expect(rows(page).first()).toBeVisible();
+    await expect(deskRows(page).first()).toBeVisible();
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
     expect(await count()).toBeGreaterThan(before);
   });

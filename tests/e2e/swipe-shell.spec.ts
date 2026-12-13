@@ -7,7 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Primary' });
 const tab = (page: Page, name: string) => nav(page).getByRole('link', { name, exact: true });
-const rows = (page: Page) => page.locator('main ul > li a[href^="/posts/"]');
+const rows = (page: Page) => page.locator('.swipe-page[data-i="1"] ul > li a[href^="/posts/"]');
 const pageEl = (page: Page, i: number) => page.locator(`.swipe-page[data-i="${i}"]`);
 
 const scrollTo = async (page: Page, y: number) => {
@@ -136,7 +136,7 @@ test.describe('swipe shell (phone)', () => {
     expect(new Set(detail).size).toBe(detail.length);
     await page.getByRole('link', { name: '← Posts' }).tap();
     await expect(page).toHaveURL(/\/posts$/);
-    const row = page.locator(`main ul > li a[href="${href}"]`);
+    const row = page.locator(`.swipe-page[data-i="1"] ul > li a[href="${href}"]`);
     await expect(row).toBeVisible();
     await expect
       .poll(async () => {
