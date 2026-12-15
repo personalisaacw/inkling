@@ -39,7 +39,7 @@ function headingSlugs(text: string): string[] {
   return slugs;
 }
 
-// The three D1 commands from the old guide (6455194:docs/SETUP.md). They hold no private values.
+// The D1 recovery commands in TROUBLESHOOTING.md, run through the wrangler wrapper. They hold no private values.
 const D1_COMMANDS = [
   'npm run wrangler -- d1 execute ig-dashboard --remote --command "UPDATE account SET backoff_until = NULL, backoff_step = 0, fail_streak = 0"',
   'npm run wrangler -- d1 execute ig-dashboard --remote --command "UPDATE account SET ig_user_id = NULL, username = NULL, views_breakdown = NULL"',

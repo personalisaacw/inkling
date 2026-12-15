@@ -89,6 +89,16 @@ describe("normaliseSiteUrl", () => {
     const r = normaliseSiteUrl("inkling.example");
     expect(r.ok).toBe(false);
   });
+  it("rejects placeholders, whitespace and doubled schemes", () => {
+    for (const bad of [
+      "https://inkling.<your-subdomain>.workers.dev",
+      "https://a>b.dev",
+      "https://a b.dev",
+      "https://a.devhttps://b.dev",
+    ]) {
+      expect(normaliseSiteUrl(bad).ok, bad).toBe(false);
+    }
+  });
 });
 
 describe("brand manifest", () => {

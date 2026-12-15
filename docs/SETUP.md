@@ -97,7 +97,7 @@ You should see lines starting with `OK` and a final line like `7 of 7 calls succ
    npx wrangler d1 create ig-dashboard
    ```
 4. Copy the `database_id` it prints.
-5. Copy `.env.example` to `.env` and put that ID after `D1_DATABASE_ID=`. `.env` is gitignored.
+5. Copy `.env.example` to `.env` and replace `YOUR_D1_DATABASE_ID` with that ID. `.env` is gitignored.
 
 > [!NOTE]
 > Do not skip the `database_id` step. `wrangler.jsonc` holds a placeholder, and deploys fail until `.env` has your ID. Leave `database_name` as `ig-dashboard`. You can change `name` at the top, which sets your address.
@@ -130,7 +130,7 @@ Access is a login gate in front of your data. Until you finish this step, the ap
    ```bash
    npx wrangler secret put CF_ACCESS_TEAM_DOMAIN
    ```
-8. Put your workers.dev address after `SITE_URL=` in `.env` (it gives link previews an image), then deploy again: run `npm run deploy`.
+8. Set `SITE_URL=` in `.env` to your workers.dev address (it gives link previews an image), then deploy again: run `npm run deploy`.
 9. In the Worker's **Settings** > **Domains & Routes**, turn off **Preview URLs**, so there is no second, unprotected address.
 10. Open your workers.dev address in a private window.
 

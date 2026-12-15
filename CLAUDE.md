@@ -12,4 +12,4 @@ Archive branches:
 - `research/perf`: swipe and frame perf results and scripts.
 - `testing/100-followers`: the live-test checklist for accounts with 100+ followers.
 
-UI and perf fixes are tracked as GitHub issues on personalisaacw/inkling, not in files.
+UI and perf fixes are tracked as GitHub issues on this repo, not in files.

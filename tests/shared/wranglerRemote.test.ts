@@ -1,9 +1,9 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { PLACEHOLDER, exitCodeOf, fillConfig, resolveDatabaseId } from "../../scripts/wrangler-remote-lib";
+import { PLACEHOLDER, exitCodeOf, wranglerBin, fillConfig, resolveDatabaseId } from "../../scripts/wrangler-remote-lib";
 
-const ID = "f64bccb2-0000-4000-8000-000000000000";
+const ID = "11111111-2222-4333-8444-555555555555";
 const config = readFileSync(path.resolve(import.meta.dirname, "../../wrangler.jsonc"), "utf8");
 
 describe("resolveDatabaseId", () => {
@@ -50,6 +50,14 @@ describe("fillConfig", () => {
   it("fails on zero or several placeholders", () => {
     expect(fillConfig("{}", ID).ok).toBe(false);
     expect(fillConfig(`${PLACEHOLDER} ${PLACEHOLDER}`, ID).ok).toBe(false);
+  });
+});
+
+describe("wranglerBin", () => {
+  it("resolves to an existing wrangler.js entry", () => {
+    const bin = wranglerBin();
+    expect(bin.endsWith("wrangler.js")).toBe(true);
+    expect(existsSync(bin)).toBe(true);
   });
 });
 

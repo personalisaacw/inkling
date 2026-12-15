@@ -14,6 +14,9 @@ export function normaliseSiteUrl(raw: string | undefined): SiteUrl {
   const v = raw?.trim();
   if (!v) return { ok: true, url: undefined };
   if (!/^https?:\/\//.test(v)) return { ok: false, message: `SITE_URL must start with http:// or https:// (got "${v}").` };
+  if (/[<>\s]/.test(v) || v.indexOf("://") !== v.lastIndexOf("://")) {
+    return { ok: false, message: `SITE_URL is not a plain address (got "${v}"). Use your real address, e.g. https://inkling.example.com.` };
+  }
   return { ok: true, url: v.replace(/\/+$/, "") };
 }
 

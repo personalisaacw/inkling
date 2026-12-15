@@ -11,7 +11,7 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*", "/signin"]
   },
-  // Collector runs every minute. To stop it quickly: set "crons": [] and run `npx wrangler triggers deploy`.
+  // Collector runs every minute. To stop it quickly: set "crons": [] and run `npm run wrangler -- triggers deploy`.
   "triggers": { "crons": ["* * * * *"] },
   "d1_databases": [
     {

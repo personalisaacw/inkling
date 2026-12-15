@@ -1,3 +1,5 @@
+import { createRequire } from "node:module";
+import path from "node:path";
 import { parseDevVars } from "./spike-lib";
 
 export const PLACEHOLDER = "YOUR_D1_DATABASE_ID";
@@ -35,6 +37,12 @@ export function fillConfig(configText: string, id: string): Ok<{ text: string }>
     return { ok: false, message: `Expected ${PLACEHOLDER} exactly once in wrangler.jsonc, found ${count}.` };
   }
   return { ok: true, text: configText.replace(PLACEHOLDER, () => id) };
+}
+
+// wrangler's `exports` hides bin/wrangler.js, so find it from package.json.
+export function wranglerBin(): string {
+  const pkg = createRequire(import.meta.url).resolve("wrangler/package.json");
+  return path.join(path.dirname(pkg), "bin/wrangler.js");
 }
 
 export function exitCodeOf(status: number | null): number {
