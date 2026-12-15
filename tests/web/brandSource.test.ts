@@ -11,8 +11,8 @@ describe("brand source", () => {
   });
 
   it("MARK_SOURCE is the L5 source", () => {
-    expect(MARK_SOURCE).toBe("docs/brand/mark/inkling.js");
-    expect(existsSync("docs/brand/mark/mark.js")).toBe(false);
+    expect(MARK_SOURCE).toBe("src/brand/mark/inkling.js");
+    expect(existsSync("docs/brand/mark/inkling.js")).toBe(false);
   });
 
   it("brand CSS is generated from brand.ts", () => {

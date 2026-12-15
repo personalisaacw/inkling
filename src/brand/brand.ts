@@ -20,4 +20,4 @@ export const brand = {
 export type Brand = typeof brand;
 
 /** The logo geometry source, relative to the repo root. */
-export const MARK_SOURCE = "docs/brand/mark/inkling.js";
+export const MARK_SOURCE = "src/brand/mark/inkling.js";

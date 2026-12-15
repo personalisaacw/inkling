@@ -11,7 +11,7 @@ const m = {
     paths: (tier: string) => { line: string; drop: string; lineWidth: number };
   },
 };
-runInNewContext(readFileSync('docs/brand/mark/inkling.js', 'utf8'), { module: m, globalThis: {} });
+runInNewContext(readFileSync('src/brand/mark/inkling.js', 'utf8'), { module: m, globalThis: {} });
 const dValues = (s: string) => [...s.matchAll(/ d="([^"]+)"/g)].map((x) => x[1]);
 
 /** Densely sampled outline of an absolute M/C/A/Z path (A is a semicircle, sweep 1). Stroke excluded. */
