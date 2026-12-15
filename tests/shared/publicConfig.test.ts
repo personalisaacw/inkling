@@ -43,7 +43,8 @@ describe("public config", () => {
       "docs/brand", "docs/redesign", "docs/research", "docs/perf",
       "scripts/perf", "scripts/brand/glass-compare.ts",
       "ig-creator-dashboard-plan.md", "docs/RENAME-HOSTNAME.md",
-      "docs/RESUME-AFTER-META-RESTRICTION.md", "docs/NEEDS-LIVE-TESTING.md",
+      "docs/RESUME-AFTER-META-RESTRICTION.md",
+      // docs/NEEDS-LIVE-TESTING.md is left out on testing/100-followers, which carries it.
       "docs/UI-PERF-FIXES.md",
     ];
     // docs/superpowers is left out: this cleanup's own untracked spec and plan keep the folder locally.
