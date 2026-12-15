@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en" data-theme="system">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inkling: research round 3 (throwaway)</title>
+<style>
+:root{--paper:#F5F7FA;--surface:#FFFFFF;--ink:#131A2A;--ink-2:#4A5468;--ink-3:#636D82;--line:#E2E7EE;--signal:#0A8478;--signal-text:#08675E;--glass:rgba(255,255,255,.62);--bubble:rgba(19,26,42,.08);color-scheme:light}
+@media (prefers-color-scheme:dark){html[data-theme=system]{--paper:#0B101B;--surface:#141B29;--ink:#EEF2F8;--ink-2:#AAB4C5;--ink-3:#8390A5;--line:#253046;--signal:#2DD4BF;--signal-text:#5EEAD4;--glass:rgba(20,27,41,.62);--bubble:rgba(238,242,248,.12);color-scheme:dark}}
+html[data-theme=dark]{--paper:#0B101B;--surface:#141B29;--ink:#EEF2F8;--ink-2:#AAB4C5;--ink-3:#8390A5;--line:#253046;--signal:#2DD4BF;--signal-text:#5EEAD4;--glass:rgba(20,27,41,.62);--bubble:rgba(238,242,248,.12);color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;transition:background .3s,color .3s}
+main{max-width:1120px;margin:0 auto;padding:48px 24px 96px}
+h1{font-size:34px;letter-spacing:-.02em;margin:0 0 6px}
+h2{font-size:24px;letter-spacing:-.01em;margin:64px 0 8px}
+h3{font-size:17px;margin:0 0 4px}
+p{max-width:72ch;color:var(--ink-2)}
+.lede{font-size:18px}
+small,.muted{color:var(--ink-2)}
+a{color:var(--signal-text)}
+.tag{display:inline-block;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--ink-2)}
+.tag.rec{background:var(--signal);color:var(--paper);border-color:transparent}
+.card{background:var(--surface);border-radius:16px;padding:20px;box-shadow:0 0 0 1px rgba(127,140,160,.14),0 2px 6px rgba(0,0,0,.04),0 12px 32px rgba(0,0,0,.05)}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px;margin-top:20px}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:12px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-2)}
+ol.learn li{margin:8px 0}
+.note{border-left:3px solid var(--signal);padding:4px 0 4px 14px;margin:16px 0;color:var(--ink-2)}
+/* segmented */
+.seg{position:relative;display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--bubble);border-radius:999px;padding:3px;touch-action:pan-y;user-select:none}
+.seg button{position:relative;z-index:1;border:0;background:none;color:var(--ink-2);font:600 14px/1 inherit;padding:10px 16px;min-height:38px;border-radius:999px;cursor:pointer}
+.seg button[aria-checked=true]{color:var(--ink)}
+.seg .pill{position:absolute;top:3px;bottom:3px;left:3px;border-radius:999px;background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.12);transition:transform .42s cubic-bezier(.22,1.2,.36,1),width .42s}
+.seg.lift .pill{transform-origin:center;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+/* phones */
+.phones{display:flex;flex-wrap:wrap;gap:28px;margin-top:20px}
+.phone{width:300px}
+.frame{position:relative;width:300px;height:620px;border-radius:44px;background:#0d0d0f;padding:10px}
+.screen{position:relative;height:100%;border-radius:36px;overflow:hidden;background:var(--paper)}
+.scroll{position:absolute;inset:0;overflow-y:auto;padding:52px 14px 0;scrollbar-width:none}
+.scroll::-webkit-scrollbar{display:none}
+.hdr{display:flex;justify-content:space-between;align-items:center;margin:0 4px 12px;font-weight:700}
+.hdr .gear{width:30px;height:30px;border-radius:999px;display:grid;place-items:center;color:var(--ink-2);border:1px solid var(--line);font-size:14px;cursor:pointer;background:var(--surface)}
+.t{background:var(--surface);border-radius:16px;padding:14px;margin-bottom:10px;box-shadow:0 0 0 1px rgba(127,140,160,.14),0 2px 8px rgba(0,0,0,.04)}
+.t .k{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2)}
+.t .v{font-size:30px;font-weight:700;letter-spacing:-.03em}
+.t .chip{display:inline-block;font-size:12px;font-weight:600;color:var(--signal-text);background:color-mix(in srgb,var(--signal) 14%,transparent);padding:2px 8px;border-radius:999px}
+.spark{height:56px;margin-top:8px;border-bottom:1px solid var(--line);background:linear-gradient(to bottom right,transparent 49%,var(--signal) 50%,transparent 52%)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.spacer{height:var(--clear,0px)}
+.fade{position:absolute;left:0;right:0;bottom:0;height:96px;pointer-events:none;background:linear-gradient(to top,var(--paper) 18%,transparent)}
+/* floating tab pill */
+.tabpill{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:grid;grid-template-columns:1fr 1fr;padding:4px;border-radius:999px;background:var(--glass);backdrop-filter:blur(18px) saturate(1.6);-webkit-backdrop-filter:blur(18px) saturate(1.6);box-shadow:0 0 0 1px rgba(127,140,160,.22),0 8px 24px rgba(0,0,0,.14);touch-action:none;user-select:none;transition:width .35s cubic-bezier(.22,1,.36,1),padding .35s}
+.tabpill button{position:relative;z-index:1;border:0;background:none;font:600 15px/1 inherit;color:var(--ink-2);padding:14px 26px;min-height:44px;border-radius:999px;cursor:pointer;white-space:nowrap}
+.tabpill button[aria-selected=true]{color:var(--ink)}
+.tabpill .bub{position:absolute;top:4px;bottom:4px;left:4px;border-radius:999px;background:var(--bubble);transition:transform .42s cubic-bezier(.22,1.25,.36,1),scale .2s}
+.tabpill.drag .bub{scale:1.12;background:color-mix(in srgb,var(--surface) 70%,transparent);box-shadow:0 6px 20px rgba(0,0,0,.18);transition:scale .2s}
+.tabpill.min{grid-template-columns:1fr}
+.tabpill.min button:not([aria-selected=true]){display:none}
+.tabpill.min .bub{display:none}
+/* full width bar */
+.fullbar{position:absolute;left:0;right:0;bottom:0;display:grid;grid-template-columns:1fr 1fr;background:var(--surface);border-top:1px solid var(--line);padding:6px 0 22px}
+.fullbar span{text-align:center;font-size:12px;color:var(--ink-2);padding-top:6px}
+.fullbar span.on{color:var(--ink);font-weight:600;box-shadow:inset 0 2px 0 var(--signal)}
+/* menu */
+.menu{position:absolute;top:84px;right:14px;width:236px;background:var(--surface);border-radius:16px;padding:8px;box-shadow:0 0 0 1px rgba(127,140,160,.2),0 18px 40px rgba(0,0,0,.22);z-index:5}
+.menu .lbl{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);padding:8px 10px 6px}
+.menu .item{padding:11px 10px;border-radius:10px;font-weight:600;display:flex;justify-content:space-between}
+.menu .item:hover{background:var(--bubble)}
+.menu .seg{display:grid;margin:0 4px 6px}
+.menu .seg button{padding:9px 6px;font-size:13px}
+.menu hr{border:0;border-top:1px solid var(--line);margin:6px 4px}
+.cap{font-size:14px;color:var(--ink-2);margin-top:10px}
+.cap b{color:var(--ink)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<p class="tag">Research round 3 · throwaway · 2026-12-05</p>
+<h1>Light/dark as a setting, and the floating tab bar</h1>
+<p class="lede">You asked two questions. First, how do leading products let people choose light or dark? Second, how do they handle a Home/Posts tab bar when content fills the screen? Your draft used the iOS 26 floating pill with a sliding bubble, and the built app ended up with a flat full-width bar. Everything below uses Inkling's real colours, and the mock-ups respond to taps and drags.</p>
+
+<div class="card" style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin-top:20px">
+  <div><h3>Try it: this page's own theme</h3><small>The same three-way control I'm recommending for the app. "System" follows your Mac.</small></div>
+  <div class="seg" role="radiogroup" aria-label="Theme" data-seg="theme">
+    <span class="pill"></span>
+    <button role="radio" aria-checked="true" data-v="system">System</button>
+    <button role="radio" aria-checked="false" data-v="light">Light</button>
+    <button role="radio" aria-checked="false" data-v="dark">Dark</button>
+  </div>
+</div>
+
+<!-- ============ PART 1 ============ -->
+<h2>1 · Light and dark: how leaders offer the choice</h2>
+<p>Almost every product the researcher could confirm offers <b>three choices: System, Light and Dark</b>. Almost all of them put it on an <b>Appearance or Preferences page next to other display settings</b>, two to four taps away. A permanent sun/moon icon in the header is rare outside developer sites.</p>
+
+<table>
+<thead><tr><th>Product</th><th>Choices</th><th>Where it lives</th><th>Taps</th></tr></thead>
+<tbody>
+<tr><td>Apple iOS / macOS</td><td>Light · Dark · Auto (system-wide)</td><td>System Settings. Apple's guidelines advise apps to follow the system and discourage separate in-app settings.</td><td>n/a</td></tr>
+<tr><td><a href="https://docs.github.com/en/account-and-profile/setting-up-and-managing-your-personal-account-on-github/managing-user-account-settings/managing-your-theme-settings">GitHub</a></td><td>Single theme, or "follow system" with a day theme and a night theme</td><td>Avatar → Settings → Appearance, with previews</td><td>~4</td></tr>
+<tr><td><a href="https://slack.com/help/articles/360019434914">Slack</a></td><td>Light · Dark · Sync with OS</td><td>Profile → Preferences. Saved per device.</td><td>~3</td></tr>
+<tr><td><a href="https://linear.app/docs/account-preferences">Linear</a></td><td>Light · Dark · System, plus custom themes</td><td>Settings → Preferences → Theme</td><td>~3</td></tr>
+<tr><td><a href="https://www.notion.com/help/appearance-settings">Notion</a></td><td>Use system · Light · Dark</td><td>Settings → My settings → Appearance</td><td>~3</td></tr>
+<tr><td><a href="https://support.google.com/youtube/answer/7385323">YouTube</a></td><td>Use device theme · Dark · Light</td><td>Profile → Appearance</td><td>2–3</td></tr>
+<tr><td><a href="https://support.discord.com/hc/articles/207260127">Discord</a></td><td>Light · Ash · Dark · Onyx · Sync</td><td>Avatar → Appearance. Syncs across devices.</td><td>~3</td></tr>
+<tr><td><a href="https://vercel.com/geist/theme-switcher">Vercel (Geist)</a></td><td>Light · System · Dark</td><td>"One instance per app, in the footer or settings"</td><td>0–3</td></tr>
+<tr><td>Instagram</td><td>iOS: none in the app, it follows the system. Web: "Switch appearance".</td><td>Web: More menu (sources are old, unverified)</td><td>—</td></tr>
+</tbody></table>
+
+<p class="note"><b>Guidance.</b> <a href="https://www.nngroup.com/articles/dark-mode/">NN/g</a>: let people switch, don't default to dark, and "people rarely change defaults", so the default has to be right. <a href="https://developer.chrome.com/docs/modern-web-guidance/guides/ui-components/dark-mode-toggle">Chrome's guidance</a>: follow the system by default, put the override in a settings panel, and offer three explicit choices there so people can always get back to "System". <a href="https://lea.verou.me/blog/2026/dark-mode-toggles/">Lea Verou</a> (opinion): a three-state cycling icon hides which state you're in. No study measures where a theme toggle should go, so placement is convention, not evidence.</p>
+
+<h3 style="margin-top:28px">Where it could go in Inkling</h3>
+<p>Tap the header button in each phone to open its menu, then change the theme inside the phone.</p>
+<div class="phones" id="themePhones"></div>
+
+<h3 style="margin-top:28px">What I learned</h3>
+<ol class="learn">
+<li><b>Three choices (System / Light / Dark), defaulting to System.</b> This is the confirmed norm, and "System" must always be reachable again.</li>
+<li><b>Group it with other appearance settings.</b> You already have that place: the header's Display options menu, which holds "Style…". GitHub, Discord and Raycast all pair "mode" with "style" as separate choices.</li>
+<li><b>Visible labels beat a lone icon.</b> A segmented control shows the current state in words; a sun/moon icon doesn't.</li>
+<li><b>Save it on the device</b> (as the style is today), apply it before the first paint so nothing flashes, and update the iPhone status bar colour when it changes.</li>
+<li><b>iPhone home-screen risk:</b> installed web apps on iOS may not pick up a system light/dark switch until you reopen them, and the status bar colour may not follow an in-app choice straight away. Needs a test on your phone.</li>
+</ol>
+
+<!-- ============ PART 2 ============ -->
+<h2>2 · The tab bar when content fills the screen</h2>
+<p>Apple's iOS 26 rule is that <b>the tab bar floats above content</b> as a glass capsule with margin from the screen edges, and the content stays visible beneath it (<a href="https://developer.apple.com/design/human-interface-guidelines/tab-bars">HIG: Tab bars</a>, <a href="https://developer.apple.com/videos/play/wwdc2025/356/">WWDC25 "Get to know the new design system"</a>). When there's no empty space, leaders don't hide the content or the bar. Content scrolls under the glass, a soft fade at the bottom edge keeps the bar readable, and the page has enough bottom padding that the last card can scroll clear of the bar.</p>
+
+<table>
+<thead><tr><th>App</th><th>Bar</th><th>On scroll</th><th>Labels</th><th>Source</th></tr></thead>
+<tbody>
+<tr><td>Apple Photos (iOS 26)</td><td>Floating, <b>two tabs</b> (Library · Collections), search separate</td><td>Not confirmed</td><td>Text</td><td><a href="https://9to5mac.com/2025/06/09/ios-26s-photos-app-re-adds-the-tab-bar-a-major-design-reversal/">9to5Mac</a></td></tr>
+<tr><td>Apple Music (iOS 26)</td><td>Floating pill</td><td>Shrinks to the current tab; long-press and slide to switch</td><td>Icon + text</td><td><a href="https://www.macstories.net/stories/ios-and-ipados-26-the-macstories-review/3">MacStories</a></td></tr>
+<tr><td>Apple TV</td><td>Floating</td><td>Shrinks on scroll down (Apple's own sample)</td><td>—</td><td><a href="https://developer.apple.com/videos/play/wwdc2025/323/">WWDC25 323</a></td></tr>
+<tr><td>Instagram (iOS, 2025–26)</td><td>Floating glass bar</td><td>Shrinks on scroll; you can slide between tabs. Users complain of accidental taps.</td><td>Unverified</td><td><a href="https://macmagazine.com.br/post/2025/10/14/instagram-testa-novo-design-e-gestos-para-sua-barra-de-abas-no-ios/">MacMagazine</a></td></tr>
+<tr><td>Google Material 3 Expressive</td><td>Floating toolbar for page actions; no floating nav bar as of May 2025</td><td>Can scroll away</td><td>—</td><td><a href="https://9to5google.com/2025/05/18/material-3-expressive-toolbars/">9to5Google</a></td></tr>
+</tbody></table>
+<p class="note"><b>Apple's rules that matter here.</b> "If you hide the tab bar, people can forget which area of the app they're in." Shrinking on scroll is optional, and Apple frames it around bars that carry an extra control, such as Music's mini player. Use "single words" as labels. "Prefer a monochromatic appearance" over colourful content. <a href="https://www.nngroup.com/articles/hamburger-menus/">NN/g</a> found hidden navigation cut discoverability by more than 20%. That was about menus, not this bar, so it's only indirect evidence.</p>
+
+<h3 style="margin-top:28px">Three ways it could work, on the real Home</h3>
+<p>Scroll inside each phone. In A and B, drag across the pill or press and hold on it: the bubble lifts and follows your finger, just like the 15 / 30 / 60 min control.</p>
+<div class="phones" id="tabPhones"></div>
+
+<h3 style="margin-top:28px">What I learned</h3>
+<ol class="learn">
+<li><b>The floating capsule is now the iOS baseline, not a style choice.</b> Next to native iOS 26 apps, the flat full-width bar we shipped looks dated, and it covers a tile in your screenshot.</li>
+<li><b>With only two tabs, keep it always visible.</b> Shrinking saves almost nothing because the pill is already small, Apple's own guidance leans towards visible, and Instagram's shrinking bar drew complaints.</li>
+<li><b>When the screen is full, let content pass under the glass</b>, add one soft fade at the bottom and enough padding that the last card can scroll clear. No dark backing behind the pill.</li>
+<li><b>Text labels "Home" and "Posts" are fine.</b> Apple Photos ships exactly two text tabs. Keep each target at least 44pt tall.</li>
+<li><b>The sliding bubble is the signature interaction.</b> Reuse the hold-and-slide logic from the 15 / 30 / 60 min control so both feel the same.</li>
+<li><b>Web risk on iPhone:</b> iOS 26 Safari has open bugs with fixed bottom bars and safe areas, so the bar needs testing as an installed app on your phone.</li>
+</ol>
+
+<h2>Recommendation</h2>
+<div class="grid3">
+<div class="card"><span class="tag rec">Theme</span><h3 style="margin-top:10px">System · Light · Dark in Display options</h3><p>A three-way control at the top of the existing header menu, above "Style…". The default is System. Choosing System clears your saved choice. The style gallery's previews show the active theme. No separate header icon. <i>Cost:</i> one more tap than a header icon, and it's saved per device.</p></div>
+<div class="card"><span class="tag rec">Tab bar</span><h3 style="margin-top:10px">A: floating pill, always visible</h3><p>A centred glass capsule labelled "Home" and "Posts", with a sliding bubble you can tap, drag or press and hold. Content scrolls under it with a soft fade, and the page's bottom padding clears the pill. Under Reduce Transparency it turns solid; under Reduce Motion the bubble moves instantly. On wider screens the tabs stay in the header. <i>Cost:</i> it takes about 70px at the bottom and needs a test on your phone.</p></div>
+<div class="card"><span class="tag">Not recommended</span><h3 style="margin-top:10px">B: shrink on scroll · C: full-width bar</h3><p>B adds motion and accidental-tap risk to gain very little with two tabs. C is what's live today: simpler, but it's the dated look and it covered content in your screenshot.</p></div>
+</div>
+<p class="muted" style="margin-top:28px">Sources were gathered by research agents through web search, and some quotes come from summarised fetches. Rows marked unverified weren't confirmed from a primary source. Please check key claims before relying on them.</p>
+</main>
+
+<script>
+// ---------- shared segmented with hold-and-slide ----------
+function segment(root, onPick){
+  const pill = root.querySelector('.pill'), btns=[...root.querySelectorAll('button')];
+  const place = (i)=>{ const b=btns[i]; pill.style.width=b.offsetWidth+'px'; pill.style.transform=`translateX(${b.offsetLeft-3}px)`; btns.forEach((x,j)=>x.setAttribute('aria-checked', j===i)); };
+  let idx = Math.max(0, btns.findIndex(b=>b.getAttribute('aria-checked')==='true'));
+  requestAnimationFrame(()=>place(idx));
+  btns.forEach((b,i)=>b.addEventListener('click',()=>{ idx=i; place(i); onPick&&onPick(b.dataset.v); }));
+  root._set=(v)=>{ const i=btns.findIndex(b=>b.dataset.v===v); if(i>=0){idx=i;place(i);} };
+  return root;
+}
+const themeSegs=[];
+function setTheme(v){ document.documentElement.dataset.theme=v; themeSegs.forEach(s=>s._set(v)); }
+themeSegs.push(segment(document.querySelector('[data-seg=theme]'), setTheme));
+
+// ---------- phone content ----------
+const homeTiles = `
+  <div class="t"><div class="k">● Live · 23 min</div><div style="font-weight:600;margin:4px 0 8px">Behind the scenes of this week's shoot</div>
+  <div class="v">7,214</div><span class="chip">↑ 1.3× your usual</span><div class="spark"></div></div>
+  <div class="row2"><div class="t"><div class="k">Non-followers</div><div class="v" style="font-size:24px">82%</div></div>
+  <div class="t"><div class="k">Capture</div><div class="v" style="font-size:20px">No gaps</div></div></div>
+  <div class="t"><div class="k">Followers</div><div class="v" style="font-size:24px">14.7K</div><small>+112 over 30 days</small></div>
+  <div class="t"><div class="k">Account views by audience</div><div class="v" style="font-size:24px">199 · 67</div></div>`;
+function phone({id, cap, body, overlay=''}){
+  return `<div class="phone"><div class="frame"><div class="screen" id="${id}">${body}${overlay}</div></div><div class="cap">${cap}</div></div>`;
+}
+
+// ---------- theme placement phones ----------
+const tp = document.getElementById('themePhones');
+const themeSeg = () => `<div class="seg" role="radiogroup" aria-label="Theme" data-seg="phone"><span class="pill"></span>
+  <button role="radio" aria-checked="true" data-v="system">System</button><button role="radio" aria-checked="false" data-v="light">Light</button><button role="radio" aria-checked="false" data-v="dark">Dark</button></div>`;
+tp.innerHTML =
+  phone({id:'th1', cap:'<span class="tag rec">Recommended</span> <b>Inside Display options.</b> Theme sits above "Style…". It takes two taps, shows the current state in words, and groups the appearance settings in one place.',
+    body:`<div class="scroll"><div class="hdr">Inkling <span class="gear" data-open="m1">⚙︎</span></div>${homeTiles}</div>`,
+    overlay:`<div class="menu" id="m1" hidden><div class="lbl">Theme</div>${themeSeg()}<hr><div class="item">Style… <span class="muted">Soft depth ›</span></div></div>`}) +
+  phone({id:'th2', cap:'<b>Header sun/moon icon.</b> One tap, but it toggles between two states, "System" gets lost, and an icon alone doesn\'t say what it does. It\'s common on developer sites and rare in consumer apps.',
+    body:`<div class="scroll"><div class="hdr">Inkling <span style="display:flex;gap:6px"><span class="gear" data-toggle>☾</span><span class="gear">⚙︎</span></span></div>${homeTiles}</div>`}) +
+  phone({id:'th3', cap:'<b>Separate Settings page.</b> This is the GitHub, Slack and Notion pattern: 3–4 taps deep. It suits big apps, but it\'s heavy for an app with one setting area.',
+    body:`<div class="scroll"><div class="hdr">‹ Settings <span></span></div><div class="t"><div class="k">Appearance</div><div style="margin:10px 0 6px;font-weight:600">Theme</div>${themeSeg()}<div style="margin:16px 0 6px;font-weight:600">Surface style</div><small>Soft depth ›</small></div><div class="t"><div class="k">About</div><small>Inkling · version 529ef21b</small></div></div>`});
+tp.querySelectorAll('[data-seg=phone]').forEach(s=>themeSegs.push(segment(s, setTheme)));
+tp.querySelectorAll('[data-open]').forEach(g=>g.addEventListener('click',()=>{const m=document.getElementById(g.dataset.open); m.hidden=!m.hidden; if(!m.hidden) m.querySelectorAll('.seg').forEach(s=>s._set(document.documentElement.dataset.theme));}));
+tp.querySelector('[data-toggle]').addEventListener('click',e=>{const dark=matchMedia('(prefers-color-scheme: dark)').matches; const cur=document.documentElement.dataset.theme; const isDark=cur==='dark'||(cur==='system'&&dark); setTheme(isDark?'light':'dark'); e.target.textContent=isDark?'☾':'☀︎';});
+
+// ---------- tab bar phones ----------
+const tb = document.getElementById('tabPhones');
+const pillHTML = (id)=>`<nav class="tabpill" id="${id}" role="tablist" aria-label="Primary"><span class="bub"></span><button role="tab" aria-selected="true">Home</button><button role="tab" aria-selected="false">Posts</button></nav>`;
+tb.innerHTML =
+  phone({id:'tA', cap:'<span class="tag rec">Recommended</span> <b>A · Floating pill, always visible.</b> Content scrolls under the glass with a soft fade, and the last card scrolls clear. The bubble slides on tap, drag or press and hold.',
+    body:`<div class="scroll" style="--clear:96px">${'<div class="hdr">Inkling <span class="gear">⚙︎</span></div>'+homeTiles}<div class="spacer"></div></div><div class="fade"></div>`, overlay:pillHTML('pA')}) +
+  phone({id:'tB', cap:'<b>B · Shrinks on scroll.</b> Scroll down and it collapses to the current tab; scroll up and it comes back. This is Apple Music and Instagram, but it saves almost nothing with two tabs.',
+    body:`<div class="scroll" style="--clear:96px" data-min="pB">${'<div class="hdr">Inkling <span class="gear">⚙︎</span></div>'+homeTiles}<div class="spacer"></div></div><div class="fade"></div>`, overlay:pillHTML('pB')}) +
+  phone({id:'tC', cap:'<b>C · Full-width bar (live today).</b> Flat and opaque with a top line. It works, but it looks dated beside iOS 26, and in your screenshot it sat over a tile.',
+    body:`<div class="scroll" style="--clear:24px">${'<div class="hdr">Inkling <span class="gear">⚙︎</span></div>'+homeTiles}<div class="spacer"></div></div>`, overlay:`<div class="fullbar"><span class="on">⌂<br>Home</span><span>≡<br>Posts</span></div>`});
+
+function tabPill(nav){
+  const bub=nav.querySelector('.bub'), btns=[...nav.querySelectorAll('button')]; let idx=0, dragging=false, holdT=null, startX=0, moved=false;
+  const place=(i,x)=>{ const b=btns[i]; bub.style.width=b.offsetWidth+'px'; bub.style.transform=`translateX(${x!==undefined?x:b.offsetLeft-4}px)`; };
+  const select=(i)=>{ idx=i; btns.forEach((b,j)=>b.setAttribute('aria-selected',j===i)); place(i); };
+  requestAnimationFrame(()=>place(0));
+  const nearest=(clientX)=>{ const r=nav.getBoundingClientRect(); const x=clientX-r.left; let best=0,bd=1e9; btns.forEach((b,i)=>{const c=b.offsetLeft+b.offsetWidth/2; if(Math.abs(c-x)<bd){bd=Math.abs(c-x);best=i;}}); return best; };
+  const follow=(clientX)=>{ const r=nav.getBoundingClientRect(); const w=btns[0].offsetWidth; let x=clientX-r.left-w/2-4; x=Math.max(0,Math.min(x,nav.offsetWidth-w-8)); bub.style.transition='scale .2s'; place(idx,x); const n=nearest(clientX); btns.forEach((b,j)=>b.setAttribute('aria-selected',j===n)); };
+  nav.addEventListener('pointerdown',e=>{ if(nav.classList.contains('min')) return; startX=e.clientX; moved=false; nav.setPointerCapture(e.pointerId); holdT=setTimeout(()=>{dragging=true;nav.classList.add('drag');follow(e.clientX);},180); });
+  nav.addEventListener('pointermove',e=>{ if(holdT===null&&!dragging) return; if(!dragging&&Math.abs(e.clientX-startX)>6){clearTimeout(holdT);dragging=true;nav.classList.add('drag');} if(dragging){moved=true;follow(e.clientX);} });
+  const end=e=>{ clearTimeout(holdT); holdT=null; if(dragging){ dragging=false; nav.classList.remove('drag'); bub.style.transition=''; select(nearest(e.clientX)); } else if(e.type==='pointerup'){ const t=e.target.closest('button'); if(t) select(btns.indexOf(t)); } };
+  nav.addEventListener('pointerup',end); nav.addEventListener('pointercancel',()=>{clearTimeout(holdT);holdT=null;dragging=false;nav.classList.remove('drag');bub.style.transition='';select(idx);});
+  nav.addEventListener('click',e=>{ if(nav.classList.contains('min')){ nav.classList.remove('min'); requestAnimationFrame(()=>place(idx)); } });
+  nav._place=()=>place(idx);
+}
+['pA','pB'].forEach(id=>tabPill(document.getElementById(id)));
+const sB=document.querySelector('[data-min=pB]'), pB=document.getElementById('pB'); let lastY=0;
+sB.addEventListener('scroll',()=>{ const y=sB.scrollTop; if(y>lastY+4&&y>40){pB.classList.add('min');} else if(y<lastY-4){ if(pB.classList.contains('min')){pB.classList.remove('min'); requestAnimationFrame(()=>pB._place());} } lastY=y; });
+addEventListener('resize',()=>{document.querySelectorAll('.tabpill').forEach(n=>n._place&&n._place());});
+</script>
+</body>
+</html>
