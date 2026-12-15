@@ -1,4 +1,4 @@
-// GENERATED from eight recorded full perf runs (load averages 2.0 to 4.6 at their start; a ninth at load 8.7 was left out as a loaded outlier). See docs/perf/swipe-results.md, "Ceilings"; do not hand-edit.
+// GENERATED from eight recorded full perf runs (load averages 2.0 to 4.6 at their start; a ninth at load 8.7 was left out as a loaded outlier). See research/perf branch: docs/perf/swipe-results.md, "Ceilings"; do not hand-edit.
 // Times: base = the SECOND-HIGHEST of the eight per-run medians (median of 5 attempts), so that one loaded run cannot set a ceiling; milliseconds = max(base x 1.15, base + 2 ms x rate/4); layer memory = base x 1.3.
 // Counts: base = the MAX over the eight runs (max over attempts in each), so a value already seen in calibration cannot fail; Layout / Paint events = max + 2;
 // recalculated elements = max + 20 % rounded up (at least +2); React commits = max + 2, except 0 where every run had none (a to e, h: the target is met); f and g never 0.

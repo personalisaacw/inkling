@@ -11,7 +11,7 @@ import { LATE_MS, PHONE, analyze, gesture, layerSnapshot, measureGesture, median
  * Phone profile (390x844, touch, DSF 3), CPU throttled 4x and 6x, 5 attempts per case, medians asserted. Every gesture
  * runs twice: on the app, and on the floor page (?swipe-test=1&swipe-floor=1|post) that moves identical empty clips
  * with the same maths and no app behind them. The app's first and last moving frame must cost within 1 ms of the floor.
- * Results go to $PERF_OUT/swipe-perf.json (default: the OS temp dir) for docs/perf/swipe-results.md.
+ * Results go to $PERF_OUT/swipe-perf.json (default: the OS temp dir) for research/perf branch: docs/perf/swipe-results.md.
  */
 
 const W = 390;
@@ -22,7 +22,7 @@ fs.mkdirSync(path.join(OUT, 'traces'), { recursive: true });
 
 /**
  * Targets the app does not reach, by scenario and check. None is silently weakened: each carries the reason (evidence:
- * docs/perf/swipe-results.md and the traces named there) and a ceiling, in ms at 4x (scaled by rate/4), that still
+ * research/perf branch: docs/perf/swipe-results.md and the traces named there) and a ceiling, in ms at 4x (scaled by rate/4), that still
  * fails the run if the cost grows.
  *  - first / last: first frame of the drag, last moving frame of the settle, against floor + 1 ms.
  *  - structure: no Layout / Paint / style recalc / React commit between touchstart and rest, against the floor page.
@@ -50,7 +50,7 @@ fs.mkdirSync(path.join(OUT, 'traces'), { recursive: true });
  *    307-element recalc of the booting page before the first move);
  *  - layouts / paints / react: a Layout or Paint for every frame, or a React commit during the drag, exceeds them;
  *  - job: a longer unsplittable chart build, by more than the margin (a build done twice in one job measured 22 / 22.2 ms
- *    at 4x against 21.5 / 23.7, so it is NOT reliably caught: see docs/perf/swipe-results.md); mem: more layers kept at
+ *    at 4x against 21.5 / 23.7, so it is NOT reliably caught: see research/perf branch: docs/perf/swipe-results.md); mem: more layers kept at
  *    full size.
  * Reasons (the targets these scenarios do not meet, against the floor page): REASON below, per scenario.
  */

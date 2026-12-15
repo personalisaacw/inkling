@@ -170,7 +170,7 @@ test.describe('swipe shell (phone)', () => {
 
   // The URL changes at the tap, the router's matches only inside the view transition. The shell must wait for the
   // matches: switching on the URL put a second copy of the tab (the router's outlet, still on the old match) in the
-  // post layer within the tap, and the transition captured that copy (perf-frames openPost, docs/perf/swipe-results.md).
+  // post layer within the tap, and the transition captured that copy (perf-frames openPost, research/perf branch: docs/perf/swipe-results.md).
   async function watchOpen(page: Page) {
     await page.addInitScript(() => {
       const w = window as unknown as { __lists: number; __atCapture: string | null };

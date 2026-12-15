@@ -1,5 +1,5 @@
 // Perf harness for the swipe specs: phone profile, CDP CPU throttle, Chrome trace, rAF interval log, LayerTree snapshot.
-// A port of docs/perf/swipe-baseline-scripts (lib.mjs, analyze.mjs, layers.mjs) to the app's real marks:
+// A port of research/perf branch: docs/perf/swipe-baseline-scripts (lib.mjs, analyze.mjs, layers.mjs) to the app's real marks:
 //   swipe:begin (first frame of a drag), swipe:rest (spring at rest), swipe:rendered (router committed), all emitted by
 //   the shell and the floor page when the URL carries ?swipe-test=1.
 import type { BrowserContext, CDPSession, Page } from '@playwright/test';

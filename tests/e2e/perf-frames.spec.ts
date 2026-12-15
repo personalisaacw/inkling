@@ -1,7 +1,7 @@
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
 
 // Frozen frames on the phone profile (390x844, 4x CPU). A frozen frame is a frame longer than 25 ms.
-// Evidence, traces and the documented exceptions: docs/perf/frames.md.
+// Evidence, traces and the documented exceptions: research/perf branch: docs/perf/frames.md.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 });
 
 const SEED = 'demo-seed-1';
@@ -12,7 +12,7 @@ const ATTEMPTS = 5;
 
 /**
  * What is left after the fixes is the first frame of the destination (see "Documented exceptions" in
- * docs/perf/frames.md). Ceilings come from this spec's own numbers (median of 5 attempts, three runs each) on the code
+ * research/perf branch: docs/perf/frames.md). Ceilings come from this spec's own numbers (median of 5 attempts, three runs each) on the code
  * before this task (dc36daf, "base") and after it, and sit between the two so the spec fails on the old code:
  *
  *   moment                    base worst ms / frozen   after worst ms / frozen   ceiling

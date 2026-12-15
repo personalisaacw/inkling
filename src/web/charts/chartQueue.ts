@@ -108,7 +108,7 @@ function onScreen(el: HTMLElement): boolean {
  * A chart is built (about 12 ms at 4x) only while no swipe is running or settling: during one the build waits in the
  * background queue, which resumes 300 ms after the gesture. Off phones the queue is never paused, so this is a no-op.
  * One chart build cannot be split (ECharts creates and lays out in a single call), so it runs as one queue job and is
- * a named exception to the 8 ms slice (docs/perf/swipe-results.md); it never runs inside a gesture.
+ * a named exception to the 8 ms slice (research/perf branch: docs/perf/swipe-results.md); it never runs inside a gesture.
  */
 const FREE_DEADLINE: IdleDeadline = { timeRemaining: () => IDLE_NEEDED_MS, didTimeout: false };
 

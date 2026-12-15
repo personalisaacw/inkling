@@ -552,7 +552,7 @@ test.describe('glass blur at rest', () => {
     expect(bad).toEqual([]);
 
     await page.screenshot({
-      path: 'docs/superpowers/specs/assets/2026-12-09-floating-pill-nav/after/final-blur-stripes.png',
+      path: 'test-results/pill-nav/final-blur-stripes.png',
       clip: { x: 360, y: 0, width: 720, height: 100 },
     });
   });

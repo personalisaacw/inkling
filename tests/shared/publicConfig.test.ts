@@ -38,4 +38,18 @@ describe("public config", () => {
     walk("scripts");
     for (const f of files) expect(read(f), f).not.toContain("workers.dev");
   });
+  it("planning docs and research are gone from main", () => {
+    const removed = [
+      "docs/brand", "docs/redesign", "docs/research", "docs/perf",
+      "scripts/perf", "scripts/brand/glass-compare.ts",
+      "ig-creator-dashboard-plan.md", "docs/RENAME-HOSTNAME.md",
+      "docs/RESUME-AFTER-META-RESTRICTION.md", "docs/NEEDS-LIVE-TESTING.md",
+      "docs/UI-PERF-FIXES.md",
+    ];
+    // docs/superpowers is left out: this cleanup's own untracked spec and plan keep the folder locally.
+    for (const p of removed) expect(existsSync(path.join(root, p)), p).toBe(false);
+  });
+  it("CLAUDE.md names the archive branch", () => {
+    expect(read("CLAUDE.md")).toContain("archive/specs-and-plans");
+  });
 });

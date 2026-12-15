@@ -183,7 +183,7 @@ export const GLASS: Record<GlassStrength, GlassParams> = {
   },
 };
 
-/** The strength the user picked for the iPhone home-screen icon (docs/brand/36-glass-home-icon.md). */
+/** The strength the user picked for the iPhone home-screen icon (research/brand branch: docs/brand/36-glass-home-icon.md). */
 export const SHIPPED_GLASS: GlassStrength = "crisp";
 
 const MARK_INSET = 0.66;
