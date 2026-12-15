@@ -55,6 +55,7 @@ To check usage, go to the Cloudflare dashboard, **Storage & Databases** > **D1**
 | `npm run spike` | Log one real post and the account split for 90 minutes |
 | `npm run db:migrate:remote` | Create or update the tables in your Cloudflare database |
 | `npm run deploy` | Build and deploy the Worker |
+| `npm run wrangler` | Run `wrangler` (put its arguments after `--`) on your Cloudflare account with your `D1_DATABASE_ID` from `.env` (for example `d1 execute`) |
 | `npx wrangler secret put <NAME>` | Store a secret on the deployed Worker |
 | `npx wrangler tail` | Stream the Worker's live logs |
 | `npm test` | Run the unit and worker tests |
@@ -68,7 +69,7 @@ npm run test:e2e                  # starts the demo server itself and drives it 
 npm run dev                       # worker and web app together, with the demo environment
 ```
 
-The demo needs no `.dev.vars` at all; the demo environment allows API access by itself. `.dev.vars` is only used for the probe's and the spike's `IG_ACCESS_TOKEN`. If your `.dev.vars` holds a real token, run `npm test` without it (rename the file for the test run), because the test runner loads that file.
+`.env` (also gitignored) holds `D1_DATABASE_ID` and `SITE_URL` for deploys and remote database commands; see `.env.example`. The demo needs no `.env` or `.dev.vars` at all; the demo environment allows API access by itself. `.dev.vars` is only used for the probe's and the spike's `IG_ACCESS_TOKEN`. If your `.dev.vars` holds a real token, run `npm test` without it (rename the file for the test run), because the test runner loads that file.
 
 Never set `ALLOW_UNAUTHENTICATED` on a deployed Worker.
 

@@ -12,7 +12,7 @@ If either `node -v` or `git --version` says "not found", the install did not fin
 
 ### Database cannot be found or you do not have access
 
-`npm run db:migrate:remote` or `npm run deploy` fails with an error saying the database cannot be found or you do not have access to it. You skipped the `database_id` step. Open `wrangler.jsonc` in any text editor and replace the `database_id` value already there (it belongs to someone else's database) with the one that `npx wrangler d1 create ig-dashboard` printed. Change only the `database_id` value, and optionally `name`. Leave `database_name` as `ig-dashboard`. Leave the `demo` environment alone.
+`npm run db:migrate:remote` or `npm run deploy` fails with an error saying the database cannot be found or you do not have access to it. You skipped the `database_id` step. Open `.env` and set `D1_DATABASE_ID` to the one that `npx wrangler d1 create ig-dashboard` printed. Leave `database_name` in `wrangler.jsonc` as `ig-dashboard`, and leave the `demo` environment alone.
 
 ### The token step cannot find your Instagram account
 
@@ -90,7 +90,7 @@ The first pause is 5 minutes, the next in a row 30, then 60. At about the time s
 If you fixed something on Meta's side and kept the same token, clear the pause by hand instead of waiting:
 
 ```bash
-npx wrangler d1 execute ig-dashboard --remote --command "UPDATE account SET backoff_until = NULL, backoff_step = 0, fail_streak = 0"
+npm run wrangler -- d1 execute ig-dashboard --remote --command "UPDATE account SET backoff_until = NULL, backoff_step = 0, fail_streak = 0"
 ```
 
 ### No Instagram account is assigned to this access token
@@ -108,7 +108,7 @@ A value that matches none of the assigned accounts gives the same error. The pro
 Once an account has been stored, changing `IG_USER_ID` or using a token for a different account does not switch accounts. To start over with another account, clear the stored account ID:
 
 ```bash
-npx wrangler d1 execute ig-dashboard --remote --command "UPDATE account SET ig_user_id = NULL, username = NULL, views_breakdown = NULL"
+npm run wrangler -- d1 execute ig-dashboard --remote --command "UPDATE account SET ig_user_id = NULL, username = NULL, views_breakdown = NULL"
 ```
 
 The next run looks the account up again. Existing posts stay attached to the same row.
@@ -138,7 +138,7 @@ The token was generated before `instagram_manage_comments` was added to the logi
 The app may have remembered the breakdown name that returns no data. Run `npm run probe`. If the other `account views` line shows breakdown values, clear the remembered name so the app detects again:
 
 ```bash
-npx wrangler d1 execute ig-dashboard --remote --command "UPDATE account SET views_breakdown = NULL"
+npm run wrangler -- d1 execute ig-dashboard --remote --command "UPDATE account SET views_breakdown = NULL"
 ```
 
 ### The phone shows a blank or old screen

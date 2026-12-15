@@ -41,9 +41,9 @@ function headingSlugs(text: string): string[] {
 
 // The three D1 commands from the old guide (6455194:docs/SETUP.md). They hold no private values.
 const D1_COMMANDS = [
-  'npx wrangler d1 execute ig-dashboard --remote --command "UPDATE account SET backoff_until = NULL, backoff_step = 0, fail_streak = 0"',
-  'npx wrangler d1 execute ig-dashboard --remote --command "UPDATE account SET ig_user_id = NULL, username = NULL, views_breakdown = NULL"',
-  'npx wrangler d1 execute ig-dashboard --remote --command "UPDATE account SET views_breakdown = NULL"',
+  'npm run wrangler -- d1 execute ig-dashboard --remote --command "UPDATE account SET backoff_until = NULL, backoff_step = 0, fail_streak = 0"',
+  'npm run wrangler -- d1 execute ig-dashboard --remote --command "UPDATE account SET ig_user_id = NULL, username = NULL, views_breakdown = NULL"',
+  'npm run wrangler -- d1 execute ig-dashboard --remote --command "UPDATE account SET views_breakdown = NULL"',
 ];
 
 // SHA-256 of lowercased private values; the plaintext is deliberately not in the repo. To add one: node -e "console.log(require('crypto').createHash('sha256').update('<value>'.toLowerCase()).digest('hex'))"
@@ -54,6 +54,7 @@ const BANNED = [
   { sha256: '9c3f7a7834c30f7a1d1fdd4ca8bd8b9ccbe54f316c983aee473de3a03541a663', length: 9 },
   { sha256: '23c40e7606875096d84504284361af1745181480f7aff4b11f3431ace9c504dc', length: 15 },
   { sha256: '1fd6227a465211891ddf2da7cd8b8f143097d5ebefa804e65afe3724ee127a20', length: 5 },
+  { sha256: "0162a378787c577309498650ecc55fcb9481b7143613215f29c4e7f9eff246a1", length: 36 },
 ];
 
 function findBanned(text: string, banned: { sha256: string; length: number }[]): { index: number; length: number }[] {
@@ -113,7 +114,12 @@ describe("setup guide", () => {
   });
 
   it("no private values", () => {
-    for (const [file, text] of Object.entries(docs)) {
+    const scanFiles: Record<string, string> = { ...docs };
+    for (const f of ["wrangler.jsonc", "src/brand/brand.ts"]) {
+      const t = readOrNull(f);
+      if (t !== null) scanFiles[f] = t;
+    }
+    for (const [file, text] of Object.entries(scanFiles)) {
       // The public clone URL is the one allowed place the username appears; blank it out, keeping offsets.
       const scanned = text.split(CLONE_URL).join(" ".repeat(CLONE_URL.length));
       const hits = findBanned(scanned, BANNED);

@@ -97,10 +97,10 @@ You should see lines starting with `OK` and a final line like `7 of 7 calls succ
    npx wrangler d1 create ig-dashboard
    ```
 4. Copy the `database_id` it prints.
-5. Open `wrangler.jsonc` in any text editor. In the top-level `d1_databases` entry, replace the `database_id` value with the one you copied.
+5. Copy `.env.example` to `.env` and put that ID after `D1_DATABASE_ID=`. `.env` is gitignored.
 
 > [!NOTE]
-> Do not skip the `database_id` step. The `database_id` already in the file belongs to someone else's database. Change only that value (and optionally `name` at the top, which sets your address). Leave `database_name` as `ig-dashboard`.
+> Do not skip the `database_id` step. `wrangler.jsonc` holds a placeholder, and deploys fail until `.env` has your ID. Leave `database_name` as `ig-dashboard`. You can change `name` at the top, which sets your address.
 
 6. Create the tables: run `npm run db:migrate:remote`. If it asks to apply migrations, type `y` and press Enter.
 7. Store the token. Paste it and press Enter.
@@ -130,7 +130,7 @@ Access is a login gate in front of your data. Until you finish this step, the ap
    ```bash
    npx wrangler secret put CF_ACCESS_TEAM_DOMAIN
    ```
-8. Deploy again: run `npm run deploy`.
+8. Put your workers.dev address after `SITE_URL=` in `.env` (it gives link previews an image), then deploy again: run `npm run deploy`.
 9. In the Worker's **Settings** > **Domains & Routes**, turn off **Preview URLs**, so there is no second, unprotected address.
 10. Open your workers.dev address in a private window.
 

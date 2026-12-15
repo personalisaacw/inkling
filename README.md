@@ -91,3 +91,4 @@ To deploy it for real with your own Instagram account, follow [docs/SETUP.md](do
 | `npm run spike` | Log one real post and the account split for 90 minutes |
 | `npm run db:migrate:remote` | Apply D1 migrations to your Cloudflare database |
 | `npm run deploy` | Build and deploy the Worker |
+| `npm run wrangler` | Run `wrangler` (put its arguments after `--`) on your Cloudflare account with `D1_DATABASE_ID` from `.env` (copy `.env.example`) |
