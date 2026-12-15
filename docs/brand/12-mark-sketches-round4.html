@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inkling: mark sketches (round 4)</title>
+<style>
+:root{--bg:#f7f6f8;--card:#fff;--ink:#1d1a20;--mute:#6b6470;--line:#e6e2e9;--accent:#c13584;--tile-dark:#1c1a1f}
+html.dark{--bg:#111013;--card:#1b191e;--ink:#f3f0f5;--mute:#a29aa8;--line:#2c2930}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
+main{max-width:1240px;margin:0 auto;padding:28px 20px 64px}
+h1{font-size:28px;letter-spacing:-.02em;margin:0 0 4px}
+h2{font-size:19px;margin:36px 0 2px;letter-spacing:-.01em}
+.sub{color:var(--mute);margin:0 0 12px;max-width:75ch}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0 6px}
+button{font:inherit;font-size:13.5px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:5px 12px;border-radius:999px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+/* squint strip */
+.strip{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;overflow-x:auto}
+.strip .row{display:flex;gap:14px;align-items:center;min-width:max-content;padding:4px 0}
+.strip .row+.row{margin-top:6px}
+.strip .lab{width:70px;font-size:12px;color:var(--mute);flex:none}
+.strip .cell{display:flex;flex-direction:column;align-items:center;gap:3px;width:28px}
+.strip .cell small{font-size:10px;color:var(--mute)}
+.strip .row.dk{background:var(--tile-dark);color:#fff;border-radius:10px;padding:8px 0}
+.strip .row.dk .lab{color:#a29aa8;padding-left:8px}
+/* cards */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px;margin-top:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;min-width:0}
+.card header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px}
+.card header b{font-size:13px}
+.card header span{font-size:12px;color:var(--mute);text-align:right}
+.big{display:flex;justify-content:center;padding:10px 0 14px;color:var(--ink)}
+.sizes{display:flex;align-items:flex-end;justify-content:space-between;gap:6px}
+.tile{width:60px;height:60px;border-radius:13.5px;display:grid;place-items:center;flex:none}
+.tile.l{background:#fff;color:#1d1a20;box-shadow:inset 0 0 0 1px #e6e2e9}
+.tile.d{background:var(--tile-dark);color:#fff;box-shadow:inset 0 0 0 1px #2c2930}
+.tile.a{background:var(--accent);color:#fff}
+.sm{display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--ink)}
+.tab{display:flex;align-items:center;gap:6px;background:#ececf0;color:#1d1a20;border-radius:8px 8px 0 0;padding:6px 10px 6px 8px;font-size:12px;margin-top:10px;width:max-content;max-width:100%}
+html.dark .tab{background:#2a282e;color:#eee}
+.lbl{font-size:10.5px;color:var(--mute);text-align:center}
+.note{font-size:12.5px;color:var(--mute);margin:8px 0 0}
+.card header .ip{display:block;margin-top:2px}
+.why{font-size:12.5px;color:var(--mute);margin:10px 0 0;line-height:1.4}.why b{color:var(--ink);font-weight:600}
+.card.ref{outline:2px solid var(--accent);outline-offset:-1px}
+.terr{border-left:3px solid var(--accent);padding-left:10px}
+</style>
+</head>
+<body>
+<main>
+<h1>Inkling: mark sketches, round 4</h1>
+<p class="sub">From your feedback on round 3: <b>the line should become the drop</b>, smoothly, the way A1 seemed to (in G1 the drop just sits on top of the line and its edges don't meet). Also: <b>area under the line, with a baseline</b>. References from earlier rounds are outlined in magenta.</p>
+<div class="bar">
+  <button id="dark" aria-pressed="false">Dark page</button>
+  <span style="color:var(--mute);font-size:13px;margin-left:6px">Show:</span>
+  <button class="f" data-t="all" aria-pressed="true">All</button>
+  <button class="f" data-t="1" aria-pressed="false">L · Line becomes a drop</button>
+  <button class="f" data-t="2" aria-pressed="false">M · Area on a baseline</button>
+</div>
+<h2>Squint test: every mark at real favicon sizes</h2>
+<p class="sub">Actual 16px and 24px renders. The references from earlier rounds come first in each group.</p>
+<div class="strip" id="strip"></div>
+<div id="sections"></div>
+</main>
+<script>
+// ---------- geometry helpers (viewBox 0 0 64 64) ----------
+const f=n=>+n.toFixed(2);
+function drop(cx,cy,r){const t=cy-2.05*r;return `M${cx} ${f(t)} C${f(cx-.35*r)} ${f(cy-1.45*r)} ${f(cx-r)} ${f(cy-.75*r)} ${f(cx-r)} ${cy} A${r} ${r} 0 0 0 ${f(cx+r)} ${cy} C${f(cx+r)} ${f(cy-.75*r)} ${f(cx+.35*r)} ${f(cy-1.45*r)} ${cx} ${f(t)} Z`}
+function dropDown(cx,cy,r){const t=cy+2.05*r;return `M${cx} ${f(t)} C${f(cx-.35*r)} ${f(cy+1.45*r)} ${f(cx-r)} ${f(cy+.75*r)} ${f(cx-r)} ${cy} A${r} ${r} 0 0 1 ${f(cx+r)} ${cy} C${f(cx+r)} ${f(cy+.75*r)} ${f(cx+.35*r)} ${f(cy+1.45*r)} ${cx} ${f(t)} Z`}
+const P=(d,x='')=>`<path d="${d}" fill="currentColor" ${x}/>`;
+const S=(d,w=4,x='')=>`<path d="${d}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${x}/>`;
+const C=(cx,cy,r,x='')=>`<circle cx="${cx}" cy="${cy}" r="${r}" fill="currentColor" ${x}/>`;
+const R=(cx,cy,r,w,x='')=>`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="currentColor" stroke-width="${w}" ${x}/>`;
+const RR=(x,y,w,h,r,a='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="currentColor" ${a}/>`;
+// halftone dots inside a drop, growing toward the bottom
+function halftone(){const p=new Path2D(drop(32,39,18));const c=document.createElement('canvas').getContext('2d');let o='';
+  for(let y=6;y<=60;y+=6.2)for(let x=5;x<=59;x+=6.2){if(c.isPointInPath(p,x,y)){const r=Math.min(3.3,.7+(y-6)/54*2.9);o+=C(f(x),f(y),f(r))}}return o}
+
+
+
+// polyline path
+const PL=pts=>'M'+pts.map(p=>p.join(' ')).join(' L');
+const line=(pts,w=5.5,join='round')=>`<path d="${PL(pts)}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="${join}"/>`;
+// drop at the end of a line, tip pointing back along the last segment
+function dropEnd(a,b,r){const dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L;const cx=f(b[0]+ux*2.05*r*.82),cy=f(b[1]+uy*2.05*r*.82);const rot=f(Math.atan2(-dy,-dx)*180/Math.PI+90);return P(drop(cx,cy,r),`transform="rotate(${rot} ${cx} ${cy})"`)}
+const dropPts=(pts,r,w,join)=>line(pts,w,join)+dropEnd(pts[pts.length-2],pts[pts.length-1],r);
+const dots=(pts,r=2.6)=>pts.slice(0,-1).map(p=>C(p[0],p[1],r)).join('');
+const AX='M7 7 L7 57 L57 57';
+const axes=(w=3)=>S(AX,w);
+const base=(y=57,w=3)=>S(`M7 ${y} L57 ${y}`,w);
+
+const Z=[[8,52],[19,43],[27,47],[38,30]];
+const ZA=[[14,49],[23,41],[30,45],[39,30]];
+// the line's own edges widen into the drop: one continuous shape, no seam.
+// a→b is the last stretch of line; w = line width; r = bulb radius; k = neck length in radii
+function flare(a,b,w,r,k=2.2){const h=w/2,L=k*r,c1=L*.45,c2=L*.5;const ang=f(Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI);
+ return P(`M0 ${-h} C${f(c1)} ${-h} ${f(L-c2)} ${-r} ${f(L)} ${-r} A${r} ${r} 0 0 1 ${f(L)} ${r} C${f(L-c2)} ${r} ${f(c1)} ${h} 0 ${h} Z`,`transform="translate(${b[0]} ${b[1]}) rotate(${ang})"`)}
+const flarePts=(pts,w,r,k,join='round')=>line(pts,w,join)+flare(pts[pts.length-2],pts[pts.length-1],w,r,k);
+const A1C='M8 52 C20 52 24 34 34 32 S42 26 44 23';
+const BASE=(y=57)=>S(`M5 ${y} L59 ${y}`,3);
+const ZB=[[8,47],[19,39],[27,43],[37,27]];
+const area=(pts,y0=57,dy=0)=>P('M'+pts[0][0]+' '+y0+' L'+pts.map(p=>p[0]+' '+(p[1]+dy)).join(' L')+' L'+pts[pts.length-1][0]+' '+y0+' Z');
+const SC='M8 49 C18 49 22 37 29 35 S36 29 38 26';
+const M=[
+ // references from earlier rounds
+ {id:'A1',t:1,ref:1,n:'Ends in a drop (round 2)',how:'Reference: smooth curve, separate drop placed on the end',s:u=>S(A1C,6)+P(drop(49,17,7),'transform="rotate(225 49 17)"')},
+ {id:'G1',t:1,ref:1,n:'Data segments (round 3)',how:'Reference: the drop sits on the line, so its edges don\'t meet the line\'s edges',s:u=>dropPts(Z,7,5.5)},
+ // L · line becoming a drop
+ {id:'L1',t:1,n:'Line becomes a drop',how:'The line\'s edges widen into the drop in one continuous shape',s:u=>flarePts(Z,5.5,7,2.2)},
+ {id:'L2',t:1,n:'Slender drop',how:'A longer, gentler swell: more pen, less blob',s:u=>flarePts(Z,5.5,6.2,3)},
+ {id:'L3',t:1,n:'Round drop',how:'A short swell into a fuller bulb: more ink',s:u=>flarePts(Z,5.5,7.5,1.5)},
+ {id:'L4',t:1,n:'Sharp data corners',how:'Pointed corners for the data, a smooth swell for the ink',s:u=>flarePts(Z,5.5,7,2.2,'miter')},
+ {id:'L5',t:1,n:'A1\'s curve, done properly',how:'The smooth curve with the same seamless swell',s:u=>S(A1C,6)+flare([42,26],[44,23],6,7,2.1)},
+ {id:'L6',t:1,n:'Fine line, bold drop',how:'A thin chart line swelling into a big drop: like a fountain-pen stroke',s:u=>flarePts(Z,3.6,8,2.6)},
+ {id:'L7',t:1,n:'With a baseline',how:'The seamless drop on an x-axis',s:u=>BASE()+flarePts(ZA,5,6.5,2.2)},
+ // M · area under the line, on a baseline
+ {id:'K3',t:2,ref:1,n:'Area under the line (round 3)',how:'Reference: area chart, no baseline, separate drop',s:u=>P('M7 57 L7 50 L19 42 L27 46 L37 32 L37 57 Z')+dropEnd([27,46],[37,32],6.5)},
+ {id:'M1',t:2,n:'Area on a baseline',how:'The area sits on an axis that runs past it on both sides',s:u=>BASE()+area(ZB)+flare(ZB[2],ZB[3],5,6.5,2.2)+line(ZB,5)},
+ {id:'M2',t:2,n:'Line over area, with a gap',how:'The line floats over the area with a thin gap: a classic area chart',s:u=>BASE()+`<defs><mask id="${u}k"><rect width="64" height="64" fill="#fff"/><path d="${PL(ZB)}" fill="none" stroke="#000" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/></mask></defs><g mask="url(#${u}k)">${area(ZB,57,2)}</g>`+flarePts(ZB,5,6.5,2.2)},
+ {id:'M3',t:2,n:'Area lifted off the baseline',how:'A gap between area and axis: lighter, more drawn',s:u=>BASE()+area(ZB,51.5)+line(ZB,5)+flare(ZB[2],ZB[3],5,6.5,2.2)},
+ {id:'M4',t:2,n:'Smooth area on a baseline',how:'The fluid curve, but anchored to an axis so it reads as data',s:u=>BASE()+P(SC+' L38 57 L8 57 Z')+S(SC,5)+flare([36,29],[38,26],5,6.5,2.2)},
+ {id:'M5',t:2,n:'Area only, drop on top',how:'No separate line: the area\'s top edge swells into the drop',s:u=>BASE(57)+area(ZB,52)+flare(ZB[2],[ZB[3][0],ZB[3][1]],3.2,6.5,2.4)},
+ {id:'M6',t:2,n:'Fine line, area, baseline',how:'A pen-thin line over the area, swelling into a bold drop',s:u=>BASE()+`<defs><mask id="${u}k"><rect width="64" height="64" fill="#fff"/><path d="${PL(ZB)}" fill="none" stroke="#000" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></mask></defs><g mask="url(#${u}k)">${area(ZB,57,2)}</g>`+flarePts(ZB,3.6,7.5,2.6)},
+];
+const TER={1:['The line becomes a drop','The end of the line swells into the drop, so the two are one shape. The neck length and bulb size vary.'],2:['Area under the line, on a baseline','The space under the line is filled, sitting on an x-axis. Each uses the seamless drop.']};
+let n=0;
+const svg=(m,px)=>{const u='u'+(n++);return `<svg width="${px}" height="${px}" viewBox="0 0 64 64" aria-hidden="true">${m.s(u)}</svg>`};
+function render(filter){
+  const ms=M.filter(m=>filter==='all'||String(m.t)===filter||m.ref);
+  const cell=(m,px)=>`<div class="cell">${svg(m,px)}<small>${m.id}</small></div>`;
+  document.getElementById('strip').innerHTML=
+    `<div class="row"><span class="lab">16px</span>${ms.map(m=>cell(m,16)).join('')}</div>`+
+    `<div class="row"><span class="lab">24px</span>${ms.map(m=>cell(m,24)).join('')}</div>`+
+    `<div class="row dk"><span class="lab">16px dark</span>${ms.map(m=>cell(m,16)).join('')}</div>`;
+  const ts=[...new Set(ms.filter(m=>filter==='all'||String(m.t)===filter).map(m=>m.t))];
+  const L={1:'L',2:'M'};
+  document.getElementById('sections').innerHTML=ts.map(t=>`
+    <h2 class="terr">${L[t]} · ${TER[t][0]}</h2><p class="sub">${TER[t][1]}</p>
+    <div class="grid">${ms.filter(m=>m.t===t).map(m=>`
+      <article class="card${m.ref?' ref':''}">
+        <header><b>${m.id} · ${m.n}</b></header>
+        <div class="big">${svg(m,112)}</div>
+        <div class="sizes">
+          <div class="sm"><div class="tile l">${svg(m,42)}</div><span class="lbl">60 light</span></div>
+          <div class="sm"><div class="tile d">${svg(m,42)}</div><span class="lbl">60 dark</span></div>
+          <div class="sm"><div class="tile a">${svg(m,42)}</div><span class="lbl">60 accent</span></div>
+          <div class="sm">${svg(m,32)}<span class="lbl">32</span></div>
+          <div class="sm">${svg(m,16)}<span class="lbl">16</span></div>
+        </div>
+        <div class="tab">${svg(m,16)}<span>Inkling</span></div>
+        <p class="why"><b>How it reads as a graph:</b> ${m.how}</p>
+      </article>`).join('')}</div>`).join('');
+}
+render('all');
+document.querySelectorAll('button.f').forEach(b=>b.onclick=()=>{document.querySelectorAll('button.f').forEach(x=>x.setAttribute('aria-pressed',x===b));render(b.dataset.t)});
+const d=document.getElementById('dark');d.onclick=()=>{const on=document.documentElement.classList.toggle('dark');d.setAttribute('aria-pressed',on)};
+</script>
+</body>
+</html>

@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inkling: mark sketches (round 2)</title>
+<style>
+:root{--bg:#f7f6f8;--card:#fff;--ink:#1d1a20;--mute:#6b6470;--line:#e6e2e9;--accent:#c13584;--tile-dark:#1c1a1f}
+html.dark{--bg:#111013;--card:#1b191e;--ink:#f3f0f5;--mute:#a29aa8;--line:#2c2930}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
+main{max-width:1240px;margin:0 auto;padding:28px 20px 64px}
+h1{font-size:28px;letter-spacing:-.02em;margin:0 0 4px}
+h2{font-size:19px;margin:36px 0 2px;letter-spacing:-.01em}
+.sub{color:var(--mute);margin:0 0 12px;max-width:75ch}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0 6px}
+button{font:inherit;font-size:13.5px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:5px 12px;border-radius:999px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+/* squint strip */
+.strip{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;overflow-x:auto}
+.strip .row{display:flex;gap:14px;align-items:center;min-width:max-content;padding:4px 0}
+.strip .row+.row{margin-top:6px}
+.strip .lab{width:70px;font-size:12px;color:var(--mute);flex:none}
+.strip .cell{display:flex;flex-direction:column;align-items:center;gap:3px;width:28px}
+.strip .cell small{font-size:10px;color:var(--mute)}
+.strip .row.dk{background:var(--tile-dark);color:#fff;border-radius:10px;padding:8px 0}
+.strip .row.dk .lab{color:#a29aa8;padding-left:8px}
+/* cards */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px;margin-top:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;min-width:0}
+.card header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px}
+.card header b{font-size:13px}
+.card header span{font-size:12px;color:var(--mute);text-align:right}
+.big{display:flex;justify-content:center;padding:10px 0 14px;color:var(--ink)}
+.sizes{display:flex;align-items:flex-end;justify-content:space-between;gap:6px}
+.tile{width:60px;height:60px;border-radius:13.5px;display:grid;place-items:center;flex:none}
+.tile.l{background:#fff;color:#1d1a20;box-shadow:inset 0 0 0 1px #e6e2e9}
+.tile.d{background:var(--tile-dark);color:#fff;box-shadow:inset 0 0 0 1px #2c2930}
+.tile.a{background:var(--accent);color:#fff}
+.sm{display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--ink)}
+.tab{display:flex;align-items:center;gap:6px;background:#ececf0;color:#1d1a20;border-radius:8px 8px 0 0;padding:6px 10px 6px 8px;font-size:12px;margin-top:10px;width:max-content;max-width:100%}
+html.dark .tab{background:#2a282e;color:#eee}
+.lbl{font-size:10.5px;color:var(--mute);text-align:center}
+.note{font-size:12.5px;color:var(--mute);margin:8px 0 0}
+.card header .ip{display:block;margin-top:2px}
+.why{font-size:12.5px;color:var(--mute);margin:10px 0 0;line-height:1.4}.why b{color:var(--ink);font-weight:600}
+.card.ref{outline:2px solid var(--accent);outline-offset:-1px}
+.terr{border-left:3px solid var(--accent);padding-left:10px}
+</style>
+</head>
+<body>
+<main>
+<h1>Inkling: mark sketches, round 2</h1>
+<p class="sub">Brief for this round, from your feedback on round 1: <b>simple and minimal</b>, and each mark has to carry <b>both</b> halves: something from <i>inkling</i> (a drop of ink, a pen line, the dot of the i, a first faint hint) and something from the app's purpose (the first-hour view curve, taking off, "now" in the live watch, beating your usual). 3a, your pick, is the reference, outlined in magenta. Every card says what it takes from each half.</p>
+<div class="bar">
+  <button id="dark" aria-pressed="false">Dark page</button>
+  <span style="color:var(--mute);font-size:13px;margin-left:6px">Show:</span>
+  <button class="f" data-t="all" aria-pressed="true">All</button>
+  <button class="f" data-t="1" aria-pressed="false">A · The curve, refined</button>
+  <button class="f" data-t="2" aria-pressed="false">B · The curve plus context</button>
+  <button class="f" data-t="3" aria-pressed="false">C · The i that rises</button>
+  <button class="f" data-t="4" aria-pressed="false">D · A drop in motion</button>
+</div>
+<h2>Squint test: every mark at real favicon sizes</h2>
+<p class="sub">Actual 16px and 24px renders. 3a is first for comparison.</p>
+<div class="strip" id="strip"></div>
+<div id="sections"></div>
+</main>
+<script>
+// ---------- geometry helpers (viewBox 0 0 64 64) ----------
+const f=n=>+n.toFixed(2);
+function drop(cx,cy,r){const t=cy-2.05*r;return `M${cx} ${f(t)} C${f(cx-.35*r)} ${f(cy-1.45*r)} ${f(cx-r)} ${f(cy-.75*r)} ${f(cx-r)} ${cy} A${r} ${r} 0 0 0 ${f(cx+r)} ${cy} C${f(cx+r)} ${f(cy-.75*r)} ${f(cx+.35*r)} ${f(cy-1.45*r)} ${cx} ${f(t)} Z`}
+function dropDown(cx,cy,r){const t=cy+2.05*r;return `M${cx} ${f(t)} C${f(cx-.35*r)} ${f(cy+1.45*r)} ${f(cx-r)} ${f(cy+.75*r)} ${f(cx-r)} ${cy} A${r} ${r} 0 0 1 ${f(cx+r)} ${cy} C${f(cx+r)} ${f(cy+.75*r)} ${f(cx+.35*r)} ${f(cy+1.45*r)} ${cx} ${f(t)} Z`}
+const P=(d,x='')=>`<path d="${d}" fill="currentColor" ${x}/>`;
+const S=(d,w=4,x='')=>`<path d="${d}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${x}/>`;
+const C=(cx,cy,r,x='')=>`<circle cx="${cx}" cy="${cy}" r="${r}" fill="currentColor" ${x}/>`;
+const R=(cx,cy,r,w,x='')=>`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="currentColor" stroke-width="${w}" ${x}/>`;
+const RR=(x,y,w,h,r,a='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="currentColor" ${a}/>`;
+// halftone dots inside a drop, growing toward the bottom
+function halftone(){const p=new Path2D(drop(32,39,18));const c=document.createElement('canvas').getContext('2d');let o='';
+  for(let y=6;y<=60;y+=6.2)for(let x=5;x<=59;x+=6.2){if(c.isPointInPath(p,x,y)){const r=Math.min(3.3,.7+(y-6)/54*2.9);o+=C(f(x),f(y),f(r))}}return o}
+
+
+const CURVE='M8 52 C20 52 24 34 34 32 S46 20 50 15';
+const M=[
+ // A · the curve, refined
+ {id:'3a',t:1,ref:1,n:'Curve with an endpoint',ink:'A single pen line ending in a dot of ink',p:'The first hour\'s views; the dot is "now"',s:u=>S(CURVE,6)+C(51,14,7)},
+ {id:'A1',t:1,n:'Ends in a drop',ink:'The line finishes as a drop of ink',p:'The latest reading lands as the inkling',s:u=>S('M8 52 C20 52 24 34 34 32 S42 26 44 23',6)+P(drop(49,17,7),'transform="rotate(225 49 17)"')},
+ {id:'A2',t:1,n:'Tapered pen stroke',ink:'A nib stroke that thickens with pressure',p:'Momentum building as views come in',s:u=>P('M7 52 C19 51.5 23 35 33 31 S44 19 47 14 L54 19 C48 24 43 31 36 35 C26 40 22 55 7 54 Z')+C(51,14,7)},
+ {id:'A3',t:1,n:'Thin line, big dot',ink:'Mostly the dot: the inkling itself',p:'The curve is context; "now" is what matters',s:u=>S(CURVE,4)+C(50,15,9.5)},
+ {id:'A4',t:1,n:'Taking off',ink:'One pen line and a dot',p:'Flat, then it lifts: the moment a post takes off',s:u=>S('M7 50 L26 50 C37 50 42 38 45 24',6)+C(47,15,7)},
+ {id:'A5',t:1,n:'Cut-out tile',ink:'The line and dot cut from a solid tile, like a stamp',p:'The same curve, made to be an app icon',s:u=>`<defs><mask id="${u}k"><rect x="4" y="4" width="56" height="56" rx="15" fill="#fff"/><path d="M13 47 C22 47 25 35 32 33 S41 25 44 21" fill="none" stroke="#000" stroke-width="5" stroke-linecap="round"/><circle cx="46" cy="18" r="5.5" fill="#000"/></mask></defs><rect width="64" height="64" fill="currentColor" mask="url(#${u}k)"/>`},
+ // B · the curve plus context
+ {id:'B1',t:2,n:'Above your usual',ink:'A pen line and a dot',p:'The dashed line is your average; the post rises above it',s:u=>S('M6 40 L58 40',3,'stroke-dasharray="3.5 5"')+S(CURVE,6)+C(51,14,7)},
+ {id:'B2',t:2,n:'Live endpoint',ink:'A dot of ink, still spreading',p:'The ring is the live pulse: still being watched',s:u=>S('M8 54 C18 54 22 40 30 38 S40 30 43 26',5.5)+C(46,22,6)+R(46,22,12,3)},
+ {id:'B3',t:2,n:'Reach above followers',ink:'Two strokes of the same pen',p:'Non-follower reach (bold) pulling away from followers (thin)',s:u=>S('M8 52 C24 50 38 46 56 42',3)+S(CURVE,6)+C(51,14,7)},
+ {id:'B4',t:2,n:'From first mark to now',ink:'Where the pen touched down, and where it is',p:'Posted, then the reading now',s:u=>C(10,52,5)+S('M14 49 C22 45 26 35 33 32 S44 22 47 18',5)+C(51,14,7)},
+ {id:'B5',t:2,n:'The first hour',ink:'A pen line drawn round a clock face',p:'The 60-minute watch, three-quarters done; the dot is now',s:u=>R(32,32,22,2)+S('M32 10 A22 22 0 1 1 10 32',6)+C(10,32,7)},
+ {id:'B6',t:2,n:'A hint above the line',ink:'One dot of ink: the smallest possible inkling',p:'Something just above the baseline',s:u=>S('M10 46 L54 46',5)+C(40,24,8)},
+ // C · the i that rises
+ {id:'C1',t:3,n:'Chart becomes an i',ink:'The curve turns upward into the stem of an i, with its dot',p:'The view curve rising straight up',s:u=>S('M8 54 C24 54 40 50 42 32',6)+C(42.5,17,6.5)},
+ {id:'C2',t:3,n:'Italic i',ink:'An i written with a slant, like handwriting',p:'Leaning forward: momentum',s:u=>S('M23 56 L32 31',9)+C(37,15,6.5)},
+ {id:'C3',t:3,n:'Dot taking off',ink:'The dot of the i lifting away from its stem',p:'A small sign rising',s:u=>RR(26,38,12,20,6)+C(32,29,2.2)+C(32,14,7)},
+ {id:'C4',t:3,n:'i from the curve',ink:'A curved i, like a pen stroke with a dot',p:'The stem is the first-hour curve',s:u=>S('M20 56 C30 54 36 46 38 32',8)+C(40,16,7)},
+ // D · a drop in motion
+ {id:'D1',t:4,n:'Rising drop',ink:'A drop of ink',p:'Flying up and to the right, like a post taking off',s:u=>P(drop(38,26,13),'transform="rotate(225 38 26)"')},
+ {id:'D2',t:4,n:'Rising drop with trail',ink:'A drop of ink, leaving flecks behind',p:'Taking off, with the early signs it left',s:u=>P(drop(41,23,12),'transform="rotate(225 41 23)"')+C(17,47,3)+C(9,55,2)},
+ {id:'D3',t:4,n:'Drop with a curve cut',ink:'A solid drop of ink',p:'The rising line carved through it',s:u=>`<defs><mask id="${u}k"><path d="${drop(32,40,17)}" fill="#fff"/><path d="M14 49 C24 49 27 39 33 37 S41 31 45 26" fill="none" stroke="#000" stroke-width="4.5" stroke-linecap="round"/></mask></defs><rect width="64" height="64" fill="currentColor" mask="url(#${u}k)"/>`},
+ {id:'D4',t:4,n:'Curve held in a drop',ink:'The outline of a drop',p:'The first-hour line and "now" inside it',s:u=>S(drop(32,40,17),4)+S('M20 49 C26 49 28 41 33 39 S39 33 41 30',4)+C(43,28,4)},
+];
+const TER={1:['The curve, refined','Variations on 3a: the same idea with a different emphasis.'],2:['The curve plus context','3a with one added cue from the app: your average, the live pulse, reach vs followers, the hour.'],3:['The i that rises','The letter i built from the view curve, which ties the mark to the name.'],4:['A drop in motion','A drop of ink that moves or carries the curve.']};
+let n=0;
+const svg=(m,px)=>{const u='u'+(n++);return `<svg width="${px}" height="${px}" viewBox="0 0 64 64" aria-hidden="true">${m.s(u)}</svg>`};
+function render(filter){
+  const ms=M.filter(m=>filter==='all'||String(m.t)===filter||m.ref);
+  const cell=(m,px)=>`<div class="cell">${svg(m,px)}<small>${m.id}</small></div>`;
+  document.getElementById('strip').innerHTML=
+    `<div class="row"><span class="lab">16px</span>${ms.map(m=>cell(m,16)).join('')}</div>`+
+    `<div class="row"><span class="lab">24px</span>${ms.map(m=>cell(m,24)).join('')}</div>`+
+    `<div class="row dk"><span class="lab">16px dark</span>${ms.map(m=>cell(m,16)).join('')}</div>`;
+  const ts=[...new Set(ms.filter(m=>filter==='all'||String(m.t)===filter).map(m=>m.t))];
+  document.getElementById('sections').innerHTML=ts.map(t=>`
+    <h2 class="terr">${t===1?'A':t===2?'B':t===3?'C':'D'} · ${TER[t][0]}</h2><p class="sub">${TER[t][1]}</p>
+    <div class="grid">${ms.filter(m=>m.t===t).map(m=>`
+      <article class="card${m.ref?' ref':''}">
+        <header><b>${m.id} · ${m.n}${m.ref?' (your pick)':''}</b></header>
+        <div class="big">${svg(m,112)}</div>
+        <div class="sizes">
+          <div class="sm"><div class="tile l">${svg(m,42)}</div><span class="lbl">60 light</span></div>
+          <div class="sm"><div class="tile d">${svg(m,42)}</div><span class="lbl">60 dark</span></div>
+          <div class="sm"><div class="tile a">${svg(m,42)}</div><span class="lbl">60 accent</span></div>
+          <div class="sm">${svg(m,32)}<span class="lbl">32</span></div>
+          <div class="sm">${svg(m,16)}<span class="lbl">16</span></div>
+        </div>
+        <div class="tab">${svg(m,16)}<span>Inkling</span></div>
+        <p class="why"><b>Inkling:</b> ${m.ink}<br><b>App:</b> ${m.p}</p>
+      </article>`).join('')}</div>`).join('');
+}
+render('all');
+document.querySelectorAll('button.f').forEach(b=>b.onclick=()=>{document.querySelectorAll('button.f').forEach(x=>x.setAttribute('aria-pressed',x===b));render(b.dataset.t)});
+const d=document.getElementById('dark');d.onclick=()=>{const on=document.documentElement.classList.toggle('dark');d.setAttribute('aria-pressed',on)};
+</script>
+</body>
+</html>
