@@ -36,7 +36,7 @@ test('theme-color metas', async ({ page }) => {
 
 test('link preview image tags point at the brand preview', async ({ page }) => {
   await page.goto('/');
-  const image = brand.siteUrl + assets.preview;
+  const image = `http://localhost:${process.env.E2E_PORT ?? '8787'}` + assets.preview;
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', image);
   await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute('content', image);
 });

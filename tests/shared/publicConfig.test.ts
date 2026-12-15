@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { PLACEHOLDER } from "../../scripts/wrangler-remote-lib";
@@ -25,5 +25,17 @@ describe("public config", () => {
     const text = read(".env.example");
     expect(text).toMatch(/^D1_DATABASE_ID=/m);
     expect(text).toMatch(/^SITE_URL=/m);
+  });
+  it("brand.ts, scripts/ and vite.config.ts name no workers.dev host", () => {
+    const files = ["src/brand/brand.ts", "vite.config.ts"];
+    const walk = (dir: string) => {
+      for (const e of readdirSync(path.join(root, dir), { withFileTypes: true })) {
+        const rel = `${dir}/${e.name}`;
+        if (e.isDirectory()) walk(rel);
+        else if (/\.(ts|js|mjs|cjs|json)$/.test(e.name)) files.push(rel);
+      }
+    };
+    walk("scripts");
+    for (const f of files) expect(read(f), f).not.toContain("workers.dev");
   });
 });

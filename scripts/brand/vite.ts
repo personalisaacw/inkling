@@ -1,4 +1,4 @@
-import type { HtmlTagDescriptor, Plugin } from "vite";
+import { loadEnv, type HtmlTagDescriptor, type Plugin } from "vite";
 import type { ManifestOptions } from "vite-plugin-pwa";
 import { brand, type Brand } from "../../src/brand/brand";
 import assetsJson from "../../src/brand/assets.generated.json";
@@ -7,8 +7,19 @@ export type Assets = typeof assetsJson;
 
 const meta = (attrs: Record<string, string>): HtmlTagDescriptor => ({ tag: "meta", attrs });
 
-export function brandHeadTags(b: Brand, a: Assets): HtmlTagDescriptor[] {
-  const image = b.siteUrl + a.preview;
+export type SiteUrl = { ok: true; url: string | undefined } | { ok: false; message: string };
+
+/** Empty or unset means "no site URL"; otherwise it must be an http(s) URL, and its trailing slash is dropped. */
+export function normaliseSiteUrl(raw: string | undefined): SiteUrl {
+  const v = raw?.trim();
+  if (!v) return { ok: true, url: undefined };
+  if (!/^https?:\/\//.test(v)) return { ok: false, message: `SITE_URL must start with http:// or https:// (got "${v}").` };
+  return { ok: true, url: v.replace(/\/+$/, "") };
+}
+
+export function brandHeadTags(b: Brand, a: Assets, siteUrl?: string): HtmlTagDescriptor[] {
+  const base = siteUrl?.replace(/\/+$/, "");
+  const image = base ? base + a.preview : undefined;
   return [
     { tag: "title", children: b.name },
     meta({ name: "description", content: b.preview.description }),
@@ -23,14 +34,18 @@ export function brandHeadTags(b: Brand, a: Assets): HtmlTagDescriptor[] {
     meta({ property: "og:site_name", content: b.name }),
     meta({ property: "og:title", content: b.preview.title }),
     meta({ property: "og:description", content: b.preview.description }),
-    meta({ property: "og:image", content: image }),
-    meta({ property: "og:image:width", content: "1200" }),
-    meta({ property: "og:image:height", content: "630" }),
-    meta({ property: "og:image:alt", content: b.preview.imageAlt }),
-    meta({ name: "twitter:card", content: "summary_large_image" }),
+    ...(image
+      ? [
+          meta({ property: "og:image", content: image }),
+          meta({ property: "og:image:width", content: "1200" }),
+          meta({ property: "og:image:height", content: "630" }),
+          meta({ property: "og:image:alt", content: b.preview.imageAlt }),
+        ]
+      : []),
+    meta({ name: "twitter:card", content: image ? "summary_large_image" : "summary" }),
     meta({ name: "twitter:title", content: b.preview.title }),
     meta({ name: "twitter:description", content: b.preview.description }),
-    meta({ name: "twitter:image", content: image }),
+    ...(image ? [meta({ name: "twitter:image", content: image })] : []),
   ];
 }
 
@@ -53,8 +68,18 @@ export function brandManifest(b: Brand, a: Assets): Partial<ManifestOptions> {
 }
 
 export function brandPlugin(): Plugin {
+  let siteUrl: string | undefined;
   return {
     name: "brand-head",
-    transformIndexHtml: () => brandHeadTags(brand, assetsJson).map((t) => ({ ...t, injectTo: "head" as const })),
+    configResolved(config) {
+      const raw = process.env.SITE_URL ?? loadEnv(config.mode, config.root, "").SITE_URL;
+      const r = normaliseSiteUrl(raw);
+      if (!r.ok) throw new Error(r.message);
+      siteUrl = r.url;
+      if (!siteUrl && config.command === "build") {
+        console.warn("SITE_URL is not set: link previews will have no image. Put SITE_URL=https://… in .env.");
+      }
+    },
+    transformIndexHtml: () => brandHeadTags(brand, assetsJson, siteUrl).map((t) => ({ ...t, injectTo: "head" as const })),
   };
 }

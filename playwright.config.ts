@@ -16,5 +16,6 @@ export default defineConfig({
     url: `http://localhost:${port}/api/health`,
     reuseExistingServer: process.env.E2E_REUSE === '1',
     timeout: 180_000,
+    env: { ...(process.env as Record<string, string>), SITE_URL: `http://localhost:${port}` },
   },
 });
