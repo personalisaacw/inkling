@@ -277,23 +277,26 @@ describe('laterSplit', () => {
     expect(out[0].splitUpdateAt).toBe(P + 120 * MIN);
   });
 
-  it('rollover: windowSince change mid-interval keeps estimates non-negative and complete', () => {
+  it('rollover: windowSince change mid-interval merges the pre-rollover delta exactly', () => {
     const W1 = P - 500 * MIN;
     const W2 = P + 90 * MIN;
     const raw = metaUpdates([
       ap(P, 0, 0, W1), ap(P + 30 * MIN, 30, 60, W1), ap(P + 60 * MIN, 60, 120, W1),
-      ap(P + 90 * MIN, 90, 180, W1), ap(P + 90 * MIN, 5, 10, W2), ap(P + 120 * MIN, 35, 70, W2),
+      ap(P + 90 * MIN, 90, 180, W1), ap(P + 90 * MIN, 20, 5, W2), ap(P + 120 * MIN, 80, 15, W2),
     ]);
+    // rollover update: new-window totals (20/5) plus the old window's last delta (30/60)
+    expect(raw[2]).toEqual({ t: P + 90 * MIN, from: P + 60 * MIN, follower: 50, nonFollower: 65 });
+    expect(raw[3]).toEqual({ t: P + 120 * MIN, from: P + 90 * MIN, follower: 60, nonFollower: 10 });
     const ups = withShares(raw, null, P);
     const media = [60, 70, 80, 90, 100, 110, 120].map((m) => at(m, m * 10));
     const out = laterSplit(P, media, ups);
-    expect(out.length).toBe(6);
-    for (const o of out) {
+    expect(out).toHaveLength(6);
+    out.forEach((o, i) => {
+      const nf = i < 3 ? (100 * 65) / 115 : 100 / 7;
       expect(o.split).toBe('measured');
-      expect(o.estFollower!).toBeGreaterThanOrEqual(0);
-      expect(o.estNonFollower!).toBeGreaterThanOrEqual(0);
-      expect(o.estFollower! + o.estNonFollower!).toBeCloseTo(100);
-    }
+      expect(o.estNonFollower!).toBeCloseTo(nf, 6);
+      expect(o.estFollower!).toBeCloseTo(100 - nf, 6);
+    });
   });
 
   it('hole: updates stop at 90 min, later intervals are unavailable', () => {
