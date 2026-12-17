@@ -15,6 +15,24 @@ const cap = (ageMin: number): Capture => ({ ageMin, t: T0 + ageMin * 60_000, vie
 const range = (a: number, b: number, s = 1) => { const o: number[] = []; for (let i = a; i <= b; i += s) o.push(i); return o; };
 
 describe('captures', () => {
+  it('first-hour split is unchanged and stops at 60 min without later data', () => {
+    const rows = range(0, 59).map((m) => row(m, 1, 3));
+    const pts = [...range(0, 50, 10), 60, 70, 90, 120].map((m) => pt(m + 0.5, 100 + m));
+    const c = captures(pts, rows, T0);
+    const inHour = c.filter((x) => x.ageMin <= 60);
+    expect(inHour.length).toBeGreaterThan(0);
+    inHour.forEach((x) => {
+      const upto = Math.min(60, Math.ceil(x.ageMin));
+      expect(x.follower).toBeCloseTo(upto);
+      expect(x.nonFollower).toBeCloseTo(upto * 3);
+    });
+    const later = c.filter((x) => x.ageMin > 60);
+    expect(later.map((x) => x.ageMin)).toEqual([60.5, 70.5, 90.5, 120.5]);
+    later.forEach((x) => {
+      expect(x.follower).toBeNull();
+      expect(x.nonFollower).toBeNull();
+    });
+  });
   it('uses the running high for views and skips null views', () => {
     const c = captures([pt(0, 10), pt(1, 8), pt(2, null), pt(3, 20)], [], T0);
     expect(c.map((x) => x.views)).toEqual([10, 10, 20]);
