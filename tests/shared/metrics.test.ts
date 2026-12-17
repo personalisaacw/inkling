@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BREAKOUT_MULTIPLIER, bucketSeries, computeBaseline, metaUpdates, minuteSeries, traction, withShares } from '../../src/shared/metrics';
+import { BREAKOUT_MULTIPLIER, bucketSeries, computeBaseline, laterSplit, metaUpdates, minuteSeries, traction, withShares } from '../../src/shared/metrics';
 import type { AccountPoint, MediaPoint, MetaUpdate, MinuteRow } from '../../src/shared/types';
 import poll from '../fixtures/poll-2026-12-06.json';
 
@@ -248,5 +248,98 @@ describe('traction', () => {
   it('nulls on missing input', () => {
     const t = traction([], null);
     expect(Object.values(t).every((v) => v === null)).toBe(true);
+  });
+});
+
+describe('laterSplit', () => {
+  const mu = (fromMin: number, tMin: number, share: number | null): MetaUpdate => ({
+    t: P + tMin * MIN, from: P + fromMin * MIN, follower: 0, nonFollower: 0, share,
+  });
+  const at = (min: number, views: number) => mp(P + min * MIN, views);
+
+  it('measured: one update covering the intervals', () => {
+    const out = laterSplit(P, [at(59, 100), at(65, 160), at(70, 200)], [mu(55, 75, 0.75)]);
+    expect(out).toHaveLength(2);
+    expect(out[0].estFollower).toBeCloseTo(15);
+    expect(out[0].estNonFollower).toBeCloseTo(45);
+    expect(out[1].estFollower).toBeCloseTo(10);
+    expect(out[1].estNonFollower).toBeCloseTo(30);
+    expect(out.map((o) => o.split)).toEqual(['measured', 'measured']);
+    expect(out[0].fromT).toBe(P + 59 * MIN);
+    expect(out[0].toT).toBe(P + 65 * MIN);
+  });
+
+  it('weighted: share is the overlap-weighted mean', () => {
+    const out = laterSplit(P, [at(60, 0), at(120, 100)], [mu(60, 90, 0.5), mu(90, 120, 1)]);
+    expect(out).toHaveLength(1);
+    expect(out[0].estNonFollower).toBeCloseTo(75);
+    expect(out[0].estFollower).toBeCloseTo(25);
+    expect(out[0].splitUpdateAt).toBe(P + 120 * MIN);
+  });
+
+  it('rollover: windowSince change mid-interval keeps estimates non-negative and complete', () => {
+    const W1 = P - 500 * MIN;
+    const W2 = P + 90 * MIN;
+    const raw = metaUpdates([
+      ap(P, 0, 0, W1), ap(P + 30 * MIN, 30, 60, W1), ap(P + 60 * MIN, 60, 120, W1),
+      ap(P + 90 * MIN, 90, 180, W1), ap(P + 90 * MIN, 5, 10, W2), ap(P + 120 * MIN, 35, 70, W2),
+    ]);
+    const ups = withShares(raw, null, P);
+    const media = [60, 70, 80, 90, 100, 110, 120].map((m) => at(m, m * 10));
+    const out = laterSplit(P, media, ups);
+    expect(out.length).toBe(6);
+    for (const o of out) {
+      expect(o.split).toBe('measured');
+      expect(o.estFollower!).toBeGreaterThanOrEqual(0);
+      expect(o.estNonFollower!).toBeGreaterThanOrEqual(0);
+      expect(o.estFollower! + o.estNonFollower!).toBeCloseTo(100);
+    }
+  });
+
+  it('hole: updates stop at 90 min, later intervals are unavailable', () => {
+    const media = [60, 90, 100, 119, 120, 130, 240, 360].map((m) => at(m, m));
+    const out = laterSplit(P, media, [mu(60, 90, 0.5)]);
+    for (const o of out) {
+      const startMin = (o.fromT - P) / MIN;
+      if (startMin >= 120) {
+        expect(o.split).toBe('unavailable');
+        expect(o.estFollower).toBeNull();
+        expect(o.estNonFollower).toBeNull();
+        expect(o.splitUpdateAt).toBeNull();
+      } else {
+        expect(o.split).not.toBe('unavailable');
+      }
+    }
+    expect(out.some((o) => o.split === 'unavailable')).toBe(true);
+    expect(out[out.length - 1].toT).toBe(P + 360 * MIN);
+  });
+
+  it('projected: just past the last update uses its share', () => {
+    const out = laterSplit(P, [at(110, 0), at(115, 50)], [mu(80, 100, 0.4)]);
+    expect(out).toHaveLength(1);
+    expect(out[0].split).toBe('projected');
+    expect(out[0].estNonFollower).toBeCloseTo(20);
+    expect(out[0].splitUpdateAt).toBe(P + 100 * MIN);
+  });
+
+  it('drop: views revised down run high, never negative', () => {
+    const out = laterSplit(P, [at(60, 200), at(65, 180), at(70, 220)], [mu(55, 80, 0.5)]);
+    expect(out).toHaveLength(2);
+    expect(out[0].estFollower! + out[0].estNonFollower!).toBeCloseTo(0);
+    expect(out[1].estFollower! + out[1].estNonFollower!).toBeCloseTo(20);
+    for (const o of out) {
+      expect(o.estFollower!).toBeGreaterThanOrEqual(0);
+      expect(o.estNonFollower!).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it('clamp: stops at the first capture at or after 96 h', () => {
+    const out = laterSplit(P, [at(5759, 100), at(5760.4, 110), at(5820, 120)], [mu(5700, 5900, 0.5)]);
+    expect(out).toHaveLength(1);
+    expect(out[0].toT).toBe(P + 5760.4 * MIN);
+  });
+
+  it('first hour only: no intervals', () => {
+    expect(laterSplit(P, [at(10, 5), at(30, 9), at(59, 20)], [mu(0, 60, 0.5)])).toEqual([]);
   });
 });

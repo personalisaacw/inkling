@@ -37,6 +37,16 @@ export interface MetaUpdate {
   share: number | null;
 }
 
+/** Estimated split of the views gained between two consecutive captures after the first hour. */
+export interface SplitInterval {
+  fromT: number;
+  toT: number;
+  estFollower: number | null;
+  estNonFollower: number | null;
+  split: SplitSource;
+  splitUpdateAt: number | null;
+}
+
 export interface MinuteRow {
   minute: number;
   dViews: number;

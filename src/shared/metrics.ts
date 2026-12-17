@@ -6,9 +6,12 @@ import type {
   MetaUpdate,
   MinuteRow,
   Quality,
+  SplitInterval,
   SplitSource,
   Traction,
 } from './types';
+
+import { CAPTURE_END_MIN } from './schedule';
 
 const MIN_MS = 60_000;
 
@@ -216,6 +219,63 @@ export function minuteSeries(
     });
   }
   return rows;
+}
+
+/**
+ * Estimated follower split of the views gained between consecutive view captures after the first hour.
+ * `updates` come from `withShares`. An interval is measured when Meta updates overlap it (share weighted by
+ * overlap), projected from the latest earlier update for 30 min past the newest update, else unavailable.
+ */
+export function laterSplit(postedAt: number, media: MediaPoint[], updates: MetaUpdate[]): SplitInterval[] {
+  const caps = media.filter((p) => p.views !== null).sort((a, b) => a.t - b.t);
+  const ratio = updates.filter((u) => u.share !== null).sort((a, b) => a.t - b.t);
+  const lastT = updates.length ? Math.max(...updates.map((u) => u.t)) : null;
+  const acc = new Cumulative();
+  const out: SplitInterval[] = [];
+  let prev: { t: number; views: number } | null = null;
+  for (const p of caps) {
+    const views = acc.add(p).views;
+    if (prev && p.t - postedAt >= 60 * MIN_MS) {
+      const a = prev.t;
+      let wSum = 0;
+      let shareSum = 0;
+      let at: number | null = null;
+      for (const u of ratio) {
+        const o = Math.min(u.t, p.t) - Math.max(u.from, a);
+        if (o <= 0) continue;
+        wSum += o;
+        shareSum += o * u.share!;
+        at = at === null ? u.t : Math.max(at, u.t);
+      }
+      let share: number | null = null;
+      let split: SplitSource = 'unavailable';
+      if (wSum > 0) {
+        share = shareSum / wSum;
+        split = 'measured';
+      } else {
+        const before = ratio.filter((u) => u.t <= a).pop();
+        if (before && lastT !== null && a < lastT + STALE_MS) {
+          share = before.share;
+          split = 'projected';
+          at = before.t;
+        } else {
+          at = null;
+        }
+      }
+      const d = views - prev.views;
+      out.push({
+        fromT: a,
+        toT: p.t,
+        estFollower: share !== null ? d * (1 - share) : null,
+        estNonFollower: share !== null ? d * share : null,
+        split,
+        splitUpdateAt: at,
+      });
+    }
+    prev = { t: p.t, views };
+    if ((p.t - postedAt) / MIN_MS >= CAPTURE_END_MIN) break;
+  }
+  return out;
 }
 
 /** Sum minute deltas into buckets of `size` minutes over [startMin, endMin). */
