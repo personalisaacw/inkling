@@ -14,7 +14,7 @@ import { mostSimilar, viewsCurve, type MetricValues } from '../shared/compare';
 import { clampEarlier, pace, usualCurve, USUAL_MAX, END_TOLERANCE_MIN } from '../shared/usual';
 import { buildInsight, ESTIMATE_WINDOW_MIN } from '../shared/insights';
 import { captures } from '../shared/viewsSeries';
-import { bucketSeries, computeBaseline, metaUpdates, minuteSeries, traction, withShares } from '../shared/metrics';
+import { bucketSeries, computeBaseline, laterSplit, metaUpdates, minuteSeries, traction, withShares } from '../shared/metrics';
 import type { AccountPoint, MediaPoint } from '../shared/types';
 import { accessAuth, type AccessAuthOptions } from './auth';
 import { runTick } from './collector';
@@ -224,7 +224,7 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
       .bind(
         m.account_id,
         Math.floor((m.posted_at - 120 * MIN_MS) / MIN_MS),
-        Math.floor((m.posted_at + 120 * MIN_MS) / MIN_MS),
+        Math.floor((m.posted_at + (CAPTURE_END_MIN + 120) * MIN_MS) / MIN_MS),
       )
       .all<{ captured_at: number; window_since: number; follower: number | null; non_follower: number | null }>();
     const account: AccountPoint[] = acct.map((r) => ({
@@ -248,8 +248,9 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
     const updates = metaUpdates(account);
     const baseline = computeBaseline(updates, m.posted_at);
     const sharedUpdates = withShares(updates, baseline, m.posted_at);
-    const minute = minuteSeries(m.posted_at, media, sharedUpdates, baseline, nextPostAt, Date.now());
-    const metaUpdatesInHour = sharedUpdates.filter((u) => u.from < m.posted_at + 60 * MIN_MS);
+    const firstHourUpdates = sharedUpdates.filter((u) => u.t <= m.posted_at + 120 * MIN_MS);
+    const minute = minuteSeries(m.posted_at, media, firstHourUpdates, baseline, nextPostAt, Date.now());
+    const metaUpdatesInHour = firstHourUpdates.filter((u) => u.from < m.posted_at + 60 * MIN_MS);
     const ageMin = (Date.now() - m.posted_at) / MIN_MS;
     const started = (b: { start: number }) => b.start < ageMin;
     const fiveMin = media.length ? bucketSeries(m.posted_at, media, 60, 720, 5).filter(started) : [];
@@ -407,6 +408,7 @@ export function createApp(authOpts: AccessAuthOptions = {}) {
     const body: PostDetail = {
       post: summary(m, latest, snaps.length, gaps.length),
       minute,
+      laterSplit: laterSplit(m.posted_at, media, sharedUpdates),
       metaUpdates: metaUpdatesInHour,
       fiveMin,
       hourly,

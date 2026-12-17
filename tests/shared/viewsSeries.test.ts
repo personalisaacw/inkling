@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { WINDOWS, captures, defaultWindow, findGaps, resample, splitGap, unlockedWindows, type Capture } from '../../src/shared/viewsSeries';
-import type { MediaPoint, MinuteRow } from '../../src/shared/types';
+import type { MediaPoint, MinuteRow, SplitInterval } from '../../src/shared/types';
 
 const T0 = 1_700_000_000_000;
 const pt = (min: number, views: number | null): MediaPoint => ({
@@ -11,10 +11,31 @@ const row = (minute: number, f: number | null, n: number | null, split: MinuteRo
   minute, dViews: 0, dReach: 0, dInteractions: 0, dSharesSaves: 0, estFollower: f, estNonFollower: n,
   quality: 'ok' as MinuteRow['quality'], split, splitUpdateAt: at,
 });
+const iv = (fromMin: number, toMin: number, f: number | null, n: number | null, split: SplitInterval['split'] = 'measured', at: number | null = null): SplitInterval => ({
+  fromT: T0 + fromMin * 60_000, toT: T0 + toMin * 60_000, estFollower: f, estNonFollower: n, split, splitUpdateAt: at,
+});
 const cap = (ageMin: number): Capture => ({ ageMin, t: T0 + ageMin * 60_000, views: ageMin, follower: null, nonFollower: null, projected: false, splitUpdateAt: null });
 const range = (a: number, b: number, s = 1) => { const o: number[] = []; for (let i = a; i <= b; i += s) o.push(i); return o; };
 
 describe('captures', () => {
+  it('first-hour split is unchanged and stops at 60 min without later data', () => {
+    const rows = range(0, 59).map((m) => row(m, 1, 3));
+    const pts = [...range(0, 50, 10), 60, 70, 90, 120].map((m) => pt(m + 0.5, 100 + m));
+    const c = captures(pts, rows, T0);
+    const inHour = c.filter((x) => x.ageMin <= 60);
+    expect(inHour.length).toBeGreaterThan(0);
+    inHour.forEach((x) => {
+      const upto = Math.min(60, Math.ceil(x.ageMin));
+      expect(x.follower).toBeCloseTo(upto);
+      expect(x.nonFollower).toBeCloseTo(upto * 3);
+    });
+    const later = c.filter((x) => x.ageMin > 60);
+    expect(later.map((x) => x.ageMin)).toEqual([60.5, 70.5, 90.5, 120.5]);
+    later.forEach((x) => {
+      expect(x.follower).toBeNull();
+      expect(x.nonFollower).toBeNull();
+    });
+  });
   it('uses the running high for views and skips null views', () => {
     const c = captures([pt(0, 10), pt(1, 8), pt(2, null), pt(3, 20)], [], T0);
     expect(c.map((x) => x.views)).toEqual([10, 10, 20]);
@@ -77,6 +98,54 @@ describe('captures', () => {
     expect(c[0].projected).toBe(false);
     expect(c[1].projected).toBe(true);
     expect(c[1].splitUpdateAt).toBe(12345);
+  });
+});
+
+describe('captures past the first hour', () => {
+  const rows = range(0, 59).map((m) => row(m, 1, 3));
+  const pts = [pt(30, 100), pt(59.5, 150), pt(120, 300), pt(240, 500), pt(360, 700)];
+  it('extends past the first hour', () => {
+    const later = [iv(59.5, 120, 10, 20), iv(120, 240, 30, 40), iv(240, 360, 5, 7)];
+    const c = captures(pts, rows, T0, later);
+    expect(c[2].follower).toBeCloseTo(60 + 10);
+    expect(c[2].nonFollower).toBeCloseTo(180 + 20);
+    expect(c[4].follower).toBeCloseTo(60 + 10 + 30 + 5);
+    expect(c[4].nonFollower).toBeCloseTo(180 + 20 + 40 + 7);
+  });
+  it('null interval: that capture has no split and the next carries on without the missing views', () => {
+    const later = [iv(59.5, 120, 10, 20), iv(120, 240, null, null, 'unavailable'), iv(240, 360, 5, 7)];
+    const c = captures(pts, rows, T0, later);
+    expect(c[3].follower).toBeNull();
+    expect(c[3].nonFollower).toBeNull();
+    expect(c[4].follower).toBeCloseTo(60 + 10 + 5);
+    expect(c[4].nonFollower).toBeCloseTo(180 + 20 + 7);
+  });
+  it('counts the 59-60 and 60-65 intervals exactly once across the 60 min seam', () => {
+    const seamRows = range(0, 59).map((m) => row(m, 1, 3));
+    const seamPts = [...range(0, 60).map((m) => pt(m, m + 1)), pt(65, 100)];
+    const later = [iv(59, 60, 2, 5), iv(60, 65, 3, 7)];
+    const c = captures(seamPts, seamRows, T0, later);
+    const at60 = c.find((x) => x.ageMin === 60)!;
+    const at65 = c.find((x) => x.ageMin === 65)!;
+    expect(at60.follower).toBe(60);
+    expect(at60.nonFollower).toBe(180);
+    expect(at65.follower).toBe(60 + 2 + 3);
+    expect(at65.nonFollower).toBe(180 + 5 + 7);
+  });
+  it('a past-1h capture with no estimate does not inherit the minute row projected flag', () => {
+    const r = [...range(0, 58).map((m) => row(m, 1, 3)), row(59, 1, 3, 'projected', 555)];
+    const later = [iv(60, 120, null, null, 'unavailable')];
+    const c = captures([pt(59.5, 100), pt(120, 300)], r, T0, later);
+    expect(c[1].follower).toBeNull();
+    expect(c[1].projected).toBe(false);
+    expect(c[1].splitUpdateAt).toBeNull();
+  });
+  it('projected past 1h comes from the interval', () => {
+    const later = [iv(59.5, 120, 10, 20), iv(120, 240, 30, 40, 'projected', 777)];
+    const c = captures(pts.slice(0, 4), rows, T0, later);
+    expect(c[2].projected).toBe(false);
+    expect(c[3].projected).toBe(true);
+    expect(c[3].splitUpdateAt).toBe(777);
   });
 });
 
@@ -159,10 +228,11 @@ describe('windows', () => {
   it('unlockedWindows', () => {
     expect(unlockedWindows(10, 'all')).toEqual(['15m']);
     expect(unlockedWindows(61, 'all')).toEqual(['15m', '1h', '6h']);
-    expect(unlockedWindows(5000, 'split')).toEqual(['15m', '1h']);
+    expect(unlockedWindows(5000, 'split')).toEqual(unlockedWindows(5000, 'all'));
+    expect(unlockedWindows(61, 'split')).toEqual(['15m', '1h', '6h']);
     expect(unlockedWindows(2879, 'all')).not.toContain('96h');
     expect(unlockedWindows(2880, 'all')).toContain('96h');
-    expect(unlockedWindows(2880, 'split')).not.toContain('96h');
+    expect(unlockedWindows(2880, 'split')).toContain('96h');
   });
   it('defaultWindow', () => {
     expect(defaultWindow(0)).toBe('15m');

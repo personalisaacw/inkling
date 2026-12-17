@@ -61,6 +61,14 @@ async function fixture(page: Page, o: Opts, flags: string[] | 500 = []) {
       split: o.splitFrom !== undefined && m < o.splitFrom - 1 ? 'unavailable' : o.projectedFrom !== undefined && m >= o.projectedFrom ? 'projected' : 'measured',
       splitUpdateAt: postedAt + 5 * MIN,
     }));
+    // The split past the first hour: one interval between consecutive captures, a fixed 10% follower share.
+    body.laterSplit = [];
+    for (let i = 1; i < kept.length; i++) {
+      if (kept[i] <= 60) continue;
+      const d = views(kept[i]) - views(kept[i - 1]);
+      const f = Math.round(d * 0.1);
+      body.laterSplit.push({ fromT: postedAt + kept[i - 1] * MIN, toT: postedAt + kept[i] * MIN, estFollower: f, estNonFollower: d - f, split: 'measured', splitUpdateAt: postedAt + kept[i] * MIN });
+    }
     body.gaps = [];
     body.pace = o.pace !== undefined ? o.pace : { ratio: 1.34, stretchMin: 15, mine: 40, usual: 30, atAgeMin: o.age, final: false };
     body.previous = (o.previous ?? []).map((v, i) => ({
@@ -120,7 +128,7 @@ for (const vp of [
       await expect(tile(page).getByRole('listitem').filter({ hasText: 'Your usual' })).toBeVisible();
     });
 
-    test('split view: 6h/12h/48h are disabled and a chosen 12h falls back to 1h', async ({ page }) => {
+    test('split view: windows unlock with age like All and a chosen 12h stays', async ({ page }) => {
       await fixture(page, { age: 800 });
       await page.goto(`/posts/${SEED_ID}`);
       const win = tile(page).getByRole('group', { name: 'Time window' });
@@ -128,10 +136,22 @@ for (const vp of [
       await expect(win.getByRole('button', { name: '12h' })).toHaveAttribute('aria-pressed', 'true');
       await tile(page).getByRole('button', { name: 'Follower vs Non-follower' }).click();
       await expect(tile(page).getByRole('button', { name: 'Follower vs Non-follower' })).toHaveAttribute('aria-pressed', 'true');
-      for (const k of ['6h', '12h', '48h', '96h']) await expect(win.getByRole('button', { name: k, exact: true })).toBeDisabled();
-      await expect(win.getByRole('button', { name: '1h', exact: true })).toHaveAttribute('aria-pressed', 'true');
+      for (const k of ['15m', '1h', '6h', '12h', '48h']) await expect(win.getByRole('button', { name: k, exact: true })).toBeEnabled();
+      await expect(win.getByRole('button', { name: '96h', exact: true })).toBeDisabled();
+      await expect(win.getByRole('button', { name: '12h', exact: true })).toHaveAttribute('aria-pressed', 'true');
       await expect(tile(page).getByRole('listitem').filter({ hasText: /^Followers$/ })).toBeVisible();
       await expect(tile(page).getByRole('listitem').filter({ hasText: 'Your usual' })).toHaveCount(0);
+    });
+
+    test('split view at 12h draws both lines past 1h', async ({ page }) => {
+      await fixture(page, { age: 800 });
+      await page.goto(`/posts/${SEED_ID}`);
+      const win = tile(page).getByRole('group', { name: 'Time window' });
+      await win.getByRole('button', { name: '12h' }).click();
+      await tile(page).getByRole('button', { name: 'Follower vs Non-follower' }).click();
+      await hoverAt(page, 360, 720);
+      await expect(tile(page)).toContainText(/Non-followers ~[\d,]+/);
+      await expect(tile(page)).toContainText(/Followers ~[\d,]+/);
     });
 
     test('fewer than 3 earlier posts: no usual pill and no legend item', async ({ page }) => {
@@ -292,7 +312,7 @@ for (const vp of [
         await page.goto(`/posts/${SEED_ID}`);
         await tile(page).getByRole('button', { name: 'About this chart' }).click();
         await expect(page.getByRole('dialog')).toContainText(
-          "Striped area (Follower vs Non-follower): Instagram's follower counts didn't cover this stretch, so there's no split there.",
+          "Striped area or a break in the lines (Follower vs Non-follower): Instagram's follower counts didn't cover this stretch, so there's no split there, and those views aren't in either line.",
         );
       });
     });
@@ -337,6 +357,13 @@ for (const vp of [
       await expect(dlg).toBeVisible();
       await page.mouse.click(5, 5);
       await expect(dlg).toBeHidden();
+    });
+
+    test('bottom sheet explains the 96h split', async ({ page }) => {
+      await fixture(page, { age: 800 });
+      await page.goto(`/posts/${SEED_ID}`);
+      await tile(page).getByRole('button', { name: 'About this chart' }).click();
+      await expect(page.getByRole('dialog')).toContainText('Covers the whole 96 hours');
     });
 
     test('the sheet table has Followers and Non-followers columns in the split view', async ({ page }) => {

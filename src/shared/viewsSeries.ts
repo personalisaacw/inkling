@@ -1,6 +1,6 @@
 import { clampToCaptureEnd } from './captureEnd';
 import { CAPTURE_END_MIN, mediaIntervalMinutes } from './schedule';
-import type { MediaPoint, MinuteRow } from './types';
+import type { MediaPoint, MinuteRow, SplitInterval } from './types';
 
 export type WindowKey = '15m' | '1h' | '6h' | '12h' | '48h' | '96h';
 export type ChartView = 'all' | 'split';
@@ -33,13 +33,15 @@ const GAP_FACTOR = 1.5;
 /** A post normally has its first split within this many minutes of posting; later than that is a gap. */
 const FIRST_SPLIT_MAX_AGE_MIN = 1.5;
 
-/** Cumulative captures to the post's 96 h point (later ones are ignored): running-high views, plus follower/non-follower running totals (plain sums of the per-minute estimates, not scaled to the views). */
-export function captures(points: MediaPoint[], rows: MinuteRow[], postedAt: number): Capture[] {
+/** Cumulative captures to the post's 96 h point (later ones are ignored): running-high views, plus follower/non-follower running totals (plain sums of the per-minute estimates, not scaled to the views). Past the first hour the totals keep growing by the `later` interval estimates; a capture whose own interval has no estimate has a null split. */
+export function captures(points: MediaPoint[], rows: MinuteRow[], postedAt: number, later: SplitInterval[] = []): Capture[] {
   const sorted = [...points].sort((a, b) => a.t - b.t);
   const rs = [...rows].sort((a, b) => a.minute - b.minute);
   const out: Capture[] = [];
   let high = 0;
+  const ls = [...later].sort((a, b) => a.toT - b.toT);
   let ri = 0;
+  let li = 0;
   let cf = 0;
   let cn = 0;
   let hasEstimate = false;
@@ -59,9 +61,32 @@ export function captures(points: MediaPoint[], rows: MinuteRow[], postedAt: numb
     }
     let follower: number | null = null;
     let nonFollower: number | null = null;
-    if (ageMin <= SPLIT_MAX_MIN && hasEstimate && cf + cn > 0) {
-      follower = cf;
-      nonFollower = cn;
+    let projected = false;
+    let updateAt: number | null = null;
+    if (ageMin <= SPLIT_MAX_MIN) {
+      projected = latest?.split === 'projected';
+      updateAt = projected ? latest!.splitUpdateAt : null;
+      if (hasEstimate && cf + cn > 0) {
+        follower = cf;
+        nonFollower = cn;
+      }
+    } else {
+      let own: SplitInterval | null = null;
+      while (li < ls.length && ls[li].toT <= p.t) {
+        const iv = ls[li++];
+        if (iv.estFollower !== null || iv.estNonFollower !== null) {
+          hasEstimate = true;
+          cf += iv.estFollower ?? 0;
+          cn += iv.estNonFollower ?? 0;
+        }
+        if (iv.toT === p.t) own = iv;
+      }
+      if (own && own.estFollower !== null && own.estNonFollower !== null && hasEstimate && cf + cn > 0) {
+        follower = cf;
+        nonFollower = cn;
+        projected = own.split === 'projected';
+        updateAt = projected ? own.splitUpdateAt : null;
+      }
     }
     out.push({
       ageMin,
@@ -69,8 +94,8 @@ export function captures(points: MediaPoint[], rows: MinuteRow[], postedAt: numb
       views: high,
       follower,
       nonFollower,
-      projected: latest?.split === 'projected',
-      splitUpdateAt: latest?.split === 'projected' ? latest.splitUpdateAt : null,
+      projected,
+      splitUpdateAt: updateAt,
     });
   }
   return clampToCaptureEnd(out);
@@ -141,9 +166,8 @@ export function resample(caps: Capture[], win: WindowKey): Capture[] {
   return [...keep].sort((a, b) => a.ageMin - b.ageMin);
 }
 
-export function unlockedWindows(ageMin: number, view: ChartView): WindowKey[] {
-  const open = WINDOW_ORDER.filter((k) => ageMin >= WINDOWS[k].unlockMin);
-  return view === 'split' ? open.filter((k) => k === '15m' || k === '1h') : open;
+export function unlockedWindows(ageMin: number, _view: ChartView): WindowKey[] {
+  return WINDOW_ORDER.filter((k) => ageMin >= WINDOWS[k].unlockMin);
 }
 
 /** The smallest window that holds the post's current age. */

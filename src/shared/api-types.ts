@@ -1,7 +1,7 @@
 import type { MetricValues } from './compare';
 import type { Pace } from './usual';
 import type { Comparison, DayRow, GrowthPoint, GrowthRange, Moment, PostRef } from './growth';
-import type { Bucket, MediaPoint, MetaUpdate, MinuteRow, Traction } from './types';
+import type { Bucket, MediaPoint, MetaUpdate, MinuteRow, SplitInterval, Traction } from './types';
 
 export interface HealthResponse {
   ok: boolean;
@@ -82,6 +82,8 @@ export interface PostInsight {
 export interface PostDetail {
   post: PostSummary;
   minute: MinuteRow[];
+  /** Estimated split per capture interval from the first hour to the 96 h point, oldest first. */
+  laterSplit: SplitInterval[];
   /** Meta batches that cover any of minutes 0-59, oldest first; raw account deltas plus the applied share. */
   metaUpdates: MetaUpdate[];
   /** Minutes 60-720, 5-minute buckets. */

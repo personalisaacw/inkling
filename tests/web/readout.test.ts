@@ -63,8 +63,16 @@ describe('pointReadout', () => {
     expect(pointReadout('all', cap(90, 100), usual)).toMatchObject({ showParts: false, note: null });
     expect(pointReadout('all', cap(10, 100, { follower: 5, nonFollower: 95 }), usual)).toMatchObject({ showParts: true });
   });
+  it('all view: a point past 1 h with a split shows the parts and no note', () => {
+    const r = pointReadout('all', cap(300, 100, { follower: 5, nonFollower: 95 }), usual);
+    expect(r).toMatchObject({ showParts: true, follower: expect.stringContaining('~'), nonFollower: expect.stringContaining('~'), note: null });
+  });
   it('notes a missing split on the split view', () => {
     expect(pointReadout('split', cap(10, 100), usual)).toMatchObject({ note: 'No follower split yet', follower: '–', nonFollower: '–' });
+    expect(pointReadout('split', cap(60, 100), usual)).toMatchObject({ note: 'No follower split yet' });
+  });
+  it('past the first hour a missing split is a stretch that stays empty, not "yet"', () => {
+    expect(pointReadout('split', cap(1680, 100), usual)).toMatchObject({ note: 'No follower split for this stretch', follower: '–', nonFollower: '–' });
   });
 });
 

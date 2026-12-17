@@ -587,6 +587,37 @@ describe("post detail Meta updates", () => {
   });
 });
 
+describe("post detail first-hour split (regression)", () => {
+  const P = pacificMidnight(PIN) + 5 * 60 * MIN;
+  const win = pacificMidnight(P);
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(P + 7 * 60 * MIN);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("pins minute, metaUpdates and traction with account rows out to +6 h", async () => {
+    await addPost("R", P);
+    for (let a = 0; a <= 60; a++) await addSnap("R", P, a, 100 + a * 10);
+    for (let a = 120; a <= 360; a += 60) await addSnap("R", P, a, 700 + a * 2);
+    // account views every 5 min from -120 min to +6 h; cumulative within the Pacific day
+    let k = 0;
+    for (let a = -120; a <= 360; a += 5, k++) await insAcct(P + a * MIN, win, 100 + k * 7, 200 + k * 11 + (k % 3));
+    const res = await get("/api/posts/R");
+    expect(res.status).toBe(200);
+    const d = (await res.json()) as PostDetail;
+    expect(d.minute).toHaveLength(60);
+    expect(d.minute).toMatchSnapshot("minute");
+    expect(d.metaUpdates).toMatchSnapshot("metaUpdates");
+    expect(d.traction).toMatchSnapshot("traction");
+    expect(d.laterSplit.length).toBeGreaterThan(0);
+    expect(d.laterSplit[0].toT).toBe(P + 60 * MIN);
+    expect(d.laterSplit[d.laterSplit.length - 1].toT).toBe(P + 360 * MIN);
+  });
+});
+
 describe("PUT /api/posts/:id/length", () => {
   const ORIGIN = "http://localhost";
   const put = (id: string, body: unknown, headers: Record<string, string> = { Origin: ORIGIN, "Content-Type": "application/json" }) =>
