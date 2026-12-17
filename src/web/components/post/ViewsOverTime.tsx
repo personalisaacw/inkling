@@ -75,7 +75,7 @@ function useFadingHint<T>(show: boolean, value: T | null) {
 export function ViewsOverTime({ data, now }: Props) {
   const { post } = data;
   const nowAgeMin = (now - post.postedAt) / MIN_MS;
-  const all = useMemo(() => captures(data.points, data.minute, post.postedAt), [data.points, data.minute, post.postedAt]);
+  const all = useMemo(() => captures(data.points, data.minute, post.postedAt, data.laterSplit ?? []), [data.points, data.minute, data.laterSplit, post.postedAt]);
   const ageMin = Math.max(0, nowAgeMin);
 
   const [view, setView] = useState<ChartView>('all');
@@ -85,7 +85,7 @@ export function ViewsOverTime({ data, now }: Props) {
 
   const unlocked = unlockedWindows(ageMin, view);
   const preferred = chosen ?? defaultWindow(ageMin);
-  const win: WindowKey = unlocked.includes(preferred) ? preferred : view === 'split' ? '1h' : unlocked[unlocked.length - 1] ?? '15m';
+  const win: WindowKey = unlocked.includes(preferred) ? preferred : unlocked[unlocked.length - 1] ?? '15m';
 
   const caps = useMemo(() => resample(all, win), [all, win]);
   const ended = post.status === 'complete';
@@ -201,7 +201,7 @@ export function ViewsOverTime({ data, now }: Props) {
         <p><b className="text-ink">Striped area</b>: a time with no data. While it's happening, we keep trying every minute.</p>
         <p><b className="text-ink">Striped area (Follower vs Non-follower)</b>: Instagram's follower counts didn't cover this stretch, so there's no split there.</p>
         <p><b className="text-ink">Dotted line</b>: a stretch we couldn't capture; it joins the captures either side.</p>
-        <p><b className="text-ink">Followers vs non-followers</b>: estimated from Instagram's account counts, so shown with ~. Available for the first hour only.</p>
+        <p><b className="text-ink">Followers vs non-followers</b>: estimated from Instagram's account counts, so shown with ~. Covers the whole 96 hours. After the first hour it's rougher: Instagram only splits views for your whole account, so your other posts, and any new post you publish, mix in.</p>
         <details>
           <summary className="min-h-11 flex items-center cursor-pointer text-ink">Show as table</summary>
           <table className="num w-full border-collapse text-[13px] mt-2">
