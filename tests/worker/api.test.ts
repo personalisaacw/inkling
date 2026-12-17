@@ -612,6 +612,9 @@ describe("post detail first-hour split (regression)", () => {
     expect(d.minute).toMatchSnapshot("minute");
     expect(d.metaUpdates).toMatchSnapshot("metaUpdates");
     expect(d.traction).toMatchSnapshot("traction");
+    expect(d.laterSplit.length).toBeGreaterThan(0);
+    expect(d.laterSplit[0].toT).toBe(P + 60 * MIN);
+    expect(d.laterSplit[d.laterSplit.length - 1].toT).toBe(P + 360 * MIN);
   });
 });
 
