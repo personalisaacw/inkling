@@ -70,7 +70,7 @@ export function pointReadout(view: ChartView, pt: Capture, usualAt: UsualAt): Re
   const showParts = hasSplit || view === 'split';
   let note: string | null = null;
   // "No follower split yet" belongs to the split view; on All, a point without a split just leaves the parts out.
-  if (!hasSplit) note = view === 'split' ? 'No follower split yet' : null;
+  if (!hasSplit) note = view === 'split' ? (pt.ageMin <= 60 ? 'No follower split yet' : 'No follower split for this stretch') : null;
   else if (pt.projected) note = projectedNote(pt.splitUpdateAt);
   return {
     kind: 'point',

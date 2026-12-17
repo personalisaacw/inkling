@@ -65,6 +65,10 @@ describe('pointReadout', () => {
   });
   it('notes a missing split on the split view', () => {
     expect(pointReadout('split', cap(10, 100), usual)).toMatchObject({ note: 'No follower split yet', follower: '–', nonFollower: '–' });
+    expect(pointReadout('split', cap(60, 100), usual)).toMatchObject({ note: 'No follower split yet' });
+  });
+  it('past the first hour a missing split is a stretch that stays empty, not "yet"', () => {
+    expect(pointReadout('split', cap(1680, 100), usual)).toMatchObject({ note: 'No follower split for this stretch', follower: '–', nonFollower: '–' });
   });
 });
 

@@ -312,7 +312,7 @@ for (const vp of [
         await page.goto(`/posts/${SEED_ID}`);
         await tile(page).getByRole('button', { name: 'About this chart' }).click();
         await expect(page.getByRole('dialog')).toContainText(
-          "Striped area (Follower vs Non-follower): Instagram's follower counts didn't cover this stretch, so there's no split there.",
+          "Striped area or a break in the lines (Follower vs Non-follower): Instagram's follower counts didn't cover this stretch, so there's no split there.",
         );
       });
     });
