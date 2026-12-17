@@ -199,7 +199,7 @@ export function ViewsOverTime({ data, now }: Props) {
         <p><b className="text-ink">This post</b> is total views since posting. Drag along the line to see the exact number at any moment, split into followers and non-followers (estimated from Instagram's account counts).</p>
         <p><b className="text-ink">Your usual</b> is the median of your last 10 posts at the same age, so one viral post doesn't skew it.</p>
         <p><b className="text-ink">Striped area</b>: a time with no data. While it's happening, we keep trying every minute.</p>
-        <p><b className="text-ink">Striped area or a break in the lines (Follower vs Non-follower)</b>: Instagram's follower counts didn't cover this stretch, so there's no split there.</p>
+        <p><b className="text-ink">Striped area or a break in the lines (Follower vs Non-follower)</b>: Instagram's follower counts didn't cover this stretch, so there's no split there, and those views aren't in either line.</p>
         <p><b className="text-ink">Dotted line</b>: a stretch we couldn't capture; it joins the captures either side.</p>
         <p><b className="text-ink">Followers vs non-followers</b>: estimated from Instagram's account counts, so shown with ~. Covers the whole 96 hours. After the first hour it's rougher: Instagram only splits views for your whole account, so your other posts, and any new post you publish, mix in.</p>
         <details>

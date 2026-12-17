@@ -120,6 +120,26 @@ describe('captures past the first hour', () => {
     expect(c[4].follower).toBeCloseTo(60 + 10 + 5);
     expect(c[4].nonFollower).toBeCloseTo(180 + 20 + 7);
   });
+  it('counts the 59-60 and 60-65 intervals exactly once across the 60 min seam', () => {
+    const seamRows = range(0, 59).map((m) => row(m, 1, 3));
+    const seamPts = [...range(0, 60).map((m) => pt(m, m + 1)), pt(65, 100)];
+    const later = [iv(59, 60, 2, 5), iv(60, 65, 3, 7)];
+    const c = captures(seamPts, seamRows, T0, later);
+    const at60 = c.find((x) => x.ageMin === 60)!;
+    const at65 = c.find((x) => x.ageMin === 65)!;
+    expect(at60.follower).toBe(60);
+    expect(at60.nonFollower).toBe(180);
+    expect(at65.follower).toBe(60 + 2 + 3);
+    expect(at65.nonFollower).toBe(180 + 5 + 7);
+  });
+  it('a past-1h capture with no estimate does not inherit the minute row projected flag', () => {
+    const r = [...range(0, 58).map((m) => row(m, 1, 3)), row(59, 1, 3, 'projected', 555)];
+    const later = [iv(60, 120, null, null, 'unavailable')];
+    const c = captures([pt(59.5, 100), pt(120, 300)], r, T0, later);
+    expect(c[1].follower).toBeNull();
+    expect(c[1].projected).toBe(false);
+    expect(c[1].splitUpdateAt).toBeNull();
+  });
   it('projected past 1h comes from the interval', () => {
     const later = [iv(59.5, 120, 10, 20), iv(120, 240, 30, 40, 'projected', 777)];
     const c = captures(pts.slice(0, 4), rows, T0, later);

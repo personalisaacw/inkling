@@ -61,9 +61,11 @@ export function captures(points: MediaPoint[], rows: MinuteRow[], postedAt: numb
     }
     let follower: number | null = null;
     let nonFollower: number | null = null;
-    let projected = latest?.split === 'projected';
-    let updateAt = projected ? latest!.splitUpdateAt : null;
+    let projected = false;
+    let updateAt: number | null = null;
     if (ageMin <= SPLIT_MAX_MIN) {
+      projected = latest?.split === 'projected';
+      updateAt = projected ? latest!.splitUpdateAt : null;
       if (hasEstimate && cf + cn > 0) {
         follower = cf;
         nonFollower = cn;
